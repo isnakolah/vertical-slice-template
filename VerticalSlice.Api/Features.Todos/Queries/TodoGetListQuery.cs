@@ -1,0 +1,62 @@
+using System.Linq.Expressions;
+using VerticalSlice.Api.Features.Todos.DTOs;
+using VerticalSlice.Api.Features.Todos.Entities;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using IConfigurationProvider = AutoMapper.IConfigurationProvider;
+
+namespace VerticalSlice.Api.Features.Todos.Queries;
+
+public enum TodoSortBy { CreatedOn, Title }
+
+[Authorize]
+[Query(
+    route: Routes.Todos.List,
+    summary: "List todos",
+    description: "Returns a sortable, cursor-paginated list of todos in the current user's organizations. Optionally filters by completion status and a search term matching the start of the title."
+)]
+public sealed record TodoGetListQuery(
+        [FromQuery] bool? IsCompleted = null,
+        [FromQuery] TodoID? LastID = null,
+        [FromQuery] int? PageSize = 10,
+        [FromQuery] string? SearchTerm = null,
+        [FromQuery] TodoSortBy SortBy = TodoSortBy.CreatedOn,
+        [FromQuery] bool SortDescending = true
+    ) : ISortedPaginatedHttpRequest<TodoID, TodoSortBy, TodoGetDTO>;
+
+public sealed class TodoGetListQueryHandler(
+        IApplicationDbContext dbContext,
+        ICurrentUserService currentUser,
+        IConfigurationProvider mapperCfg
+    ) : ISortedPaginatedHttpRequestHandler<TodoGetListQuery, TodoGetDTO>
+{
+    public async Task<PaginatedApiResponse<TodoGetDTO>> Handle(TodoGetListQuery request, CancellationToken cancellationToken)
+    {
+        var query = dbContext
+            .VisibleTodos(currentUser)
+            .ConditionalWhere(
+                condition: request.IsCompleted.HasValue,
+                predicate: todo => todo.IsCompleted == request.IsCompleted)
+            .ConditionalWhere(
+                condition: !string.IsNullOrWhiteSpace(request.SearchTerm),
+                predicate: todo => todo.Title.StartsWith(request.SearchTerm!));
+
+        var page = await (request.SortBy switch
+        {
+            TodoSortBy.Title => Page(todo => todo.Title),
+            _ => Page(todo => todo.CreatedOn),
+        });
+
+        var todos = await page
+            .ProjectTo<TodoGetDTO>(mapperCfg)
+            .ToArrayAsync(cancellationToken);
+
+        var pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);
+        var nextId = todos.Length == pageSize ? todos[^1].ID : string.Empty;
+
+        return ApiResult.Ok(todos, request.LastID.GetValueOrDefault(), nextId, pageSize);
+
+        Task<IQueryable<Todo>> Page<TKey>(Expression<Func<Todo, TKey>> sortKey) =>
+            query.PageAsync(sortKey, request.SortDescending, todo => todo.ID, request.LastID, request.PageSize, cancellationToken);
+    }
+}

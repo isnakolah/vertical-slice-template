@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "isnakolah",
+  "classifications": ["Web", "WebAPI", "Vertical Slice"],
+  "identity": "VerticalSlice.Template",
+  "name": "Vertical Slice API",
+  "description": "A .NET 10 vertical-slice Web API: MediatR, source-generated registrations and endpoints, strongly typed IDs, JWT/OAuth auth, organizations, feature flags, caching, EF Core migrations, Docker, Postman sync and integration tests. Ships with a Todos placeholder slice.",
+  "shortName": "vertical-slice",
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "sourceName": "VerticalSlice",
+  "preferNameDirectory": true,
+  "guids": [
+    "8A1457AD-1341-4CB1-B25C-628EBD8A9C29",
+    "3E395627-75E9-4B99-8D5E-8FB55F793DF3",
+    "B1B88426-2DA9-458A-B566-F70EF92739E6",
+    "A19F633A-0AF4-47B4-AB56-25208972576A"
+  ],
+  "symbols": {
+    "nameUpper": {
+      "type": "generated",
+      "generator": "casing",
+      "parameters": { "source": "name", "toLower": false },
+      "replaces": "VERTICALSLICE"
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [
+            ".git/**",
+            ".template.config/**",
+            "**/bin/**",
+            "**/obj/**",
+            ".idea/**",
+            ".vs/**",
+            "**/.DS_Store",
+            "**/*.DotSettings.user",
+            "**/TestResults/**",
+            "**/.env"
+          ]
+        }
+      ]
+    }
+  ]
+}

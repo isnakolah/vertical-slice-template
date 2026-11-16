@@ -1,0 +1,14 @@
+bin/
+obj/
+.idea/
+.vs/
+*.DotSettings.user
+*.user
+.DS_Store
+TestResults/
+out/
+dist/
+
+# Local secrets: copy the .env.example beside each one.
+.env
+!.env.example

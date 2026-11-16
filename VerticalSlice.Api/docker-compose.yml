@@ -1,0 +1,87 @@
+services:
+  api:
+    build:
+      # The solution root: the API references the generator and endpoint writer projects.
+      context: ..
+      dockerfile: VerticalSlice.Api/.infra/docker/Dockerfile
+    ports:
+      - "5001:8080"
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=verticalslice;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT}
+      - HASHIDS_SALT=${HASHIDS_SALT}
+      - JwtSettings__Secret=${JwtSettings__Secret}
+      - JwtSettings__Issuer=${JwtSettings__Issuer}
+      - JwtSettings__Audience=${JwtSettings__Audience}
+      - JwtSettings__ExpiryMinutes=${JwtSettings__ExpiryMinutes}
+      - RefreshTokenSettings__ExpiryDays=${RefreshTokenSettings__ExpiryDays}
+      - EmailSettings__SmtpServer=${EmailSettings__SmtpServer}
+      - EmailSettings__Port=${EmailSettings__Port}
+      - EmailSettings__EnableSsl=${EmailSettings__EnableSsl}
+      - EmailSettings__Username=${EmailSettings__Username}
+      - EmailSettings__Password=${EmailSettings__Password}
+      - EmailSettings__FromEmail=${EmailSettings__FromEmail}
+      - EmailSettings__FromName=${EmailSettings__FromName}
+      - Seq__Url=${Seq__Url}
+      - Redis__Host=${Redis__Host}
+    depends_on:
+      - sqlserver
+      - seq
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - verticalslice-net
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: verticalslice-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "${SA_PASSWORD}"
+      MSSQL_PID: "Developer"
+      MSSQL_TCP_PORT: "1433"
+    ports:
+      - "1433:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P '${SA_PASSWORD}' -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    volumes:
+      - mssql_data:/var/opt/mssql
+    networks:
+      - verticalslice-net
+
+  seq:
+    image: datalust/seq:latest
+    ports:
+      - "5341:5341"
+      - "8081:80"
+    environment:
+      - ACCEPT_EULA=Y
+      - SEQ_FIRSTRUN_ADMINPASSWORD=${SEQ_FIRSTRUN_ADMINPASSWORD}
+    volumes:
+      - seqdata:/data
+    networks:
+      - verticalslice-net
+
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    networks:
+      - verticalslice-net
+
+volumes:
+  mssql_data:
+  seqdata:
+
+networks:
+  verticalslice-net:
+    driver: bridge

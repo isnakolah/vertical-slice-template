@@ -1,0 +1,233 @@
+# WARP.md
+
+This file provides guidance to WARP (warp.dev) when working with code in this repository.
+
+## Common Development Commands
+
+### Application Management
+```bash
+# Start application with existing database (Docker + SQL Server setup)
+./scripts/start-app.sh
+
+# Start with file watching and hot reload (Ctrl+R)
+./scripts/start-watch.sh
+
+# Start with an empty database (drops it; startup migrates a new one)
+./scripts/start-app.sh --new-db
+
+# Build the application
+dotnet build
+
+# Clean build artifacts
+dotnet clean
+
+# Run the tests (from the solution root)
+dotnet test
+```
+
+### Docker & Database
+```bash
+# Start all Docker services (SQL Server, Seq, Redis)
+docker compose up -d
+
+# Stop all Docker services
+docker compose down
+
+# Drop the development database
+./scripts/db-reset.sh
+```
+
+### EF Core Migrations
+```bash
+# Add a new migration
+dotnet ef migrations add <MigrationName> --output-dir Common/Persistence/Migrations
+
+# Update database to latest migration
+dotnet ef database update
+
+# Remove last migration
+dotnet ef migrations remove
+
+# List all migrations
+dotnet ef migrations list
+```
+
+### Port & Process Management
+```bash
+# Kill process on port 57293 (application default port)
+lsof -ti:57293 | xargs kill -9
+
+# Stop the application
+pkill -f "dotnet.*VerticalSlice.Api"
+```
+
+## Architecture Overview
+
+### Vertical Slice + Clean Architecture Pattern
+- **Features.\*** folders organize code by feature/domain (UserManagement, Organizations, Auth, etc.)
+- Each feature contains Commands, Queries, DTOs, Entities, Events, and their Handlers
+- MediatR handles CQRS pattern - all requests go through the mediator pipeline
+- Request pipeline behaviors: `ValidationBehaviour`, `RequestLoggerBehavior`, `FeatureGateBehavior`, `RequestTimerBehaviour`
+
+### Core Components
+- **Common/** - Shared infrastructure, cross-cutting concerns
+  - `Persistence/` - EF Core DbContext (`ApplicationDbContext`), migrations
+  - `Services/` - Common services (DateTime, Email, CurrentUser)
+  - `Exceptions/` - Custom exception types with dedicated handlers
+  - `Extensions/` - Extension methods and helpers
+  - `Attributes/` - Command/Query attributes for endpoint generation
+  - `ValueObjects/` - Domain value objects
+
+### Command/Query Pattern
+- Commands implement `ICreateHttpRequest<TResponse>` or similar interfaces
+- Handlers implement `ICreateHttpRequestHandler<TCommand, TResponse>`
+- Validators extend `AbstractValidator<TCommand>` using FluentValidation
+- Endpoints are generated at build time from attributes: `[CreateCommand]`, `[UpdateCommand]`, `[DeleteCommand]`, `[Query]`
+
+### Database Migrations
+The app applies EF migrations from `Common/Persistence/Migrations` at startup, so a schema change needs a migration: `dotnet ef migrations add <Name> --project VerticalSlice.Api --startup-project VerticalSlice.Api --output-dir Common/Persistence/Migrations`. A test fails if the model and migrations differ. The in-memory provider has no migrations and uses `EnsureCreated`.
+
+### Paginated Lists
+Use `PageAsync` for list endpoints. It orders by the sort key with the ID breaking ties, caps the page size at 100, and seeks past the row in `LastID`. Avoid correlated subqueries or wide columns in the query that sorts: select the page's IDs first, then load those rows.
+
+### Generated Registration
+Build-time code replaces assembly scanning.
+
+**Endpoints:** before each compile, `VerticalSlice.Api.EndpointWriter` writes `Common/Mediator/Endpoints/`: one file per `Features.*` folder, with one `MapGet`/`MapPost`/`MapPut`/`MapDelete` call per public routed request, and `EndpointMappings.cs` to call them all. They're real, committed files because Rider's Endpoints window doesn't read source generator output. Don't edit them, and don't add your own files to that folder because the writer deletes anything it didn't write. Change the route attribute or the handler, build, and commit the updated files with your change.
+
+The `Produces` lines come from reading each handler: its returned `Results`, `TypedResults` and `ApiResult` calls, the methods and requests it delegates to, and the handlers of exceptions it throws. A request whose declared response is already a `Microsoft.AspNetCore.Http.HttpResults` type, such as `CreatedAtRoute<T>`, reports its own success metadata. Responses from the pipeline are added too: 400 when the request has a public validator, 401 for `[Authorize]`, and 500 from the fallback exception handler. OpenAPI keeps one body per status, so return a handler's own 400s through `ApiResult.BadRequest`, which has the same shape as a failed validation.
+
+Mark a request with `[PasswordRateLimited]` to limit its endpoint per client. Use it on routes that handle credentials.
+
+Data that belongs to an organization is read through a query scoped to the current user's active memberships (`OrganizationsOf`, see `Features.Todos/TodoScope.cs`). Anyone else gets the same 404 as a row that doesn't exist, so outsiders can't tell which IDs are real.
+
+**Everything else:** `VerticalSlice.Api.Generator` emits the registrations below and reports the build diagnostics. To read its output in Rider, look under `VerticalSlice.Api` → Dependencies → Source Generators.
+
+| Generated code | Covers |
+|---|---|
+| `AddGeneratedRequestHandlers` | MediatR request and notification handlers |
+| `AddGeneratedValidators` | Public FluentValidation validators; internal ones aren't registered |
+| `AddGeneratedExceptionHandlers` | `IExceptionHandler<T>` implementations |
+| `AddGeneratedOptions` | Classes marked `[Options]` |
+| `AddGeneratedCacheKeyBuilders` | `ICacheKeyBuilder<T>` implementations |
+| `AddGeneratedProfiles` | AutoMapper profiles |
+| `ApplyGeneratedDtoMappings` | Public DTOs implementing `IReadDTO<T>` or `ICreateDTO<T>` |
+| `ApplyGeneratedEntityConfigurations` | `IEntityTypeConfiguration<T>` implementations |
+| `FeatureManifest` | Feature keys for every request |
+
+Build diagnostics replace the old startup checks:
+- `ELG001` (error): a public request, or anything implementing non-generic `IHttpRequest`, has no route attribute.
+- `ELG002` (warning): a non-public type has a route attribute, so no endpoint is mapped for it.
+- `ELG003` (error): a type that must be registered can't be referenced from generated code because it's file-local, private, protected or an open generic, or because its parameterless constructor isn't accessible.
+- `ELG004` (error): a type needs something generated registration doesn't do: a route on a non-MediatR type, AutoMapper resolvers, converters or `[AutoMap]`, or a handler for a type that can be derived from.
+- `ELG005` (error, from `VerticalSlice.Api.EndpointWriter`): a routed request has no handler, or its handler responds in a way the writer can't read, such as a result from an unknown `Results` method or a reassigned variable. Return a `Results`, `TypedResults` or `ApiResult` call directly.
+
+`GeneratedRegistrationsTests` scans the assembly with reflection and fails if the generated code misses anything.
+
+### API Spec & Postman
+
+The OpenAPI document comes from Swashbuckle, reading the endpoint metadata described above. It only exists while the app runs in Development, at `/swagger/v1/swagger.json`. To write it to a file:
+
+```bash
+scripts/export-openapi.sh openapi.json
+```
+
+`.github/workflows/sync-postman.yml` publishes it to Postman on every push to `main` that touches the API. You can also run it by hand from the Actions tab. It needs the `POSTMAN_API_KEY` secret and the `POSTMAN_WORKSPACE_ID` variable in GitHub. To sync from your machine, set both and run `scripts/sync-postman.sh`.
+
+The sync updates the "VerticalSlice API" spec and its generated collection in that workspace. Don't add requests to that collection, because a sync removes any that aren't in the spec. Fork it instead. Set `baseUrl` in a Postman environment to point at anything other than local dev.
+
+### Key Technologies
+- **.NET 9.0** with C# nullable reference types enabled
+- **Entity Framework Core** with SQL Server
+- **MediatR** for mediator pattern and CQRS
+- **FluentValidation** for input validation
+- **AutoMapper** for DTO mappings
+- **Serilog** with Seq for structured logging
+- **JWT Bearer** authentication with refresh tokens
+- **Minimal APIs** with automatic endpoint registration
+
+## Database & Migration Workflow
+
+### Connection String Management
+- The development connection string is `ConnectionStrings__DefaultConnection` in `.env` (copy `.env.example`), so no password is committed
+- Set `DevDatabase__Provider=inmemory` to run without SQL Server
+
+### Database Reset Workflow
+```bash
+# Drop the database; the app migrates a fresh one at startup
+./scripts/start-app.sh --new-db
+# or
+./scripts/db-reset.sh
+```
+Migrations are committed. Never delete them to "reset": add a new one instead.
+
+### Docker SQL Server Container
+- Container name: `verticalslice-sqlserver` (port 1433)
+- Default SA password configured via environment variable `SA_PASSWORD`
+- Health checks configured for automatic recovery
+- Data persisted in Docker volume `mssql_data`
+
+## Service URLs & Endpoints
+
+### Application
+- **API**: https://localhost:57293
+- **Swagger UI**: https://localhost:57293/swagger
+- **Health Check**: https://localhost:57293/health
+
+### Infrastructure Services
+- **Seq Logs UI**: http://localhost:8081 (admin/configured password)
+- **Seq API**: http://localhost:5341
+- **SQL Server**: localhost:1433
+- **Redis**: localhost:6379
+
+## Adding New Features
+
+### Create a New Feature Slice
+`Features.Todos/` is a complete placeholder slice: copy it, rename it, then delete it. See its README.
+
+1. Create folder `Features.YourFeature/` with namespace `VerticalSlice.Api.Features.YourFeature.*` (feature flag keys come from the namespace)
+2. Add Commands, Queries, DTOs, Entities subdirectories as needed
+3. Implement command/query with handler and validator:
+   ```csharp
+   [CreateCommand(route: "...", summary: "...")]
+   public record YourCommand(...) : ICreateHttpRequest<ResponseDTO>;
+   
+   public class YourCommandHandler : ICreateHttpRequestHandler<YourCommand, ResponseDTO> { ... }
+   
+   public class YourCommandValidator : AbstractValidator<YourCommand> { ... }
+   ```
+4. Build the project: endpoints and registrations are generated, so there's no manual registration
+
+### Database Entity Setup
+1. Create the entity in the feature folder implementing `IAuditableEntity<TId>`, with a `[StrongId]` ID
+2. Add a public `IEntityTypeConfiguration<T>`: it's applied automatically
+3. Add migration: `dotnet ef migrations add YourMigration --output-dir Common/Persistence/Migrations`
+4. Update database: `dotnet ef database update`
+
+## Development Tips
+
+### Hot Reload with File Watching
+Use `./scripts/start-watch.sh` for automatic rebuild on file changes. The application restarts within 2-3 seconds while preserving Docker containers and database state.
+
+### Manual Reload (Ctrl+R)
+When using the watch script, press Ctrl+R to manually trigger a rebuild without restarting containers.
+
+### Logging & Debugging
+- All logs flow to Seq at http://localhost:8081
+- Structured logging with Serilog - use semantic properties
+- Debug logs enabled in Development environment
+- Check `logs/app-{date}.log` for file-based logs
+
+### Authentication & Authorization
+- JWT tokens configured in `appsettings.json` under `JwtSettings`
+- Use `[Authorize]` attribute on commands/queries requiring auth
+- Current user accessible via `ICurrentUserService`
+- Refresh tokens supported with 30-day expiry
+
+## Troubleshooting
+
+### Common Issues
+- **Port 57293 in use**: `lsof -ti:57293 | xargs kill -9`
+- **Docker not running**: Script auto-starts Docker Desktop on macOS
+- **Migration conflicts**: `./scripts/start-app.sh --new-db` for a clean database
+- **Seq not accessible**: Check Docker container status with `docker ps`

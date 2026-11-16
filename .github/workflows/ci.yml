@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore VerticalSlice.sln
+
+      - name: Build
+        run: dotnet build VerticalSlice.sln --no-restore
+
+      # The endpoint writer regenerates committed files on build: fail if they weren't committed.
+      - name: Check generated endpoints are committed
+        run: git diff --exit-code -- VerticalSlice.Api/Common/Mediator/Endpoints
+
+      - name: Prepare test settings
+        run: cp VerticalSlice.Api.Tests.Integration/.env.example VerticalSlice.Api.Tests.Integration/.env
+
+      - name: Test
+        run: dotnet test VerticalSlice.sln --no-build

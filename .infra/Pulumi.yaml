@@ -1,0 +1,3 @@
+name: verticalslice
+runtime: go
+description: Placeholder Azure infrastructure (SQL database + App Service). Review before deploying.

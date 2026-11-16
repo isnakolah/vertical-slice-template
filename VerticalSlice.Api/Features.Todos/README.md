@@ -1,0 +1,26 @@
+# Todos: the placeholder slice
+
+This slice exists to show the conventions end to end. Copy it for your first real feature, then delete it (and its tests and table).
+
+## Files a slice needs
+
+| File | Notes |
+|---|---|
+| `Routes.cs` | A `partial class Routes` with the feature's route constants. |
+| `Entities/Todo.cs` | `[StrongId] partial record struct TodoID` and an `IAuditableEntity<TodoID>`. Audit fields and soft delete are handled by `ApplicationDbContext`. |
+| `Entities/EntityTypeConfigurations/TodoConfiguration.cs` | Public `IEntityTypeConfiguration<T>`: applied automatically. |
+| `DTOs/` | Read DTOs implement `IReadDTO<T>` with a public `Mapping(Profile)`. Validators must be **public** to be registered. |
+| `Commands/`, `Queries/` | One file per request: the record with its route attribute, its validator and its handler. |
+| `TodoScope.cs` | Reads go through the current user's organizations, and anything else is a 404. |
+
+The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag keys come from it (`Features.Todos.TodoCreate`, ...).
+
+## After adding or changing a slice
+
+1. `dotnet build`. It regenerates `Common/Mediator/Endpoints/<Feature>Endpoints.cs`: commit it.
+2. `dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations` from `VerticalSlice.Api/`. `PersistenceTests.Migrations_match_the_model` fails until you do.
+3. Add tests under `VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`).
+
+## Removing Todos
+
+Delete `Features.Todos/`, `Features/Todos/` in the tests, and the `TodoGetByIdQuery`/`TodoCreateCommand` entries in `GeneratedRegistrationsTests`, then add a migration that drops the `Todo` table.

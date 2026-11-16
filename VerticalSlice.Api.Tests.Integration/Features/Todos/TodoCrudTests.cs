@@ -1,0 +1,187 @@
+using System.Net;
+using VerticalSlice.Api.Features.Todos.DTOs;
+
+namespace VerticalSlice.Api.Tests.Integration.Features.Todos;
+
+/// <summary>
+/// Placeholder slice tests: they show the shape of an end-to-end feature test.
+/// Replace them along with the Todos slice when you add your first real feature.
+/// </summary>
+public class TodoCrudTests(
+    CustomWebApplicationFactory factory
+) : IntegrationTestBase(factory)
+{
+    private readonly CustomWebApplicationFactory _factory = factory;
+
+    [Fact(DisplayName = "Todos: Create returns 201 with the created todo")]
+    public async Task Create_ValidRequest_ReturnsCreated()
+    {
+        await SignIn(Client);
+
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDTO { Title = "  Write the first slice  ", Notes = "Notes" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var todo = await response.Content.ReadDataAsync<TodoGetDTO>();
+        todo!.ID.Should().NotBeNullOrWhiteSpace();
+        todo.Title.Should().Be("Write the first slice");
+        todo.IsCompleted.Should().BeFalse();
+    }
+
+    [Theory(DisplayName = "Todos: Create with an invalid title returns 400")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Create_InvalidTitle_ReturnsBadRequest(string title)
+    {
+        await SignIn(Client);
+
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDTO { Title = title });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(DisplayName = "Todos: Create with a title over 200 characters returns 400")]
+    public async Task Create_TitleTooLong_ReturnsBadRequest()
+    {
+        await SignIn(Client);
+
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDTO { Title = new string('a', 201) });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(DisplayName = "Todos: Unauthenticated requests return 401")]
+    public async Task Unauthenticated_ReturnsUnauthorized()
+    {
+        var response = await Client.GetAsync(Routes.Todos.List);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "Todos: Get by ID returns the todo")]
+    public async Task GetById_ExistingTodo_ReturnsIt()
+    {
+        await SignIn(Client);
+        var created = await CreateTodo(Client, "Read me");
+
+        var response = await Client.GetAsync(ById(Routes.Todos.GetById, created.ID));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadDataAsync<TodoGetDTO>())!.Title.Should().Be("Read me");
+    }
+
+    [Fact(DisplayName = "Todos: Get by unknown ID returns 404")]
+    public async Task GetById_UnknownId_ReturnsNotFound()
+    {
+        await SignIn(Client);
+
+        var response = await Client.GetAsync(ById(Routes.Todos.GetById, FakeData.UnknownId));
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact(DisplayName = "Todos: List pages through the user's todos, newest first")]
+    public async Task List_PagesThroughTodos()
+    {
+        await SignIn(Client);
+        for (var i = 0; i < 3; i++)
+            await CreateTodo(Client, $"Todo {i}");
+
+        var first = await ReadList(Client, $"{Routes.Todos.List}?pageSize=2");
+        first.Should().HaveCount(2);
+        first.Select(t => t.Title).Should().Equal("Todo 2", "Todo 1");
+
+        var second = await ReadList(Client, $"{Routes.Todos.List}?pageSize=2&lastId={first[^1].ID}");
+        second.Select(t => t.Title).Should().Equal("Todo 0");
+    }
+
+    [Fact(DisplayName = "Todos: List filters by completion")]
+    public async Task List_FiltersByCompletion()
+    {
+        await SignIn(Client);
+        var done = await CreateTodo(Client, "Done");
+        await CreateTodo(Client, "Open");
+        (await Client.PutAsync(ById(Routes.Todos.Complete, done.ID), null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var completed = await ReadList(Client, $"{Routes.Todos.List}?isCompleted=true");
+
+        completed.Select(t => t.Title).Should().Equal("Done");
+    }
+
+    [Fact(DisplayName = "Todos: Update replaces the title and notes")]
+    public async Task Update_ReplacesFields()
+    {
+        await SignIn(Client);
+        var created = await CreateTodo(Client, "Before");
+
+        var response = await Client.PutAsJsonAsync(ById(Routes.Todos.Update, created.ID), new TodoWriteDTO { Title = "After", Notes = "More" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updated = await response.Content.ReadDataAsync<TodoGetDTO>();
+        updated!.Title.Should().Be("After");
+        updated.Notes.Should().Be("More");
+    }
+
+    [Fact(DisplayName = "Todos: Completing an open todo marks it completed")]
+    public async Task Complete_OpenTodo_MarksCompleted()
+    {
+        await SignIn(Client);
+        var created = await CreateTodo(Client, "Finish me");
+
+        var response = await Client.PutAsync(ById(Routes.Todos.Complete, created.ID), null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var completed = await response.Content.ReadDataAsync<TodoGetDTO>();
+        completed!.IsCompleted.Should().BeTrue();
+        completed.CompletedOn.Should().NotBeNull();
+    }
+
+    [Fact(DisplayName = "Todos: Delete hides the todo")]
+    public async Task Delete_HidesTodo()
+    {
+        await SignIn(Client);
+        var created = await CreateTodo(Client, "Delete me");
+
+        (await Client.DeleteAsync(ById(Routes.Todos.Delete, created.ID))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await Client.GetAsync(ById(Routes.Todos.GetById, created.ID))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact(DisplayName = "Todos: Another organization's todo is not found")]
+    public async Task OtherOrganization_CannotSeeOrChangeTodo()
+    {
+        await SignIn(Client);
+        var mine = await CreateTodo(Client, "Private");
+
+        var outsider = _factory.CreateClient();
+        await SignIn(outsider);
+
+        (await outsider.GetAsync(ById(Routes.Todos.GetById, mine.ID))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await outsider.PutAsJsonAsync(ById(Routes.Todos.Update, mine.ID), new TodoWriteDTO { Title = "Hijacked" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await outsider.PutAsync(ById(Routes.Todos.Complete, mine.ID), null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await outsider.DeleteAsync(ById(Routes.Todos.Delete, mine.ID))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ReadList(outsider, Routes.Todos.List)).Should().NotContain(t => t.ID == mine.ID);
+    }
+
+    // Each test signs up a fresh user, who gets their own organization: tests share one in-memory database.
+    private static async Task SignIn(HttpClient client)
+    {
+        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        client.SetBearerToken(await client.CreateSoloUser(credentials.Email, credentials.Password));
+    }
+
+    private static async Task<TodoGetDTO> CreateTodo(HttpClient client, string title)
+    {
+        var response = await client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDTO { Title = title });
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        return (await response.Content.ReadDataAsync<TodoGetDTO>())!;
+    }
+
+    private static async Task<TodoGetDTO[]> ReadList(HttpClient client, string uri)
+    {
+        var response = await client.GetAsync(uri);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await response.Content.ReadDataAsync<TodoGetDTO[]>())!;
+    }
+
+    private static string ById(string route, string id) => route.Replace("{id}", id);
+}
