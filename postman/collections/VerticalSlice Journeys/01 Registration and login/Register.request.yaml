@@ -1,0 +1,35 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/users/register'
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "firstName": "Journey",
+      "lastName": "User",
+      "email": "{{email}}",
+      "password": "{{password}}",
+      "phoneNumber": "{{phoneNumber}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // A fresh user per flow, so each folder runs on its own and in any order.
+      const unique = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+      pm.collectionVariables.set('email', `journey-${unique}@example.com`);
+      pm.collectionVariables.set('password', 'Journey-Passw0rd!');
+      pm.collectionVariables.set('phoneNumber', `+2547${Math.floor(10000000 + Math.random() * 89999999)}`);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      const user = pm.response.json().data;
+      pm.test('returns the new user with a string ID', () => pm.expect(user.id).to.be.a('string').and.not.empty);
+      pm.collectionVariables.set('userId', user.id);

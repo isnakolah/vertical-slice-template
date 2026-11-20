@@ -1,0 +1,7 @@
+name: Local
+values:
+  - key: baseUrl
+    value: 'https://localhost:57293'
+    enabled: true
+    type: default
+    description: The API started by scripts/start-app.sh or dotnet run (launchSettings.json).

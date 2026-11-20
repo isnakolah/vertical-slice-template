@@ -1,0 +1,22 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/todos'
+order: 3000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Ship the first feature",
+      "notes": "Created by the Postman journey"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+      const todo = pm.response.json().data;
+      pm.test('is open', () => pm.expect(todo.isCompleted).to.eql(false));
+      pm.collectionVariables.set('todoId', todo.id);

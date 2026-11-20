@@ -1,0 +1,5 @@
+$kind: collection
+name: '01 Registration and login'
+description: |-
+  Register → log in → read your profile. Wrong passwords and duplicate emails are refused. Mirrors UserCreationToLoginJourney.
+order: 1000

@@ -1,0 +1,5 @@
+$kind: collection
+name: '03 Profile'
+description: |-
+  Register → update your profile → read it back. Invalid updates are refused. Mirrors UserProfileCrudJourney.
+order: 3000

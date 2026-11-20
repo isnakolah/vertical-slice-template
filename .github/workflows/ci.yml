@@ -30,10 +30,30 @@ jobs:
 
       # The endpoint writer regenerates committed files on build: fail if they weren't committed.
       - name: Check generated endpoints are committed
-        run: git diff --exit-code -- VerticalSlice.Api/Common/Mediator/Endpoints
+        run: git diff --exit-code -- VerticalSlice.Api/Common/Pipeline/Endpoints
 
       - name: Prepare test settings
         run: cp VerticalSlice.Api.Tests.Integration/.env.example VerticalSlice.Api.Tests.Integration/.env
 
       - name: Test
         run: dotnet test VerticalSlice.sln --no-build
+
+  # The user journeys from postman/, run over HTTP against the API started with an in-memory database.
+  journeys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install the Postman CLI
+        run: curl -o- "https://dl-cli.pstmn.io/install/linux64.sh" | sh
+
+      - name: Lint the journeys collection
+        run: postman collection lint "postman/collections/VerticalSlice Journeys" -f error
+
+      # No Postman login here, so pull requests from forks run it too. The results are in the job log.
+      - name: Run the journeys
+        run: bash VerticalSlice.Api/scripts/run-journeys.sh

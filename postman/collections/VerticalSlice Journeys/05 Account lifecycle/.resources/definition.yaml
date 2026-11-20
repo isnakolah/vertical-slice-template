@@ -1,0 +1,5 @@
+$kind: collection
+name: '05 Account lifecycle'
+description: |-
+  Register → activate → delete your account. The token outlives the user, so /me then finds no one. Mirrors UserAccountLifecycleJourney.
+order: 5000

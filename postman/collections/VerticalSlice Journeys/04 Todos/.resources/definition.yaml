@@ -1,0 +1,5 @@
+$kind: collection
+name: '04 Todos'
+description: |-
+  The placeholder feature end to end: create → read → update → list → complete → delete. Mirrors TodoCrudTests; copy this folder when you add a feature.
+order: 4000

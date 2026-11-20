@@ -1,0 +1,22 @@
+$kind: http-request
+method: PUT
+url: '{{baseUrl}}/api/users/{{userId}}'
+order: 5000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "firstName": "Updated",
+      "lastName": "Journeyer",
+      "email": "not-an-email",
+      "phoneNumber": "{{phoneNumber}}",
+      "profileImageUrl": "https://example.com/avatar.png"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));

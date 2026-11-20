@@ -1,36 +1,71 @@
-name: Sync API spec to Postman
+name: Sync to Postman
 
+# Runs after CI passes on main, so Postman only ever gets an API whose tests and journeys passed.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'VerticalSlice.Api/**'
-      - 'VerticalSlice.Api.EndpointWriter/**'
-      - 'VerticalSlice.Api.Generator/**'
-      - '.github/workflows/sync-postman.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push publishes a newer spec, so there's no reason to finish an older one.
+# A newer commit publishes newer artifacts, so there's no reason to finish an older sync.
 concurrency:
   group: sync-postman
   cancel-in-progress: true
 
 jobs:
-  sync:
-    if: ${{ vars.POSTMAN_WORKSPACE_ID != '' }}
+  # The OpenAPI spec, and the reference collection Postman generates from it: one request per
+  # endpoint, kept in step with the spec, so removed endpoints leave the collection too.
+  spec:
+    if: ${{ vars.POSTMAN_WORKSPACE_ID != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The commit CI tested, not whatever main points at now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Publish spec and sync collection
-        run: VerticalSlice.Api/scripts/sync-postman.sh
+        run: bash VerticalSlice.Api/scripts/sync-postman.sh
         env:
           POSTMAN_API_KEY: ${{ secrets.POSTMAN_API_KEY }}
           POSTMAN_WORKSPACE_ID: ${{ vars.POSTMAN_WORKSPACE_ID }}
+
+  # The user journeys and environments in postman/. Needs the committed workspace binding in
+  # .postman/resources.yaml, which maps each local collection to its workspace copy: without it,
+  # every push would create new copies. See "Postman" in the README for the one-time setup.
+  journeys:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Check for a workspace binding
+        id: binding
+        run: |
+          if [ -f .postman/resources.yaml ]; then
+            echo "bound=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No .postman/resources.yaml, so the journeys aren't pushed. See \"Postman\" in the README."
+          fi
+
+      - name: Install the Postman CLI
+        if: steps.binding.outputs.bound == 'true'
+        run: curl -o- "https://dl-cli.pstmn.io/install/linux64.sh" | sh
+
+      - name: Push the journeys to the workspace
+        if: steps.binding.outputs.bound == 'true'
+        run: |
+          postman login --with-api-key "$POSTMAN_API_KEY"
+          postman workspace push --yes --message "$(git log -1 --format='%h %s')"
+        env:
+          POSTMAN_API_KEY: ${{ secrets.POSTMAN_API_KEY }}

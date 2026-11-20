@@ -1,0 +1,26 @@
+$kind: http-request
+method: PUT
+url: '{{baseUrl}}/api/users/auth/refresh'
+order: 4000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "refreshToken": "{{refreshToken}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.collectionVariables.set('rotatedRefreshToken', pm.collectionVariables.get('refreshToken'));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const tokens = pm.response.json().data;
+      pm.test('rotates the refresh token', () => pm.expect(tokens.refreshToken).to.not.eql(pm.collectionVariables.get('rotatedRefreshToken')));
+      pm.collectionVariables.set('accessToken', tokens.accessToken);
+      pm.collectionVariables.set('refreshToken', tokens.refreshToken);

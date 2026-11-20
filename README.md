@@ -62,9 +62,34 @@ dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations
 
 ## CI, API docs and infra
 
-- `.github/workflows/ci.yml`: build, check the generated endpoints are committed, test.
-- `.github/workflows/sync-postman.yml`: on pushes to `main`, exports the OpenAPI spec (`scripts/export-openapi.sh`) and syncs it to Postman. It needs the `POSTMAN_WORKSPACE_ID` variable and the `POSTMAN_API_KEY` secret, and is skipped without them.
+- `.github/workflows/ci.yml`: build, check the generated endpoints are committed, test, then lint the Postman journeys and run them against the API (no Postman account needed).
+- `.github/workflows/sync-postman.yml`: after CI passes on `main`, publishes to Postman. See below.
 - `.infra/`: a placeholder Pulumi (Go) stack for Azure SQL and App Service. Set `pulumi config set --secret sqlAdminPassword ...`, change the module path in `go.mod`, and review it before deploying.
+
+## Postman
+
+`postman/collections/VerticalSlice Journeys` holds the user journeys as runnable flows, one folder per flow (registration and login, tokens, profile, todos, account lifecycle, permissions). They mirror `VerticalSlice.Api.Tests.Integration/Journeys`, but run over HTTP. Each folder registers its own user, so any folder runs on its own.
+
+```bash
+bash VerticalSlice.Api/scripts/run-journeys.sh                    # starts the API in memory, runs every journey, stops it
+bash VerticalSlice.Api/scripts/run-journeys.sh -i "04 Todos"      # one folder
+JOURNEYS_BASE_URL=https://localhost:57293 bash VerticalSlice.Api/scripts/run-journeys.sh   # an API that's already running
+```
+
+When you add a feature, copy the `04 Todos` folder. `postman collection lint "postman/collections/VerticalSlice Journeys"` checks the files.
+
+**Keeping Postman live.** After CI passes on `main`, `sync-postman.yml`:
+1. publishes the OpenAPI spec and syncs the reference collection Postman generates from it (one request per endpoint; removed endpoints are removed). It needs the `POSTMAN_WORKSPACE_ID` variable and the `POSTMAN_API_KEY` secret, and is skipped without them.
+2. pushes `postman/` (the journeys and environments) with `postman workspace push`. This needs a one-time binding, committed, so pushes update the same collections instead of creating copies:
+
+   ```bash
+   postman login
+   postman workspace connect-git <workspace id>     # writes .postman/resources.yaml
+   postman workspace push -m "Add the journeys"     # first push records which workspace collection is which
+   git add .postman/resources.yaml postman && git commit -m "Bind the Postman workspace"
+   ```
+
+   Until `.postman/resources.yaml` is committed, this step only logs a notice.
 
 ## Known follow-ups
 

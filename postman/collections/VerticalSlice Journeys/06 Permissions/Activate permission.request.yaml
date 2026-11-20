@@ -1,0 +1,9 @@
+$kind: http-request
+method: PUT
+url: '{{baseUrl}}/api/users/permissions/{{permissionId}}/activate'
+order: 6000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));

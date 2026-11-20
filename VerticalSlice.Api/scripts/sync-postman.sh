@@ -81,7 +81,7 @@ find_spec_id() {
     done
 }
 
-"$script_dir/export-openapi.sh" "$temp_dir/$spec_file"
+bash "$script_dir/export-openapi.sh" "$temp_dir/$spec_file"
 
 spec_id=$(find_spec_id)
 

@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{baseUrl}}/api/users/permission-types'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      pm.test('lists every type', () => pm.expect(pm.response.json().data).to.include.members(['RoleBased', 'FeatureLock', 'AbTest', 'Paywall']));

@@ -1,0 +1,30 @@
+$kind: collection
+name: 'VerticalSlice Journeys'
+description: |-
+  User journeys through the API, one folder per flow. They mirror the integration tests in
+  VerticalSlice.Api.Tests.Integration/Journeys, but run over HTTP against a running API.
+
+  Each folder registers its own user first, so a folder runs on its own: postman collection run
+  "postman/collections/VerticalSlice Journeys" -i "04 Todos". Requests inherit bearer auth from
+  here, using the accessToken that each folder's Log in step stores.
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{accessToken}}'
+variables:
+  - key: baseUrl
+    value: 'https://localhost:57293'
+    description: Overridden by the environment.
+  - key: email
+    value: ''
+  - key: password
+    value: ''
+  - key: phoneNumber
+    value: ''
+  - key: userId
+    value: ''
+  - key: accessToken
+    value: ''
+  - key: refreshToken
+    value: ''

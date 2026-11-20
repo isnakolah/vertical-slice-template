@@ -1,0 +1,28 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/users/auth/login/email'
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{email}}",
+      "password": "{{password}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+      const tokens = pm.response.json().data;
+      pm.test('returns an access token and a refresh token', () => {
+        pm.expect(tokens.accessToken).to.be.a('string').and.not.empty;
+        pm.expect(tokens.refreshToken).to.be.a('string').and.not.empty;
+      });
+      pm.collectionVariables.set('accessToken', tokens.accessToken);
+      pm.collectionVariables.set('refreshToken', tokens.refreshToken);
