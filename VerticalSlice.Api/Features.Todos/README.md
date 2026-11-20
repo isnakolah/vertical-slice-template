@@ -10,8 +10,7 @@ This slice exists to show the conventions end to end. Copy it for your first rea
 | `Entities/Todo.cs` | `[StrongId] partial record struct TodoID` and an `IAuditableEntity<TodoID>`. Audit fields and soft delete are handled by `ApplicationDbContext`. |
 | `Entities/EntityTypeConfigurations/TodoConfiguration.cs` | Public `IEntityTypeConfiguration<T>`: applied automatically. |
 | `DTOs/` | Read DTOs implement `IReadDTO<T>` with a public `Mapping(Profile)`. Validators must be **public** to be registered. |
-| `Commands/`, `Queries/` | One file per request: the record with its route attribute, its validator and its handler. |
-| `TodoScope.cs` | Reads go through the current user's organizations, and anything else is a 404. |
+| `Commands/`, `Queries/` | One file per request: the record with its route attribute, its validator and its handler. The handler holds its whole query, including the filter to the current user's organizations (anything else is a 404). Only pagination goes through a shared helper, `PageAsync`. |
 
 The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag keys come from it (`Features.Todos.TodoCreate`, ...).
 

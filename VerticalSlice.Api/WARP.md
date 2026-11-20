@@ -83,6 +83,7 @@ pkill -f "dotnet.*VerticalSlice.Api"
 - Handlers implement `ICreateHttpRequestHandler<TCommand, TResponse>`
 - Validators extend `AbstractValidator<TCommand>` using FluentValidation
 - Endpoints are generated at build time from attributes: `[CreateCommand]`, `[UpdateCommand]`, `[DeleteCommand]`, `[Query]`
+- Keep the structure flat: a handler writes its whole query inline. Don't extract filters or scopes into feature-level helpers such as `VisibleTodos` or `OrganizationsOf`, even when several handlers repeat them. `PageAsync` is the one shared query helper.
 
 ### Cross-cutting steps
 There are two kinds, both listed in `Common/Pipeline/PipelineConfiguration.cs` in the order they run:
@@ -111,7 +112,7 @@ The `Produces` lines come from reading each handler: its returned `Results`, `Ty
 
 Mark a request with `[PasswordRateLimited]` to limit its endpoint per client. Use it on routes that handle credentials.
 
-Data that belongs to an organization is read through a query scoped to the current user's active memberships (`OrganizationsOf`, see `Features.Todos/TodoScope.cs`). Anyone else gets the same 404 as a row that doesn't exist, so outsiders can't tell which IDs are real.
+Data that belongs to an organization is read through a query that each handler filters to the current user's active, non-deleted `OrganizationUser` memberships (see `Features.Todos/Queries/TodoGetByIdQuery.cs`). Anyone else gets the same 404 as a row that doesn't exist, so outsiders can't tell which IDs are real.
 
 **Everything else:** `VerticalSlice.Api.Generator` emits the registrations below and reports the build diagnostics. To read its output in Rider, look under `VerticalSlice.Api` → Dependencies → Source Generators.
 

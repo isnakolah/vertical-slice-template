@@ -1,5 +1,6 @@
 using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Organizations.Entities;
+using VerticalSlice.Api.Features.Organizations.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,13 @@ public sealed class GetOrganizationByIdQueryHandler(
         var organization = await dbContext
             .GetQueryable<Organization>()
             .Where(org => org.Id == request.Id)
-            .Where(org => dbContext.OrganizationsOf(currentUser.UserId).Contains(org.Id))
+            .Where(org => dbContext
+                .GetQueryable<OrganizationUser>()
+                .Any(member =>
+                    member.OrganizationId == org.Id
+                    && member.UserId == currentUser.UserId
+                    && member.Status == OrganizationUserStatus.Active
+                    && !member.IsDeleted))
             .ProjectTo<OrganizationGetDto>(mapper.ConfigurationProvider)
             .FirstOrDefaultAsync(cancellationToken);
 

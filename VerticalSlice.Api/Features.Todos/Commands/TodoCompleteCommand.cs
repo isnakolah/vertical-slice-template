@@ -1,4 +1,6 @@
 using VerticalSlice.Api.Features.Todos.DTOs;
+using VerticalSlice.Api.Features.Organizations.Entities;
+using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.Todos.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +27,7 @@ public sealed class TodoCompleteCommandHandler(
     public async Task<ApiResponse<TodoGetDto>> Handle(TodoCompleteCommand request, CancellationToken cancellationToken)
     {
         var todo = await dbContext
-            .VisibleTodos(currentUser)
+            .GetQueryable<Todo>()
             .FirstOrDefaultAsync(todo => todo.Id == request.Id, cancellationToken);
 
         if (todo is null)

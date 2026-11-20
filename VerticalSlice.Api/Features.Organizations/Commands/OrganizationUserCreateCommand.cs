@@ -1,5 +1,6 @@
 using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Organizations.Entities;
+using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +29,13 @@ public sealed class OrganizationUserCreateCommandHandler(
     {
         var organization = await dbContext
             .GetQueryable<Organization>()
-            .Where(organization => dbContext.OrganizationsOf(currentUser.UserId).Contains(organization.Id))
+            .Where(organization => dbContext
+                .GetQueryable<OrganizationUser>()
+                .Any(member =>
+                    member.OrganizationId == organization.Id
+                    && member.UserId == currentUser.UserId
+                    && member.Status == OrganizationUserStatus.Active
+                    && !member.IsDeleted))
             .FirstOrDefaultAsync(organization => organization.Id == request.OrganizationId, cancellationToken);
 
         // The same response as an organization that doesn't exist, so outsiders can't tell which IDs are real.
