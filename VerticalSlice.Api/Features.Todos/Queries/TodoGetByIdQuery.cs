@@ -38,10 +38,8 @@ public sealed class TodoGetByIdQueryHandler(
             .ProjectTo<TodoGetDto>(mapper.ConfigurationProvider)
             .FirstOrDefaultAsync(cancellationToken);
 
-        // The same response as a todo that doesn't exist, so outsiders can't tell which IDs are real.
-        if (todo is null)
-            return ApiResult.NotFound<TodoGetDto>("Todo not found");
-
-        return ApiResult.Ok(todo);
+        return todo is null
+            ? ApiResult.NotFound<TodoGetDto>("Todo not found")
+            : ApiResult.Ok(todo);
     }
 }
