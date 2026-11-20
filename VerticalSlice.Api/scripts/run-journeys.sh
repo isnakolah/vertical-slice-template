@@ -22,71 +22,13 @@ if ! command -v postman > /dev/null; then
     exit 1
 fi
 
-app_pid=""
-build_output=""
-work_dir=""
-
-cleanup() {
-    if [ -n "$app_pid" ]; then
-        kill "$app_pid" 2>/dev/null || true
-        wait "$app_pid" 2>/dev/null || true
-    fi
-
-    [ -z "$build_output" ] || rm -rf "$build_output"
-    [ -z "$work_dir" ] || rm -rf "$work_dir"
-}
-trap cleanup EXIT
+source "$repo_root/VerticalSlice.Api/scripts/lib/test-api.sh"
 
 if [ -n "${JOURNEYS_BASE_URL:-}" ]; then
     base=$JOURNEYS_BASE_URL
 else
-    port=${JOURNEYS_PORT:-5918}
-    base="http://127.0.0.1:$port"
-
-    if curl -s -o /dev/null "$base/health"; then
-        echo "Something is already listening on port $port. Set JOURNEYS_PORT to another port, or JOURNEYS_BASE_URL to test it." >&2
-        exit 1
-    fi
-
-    build_output=$(mktemp -d)
-    work_dir=$(mktemp -d)
-
-    dotnet build "$repo_root/VerticalSlice.Api/VerticalSlice.Api.csproj" --nologo -v quiet -o "$build_output" >&2
-
-    # Run from an empty folder so the app doesn't load a developer's .env or write logs into the repo.
-    (
-        cd "$work_dir"
-        ASPNETCORE_ENVIRONMENT=Development \
-        ASPNETCORE_URLS="$base" \
-        DevDatabase__Provider=inmemory \
-        DevDatabase__Name=journeys \
-        HASHIDS_SALT="$(openssl rand -hex 16)" \
-        JwtSettings__Secret="$(openssl rand -hex 32)" \
-        JwtSettings__Issuer=journeys \
-        JwtSettings__Audience=journeys \
-        JwtSettings__ExpiryMinutes=15 \
-        RefreshTokenSettings__ExpiryDays=30 \
-        exec dotnet "$build_output/VerticalSlice.Api.dll"
-    ) > "$work_dir/app.log" 2>&1 &
-    app_pid=$!
-
-    for _ in $(seq 1 120); do
-        curl -s -o /dev/null "$base/health" && break
-
-        if ! kill -0 "$app_pid" 2>/dev/null; then
-            echo "The API exited before it was ready:" >&2
-            cat "$work_dir/app.log" >&2
-            exit 1
-        fi
-
-        sleep 0.5
-    done
-
-    if ! curl -s -o /dev/null "$base/health"; then
-        echo "The API didn't answer $base/health in time:" >&2
-        cat "$work_dir/app.log" >&2
-        exit 1
-    fi
+    start_test_api "${JOURNEYS_PORT:-5918}" Debug Development
+    base=$test_api_base
 fi
 
 echo "Running the journeys against $base" >&2

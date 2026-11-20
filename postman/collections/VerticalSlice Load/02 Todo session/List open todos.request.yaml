@@ -1,0 +1,14 @@
+$kind: http-request
+method: GET
+url: '{{baseUrl}}/api/todos?IsCompleted=false&PageSize=10'
+order: 1000
+queryParams:
+  - key: IsCompleted
+    value: 'false'
+  - key: PageSize
+    value: '10'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));

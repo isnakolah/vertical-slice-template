@@ -1,0 +1,24 @@
+$kind: collection
+name: '02 Todo session'
+description: |-
+  What a returning user does in one visit: look at what's open, add a todo, open it, edit it,
+  finish it, look at what's done, and clear it away. Every iteration ends with the todos the
+  user sees unchanged. Deleting is a soft delete, though: the rows stay, so the table grows by
+  one row per iteration, and queries that scan it slow down over a long run.
+order: 2000
+scripts:
+  - type: http:beforeRequest
+    language: text/javascript
+    code: |-
+      // Skip what can't work, so one failure is counted once rather than again by every request
+      // after it: everything needs a signed-in user, and the requests on the session's todo need it to exist.
+      const usesTodo = ['Get todo', 'Update todo', 'Complete todo', 'Delete todo'].includes(pm.info.requestName);
+
+      if (!pm.collectionVariables.get('accessToken') || (usesTodo && !pm.collectionVariables.get('todoId')))
+        pm.execution.skipRequest();
+  - type: http:afterResponse
+    language: text/javascript
+    code: |-
+      // An expired or rejected token: sign in again next iteration.
+      if (pm.response.code === 401)
+        pm.collectionVariables.unset('accessToken');

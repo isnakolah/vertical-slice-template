@@ -1,0 +1,35 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/users/auth/login/email'
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{email}}",
+      "password": "{{password}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const signedInAt = Number(pm.collectionVariables.get('signedInAt') || 0);
+      const isFresh = pm.collectionVariables.get('accessToken') && Date.now() - signedInAt < 10 * 60 * 1000;
+
+      // Signed in already, or not signed up yet (the sign-up was refused).
+      if (isFresh || !pm.collectionVariables.get('email'))
+        pm.execution.skipRequest();
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      if (pm.response.code === 200) {
+        pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);
+        pm.collectionVariables.set('signedInAt', String(Date.now()));
+      }

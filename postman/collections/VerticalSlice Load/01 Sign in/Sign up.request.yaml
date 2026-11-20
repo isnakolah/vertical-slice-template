@@ -1,0 +1,43 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/users/register'
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "firstName": "Load",
+      "lastName": "User",
+      "email": "{{email}}",
+      "password": "{{password}}",
+      "phoneNumber": "{{phoneNumber}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (pm.collectionVariables.get('email')) {
+        // This VU's user already exists.
+        pm.execution.skipRequest();
+      } else {
+        const unique = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+        pm.variables.set('candidateEmail', `load-${unique}@example.com`);
+        pm.variables.set('email', pm.variables.get('candidateEmail'));
+        pm.variables.set('password', 'Load-Passw0rd!');
+        pm.variables.set('phoneNumber', `+2547${Math.floor(10000000 + Math.random() * 89999999)}`);
+      }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+
+      // Kept only once the user exists: a refused sign-up (such as a 429) is retried next iteration.
+      if (pm.response.code === 201) {
+        pm.collectionVariables.set('email', pm.variables.get('candidateEmail'));
+        pm.collectionVariables.set('password', 'Load-Passw0rd!');
+      }

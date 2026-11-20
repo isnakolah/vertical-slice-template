@@ -78,6 +78,17 @@ JOURNEYS_BASE_URL=https://localhost:57293 bash VerticalSlice.Api/scripts/run-jou
 
 When you add a feature, copy the `04 Todos` folder. `postman collection lint "postman/collections/VerticalSlice Journeys"` checks the files.
 
+**Load tests.** `postman/collections/VerticalSlice Load` holds simulated user sessions, run by many virtual users at once with `postman performance run`. Each virtual user is one user: it signs up and signs in once, then repeats a Todo session (list open todos, create, open, edit, complete, list completed, delete) as fast as the API answers. A run fails when the 95th percentile response time is over 500 ms or more than 1% of requests fail.
+
+```bash
+bash VerticalSlice.Api/scripts/run-load.sh smoke   # 2 users for 1 minute: checks the wiring
+bash VerticalSlice.Api/scripts/run-load.sh         # load: 2 → 20 users, then holds, over 3 minutes
+bash VerticalSlice.Api/scripts/run-load.sh spike   # 2 → 30 → 2 users, for sudden surges
+LOAD_BASE_URL=https://staging.example.com bash VerticalSlice.Api/scripts/run-load.sh   # a deployed API (writes data there)
+```
+
+By default the API runs as a Release build with the in-memory database, so the numbers show how the API's own code scales, not SQL Server. Every virtual user shares this machine's IP, and sign-up and sign-in are limited to 20 requests per 10 seconds per IP: the profiles add users slowly enough to stay under that. The load generator runs on the same machine, so at high load it competes with the API for CPU. Add a session for a new feature as a folder after `02 Todo session`.
+
 **Keeping Postman live.** After CI passes on `main`, `sync-postman.yml`:
 1. publishes the OpenAPI spec and syncs the reference collection Postman generates from it (one request per endpoint; removed endpoints are removed). It needs the `POSTMAN_WORKSPACE_ID` variable and the `POSTMAN_API_KEY` secret, and is skipped without them.
 2. pushes `postman/` (the journeys and environments) with `postman workspace push`. This needs a one-time binding, committed, so pushes update the same collections instead of creating copies:
