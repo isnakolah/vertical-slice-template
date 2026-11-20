@@ -104,8 +104,7 @@ internal static class Diagnostics
         || type is { IsClass: true, IsConcrete: true, IsExported: true } && type.Implementing(WellKnownNames.HttpRequestInterfaces).Any();
 
     // Follows each old scanner's own rules, so that types they never looked at aren't flagged:
-    // validators and DTO mappings only covered exported types, and FluentValidation, EF, [Options]
-    // and request handlers skipped open generics.
+    // DTO mappings only covered exported types, and EF, [Options] and request handlers skipped open generics.
     private static bool CannotBeRegistered(TypeFacts type)
     {
         if (!type.IsConcrete)

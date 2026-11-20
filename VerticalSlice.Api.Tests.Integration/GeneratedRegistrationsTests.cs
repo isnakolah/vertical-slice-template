@@ -12,19 +12,14 @@ using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
-using FluentValidation;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Swashbuckle.AspNetCore.Swagger;
 
@@ -119,10 +114,10 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         var handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
         {
             // Framework results, returned as IResult.
-            ["RoleCreateCommand"] = [(200, typeof(void))],
+            ["RoleCreateCommand"] = [(200, typeof(void)), (400, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
             ["PermissionActivateCommand"] = [(200, typeof(void)), (404, typeof(void))],
-            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionGetDto>))],
-            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationGetDto))],
+            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionGetDto>)), (400, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationGetDto)), (409, typeof(HttpValidationProblemDetails))],
             ["LogoutCurrentUserCommand"] = [(200, typeof(void)), (400, typeof(ProblemDetails))],
 
             // ApiResult helpers that set the status on an ApiResponse. A failure is written as ProblemDetails.
@@ -134,7 +129,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             ["UserDeleteCommand"] = [(200, typeof(void)), (404, typeof(ProblemDetails))],
 
             // Followed through private helper methods.
-            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (401, typeof(ProblemDetails))],
+            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (400, typeof(ProblemDetails)), (401, typeof(ProblemDetails))],
 
             // Followed through IRequestPipeline.Send.
             ["GetUserFeaturesQuery"] = [(200, featuresResponse)],
@@ -145,6 +140,12 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
             // Reported by CreatedAtRoute<T> itself.
             ["TodoCreateCommand"] = [(201, typeof(ApiResponse<TodoGetDto>))],
+
+            // CreatedAtRoute<T> reports the success; a failure the handler throws is still followed.
+            ["SoloUserCreateCommand"] = [(201, typeof(ApiResponse<UserGetDto>)), (409, typeof(HttpValidationProblemDetails))],
+
+            // A record that's missing is a 404 from the handler, not a 400 from validation.
+            ["UserActivateCommand"] = [(200, typeof(void)), (404, typeof(ProblemDetails))],
         };
 
         var endpoints = RoutedEndpoints();
@@ -250,9 +251,6 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         if (HasRules(request))
             shared.Add((400, typeof(HttpValidationProblemDetails)));
 
-        if (HasFluentValidator(request))
-            shared.Add((400, typeof(ProblemDetails)));
-
         if (request.GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>() is not null && ownResponses.All(r => r.Status != 401))
             shared.Add((401, typeof(void)));
 
@@ -343,7 +341,6 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         {
             var block = mappings[request.Name];
             HasFilter(block, "ValidationFilter", request).Should().Be(HasRules(request), because: $"{request.Name} is validated only if it or a member is IValidatable");
-            HasFilter(block, "FluentValidationFilter", request).Should().Be(HasFluentValidator(request), because: $"{request.Name} runs FluentValidation only if it has a validator");
             HasFilter(block, "RequestLoggingFilter", request).Should().BeTrue(because: $"{request.Name} is logged");
             HasFilter(block, "FeatureGateFilter", request).Should().BeTrue(because: $"{request.Name} is behind its feature flag");
         }
@@ -387,9 +384,6 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     private static bool HasRules(Type request) =>
         (bool)typeof(Validation).GetMethod(nameof(Validation.HasRules))!.MakeGenericMethod(request).Invoke(null, null)!;
 
-    private static bool HasFluentValidator(Type request) =>
-        ConcreteTypes.Any(t => t.IsVisible && typeof(IValidator<>).MakeGenericType(request).IsAssignableFrom(t));
-
     private static bool HasFilter(string block, string filter, Type request) =>
         Regex.IsMatch(block, $@"\.AddEndpointFilter<(?:global::[\w.]+\.)?{filter}<(?:global::{Regex.Escape(request.Namespace!)}\.)?{request.Name}>>\(\)");
 
@@ -404,20 +398,6 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     // The generated pipeline's constructor lists its handler and the steps around it.
     private static Type[] PipelineDependenciesOf(object pipeline) =>
         pipeline.GetType().GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToArray();
-
-    [Fact]
-    public void EveryPublicValidator_IsRegisteredAsScoped()
-    {
-        var expected = ClosedInterfaces(ConcreteTypes.Where(t => t.IsVisible), typeof(IValidator<>));
-
-        expected.Should().NotBeEmpty();
-
-        foreach (var (service, implementation) in expected)
-        {
-            ShouldBeRegistered(service, implementation, ServiceLifetime.Scoped);
-            ShouldBeRegistered(implementation, implementation, ServiceLifetime.Scoped);
-        }
-    }
 
     [Fact]
     public void EveryExceptionHandler_IsRegisteredAsSingleton()

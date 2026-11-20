@@ -1,23 +1,10 @@
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record  RefreshTokenRequestDto
+/// <summary>Whether the token is one this user was issued, and still live, is checked when it's redeemed.</summary>
+public sealed record RefreshTokenRequestDto : IValidatable
 {
     public SensitiveString RefreshToken { get; set; }
-}
 
-public sealed class RefreshTokenRequestDtoValidator : AbstractValidator<RefreshTokenRequestDto>
-{
-    public RefreshTokenRequestDtoValidator()
-    {
-        RuleFor(dto => dto.RefreshToken)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage("Refresh token is required")
-            .Must(BeValidRefreshToken).WithMessage("Invalid refresh token format");
-    }
-
-    private static bool BeValidRefreshToken(SensitiveString token)
-    {
-        // Implement your validation logic here, e.g., check length or format
-        return !string.IsNullOrWhiteSpace(token.Value) && token.Value.Length >= 10; // Example condition
-    }
+    public void Validate(Rules rules) =>
+        rules.For(RefreshToken).NotEmpty().MinLength(10);
 }

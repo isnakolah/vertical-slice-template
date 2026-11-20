@@ -24,6 +24,15 @@ public sealed class UserGetPermissionQueryHandler(
 {
     public async Task<ApiResponse<IEnumerable<PermissionGetDto>>> Handle(UserGetPermissionsQuery request, CancellationToken cancellationToken)
     {
+        var isActiveUser = await dbContext
+            .GetQueryable<ApplicationUser>()
+            .AnyAsync(user => user.Id == request.UserId && user.IsActive, cancellationToken);
+
+        if (!isActiveUser)
+        {
+            return ApiResult.NotFound<IEnumerable<PermissionGetDto>>("User not found.");
+        }
+
         var key = $"{request.UserId}-user-permissions";
 
         if (cache.TryGetValue<PermissionGetDto[]>(key, out var userPermissions) && userPermissions is {Length: >0})
@@ -45,21 +54,5 @@ public sealed class UserGetPermissionQueryHandler(
         cache.Set(key, userPermissions);
 
         return ApiResult.Ok(userPermissions.AsEnumerable());
-    }
-}
-
-public sealed class UserGetPermissionQueryValidator
-    : AbstractValidator<UserGetPermissionsQuery>
-{
-    public UserGetPermissionQueryValidator(IApplicationDbContext dbContext)
-    {
-        RuleFor(query => query.UserId)
-            .MustAsync(async (id, cancellationToken) =>
-            {
-                return await dbContext
-                    .GetQueryable<ApplicationUser>()
-                    .Where(user => user.IsActive)
-                    .AnyAsync(user => user.Id == id, cancellationToken);
-            }).WithMessage("User's id, must be of a valid user");
     }
 }

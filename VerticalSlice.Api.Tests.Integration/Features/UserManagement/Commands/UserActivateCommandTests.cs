@@ -59,7 +59,7 @@ public class UserActivateCommandTests(
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
     
-    [Fact(DisplayName = "UserActivateCommand: Activate non-existent user returns bad request")]
+    [Fact(DisplayName = "UserActivateCommand: Activate non-existent user returns not found")]
     public async Task UserActivate_NonExistentUser_ReturnsNotFound()
     {
         // Arrange
@@ -78,6 +78,6 @@ public class UserActivateCommandTests(
         );
         
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

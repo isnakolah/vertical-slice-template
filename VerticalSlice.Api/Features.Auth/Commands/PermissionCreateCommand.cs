@@ -23,6 +23,16 @@ public sealed class PermissionCreateCommandHandler(
 {
     public async Task<IResult> Handle(PermissionCreateCommand request, CancellationToken cancellationToken)
     {
+        var name = request.NewPermission.Name.Trim().ToLowerInvariant();
+        var nameTaken = await dbContext
+            .GetQueryable<Permission>()
+            .AnyAsync(permission => permission.Name.ToLower().Trim() == name, cancellationToken);
+
+        if (nameTaken)
+        {
+            return ApiResult.Conflict<object>(ValidationErrors.For("name", "A permission with this name already exists."));
+        }
+
         var newPermission = Permission.Create(
             name: request.NewPermission.Name,
             description: request.NewPermission.Description);
@@ -62,15 +72,5 @@ public sealed class PermissionCreateCommandHandler(
         var permissionDto = mapper.Map<PermissionGetDto>(newPermission);
 
         return TypedResults.Ok(ApiResult.Ok(permissionDto));
-    }
-}
-
-public sealed class PermissionCreateCommandValidator 
-    : AbstractValidator<PermissionCreateCommand>
-{
-    public PermissionCreateCommandValidator(ApplicationDbContext dbContext)
-    {
-        RuleFor(command => command.NewPermission)
-            .SetValidator(new PermissionCreateRequestDtoValidator(dbContext));
     }
 }

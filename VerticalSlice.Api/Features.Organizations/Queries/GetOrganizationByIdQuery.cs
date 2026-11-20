@@ -13,7 +13,10 @@ namespace VerticalSlice.Api.Features.Organizations.Queries;
 )]
 public sealed record GetOrganizationByIdQuery(
         [FromRoute] OrganizationId Id
-    ) : IHttpRequest<OrganizationGetDto>;
+    ) : IHttpRequest<OrganizationGetDto>, IValidatable
+{
+    public void Validate(Rules rules) => rules.For(Id).NotEmpty();
+}
 
 public sealed class GetOrganizationByIdQueryHandler(
         IApplicationDbContext dbContext,
@@ -40,15 +43,5 @@ public sealed class GetOrganizationByIdQueryHandler(
         return organization is null 
             ? ApiResult.NotFound<OrganizationGetDto>("Organization not found") 
             : ApiResult.Ok(organization);
-    }
-}
-
-public sealed class GetOrganizationByIdQueryValidator : AbstractValidator<GetOrganizationByIdQuery>
-{
-    public GetOrganizationByIdQueryValidator()
-    {
-        RuleFor(query => query.Id)
-            .NotEmpty()
-            .WithMessage("Organization ID cannot be empty.");
     }
 }

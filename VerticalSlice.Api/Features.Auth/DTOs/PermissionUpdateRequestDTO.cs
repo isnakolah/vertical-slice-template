@@ -2,25 +2,20 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record PermissionUpdateRequestDto
+public sealed record PermissionUpdateRequestDto : IValidatable
 {
     public string Description { get; init; } = "";
     public Dictionary<string, bool>? PermissionTypeToggles { get; init; }
-}
 
-public sealed class PermissionUpdateRequestDtoValidator
-    : AbstractValidator<PermissionUpdateRequestDto>
-{
-    public PermissionUpdateRequestDtoValidator()
+    public void Validate(Rules rules)
     {
-        RuleFor(dto => dto.Description)
-            .NotEmpty().WithMessage("Description is required");
+        rules.For(Description).NotEmpty();
 
-        When(dto => dto.PermissionTypeToggles != null && dto.PermissionTypeToggles.Count != 0, () =>
+        // The keys are the client's own text, so each unknown one is named in the message.
+        foreach (var type in PermissionTypeToggles?.Keys ?? Enumerable.Empty<string>())
         {
-            RuleForEach(dto => dto.PermissionTypeToggles)
-                .Must(kv => Enum.TryParse<PermissionType>(kv.Key, true, out var permissionType) && Enum.IsDefined(permissionType))
-                .WithMessage("'{PropertyKey}' is not a supported permission type");
-        });
+            if (!Enum.TryParse<PermissionType>(type, ignoreCase: true, out var permissionType) || !Enum.IsDefined(permissionType))
+                rules.Add(nameof(PermissionTypeToggles), $"'{type}' is not a supported permission type.");
+        }
     }
 }

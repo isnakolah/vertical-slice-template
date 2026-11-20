@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -31,7 +30,6 @@ internal static class ServiceRegistrationsEmitter
             {
             """);
 
-        Method(source, "public static IServiceCollection AddGeneratedValidators(this IServiceCollection services)", Validators(types), "return services;");
         Method(source, "public static IServiceCollection AddGeneratedExceptionHandlers(this IServiceCollection services)", ExceptionHandlers(types), "return services;");
         Method(source, "public static IServiceCollection AddGeneratedOptions(this IServiceCollection services, IConfiguration configuration)", Options(types), "return services;");
         Method(source, "public static IServiceCollection AddGeneratedCacheKeyBuilders(this IServiceCollection services)", CacheKeyBuilders(types), "return services;");
@@ -57,20 +55,6 @@ internal static class ServiceRegistrationsEmitter
 
         source.AppendLine("    }");
         source.AppendLine();
-    }
-
-    // FluentValidation's scan only looks at exported types, so an internal validator never runs.
-    // It also takes only the first IValidator<T> and won't override an existing registration.
-    private static IEnumerable<string> Validators(TypeFacts[] types)
-    {
-        foreach (var type in Registrable(types).Where(t => t.IsExported))
-        {
-            if (type.Implementing(WellKnownNames.Validator).FirstOrDefault() is { } validator)
-            {
-                yield return $"services.TryAddEnumerable(ServiceDescriptor.Scoped<{validator.Display}, {type.Display}>());";
-                yield return $"services.TryAddScoped<{type.Display}>();";
-            }
-        }
     }
 
     // Only the first interface was registered. Where two classes handle one exception type, the

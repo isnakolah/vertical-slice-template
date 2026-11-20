@@ -25,9 +25,14 @@ public sealed class PermissionUpdateCommandHandler(
     {
         var permission = await dbContext
             .GetQueryable<Permission>()
-            .FirstAsync(
+            .FirstOrDefaultAsync(
                 predicate: permission => permission.Id == request.Id.Value,
                 cancellationToken: cancellationToken);
+
+        if (permission is null)
+        {
+            return ApiResult.NotFound<object>("Permission not found.");
+        }
 
         if (!string.IsNullOrWhiteSpace(request.PermissionUpdateRequestDto.Description))
         {
@@ -50,23 +55,5 @@ public sealed class PermissionUpdateCommandHandler(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return TypedResults.Ok();
-    }
-}
-
-public sealed class PermissionUpdateCommandValidator 
-    : AbstractValidator<PermissionUpdateCommand>
-{
-    public PermissionUpdateCommandValidator(ApplicationDbContext dbContext)
-    {
-        RuleFor(command => command.Id)
-            .MustAsync(async (id, cancellationToken) =>
-            {
-                return await dbContext
-                    .GetQueryable<Permission>()
-                    .AnyAsync(permission => permission.Id == id, cancellationToken);
-            }).WithMessage("Permission with Id '{PropertyValue}' does not exist.");
-
-        RuleFor(command => command.PermissionUpdateRequestDto)
-            .SetValidator(new PermissionUpdateRequestDtoValidator());
     }
 }

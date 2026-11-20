@@ -71,6 +71,17 @@ internal static class HttpClientHelpers
         return response is null ? default : response.Data;
     }
 
+    /// <summary>
+    /// A 400 or 409 that names the fields at fault: ProblemDetails whose <c>errors</c> are keyed by JSON path, as the
+    /// client sent them ("email", "newUser.phoneNumber", "addresses[0].city"), each with its messages.
+    /// </summary>
+    public static async Task<HttpValidationProblemDetails> ReadValidationProblemAsync(this HttpResponseMessage response)
+    {
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+
+        return (await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(ApiJsonOptions))!;
+    }
+
     public static async Task<string> LoginAsync(this HttpClient client, string email, string password)
     {
         var authResponse = await client.LoginWithDetailsAsync(email, password);

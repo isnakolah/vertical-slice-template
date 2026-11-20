@@ -211,7 +211,8 @@ public class UserProfileCrudJourney(
           FirstName = user2Profile.FirstName,
           LastName = user2Profile.LastName,
           Email = user2Profile.Email,
-          PhoneNumber = user1Profile.PhoneNumber
+          PhoneNumber = user1Profile.PhoneNumber,
+          ProfileImageUrl = "https://example.com/avatar.png"
         };
 
         var response = await Client.PutAsJsonAsync(
@@ -219,6 +220,11 @@ public class UserProfileCrudJourney(
             value: duplicatePhoneRequest
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Valid on its own, so not a 400: it clashes with user 1's number.
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var problem = await response.ReadValidationProblemAsync();
+        problem.Errors.Should().ContainKey("phoneNumber").WhoseValue.Should().Equal("Phone number is already in use.");
+        problem.Errors.Should().NotContainKey("email");
     }
 }

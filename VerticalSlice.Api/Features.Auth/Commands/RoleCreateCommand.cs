@@ -31,6 +31,16 @@ public sealed class RoleCreateCommandHandler(
             return ApiResult.BadRequest($"Organization with ID {currentUserService.OrganizationId} not found");
         }
 
+        var name = request.RoleCreateDto.Name.ToLower();
+        var nameTaken = await dbContext
+            .GetQueryable<Role>()
+            .AnyAsync(role => role.Organization.Id == organization.Id && role.Name.ToLower() == name, cancellationToken);
+
+        if (nameTaken)
+        {
+            return ApiResult.Conflict<object>(ValidationErrors.For("name", "Your organization already has a role with this name."));
+        }
+
         var newRole = Role.Create(
             name: request.RoleCreateDto.Name,
             description: request.RoleCreateDto.Description,
@@ -41,14 +51,5 @@ public sealed class RoleCreateCommandHandler(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return ApiResult.Ok();
-    }
-}
-
-public sealed class RoleCreateCommandValidator
-    : AbstractValidator<RoleCreateCommand>
-{
-    public RoleCreateCommandValidator(ICurrentUserService currentUserService, IApplicationDbContext dbContext)
-    {
-        RuleFor(command => command.RoleCreateDto).SetValidator(new RoleCreateDtoValidator(currentUserService, dbContext));
     }
 }

@@ -92,7 +92,7 @@ public class UserGetPermissionsQueryTests(
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
     }
     
-    [Fact(DisplayName = "UserGetPermissionsQuery: Non-existent user returns bad request")]
+    [Fact(DisplayName = "UserGetPermissionsQuery: Non-existent user returns not found")]
     public async Task GetUserPermissions_NonExistentUser_ReturnsNotFound()
     {
         // Arrange
@@ -110,6 +110,6 @@ public class UserGetPermissionsQueryTests(
         );
         
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

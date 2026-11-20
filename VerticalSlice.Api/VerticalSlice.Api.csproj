@@ -64,7 +64,6 @@
 
     <ItemGroup>
         <PackageReference Include="AutoMapper" Version="14.0.0" />
-        <PackageReference Include="FluentValidation" Version="12.0.0" />
         <PackageReference Include="Hashids.net" Version="1.7.0" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
@@ -87,7 +86,6 @@
 
     <ItemGroup>
         <Using Include="AutoMapper" />
-        <Using Include="FluentValidation" />
         <Using Include="VerticalSlice.Api" />
         <Using Include="Microsoft.AspNetCore.Http.HttpResults" />
         <Using Include="AutoMapper.QueryableExtensions" />

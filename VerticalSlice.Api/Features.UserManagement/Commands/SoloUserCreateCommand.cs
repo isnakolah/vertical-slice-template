@@ -4,6 +4,7 @@ using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.Queries;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
@@ -25,11 +26,27 @@ public sealed class SoloUserCreateCommandHandler (
 {
     public async Task<CreatedAtRoute<ApiResponse<UserGetDto>>> Handle(SoloUserCreateCommand request, CancellationToken cancellationToken)
     {
+        var email = request.UserCreateRequestDto.Email.Value.Trim();
+        var phoneNumber = request.UserCreateRequestDto.PhoneNumber.Value.Trim();
+
+        // One query for both, and a 409 naming each one taken. The return type can't carry a 409, so it's thrown.
+        var normalizedEmail = email.ToLower();
+        var taken = await dbContext
+            .GetQueryable<ApplicationUser>()
+            .Where(existing => existing.Email.ToLower() == normalizedEmail || existing.PhoneNumber == phoneNumber)
+            .Select(existing => new { Email = existing.Email.ToLower() == normalizedEmail, PhoneNumber = existing.PhoneNumber == phoneNumber })
+            .ToListAsync(cancellationToken);
+
+        var clashes = new Rules();
+        if (taken.Any(existing => existing.Email)) clashes.Add(nameof(UserCreateRequestDto.Email), "Email is already in use.");
+        if (taken.Any(existing => existing.PhoneNumber)) clashes.Add(nameof(UserCreateRequestDto.PhoneNumber), "Phone number is already in use.");
+        if (!clashes.IsValid) throw new ConflictException(clashes.Errors);
+
         var user = ApplicationUser.Create(
             firstName: request.UserCreateRequestDto.FirstName.Trim(),
             lastName: request.UserCreateRequestDto.LastName.Trim(), 
-            email: request.UserCreateRequestDto.Email.Value.Trim(), 
-            phoneNumber: request.UserCreateRequestDto.PhoneNumber.Value.Trim(),
+            email: email, 
+            phoneNumber: phoneNumber,
             passwordHash: passwordHasher.HashPassword(request.UserCreateRequestDto.Password))
         ;
 
@@ -78,15 +95,5 @@ public sealed class SoloUserCreateCommandHandler (
                 RoleId = user.Roles.FirstOrDefault()?.Role.Id ?? default,
             }
         );
-    }
-}
-
-public sealed class UserCreateCommandValidator 
-    : AbstractValidator<SoloUserCreateCommand>
-{
-    public UserCreateCommandValidator(IApplicationDbContext dbContext)
-    {
-        RuleFor(command => command.UserCreateRequestDto)
-            .SetValidator(new UserCreateRequestDtoValidator(dbContext));
     }
 }

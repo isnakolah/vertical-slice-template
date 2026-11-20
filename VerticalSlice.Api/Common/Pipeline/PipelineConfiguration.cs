@@ -5,7 +5,6 @@
 [assembly: EndpointFilters(
     typeof(RequestLoggingFilter<>),
     typeof(ValidationFilter<>),
-    typeof(FluentValidationFilter<>),
     typeof(FeatureGateFilter<>))]
 
 // Also run when one handler sends another request in-process.

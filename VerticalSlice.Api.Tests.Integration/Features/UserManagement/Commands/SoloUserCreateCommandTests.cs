@@ -23,8 +23,8 @@ public class SoloUserCreateCommandTests(
         token.Should().NotBeNullOrWhiteSpace();
     }
     
-    [Fact(DisplayName = "SoloUserCreateCommand: Duplicate email returns bad request")]
-    public async Task CreateSoloUser_DuplicateEmail_ReturnsBadRequest()
+    [Fact(DisplayName = "SoloUserCreateCommand: Duplicate email returns a conflict naming the email")]
+    public async Task CreateSoloUser_DuplicateEmail_ReturnsConflict()
     {
         // Arrange
         var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
@@ -39,13 +39,17 @@ public class SoloUserCreateCommandTests(
             LastName = "User",
             Email = userCredentials.Email,
             Password = userCredentials.Password,
-            PhoneNumber = "+1234567890"
+            PhoneNumber = FakeData.UniquePhoneNumber
         };
         
         var response = await Client.PostCreateUser(createUserRequest);
         
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Assert: the request was well formed; it clashes with data that exists, so it's a 409, not a 400.
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var problem = await response.ReadValidationProblemAsync();
+        problem.Errors.Should().ContainKey("email").WhoseValue.Should().Equal("Email is already in use.");
+        problem.Errors.Should().NotContainKey("phoneNumber");
     }
     
     [Theory(DisplayName = "SoloUserCreateCommand: Invalid email formats return bad request")]

@@ -163,8 +163,8 @@ public class UserCreationToLoginJourney(
         
         var response = await Client.PostCreateUser(duplicateUserDto);
         
-        // Assert 2: Duplicate user creation should fail
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Assert 2: Duplicate user creation conflicts with the existing account
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         
         // Act 3: Original user should still be able to login
         var loginToken = await Client.LoginAsync(

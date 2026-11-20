@@ -1,5 +1,3 @@
-using VerticalSlice.Api.Features.UserManagement.Entities;
-
 namespace VerticalSlice.Api;
 
 /// <summary>A refresh token as the client receives it: the raw value, which is never stored.</summary>
@@ -17,13 +15,12 @@ public interface IRefreshTokenService
 
     /// <summary>
     /// Validates the provided refresh token for the user, rotates it (revoking the old token), and returns a new token.
-    /// Throws an exception if invalid, expired, or revoked.
     /// </summary>
     /// <param name="token">The existing refresh token.</param>
     /// <param name="userId">The identifier of the user.</param>
     /// <param name="cancellationToken"></param>
-    /// <returns>The new refresh token.</returns>
-    Task<IssuedRefreshToken> RotateRefreshTokenAsync(string token, int userId, CancellationToken cancellationToken);
+    /// <returns>The new refresh token, or null when the token isn't this user's, or is expired, revoked or already rotated.</returns>
+    Task<IssuedRefreshToken?> RotateRefreshTokenAsync(string token, int userId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Revokes the specified refresh token for the user (e.g., on logout).

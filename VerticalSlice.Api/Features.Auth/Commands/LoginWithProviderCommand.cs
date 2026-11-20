@@ -19,7 +19,11 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 public sealed record LoginWithProviderCommand(
         [FromRoute] OAuthProvider Provider,
         [FromBody] LoginWithProviderRequestDto Request
-    ) : IHttpRequest<LoginResponseDto>;
+    ) : IHttpRequest<LoginResponseDto>, IValidatable
+{
+    // A route binds any number into an enum, so /login/99 reaches here.
+    public void Validate(Rules rules) => rules.For(Provider, label: "OAuth provider").IsInEnum();
+}
 
 public sealed class LoginWithProviderCommandHandler(
         IoAuthProviderServiceFactory oAuthProviderServiceFactory,
@@ -138,17 +142,5 @@ public sealed class LoginWithProviderCommandHandler(
 
             return ApiResult.BadRequest<LoginResponseDto>("An unexpected error occurred during authentication.");
         }
-    }
-}
-
-public sealed class LoginWithProviderCommandValidator : AbstractValidator<LoginWithProviderCommand>
-{
-    public LoginWithProviderCommandValidator()
-    {
-        RuleFor(command => command.Provider)
-            .IsInEnum().WithMessage("Invalid OAuth provider specified");
-
-        RuleFor(command => command.Request)
-            .SetValidator(new LoginWithProviderRequestDtoValidator());
     }
 }

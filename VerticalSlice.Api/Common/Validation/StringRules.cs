@@ -34,13 +34,24 @@ public static class StringRules
     public static Field<string?> Matches(this Field<string?> field, Regex pattern, string requirement = "is not in the correct format", string? message = null) =>
         field.Check(string.IsNullOrEmpty(field.Value) || pattern.IsMatch(field.Value), requirement, message);
 
-    /// <summary>Something, an @, and a domain with a dot in it. Whether it exists is for a confirmation email to find out.</summary>
+    /// <summary>
+    /// Something, an @, and a domain with a dot in it. Whether it exists is for a confirmation email to find out.
+    /// Spaces around it are ignored, as pasted text often has them: trim the value before you store or compare it.
+    /// </summary>
     public static Field<string?> Email(this Field<string?> field, string? message = null) =>
-        field.Check(string.IsNullOrEmpty(field.Value) || IsEmail(field.Value), "must be a valid email address", message);
+        field.Check(string.IsNullOrEmpty(field.Value) || IsEmail(field.Value.AsSpan().Trim()), "must be a valid email address", message);
 
-    /// <summary>E.164: an optional +, then up to 15 digits, not starting with 0.</summary>
+    /// <summary>E.164: an optional +, then up to 15 digits, not starting with 0. Spaces around it are ignored, as for <see cref="Email"/>.</summary>
     public static Field<string?> PhoneNumber(this Field<string?> field, string? message = null) =>
-        field.Check(string.IsNullOrEmpty(field.Value) || IsPhoneNumber(field.Value), "must be a valid phone number", message);
+        field.Check(string.IsNullOrEmpty(field.Value) || IsPhoneNumber(field.Value.AsSpan().Trim()), "must be a valid phone number", message);
+
+    /// <summary>An absolute http or https URL, such as a redirect or an image a browser will load.</summary>
+    public static Field<string?> Url(this Field<string?> field, string? message = null) =>
+        field.Check(
+            string.IsNullOrEmpty(field.Value)
+            || Uri.TryCreate(field.Value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps),
+            "must be an absolute http or https URL",
+            message);
 
     // Plain loops rather than regular expressions: these run on every request with the field.
     private static bool IsEmail(ReadOnlySpan<char> value)

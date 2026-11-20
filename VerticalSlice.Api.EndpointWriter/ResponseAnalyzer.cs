@@ -42,19 +42,16 @@ internal sealed class ResponseAnalyzer
     private readonly Dictionary<ITypeSymbol, IMethodSymbol> _exceptionHandlers = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<int, string> _statusConstants;
     private readonly Func<TypeFacts, bool> _hasRules;
-    private readonly Func<TypeFacts, bool> _hasFluentValidators;
     private readonly INamedTypeSymbol? _validationProblem;
     private readonly INamedTypeSymbol? _pipeline;
     private readonly HashSet<ISymbol> _following = new(SymbolEqualityComparer.Default);
     private readonly List<string> _errors = [];
 
     /// <param name="hasRules">Whether the request's endpoint gets the validation filter, for requests with rules.</param>
-    /// <param name="hasFluentValidators">Whether it gets the filter for FluentValidation validators.</param>
-    public ResponseAnalyzer(CSharpCompilation compilation, Func<TypeFacts, bool> hasRules, Func<TypeFacts, bool> hasFluentValidators)
+    public ResponseAnalyzer(CSharpCompilation compilation, Func<TypeFacts, bool> hasRules)
     {
         _compilation = compilation;
         _hasRules = hasRules;
-        _hasFluentValidators = hasFluentValidators;
         _validationProblem = compilation.GetTypeByMetadataName(WellKnownNames.HttpValidationProblemDetails);
         _pipeline = compilation.GetTypeByMetadataName(WellKnownNames.RequestPipeline2);
 
@@ -94,20 +91,19 @@ internal sealed class ResponseAnalyzer
             return [];
 
         var responses = new List<Found>();
+        var symbol = _compilation.GetTypeByMetadataName(request.ClrFullName);
+
+        if (symbol is null || HandlerOf(symbol) is not { } handler)
+        {
+            AddError(request.Location.ToLocation(), $"no handler for '{request.Name}' returns the response it declares, so its pipeline has nothing to call");
+            return [];
+        }
 
         // These types report their own success metadata to ASP.NET, so stating it again would only duplicate it.
-        if (!declared.StartsWith(HttpResultsPrefix, StringComparison.Ordinal))
-        {
-            var symbol = _compilation.GetTypeByMetadataName(request.ClrFullName);
+        // Their failures still need documenting, such as a 409 thrown as a ConflictException.
+        var reportsOwnSuccess = declared.StartsWith(HttpResultsPrefix, StringComparison.Ordinal);
 
-            if (symbol is null || HandlerOf(symbol) is not { } handler)
-            {
-                AddError(request.Location.ToLocation(), $"no handler for '{request.Name}' returns the response it declares, so its pipeline has nothing to call");
-                return [];
-            }
-
-            responses.AddRange(OfMethod(handler));
-        }
+        responses.AddRange(OfMethod(handler).Where(found => !reportsOwnSuccess || found.Status >= 400));
 
         var ownCount = responses.Count;
 
@@ -137,10 +133,6 @@ internal sealed class ResponseAnalyzer
     {
         if (_hasRules(request))
             yield return new Found(400, _validationProblem, IsProblem: true);
-
-        if (_hasFluentValidators(request))
-            foreach (var found in OfExceptionHandler(WellKnownNames.FluentValidationException))
-                yield return found;
 
         if (request.RequiresAuthorization && ownResponses.All(found => found.Status != 401))
             yield return new Found(401, null);

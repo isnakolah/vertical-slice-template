@@ -21,4 +21,7 @@ scripts:
   - type: afterResponse
     language: text/javascript
     code: |-
-      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+      pm.test('Names the email as taken', () => {
+        pm.expect(pm.response.json().errors.email).to.eql(['Email is already in use.']);
+      });

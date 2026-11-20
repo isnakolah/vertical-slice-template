@@ -26,7 +26,7 @@ namespace VerticalSlice.Api.Generator
             Validated = new ValidatedTypes(compilation);
 
             // Closed interfaces that some concrete, registrable class in this project implements,
-            // such as IValidator<TodoCreateCommand>.
+            // such as ICacheKeyBuilder<TodoGetByIdQuery>.
             foreach (var type in AllTypes(compilation.Assembly.GlobalNamespace))
             {
                 if (type is { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false, IsGenericType: false })

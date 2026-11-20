@@ -81,12 +81,13 @@ pkill -f "dotnet.*VerticalSlice.Api"
 ### Command/Query Pattern
 - Commands implement `ICreateHttpRequest<TResponse>` or similar interfaces
 - Handlers implement `ICreateHttpRequestHandler<TCommand, TResponse>`
-- Input rules live on the request or DTO itself: implement `IValidatable` (see Validation below). FluentValidation validators still work for slices not yet moved, through `FluentValidationFilter<T>`
+- Input rules live on the request or DTO itself: implement `IValidatable` (see Validation below). Checks that need the database live in the handler: a missing record is a 404, a taken value a 409
 - Endpoints are generated at build time from attributes: `[CreateCommand]`, `[UpdateCommand]`, `[DeleteCommand]`, `[Query]`
 - Keep the structure flat: a handler writes its whole query inline. Don't extract filters or scopes into feature-level helpers such as `VisibleTodos` or `OrganizationsOf`, even when several handlers repeat them. `PageAsync` is the one shared query helper.
 
 ### Validation
-A request or DTO checks its own values by implementing `IValidatable`:
+The full guide, covering every rule, keys and messages, extending, testing and troubleshooting, is
+[`Common/Validation/README.md`](Common/Validation/README.md). In short, a request or DTO checks its own values by implementing `IValidatable`:
 
 ```csharp
 public sealed record UserCreateDto : IValidatable
@@ -112,19 +113,19 @@ public sealed record UserCreateDto : IValidatable
 - **Messages** are the field's label plus the rule's requirement. Pass `message:` to replace the sentence, or `label:` when the property name doesn't read well. Messages never include values, so a `SensitiveString` can't leak.
 - **One error per field**: a chain stops at its first failure. Policies built with `CheckAll`, such as `Password()`, report every unmet requirement instead.
 - **Generated, not written**: for each type with rules, the generator writes a validator that checks non-nullable reference members for null ("Title is required."), runs the rules of nested `IValidatable` members and collection items, then the type's own `Validate`. Error keys are JSON paths (`address.city`, `tags[2]`). A request's `[FromBody]` member is left out, because it's the JSON body.
-- **Rules that need the database** (a taken email) belong in the handler. Collect every clash in a `Rules` and return them in one `ApiResult.Conflict<T>(clashes.Errors)`.
+- **Rules that need the database** belong in the handler, never in `Validate`. A missing record: `FirstOrDefaultAsync`, then `ApiResult.NotFound<T>(...)` (404). A taken value: one query for every unique value, each clash added to a `Rules`, then one `ApiResult.Conflict<T>(clashes.Errors)` (409, keyed like the 400). Where the return type can't carry a 409, such as `CreatedAtRoute<T>`, `throw new ConflictException(clashes.Errors)`.
 - **Your own rules** are extension methods on `Field<T>`, written like those in `Common/Validation/StringRules.cs`: return the field when it passes, and call `Fail` (which builds the message) only when it doesn't.
-- **Outside HTTP**: `Validation.Check(obj)` runs the same validator. In tests, `errors.ShouldHaveError("title", "Title must not be empty.")` (see `Tests.Integration/ValidationRules`).
+- **Outside HTTP**: `Validation.Check(obj)` runs the same validator. In tests, `errors.ShouldHaveError("title", "Title must not be empty.")` (see `Tests.Integration/ValidationRules`, where `FeatureRulesTests` covers every feature's rules). For a 400 or 409 over HTTP, `response.ReadValidationProblemAsync()`.
 - **Responses**: a broken rule is a 400 `application/problem+json` with `errors` keyed by field. Every failed `ApiResponse` is ProblemDetails, with `success`, `message` and `timestamp` as extensions.
 - **Cost**: validating a valid request allocates only its `Rules` (a test guards this). Keys, labels and messages are only built for failures.
 
 ### Cross-cutting steps
 There are two kinds, both listed in `Common/Pipeline/PipelineConfiguration.cs` in the order they run:
 
-- **Endpoint filters** (`[assembly: EndpointFilters(...)]`) are minimal API `IEndpointFilter`s with one type parameter, the request. They only run for HTTP calls. Today: `RequestLoggingFilter<T>` (logging and timing), `ValidationFilter<T>`, `FluentValidationFilter<T>` and `FeatureGateFilter<T>`. The endpoint writer adds them inside `ExceptionHandlingFilter`, so what they throw becomes the documented responses.
+- **Endpoint filters** (`[assembly: EndpointFilters(...)]`) are minimal API `IEndpointFilter`s with one type parameter, the request. They only run for HTTP calls. Today: `RequestLoggingFilter<T>` (logging and timing), `ValidationFilter<T>` and `FeatureGateFilter<T>`. The endpoint writer adds them inside `ExceptionHandlingFilter`, so what they throw becomes the documented responses.
 - **Pipeline steps** (`[assembly: PipelineSteps(...)]`) implement `IPipelineStep<TRequest, TResponse>`. They also run when a handler sends another request in-process. Today: `ValidationStep<,>` (throws `RequestValidationException`, which becomes the same 400) and `CachingStep<,>`. The generator nests them around the handler, first listed outermost.
 
-A filter or step applies to a request only when the request satisfies the step's generic constraints (`where TRequest : IMyMarker`, `class`, `struct`, `new()`, or a constraint mentioning `TResponse`), and, if the step has `[AppliesWhenImplemented(typeof(X<>))]`, when the project has a concrete `X<TheRequest>`. With `[AppliesWhenValidated]`, it applies when the request or a member, at any depth, is `IValidatable`. That's how `ValidationFilter` and `ValidationStep` only wrap requests with rules, `FluentValidationFilter` only requests with a FluentValidation validator, and `CachingStep` only requests with an `ICacheKeyBuilder<T>`. Both tools use the same checks (`VerticalSlice.Api.Generator/StepApplicability.cs` and `ValidatedTypes.cs`), so nothing is decided at runtime.
+A filter or step applies to a request only when the request satisfies the step's generic constraints (`where TRequest : IMyMarker`, `class`, `struct`, `new()`, or a constraint mentioning `TResponse`), and, if the step has `[AppliesWhenImplemented(typeof(X<>))]`, when the project has a concrete `X<TheRequest>`. With `[AppliesWhenValidated]`, it applies when the request or a member, at any depth, is `IValidatable`. That's how `ValidationFilter` and `ValidationStep` only wrap requests with rules, and `CachingStep` only requests with an `ICacheKeyBuilder<T>`. Both tools use the same checks (`VerticalSlice.Api.Generator/StepApplicability.cs` and `ValidatedTypes.cs`), so nothing is decided at runtime.
 
 To add a step: write the class, constrain it (or add `[AppliesWhenImplemented]`), list it in `PipelineConfiguration.cs`, build, and commit the regenerated endpoint files.
 
@@ -141,7 +142,7 @@ Build-time code replaces assembly scanning.
 
 **Endpoints:** before each compile, `VerticalSlice.Api.EndpointWriter` writes `<Feature>Endpoints.cs` into each `Features.*` folder, beside its `Routes.cs`, and `Common/Pipeline/EndpointMappings.cs` to call them all. Each feature file maps its public routed requests on one route group that carries the shared tag, OpenAPI and `ExceptionHandlingFilter`, sorted by route, with short type names (fully qualified only where a short name could be ambiguous). Routes are written as string literals, re-read from the `Routes` constants on every build, because Rider's Endpoints window doesn't discover routes passed as constants. They're real, committed files because Rider's Endpoints window doesn't read source generator output. Don't edit them: change the route attribute or the handler, build, and commit the updated files with your change. The writer recognises its files by their header, and only ever rewrites or deletes those, so a feature folder's own files are safe.
 
-The `Produces` lines come from reading each handler: its returned `Results`, `TypedResults` and `ApiResult` calls, the methods and requests it delegates to, and the handlers of exceptions it throws. A request whose declared response is already a `Microsoft.AspNetCore.Http.HttpResults` type, such as `CreatedAtRoute<T>`, reports its own success metadata. Responses from the endpoint filters are added too: a 400 validation problem when the request's endpoint gets `ValidationFilter`, 401 for `[Authorize]`, and 500 from the fallback exception handler. An `ApiResponse` failure is documented as ProblemDetails, or as a validation problem when it sets `FieldErrors`. OpenAPI keeps one body per status, and the validation problem wins a 400.
+The `Produces` lines come from reading each handler: its returned `Results`, `TypedResults` and `ApiResult` calls, the methods and requests it delegates to, and the handlers of exceptions it throws. A request whose declared response is already a `Microsoft.AspNetCore.Http.HttpResults` type, such as `CreatedAtRoute<T>`, reports its own success metadata; its handler's failures, such as a thrown `ConflictException`, are still read. Responses from the endpoint filters are added too: a 400 validation problem when the request's endpoint gets `ValidationFilter`, 401 for `[Authorize]`, and 500 from the fallback exception handler. An `ApiResponse` failure is documented as ProblemDetails, or as a validation problem when it sets `FieldErrors`. OpenAPI keeps one body per status, and the validation problem wins a 400.
 
 Mark a request with `[PasswordRateLimited]` to limit its endpoint per client. Use it on routes that handle credentials.
 
@@ -152,7 +153,6 @@ Data that belongs to an organization is read through a query that each handler f
 | Generated code | Covers |
 |---|---|
 | `AddGeneratedPipelines` | One `IRequestPipeline<,>` per request with its handler, the configured pipeline steps, notification handlers and `IEventPublisher` |
-| `AddGeneratedValidators` | Public FluentValidation validators; internal ones aren't registered |
 | `AddGeneratedExceptionHandlers` | `IExceptionHandler<T>` implementations |
 | `AddGeneratedOptions` | Classes marked `[Options]` |
 | `AddGeneratedCacheKeyBuilders` | `ICacheKeyBuilder<T>` implementations, scoped |
@@ -186,10 +186,10 @@ scripts/export-openapi.sh openapi.json
 The sync updates the "VerticalSlice API" spec and its generated collection in that workspace. Don't add requests to that collection, because a sync removes any that aren't in the spec. Fork it instead. Set `baseUrl` in a Postman environment to point at anything other than local dev.
 
 ### Key Technologies
-- **.NET 9.0** with C# nullable reference types enabled
-- **Entity Framework Core** with SQL Server
+- **.NET 10** with C# nullable reference types enabled
+- **Entity Framework Core 10** with SQL Server
 - **Source-generated request pipelines** in place of a mediator library
-- **FluentValidation** for input validation
+- **Source-generated validation** (`IValidatable`, no library) for input rules
 - **AutoMapper** for DTO mappings
 - **Serilog** with Seq for structured logging
 - **JWT Bearer** authentication with refresh tokens

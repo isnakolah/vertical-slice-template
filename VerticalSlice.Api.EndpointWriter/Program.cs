@@ -102,7 +102,7 @@ Func<TypeFacts, bool> Gets(string filterName)
     return request => filter is not null && FiltersOf(request).Any(closed => closed.StartsWith(prefix, StringComparison.Ordinal));
 }
 
-var analyzer = new ResponseAnalyzer(compilation, hasRules: Gets(WellKnownNames.ValidationFilter1), hasFluentValidators: Gets(WellKnownNames.FluentValidationFilter1));
+var analyzer = new ResponseAnalyzer(compilation, hasRules: Gets(WellKnownNames.ValidationFilter1));
 var routeConstants = new RouteConstantReader(compilation);
 var files = EndpointsEmitter.Emit(types, analyzer.Analyze, routeConstants.Read, FiltersOf, new TypeNames(compilation, trees));
 

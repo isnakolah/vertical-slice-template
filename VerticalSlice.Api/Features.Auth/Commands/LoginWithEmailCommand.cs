@@ -29,7 +29,6 @@ public sealed class LoginWithEmailCommandHandler(
 {
     public async Task<ApiResponse<LoginResponseDto>> Handle(LoginWithEmailCommand request, CancellationToken cancellationToken)
     {
-        // TODO: push event to load the user permission to cache(faster login)
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
             .FirstOrDefaultAsync(user => user.Email == request.LoginWithEmailPasswordRequestDto.Email, cancellationToken);
@@ -47,6 +46,7 @@ public sealed class LoginWithEmailCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        // Push event to load the user permission to cache(faster login)
         await publisher.Publish(new WarmApplicationUserFeaturesEvent(user), cancellationToken);
 
         return ApiResult.Ok(new LoginResponseDto
@@ -57,14 +57,5 @@ public sealed class LoginWithEmailCommandHandler(
             RefreshTokenExpiry = refreshToken.ExpiresAt,
             User = mapper.Map<UserGetDto>(user)
         });
-    }
-}
-
-public sealed class LoginCommandValidator : AbstractValidator<LoginWithEmailCommand>
-{
-    public LoginCommandValidator()
-    {
-        RuleFor(command => command.LoginWithEmailPasswordRequestDto)
-            .SetValidator(new LoginRequestDtoValidator());
     }
 }

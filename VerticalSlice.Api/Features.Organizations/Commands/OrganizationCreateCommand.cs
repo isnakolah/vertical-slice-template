@@ -25,6 +25,31 @@ public sealed class OrganizationCreateCommandHandler(
 {
     public async Task<IResult> Handle(OrganizationCreateCommand request, CancellationToken cancellationToken)
     {
+        var newOrganizationRequest = request.NewOrganizationRequestDto;
+        var slug = newOrganizationRequest.Slug.Trim().ToLower();
+        var contactEmail = newOrganizationRequest.ContactEmail?.Trim().ToLower();
+        var contactPhone = newOrganizationRequest.ContactPhone?.Trim();
+
+        // One query for all three, and a 409 naming each one taken.
+        var taken = await dbContext
+            .GetQueryable<Organization>()
+            .Where(existing => existing.Slug == slug
+                               || (contactEmail != null && existing.ContactEmail == contactEmail)
+                               || (contactPhone != null && existing.ContactPhone == contactPhone))
+            .Select(existing => new
+            {
+                Slug = existing.Slug == slug,
+                ContactEmail = contactEmail != null && existing.ContactEmail == contactEmail,
+                ContactPhone = contactPhone != null && existing.ContactPhone == contactPhone,
+            })
+            .ToListAsync(cancellationToken);
+
+        var clashes = new Rules();
+        if (taken.Any(existing => existing.Slug)) clashes.Add(nameof(OrganizationCreateRequestDto.Slug), "Slug is already in use.");
+        if (taken.Any(existing => existing.ContactEmail)) clashes.Add(nameof(OrganizationCreateRequestDto.ContactEmail), "Contact email is already in use.");
+        if (taken.Any(existing => existing.ContactPhone)) clashes.Add(nameof(OrganizationCreateRequestDto.ContactPhone), "Contact phone is already in use.");
+        if (!clashes.IsValid) return ApiResult.Conflict<object>(clashes.Errors);
+
         var newOrganization = Organization.Create(
             name: request.NewOrganizationRequestDto.Name,
             slug: request.NewOrganizationRequestDto.Slug,
@@ -68,14 +93,5 @@ public sealed class OrganizationCreateCommandHandler(
             routeValues: new { id = newOrganization.Id },
             value: mapper.Map<OrganizationGetDto>(newOrganization)
         );
-    }
-}
-
-public sealed class OrganizationCreateCommandValidator : AbstractValidator<OrganizationCreateCommand>
-{
-    public OrganizationCreateCommandValidator(IApplicationDbContext dbContext)
-    {
-        RuleFor(command => command.NewOrganizationRequestDto)
-            .SetValidator(new OrganizationCreateRequestDtoValidator(dbContext));
     }
 }

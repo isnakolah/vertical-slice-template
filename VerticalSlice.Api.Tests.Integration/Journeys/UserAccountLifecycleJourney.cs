@@ -199,7 +199,7 @@ public class UserAccountLifecycleJourney(
         );
         
         // Assert: Should return not found
-        activateResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        activateResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
     
     [Fact(DisplayName = "Lifecycle journey: Cannot delete non-existent user")]

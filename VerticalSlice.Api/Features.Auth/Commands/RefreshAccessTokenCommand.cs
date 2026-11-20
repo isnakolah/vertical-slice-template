@@ -45,6 +45,12 @@ public sealed class RefreshAccessTokenCommandHandler(
             cancellationToken: cancellationToken
         );
 
+        // Not this user's, expired, revoked, or already rotated: the client must sign in again.
+        if (newRefreshToken is null)
+        {
+            return ApiResult.BadRequest<LoginResponseDto>("Invalid or expired refresh token.");
+        }
+
         var (newAuthToken, newTokenExpiryDate) = await tokenGeneratorService.GenerateUserToken(
             userId: currentUserService.UserId,
             cancellationToken: cancellationToken
@@ -101,28 +107,5 @@ public sealed class RefreshAccessTokenCommandHandler(
             User = mapper.Map<UserGetDto>(user),
             ProviderRefreshToken = oAuthRefreshResult.ProviderRefreshToken ?? oAuthRefreshResult.ProviderRefreshToken
         });
-    }
-}
-
-public sealed class RefreshTokenCommandValidator : AbstractValidator<RefreshAccessTokenCommand>
-{
-    public RefreshTokenCommandValidator(IApplicationDbContext dbContext, IDateTimeService dateTimeService, ICurrentUserService currentUserService)
-    {
-        RuleFor(command => command.RefreshTokenRequest.RefreshToken)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage("Refresh token must not be empty")
-            .MustAsync(async (token, cancellation) =>
-            {
-                var tokenHash = RefreshTokenService.ComputeSha256Hash(token);
-
-                return await dbContext
-                    .GetQueryable<ApplicationUserRefreshToken>()
-                    .AnyAsync(refreshToken => 
-                        refreshToken.TokenHash == tokenHash
-                        && refreshToken.UserId == currentUserService.UserId
-                        && refreshToken.RevokedAt == null
-                        && refreshToken.ExpiresAt > dateTimeService.UtcNow,
-                        cancellation);
-            }).WithMessage("Invalid refresh token");
     }
 }

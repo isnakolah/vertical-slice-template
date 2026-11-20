@@ -15,7 +15,10 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 public sealed record SoloUserUpdateCommand(
         [FromRoute] ApplicationUserId Id,
         [FromBody] UserUpdateRequestDto UserUpdateRequest
-    ) : IHttpRequest<UserGetDto>;
+    ) : IHttpRequest<UserGetDto>, IValidatable
+{
+    public void Validate(Rules rules) => rules.For(Id).NotEmpty();
+}
 
 public sealed class SoloUserUpdateCommandHandler(
         IApplicationDbContext dbContext,
@@ -27,9 +30,28 @@ public sealed class SoloUserUpdateCommandHandler(
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .Where(user => user.Id == request.Id)
-            .FirstAsync(user => user.Id == request.Id, cancellationToken);
-        
+            .FirstOrDefaultAsync(user => user.Id == request.Id, cancellationToken);
+
+        if (user is null)
+        {
+            return ApiResult.NotFound<UserGetDto>("User not found.");
+        }
+
+        // Taken by someone else: the user's own email and phone number are theirs to keep.
+        var email = request.UserUpdateRequest.Email.Trim().ToLower();
+        var phoneNumber = request.UserUpdateRequest.PhoneNumber.Trim();
+
+        var taken = await dbContext
+            .GetQueryable<ApplicationUser>()
+            .Where(other => other.Id != request.Id && (other.Email.ToLower() == email || other.PhoneNumber == phoneNumber))
+            .Select(other => new { Email = other.Email.ToLower() == email, PhoneNumber = other.PhoneNumber == phoneNumber })
+            .ToListAsync(cancellationToken);
+
+        var clashes = new Rules();
+        if (taken.Any(other => other.Email)) clashes.Add(nameof(UserUpdateRequestDto.Email), "Email is already in use.");
+        if (taken.Any(other => other.PhoneNumber)) clashes.Add(nameof(UserUpdateRequestDto.PhoneNumber), "Phone number is already in use.");
+        if (!clashes.IsValid) return ApiResult.Conflict<UserGetDto>(clashes.Errors);
+
         if (PropertiesAreStillTheSame(request, user))
         {
             return ApiResult.Ok(mapper.Map<UserGetDto>(user), "User profile is already up to date");
@@ -58,42 +80,5 @@ public sealed class SoloUserUpdateCommandHandler(
             && string.Equals(user.LastName.Trim(), request.UserUpdateRequest.LastName.Trim(), StringComparison.InvariantCultureIgnoreCase)
             && string.Equals(user.Email.Trim(), request.UserUpdateRequest.Email.Trim(), StringComparison.InvariantCultureIgnoreCase)
             && string.Equals(user.PhoneNumber.Trim(), request.UserUpdateRequest.PhoneNumber.Trim(), StringComparison.InvariantCultureIgnoreCase);
-    }
-}
-
-public sealed class SoloUserUpdateCommandValidator : AbstractValidator<SoloUserUpdateCommand>
-{
-    public SoloUserUpdateCommandValidator(IApplicationDbContext dbContext)
-    {
-        RuleFor(command => command.Id)
-            .NotEmpty().WithMessage("User ID is required")
-            .MustAsync(async (id, cancellationToken) =>
-                await dbContext
-                    .GetQueryable<ApplicationUser>()
-                    .AnyAsync(user => user.Id == id, cancellationToken)
-            ).WithMessage("User with ID '{PropertyValue}' does not exist");
-
-        RuleFor(command => command.UserUpdateRequest)
-            .SetValidator(new UserUpdateRequestDtoValidator());
-
-        RuleFor(command => command.UserUpdateRequest.Email)
-            .MustAsync(async (command, email, cancellationToken) =>
-                string.IsNullOrWhiteSpace(email)
-                || !await dbContext
-                    .GetQueryable<ApplicationUser>()
-                    .AnyAsync(
-                        user => user.Id != command.Id && user.Email == email.Trim().ToLower(),
-                        cancellationToken))
-            .WithMessage("Email '{PropertyValue}' is already in use");
-
-        RuleFor(command => command.UserUpdateRequest.PhoneNumber)
-            .MustAsync(async (command, phoneNumber, cancellationToken) =>
-                string.IsNullOrWhiteSpace(phoneNumber)
-                || !await dbContext
-                    .GetQueryable<ApplicationUser>()
-                    .AnyAsync(
-                        user => user.Id != command.Id && user.PhoneNumber == phoneNumber.Trim(),
-                        cancellationToken))
-            .WithMessage("Phone number is already in use");
     }
 }

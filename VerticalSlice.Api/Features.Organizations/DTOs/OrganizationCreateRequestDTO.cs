@@ -1,10 +1,13 @@
-using VerticalSlice.Api.Features.Organizations.Entities;
+using System.Text.RegularExpressions;
 using VerticalSlice.Api.Features.Organizations.Enums;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Organizations.DTOs;
 
-public sealed record OrganizationCreateRequestDto
+/// <summary>
+/// A new organization. Each address is checked by its own rules. Whether the slug, contact email or contact phone
+/// is taken is checked by the handler, as a 409.
+/// </summary>
+public sealed partial record OrganizationCreateRequestDto : IValidatable
 {
     public string Name { get; init; } = string.Empty;
     public string Slug { get; init; } = string.Empty;
@@ -17,68 +20,27 @@ public sealed record OrganizationCreateRequestDto
     public AddressCreateDto[] Addresses { get; init; } = [];
 
     // TODO: Upload logo file and store URL
-}
 
-public sealed class OrganizationCreateRequestDtoValidator : AbstractValidator<OrganizationCreateRequestDto>
-{
-    public OrganizationCreateRequestDtoValidator(IApplicationDbContext dbContext)
+    public void Validate(Rules rules)
     {
-        RuleFor(dto => dto.Name)
-            .NotEmpty().WithMessage("Name is required")
-            .MaximumLength(100).WithMessage("Name cannot exceed 100 characters");
-
-        RuleFor(dto => dto.Slug)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage("Slug is required")
-            .MaximumLength(50).WithMessage("Slug cannot exceed 50 characters")
-            .Matches("^[a-z0-9]+(?:-[a-z0-9]+)*$").WithMessage("Slug must contain only lowercase letters, numbers, and hyphens; cannot start or end with a hyphen or contain spaces.")
-            .MustAsync(async (slug, cancellationToken) =>
-            {
-                return !await dbContext
-                    .GetQueryable<Organization>()
-                    .AnyAsync(org => org.Slug == slug.Trim().ToLower(), cancellationToken);
-            }).WithMessage("Slug already exists");
-
-        RuleFor(dto => dto.Description)
-            .MaximumLength(500).WithMessage("Description cannot exceed 500 characters");
-
-        RuleFor(dto => dto.Status)
-            .IsInEnum().WithMessage("Invalid organization status");
-
-        RuleFor(dto => dto.WebsiteUrl)
-            .MaximumLength(200).WithMessage("Website URL cannot exceed 200 characters")
-            .Must(BeAValidUrl!).WithMessage("Website URL is not valid")
-            .When(dto => dto.WebsiteUrl is not null);
-
-        RuleFor(dto => dto.ContactEmail)
-            .Cascade(CascadeMode.Stop)
-            .EmailAddress().WithMessage("Contact email is not valid")
-            .MaximumLength(100).WithMessage("Contact email cannot exceed 100 characters")
-            .MustAsync(async (email, cancellationToken) =>
-            {
-                return !await dbContext
-                    .GetQueryable<Organization>()
-                    .AnyAsync(org => org.ContactEmail == email.Trim().ToLower(), cancellationToken);
-            }).WithMessage("Contact email already exists")
-            .When(dto => dto.ContactEmail is not null);
-
-        RuleFor(dto => dto.ContactPhone)
-            .Cascade(CascadeMode.Stop)
-            .MaximumLength(20).WithMessage("Contact phone cannot exceed 20 characters")
-            .Matches(@"^\+?[0-9\s\-()]+$").WithMessage("Contact phone must be a valid phone number format")
-            .MustAsync(async (phone, cancellationToken) =>
-            {
-                return !await dbContext
-                    .GetQueryable<Organization>()
-                    .AnyAsync(organization => organization.ContactPhone == phone.Trim(), cancellationToken);
-            }).WithMessage("Contact phone already exists")
-            .When(dto => dto.ContactPhone is not null);
-
-
-        RuleFor(dto => dto.Addresses)
-            .ForEach(address => address.SetValidator(new AddressCreateDtoValidator()))
-            .Must(addresses =>  addresses.Count(address => address.IsPrimary) == 1).WithMessage("Exactly one address must be marked as primary");
+        rules.For(Name).NotEmpty().MaxLength(100);
+        rules.For(Slug).NotEmpty().MaxLength(50)
+            .Matches(SlugPattern(), "must be lowercase letters, numbers and single hyphens, and not start or end with a hyphen");
+        rules.For(Description).MaxLength(500);
+        rules.For(Status).IsInEnum();
+        rules.For(WebsiteUrl, label: "Website URL").MaxLength(200).Url();
+        rules.For(ContactEmail).Email().MaxLength(100);
+        rules.For(ContactPhone).MaxLength(20).Matches(ContactPhonePattern(), "must be a valid phone number");
+        rules.For(Addresses).Must(
+            Addresses.Count(address => address is { IsPrimary: true }) == 1,
+            "must have exactly one primary address",
+            "Exactly one address must be marked as primary.");
     }
 
-    private bool BeAValidUrl(string url) => Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out _);
+    [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+    private static partial Regex SlugPattern();
+
+    // Digits with the spaces, dashes and brackets people write numbers with: "+1 (555) 010-0000".
+    [GeneratedRegex(@"^\+?[0-9\s\-()]+$")]
+    private static partial Regex ContactPhonePattern();
 }

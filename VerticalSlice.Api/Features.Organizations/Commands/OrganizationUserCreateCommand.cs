@@ -42,6 +42,34 @@ public sealed class OrganizationUserCreateCommandHandler(
         if (organization is null)
             throw new EntityNotFoundException(typeof(Organization), request.OrganizationId);
 
+        var clashes = new Rules();
+        var newUser = request.NewOrganizationUser.NewUser;
+        var email = newUser.Email.Value.Trim().ToLower();
+        var phoneNumber = newUser.PhoneNumber.Value.Trim();
+
+        var userTaken = await dbContext
+            .GetQueryable<ApplicationUser>()
+            .Where(existing => existing.Email.ToLower() == email || existing.PhoneNumber == phoneNumber)
+            .Select(existing => new { Email = existing.Email.ToLower() == email, PhoneNumber = existing.PhoneNumber == phoneNumber })
+            .ToListAsync(cancellationToken);
+
+        if (userTaken.Any(existing => existing.Email)) clashes.Add("NewUser.Email", "Email is already in use.");
+        if (userTaken.Any(existing => existing.PhoneNumber)) clashes.Add("NewUser.PhoneNumber", "Phone number is already in use.");
+
+        var organizationEmail = request.NewOrganizationUser.OrganizationEmail.Trim().ToLower();
+        var organizationPhone = request.NewOrganizationUser.OrganizationPhone;
+
+        var memberTaken = await dbContext
+            .GetQueryable<OrganizationUser>()
+            .Where(existing => existing.OrganizationEmail.ToLower() == organizationEmail || existing.OrganizationPhone == organizationPhone)
+            .Select(existing => new { Email = existing.OrganizationEmail.ToLower() == organizationEmail, Phone = existing.OrganizationPhone == organizationPhone })
+            .ToListAsync(cancellationToken);
+
+        if (memberTaken.Any(existing => existing.Email)) clashes.Add(nameof(OrganizationUserCreateDto.OrganizationEmail), "Organization email is already in use.");
+        if (memberTaken.Any(existing => existing.Phone)) clashes.Add(nameof(OrganizationUserCreateDto.OrganizationPhone), "Organization phone is already in use.");
+
+        if (!clashes.IsValid) return ApiResult.Conflict<object>(clashes.Errors);
+
         var user = ApplicationUser.Create(
             firstName: request.NewOrganizationUser.NewUser.FirstName.Trim(),
             lastName: request.NewOrganizationUser.NewUser.LastName.Trim(),
@@ -62,15 +90,5 @@ public sealed class OrganizationUserCreateCommandHandler(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return TypedResults.Ok();
-    }
-}
-
-public sealed class OrganizationAddUserCommandValidator 
-    : AbstractValidator<OrganizationUserCreateCommand>
-{
-    public OrganizationAddUserCommandValidator(IApplicationDbContext dbContext)
-    {
-        RuleFor(command => command.NewOrganizationUser)
-            .SetValidator(new OrganizationUserCreateDtoValidator(dbContext));
     }
 }

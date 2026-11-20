@@ -1,9 +1,6 @@
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 using Xunit.Abstractions;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Commands;
@@ -138,17 +135,12 @@ public class LoginWithEmailCommandTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         
-        var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(options: JsonSerializerOptions.Web);
+        var problem = await response.ReadValidationProblemAsync();
 
-        errorResponse.Should().NotBeNull();
-        errorResponse.Success.Should().BeFalse();
-        errorResponse.Data.Should().BeNull();
-        errorResponse.Errors.Should().NotBeEmpty();
-        errorResponse.Errors.Count().Should().Be(2);
-        errorResponse.Errors.Should().Contain("Email is required");
-        errorResponse.Errors.Should().Contain("Password is required");
-        errorResponse.Timestamp.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        problem.Errors.Should().HaveCount(2);
+        problem.Errors["email"].Should().Equal("Email must not be empty.");
+        problem.Errors["password"].Should().Equal("Password must not be empty.");
+        problem.Extensions["success"]!.ToString().Should().Be("False");
     }
 
     [Fact(DisplayName = "LoginWithEmailCommand: Null email returns bad request with validation error")]
@@ -170,13 +162,10 @@ public class LoginWithEmailCommandTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         
-        var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(options: JsonSerializerOptions.Web);
-        
-        errorResponse.Should().NotBeNull();
-        errorResponse!.Success.Should().BeFalse();
-        errorResponse.Data.Should().BeNull();
-        errorResponse.Errors.Should().Contain("Email is required");
+        // A null is caught by the generated check for non-nullable members, before the DTO's own rules.
+        var problem = await response.ReadValidationProblemAsync();
+
+        problem.Errors.Should().ContainKey("email").WhoseValue.Should().Equal("Email is required.");
     }
 
     [Fact(DisplayName = "LoginWithEmailCommand: Empty password returns bad request with validation error")]
@@ -198,26 +187,21 @@ public class LoginWithEmailCommandTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         
-        var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(options: JsonSerializerOptions.Web);
-        
-        errorResponse.Should().NotBeNull();
-        errorResponse!.Success.Should().BeFalse();
-        errorResponse.Data.Should().BeNull();
-        errorResponse.Errors.Should().Contain("Password is required");
-        errorResponse.Errors.Should().NotContain(e => e.Contains("Email"));
+        var problem = await response.ReadValidationProblemAsync();
+
+        problem.Errors["password"].Should().Equal("Password must not be empty.");
+        problem.Errors.Should().NotContainKey("email");
     }
     
     [Theory(DisplayName = "LoginWithEmailCommand: Invalid email formats return bad request with specific validation error")]
-    [InlineData("invalid-email", "Email 'invalid-email' is not a valid email address")]
-    [InlineData("@example.com", "Email '@example.com' is not a valid email address")]
-    [InlineData("test@", "Email 'test@' is not a valid email address")]
-    [InlineData("test.example.com", "Email 'test.example.com' is not a valid email address")]
-    [InlineData("test@.com", "Email 'test@.com' is not a valid email address")]
-    [InlineData("test@example.", "Email 'test@example.' is not a valid email address")]
-    public async Task LoginWithEmail_InvalidEmailFormats_ReturnsBadRequestWithSpecificValidationError(
-        string invalidEmail, 
-        string expectedErrorMessage)
+    [InlineData("invalid-email")]
+    [InlineData("@example.com")]
+    [InlineData("test@")]
+    [InlineData("test.example.com")]
+    [InlineData("test@.com")]
+    [InlineData("test@example.")]
+    [InlineData("two words@example.com")]
+    public async Task LoginWithEmail_InvalidEmailFormats_ReturnsBadRequestWithSpecificValidationError(string invalidEmail)
     {
         // Arrange
         var invalidCredentials = new LoginWithEmailPasswordRequestDto
@@ -235,14 +219,11 @@ public class LoginWithEmailCommandTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         
-        var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(options: JsonSerializerOptions.Web);
-        
-        errorResponse.Should().NotBeNull();
-        errorResponse!.Success.Should().BeFalse();
-        errorResponse.Data.Should().BeNull();
-        errorResponse.Errors.Should().Contain(expectedErrorMessage);
-        errorResponse.Errors.Should().NotContain(e => e.Contains("Password"));
+        // The message never repeats the value: it may be someone's real address, typed into the wrong field.
+        var problem = await response.ReadValidationProblemAsync();
+
+        problem.Errors["email"].Should().Equal("Email must be a valid email address.");
+        problem.Errors.Should().NotContainKey("password");
     }
 
     [Fact(DisplayName = "LoginWithEmailCommand: Multiple validation errors are returned together")]
@@ -264,15 +245,11 @@ public class LoginWithEmailCommandTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(options: JsonSerializerOptions.Web);
-        
-        errorResponse.Should().NotBeNull();
-        errorResponse.Success.Should().BeFalse();
-        errorResponse.Data.Should().BeNull();
-        errorResponse.Errors.Should().HaveCount(2);
-        errorResponse.Errors.Should().Contain("Email 'invalid-email-format' is not a valid email address");
-        errorResponse.Errors.Should().Contain("Password is required");
+        var problem = await response.ReadValidationProblemAsync();
+
+        problem.Errors.Should().HaveCount(2);
+        problem.Errors["email"].Should().Equal("Email must be a valid email address.");
+        problem.Errors["password"].Should().Equal("Password must not be empty.");
     }
 
     [Fact(DisplayName = "LoginWithEmailCommand: Valid email with whitespace is handled correctly")]

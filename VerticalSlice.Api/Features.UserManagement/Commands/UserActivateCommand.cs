@@ -12,7 +12,10 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 )]
 public sealed record UserActivateCommand(
         [FromRoute] ApplicationUserId Id
-    ) : IHttpRequest;
+    ) : IHttpRequest, IValidatable
+{
+    public void Validate(Rules rules) => rules.For(Id).NotEmpty();
+}
 
 public sealed class UserActivateCommandHandler(
         IApplicationDbContext dbContext
@@ -22,27 +25,17 @@ public sealed class UserActivateCommandHandler(
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(user => user.Id == request.Id, cancellationToken);
+
+        if (user is null)
+        {
+            return ApiResult.NotFound<object>("User not found.");
+        }
 
         user.Activate();
 
         await dbContext.SaveChangesAsync(cancellationToken);
         
         return ApiResult.Ok();
-    }
-}
-
-public sealed class UserActivateCommandValidator : AbstractValidator<UserActivateCommand>
-{
-    public UserActivateCommandValidator(IApplicationDbContext dbContext)
-    {
-        RuleFor(command => command.Id)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage("UserId cannot be empty")
-            .MustAsync(async (id, cancellationToken) =>
-            {
-                return await dbContext.GetQueryable<ApplicationUser>()
-                    .AnyAsync(user => user.Id == id, cancellationToken);
-            }).WithMessage("UserId must be a valid user");
     }
 }

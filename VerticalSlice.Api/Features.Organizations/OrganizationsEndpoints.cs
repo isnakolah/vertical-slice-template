@@ -35,10 +35,10 @@ internal static class OrganizationsEndpoints
             .WithDescription("Retrieves the organization details for the specified ID.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<GetOrganizationByIdQuery>>()
-            .AddEndpointFilter<FluentValidationFilter<GetOrganizationByIdQuery>>()
+            .AddEndpointFilter<ValidationFilter<GetOrganizationByIdQuery>>()
             .AddEndpointFilter<FeatureGateFilter<GetOrganizationByIdQuery>>()
             .Produces<ApiResponse<OrganizationGetDto>>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
@@ -54,12 +54,13 @@ internal static class OrganizationsEndpoints
             .RequireAuthorization()
             .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
             .AddEndpointFilter<RequestLoggingFilter<OrganizationUserCreateCommand>>()
-            .AddEndpointFilter<FluentValidationFilter<OrganizationUserCreateCommand>>()
+            .AddEndpointFilter<ValidationFilter<OrganizationUserCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<OrganizationUserCreateCommand>>()
             .Produces(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // POST organizations, from Routes.Organizations.Create
@@ -72,11 +73,12 @@ internal static class OrganizationsEndpoints
             .WithDescription("An optional brief summary describing the organization’s purpose or activities; trimmed and set to null if blank.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<OrganizationCreateCommand>>()
-            .AddEndpointFilter<FluentValidationFilter<OrganizationCreateCommand>>()
+            .AddEndpointFilter<ValidationFilter<OrganizationCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<OrganizationCreateCommand>>()
             .Produces<OrganizationGetDto>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesValidationProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         return app;

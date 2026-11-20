@@ -44,7 +44,6 @@ builder.Services.AddGeneratedOptions(builder.Configuration);
 builder.Services.AddMemoryCache();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddGeneratedValidators();
 builder.Services.AddHttpClient();
 
 builder.Services.AddScoped<IDateTimeService, UtcNowService>();

@@ -3,7 +3,6 @@ using System.Text;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 
 namespace VerticalSlice.Api;
 
@@ -20,7 +19,7 @@ public sealed class RefreshTokenService(
         return issuedToken;
     }
 
-    public async Task<IssuedRefreshToken> RotateRefreshTokenAsync(string token, int userId, CancellationToken cancellationToken)
+    public async Task<IssuedRefreshToken?> RotateRefreshTokenAsync(string token, int userId, CancellationToken cancellationToken)
     {
         var hash = ComputeSha256Hash(rawData: token);
 
@@ -31,9 +30,9 @@ public sealed class RefreshTokenService(
             .Include(appUserRefreshToken => appUserRefreshToken.User)
             .FirstOrDefaultAsync(cancellationToken: cancellationToken);
 
-        if (existing == null || existing.ExpiresAt <= DateTime.UtcNow || existing.RevokedAt != null)
+        if (existing == null || existing.ExpiresAt <= dateTimeService.UtcNow || existing.RevokedAt != null)
         {
-            throw new SecurityTokenException(message: "Invalid or expired refresh token");
+            return null;
         }
 
         existing.Revoke(dateRevoked: dateTimeService.UtcNow);
