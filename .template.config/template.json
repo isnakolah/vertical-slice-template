@@ -1,10 +1,14 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "isnakolah",
-  "classifications": ["Web", "WebAPI", "Vertical Slice"],
+  "classifications": [
+    "Web",
+    "WebAPI",
+    "Vertical Slice"
+  ],
   "identity": "VerticalSlice.Template",
   "name": "Vertical Slice API",
-  "description": "A .NET 10 vertical-slice Web API: MediatR, source-generated registrations and endpoints, strongly typed IDs, JWT/OAuth auth, organizations, feature flags, caching, EF Core migrations, Docker, Postman sync and integration tests. Ships with a Todos placeholder slice.",
+  "description": "A .NET 10 vertical-slice Web API: source-generated request pipelines, registrations and endpoints, strongly typed IDs, JWT/OAuth auth, organizations, feature flags, caching, EF Core migrations, Docker, Postman sync and integration tests. Ships with a Todos placeholder slice.",
   "shortName": "vertical-slice",
   "tags": {
     "language": "C#",
@@ -22,8 +26,56 @@
     "nameUpper": {
       "type": "generated",
       "generator": "casing",
-      "parameters": { "source": "name", "toLower": false },
+      "parameters": {
+        "source": "name",
+        "toLower": false
+      },
       "replaces": "VERTICALSLICE"
+    },
+    "hashidsSalt": {
+      "type": "generated",
+      "generator": "guid",
+      "parameters": {
+        "defaultFormat": "N"
+      },
+      "replaces": "dev-hashids-salt-replaced-by-dotnet-new",
+      "description": "Salt for encoding strong IDs as Hashids."
+    },
+    "jwtSecretA": {
+      "type": "generated",
+      "generator": "guid",
+      "parameters": {
+        "defaultFormat": "N"
+      },
+      "replaces": "dev-jwt-signing-key-a-replaced-by-dotnet-new",
+      "description": "First half of the JWT signing key."
+    },
+    "jwtSecretB": {
+      "type": "generated",
+      "generator": "guid",
+      "parameters": {
+        "defaultFormat": "N"
+      },
+      "replaces": "dev-jwt-signing-key-b-replaced-by-dotnet-new",
+      "description": "Second half of the JWT signing key."
+    },
+    "sqlSaPassword": {
+      "type": "generated",
+      "generator": "guid",
+      "parameters": {
+        "defaultFormat": "N"
+      },
+      "replaces": "dev-sa-password-replaced-by-dotnet-new",
+      "description": "SQL Server sa password, after its fixed 'Sa1-' prefix that meets the complexity rules."
+    },
+    "seqAdminPassword": {
+      "type": "generated",
+      "generator": "guid",
+      "parameters": {
+        "defaultFormat": "N"
+      },
+      "replaces": "dev-seq-password-replaced-by-dotnet-new",
+      "description": "Seq first-run admin password, after its fixed 'Seq1-' prefix."
     }
   },
   "sources": [
@@ -40,10 +92,33 @@
             "**/.DS_Store",
             "**/*.DotSettings.user",
             "**/TestResults/**",
-            "**/.env"
+            "**/.env",
+            ".postman/**"
           ]
         }
       ]
+    },
+    {
+      "source": "./",
+      "target": "./",
+      "include": [
+        "VerticalSlice.Api/.env.example"
+      ],
+      "rename": {
+        "VerticalSlice.Api/.env.example": "VerticalSlice.Api/.env"
+      },
+      "_comment": "Writes a ready-to-run .env next to the example, with the generated secrets filled in."
+    },
+    {
+      "source": "./",
+      "target": "./",
+      "include": [
+        "VerticalSlice.Api.Tests.Integration/.env.example"
+      ],
+      "rename": {
+        "VerticalSlice.Api.Tests.Integration/.env.example": "VerticalSlice.Api.Tests.Integration/.env"
+      },
+      "_comment": "Writes a ready-to-run .env next to the example, with the generated secrets filled in."
     }
   ]
 }
