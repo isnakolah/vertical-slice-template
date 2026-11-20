@@ -36,6 +36,7 @@
     <ItemGroup>
         <!-- Compiled in, so its decisions can be tested against small in-memory compilations. -->
         <Compile Include="..\VerticalSlice.Api.Generator\StepApplicability.cs" Link="Generator\StepApplicability.cs" />
+        <Compile Include="..\VerticalSlice.Api.Generator\ValidatedTypes.cs" Link="Generator\ValidatedTypes.cs" />
         <Compile Include="..\VerticalSlice.Api.Generator\TypeFacts.cs" Link="Generator\TypeFacts.cs" />
     </ItemGroup>
 

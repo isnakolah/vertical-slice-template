@@ -93,11 +93,16 @@ IReadOnlyList<string> FiltersOf(TypeFacts request)
     return filtersByRequest[request.ClrFullName] = filters;
 }
 
-var validationFilter = compilation.GetTypeByMetadataName(WellKnownNames.ValidationFilter1);
-var validationFilterPrefix = validationFilter is null
-    ? null
-    : validationFilter.ConstructUnboundGenericType().ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Split('<')[0] + "<";
-var analyzer = new ResponseAnalyzer(compilation, request => validationFilterPrefix is not null && FiltersOf(request).Any(filter => filter.StartsWith(validationFilterPrefix, StringComparison.Ordinal)));
+// Whether a request's endpoint gets the given filter, so its 400 can be documented.
+Func<TypeFacts, bool> Gets(string filterName)
+{
+    var filter = compilation.GetTypeByMetadataName(filterName);
+    var prefix = filter?.ConstructUnboundGenericType().ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Split('<')[0] + "<";
+
+    return request => filter is not null && FiltersOf(request).Any(closed => closed.StartsWith(prefix, StringComparison.Ordinal));
+}
+
+var analyzer = new ResponseAnalyzer(compilation, hasRules: Gets(WellKnownNames.ValidationFilter1), hasFluentValidators: Gets(WellKnownNames.FluentValidationFilter1));
 var routeConstants = new RouteConstantReader(compilation);
 var files = EndpointsEmitter.Emit(types, analyzer.Analyze, routeConstants.Read, FiltersOf, new TypeNames(compilation, trees));
 

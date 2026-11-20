@@ -36,12 +36,12 @@ internal static class OrganizationsEndpoints
             .WithDescription("Retrieves the organization details for the specified ID.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<GetOrganizationByIdQuery>>()
-            .AddEndpointFilter<ValidationFilter<GetOrganizationByIdQuery>>()
+            .AddEndpointFilter<FluentValidationFilter<GetOrganizationByIdQuery>>()
             .AddEndpointFilter<FeatureGateFilter<GetOrganizationByIdQuery>>()
             .Produces<ApiResponse<OrganizationGetDto>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ApiResponse<OrganizationGetDto>>(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // POST api/organization/{organizationId}/user, from Routes.Organizations.CreateUser
@@ -55,10 +55,10 @@ internal static class OrganizationsEndpoints
             .RequireAuthorization()
             .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
             .AddEndpointFilter<RequestLoggingFilter<OrganizationUserCreateCommand>>()
-            .AddEndpointFilter<ValidationFilter<OrganizationUserCreateCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<OrganizationUserCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<OrganizationUserCreateCommand>>()
             .Produces(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
@@ -73,10 +73,10 @@ internal static class OrganizationsEndpoints
             .WithDescription("An optional brief summary describing the organization’s purpose or activities; trimmed and set to null if blank.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<OrganizationCreateCommand>>()
-            .AddEndpointFilter<ValidationFilter<OrganizationCreateCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<OrganizationCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<OrganizationCreateCommand>>()
             .Produces<OrganizationGetDto>(StatusCodes.Status201Created)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 

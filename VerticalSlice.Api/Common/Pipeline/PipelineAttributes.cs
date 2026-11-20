@@ -30,3 +30,10 @@ public sealed class AppliesWhenImplementedAttribute(Type openGeneric) : Attribut
 {
     public Type OpenGeneric { get; } = openGeneric;
 }
+
+/// <summary>
+/// Applies a filter or step only to requests with rules: ones that are <see cref="IValidatable"/>, or hold a
+/// member (or a collection of them) that is, at any depth. The generator and endpoint writer share the check.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class AppliesWhenValidatedAttribute : Attribute;

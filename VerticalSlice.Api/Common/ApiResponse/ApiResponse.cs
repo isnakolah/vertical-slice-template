@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace VerticalSlice.Api;
 
@@ -11,6 +12,9 @@ public record ApiResponse<T> : IResult<T>
     [JsonPropertyName("timestamp")] public DateTime Timestamp { get; init; }
 
     private protected int StatusCode { get; init; }
+
+    /// <summary>Which fields are wrong, for a 400 or 409. Sent as ProblemDetails' <c>errors</c>.</summary>
+    [JsonIgnore] public ValidationErrors? FieldErrors { get; init; }
 
     [JsonConstructor]
     public ApiResponse(
@@ -45,8 +49,37 @@ public record ApiResponse<T> : IResult<T>
 
     public virtual async Task ExecuteAsync(HttpContext httpContext)
     {
+        if (!Success)
+        {
+            await WriteProblem(httpContext);
+            return;
+        }
+
         httpContext.Response.StatusCode = StatusCode;
         await httpContext.Response.WriteAsJsonAsync(this);
+    }
+
+    /// <summary>
+    /// Every failure is <c>application/problem+json</c> (RFC 9457), so clients handle one error shape. The
+    /// ApiResponse fields ride along as extensions, so code reading <c>success</c> and <c>message</c> keeps working.
+    /// </summary>
+    private protected Task WriteProblem(HttpContext httpContext)
+    {
+        var problem = FieldErrors is { } fieldErrors
+            ? new HttpValidationProblemDetails(fieldErrors.ByField)
+            : new ProblemDetails();
+
+        problem.Status = StatusCode;
+        problem.Detail = Message;
+        problem.Extensions["success"] = false;
+        problem.Extensions["message"] = Message;
+        problem.Extensions["timestamp"] = Timestamp;
+
+        // Messages without a field, from validators not yet moved to IValidatable.
+        if (FieldErrors is null && Errors.Any())
+            problem.Extensions["errors"] = Errors;
+
+        return TypedResults.Problem(problem).ExecuteAsync(httpContext);
     }
 }
 
@@ -74,6 +107,12 @@ public record PaginatedApiResponse<T> : ApiResponse<IEnumerable<T>> where T : cl
 
     public override async Task ExecuteAsync(HttpContext httpContext)
     {
+        if (!Success)
+        {
+            await WriteProblem(httpContext);
+            return;
+        }
+
         httpContext.Response.StatusCode = StatusCode;
         await httpContext.Response.WriteAsJsonAsync(this);
     }

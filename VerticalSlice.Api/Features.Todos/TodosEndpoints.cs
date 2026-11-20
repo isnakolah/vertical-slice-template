@@ -53,7 +53,7 @@ internal static class TodosEndpoints
             .AddEndpointFilter<RequestLoggingFilter<TodoCreateCommand>>()
             .AddEndpointFilter<ValidationFilter<TodoCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<TodoCreateCommand>>()
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -71,7 +71,7 @@ internal static class TodosEndpoints
             .AddEndpointFilter<FeatureGateFilter<TodoGetByIdQuery>>()
             .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // PUT /api/todos/{id}, from Routes.Todos.Update
@@ -87,9 +87,9 @@ internal static class TodosEndpoints
             .AddEndpointFilter<ValidationFilter<TodoUpdateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<TodoUpdateCommand>>()
             .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // DELETE /api/todos/{id}, from Routes.Todos.Delete
@@ -121,7 +121,7 @@ internal static class TodosEndpoints
             .AddEndpointFilter<FeatureGateFilter<TodoCompleteCommand>>()
             .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         return app;

@@ -16,6 +16,7 @@
     <!-- Shared with the generator, so both read types the same way. -->
     <Compile Include="..\VerticalSlice.Api.Generator\TypeFacts.cs" Link="TypeFacts.cs" />
     <Compile Include="..\VerticalSlice.Api.Generator\StepApplicability.cs" Link="StepApplicability.cs" />
+    <Compile Include="..\VerticalSlice.Api.Generator\ValidatedTypes.cs" Link="ValidatedTypes.cs" />
   </ItemGroup>
 
   <ItemGroup>

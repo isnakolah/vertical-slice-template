@@ -72,5 +72,10 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
 
             spc.AddSource("Pipelines.g.cs", PipelinesEmitter.Emit(model));
         });
+
+        // From the compilation too: whether a type has rules depends on the types of its members, at any depth.
+        var validators = context.CompilationProvider.Select(static (compilation, token) => ValidatorModel.Build(compilation, token));
+
+        context.RegisterSourceOutput(validators, static (spc, model) => spc.AddSource("Validators.g.cs", ValidatorsEmitter.Emit(model)));
     }
 }

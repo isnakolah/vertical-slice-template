@@ -55,7 +55,7 @@ internal static class UserManagementEndpoints
             .AddEndpointFilter<FeatureGateFilter<UserGetCurrentQuery>>()
             .Produces<ApiResponse<UserGetDto>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ApiResponse<UserGetDto>>(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // GET /api/users/permission-types, from Routes.Users.PermissionTypes
@@ -84,9 +84,9 @@ internal static class UserManagementEndpoints
             .WithDescription("Accepts a UserCreateRequestDTO, creates an ApplicationUser with its own Organization and SoloUser role, persists both entities, and returns the created user's ID, full name, email, and assigned role.")
             .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
             .AddEndpointFilter<RequestLoggingFilter<SoloUserCreateCommand>>()
-            .AddEndpointFilter<ValidationFilter<SoloUserCreateCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<SoloUserCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<SoloUserCreateCommand>>()
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // GET /api/users/{id}, from Routes.Users.GetById
@@ -103,7 +103,7 @@ internal static class UserManagementEndpoints
             .AddEndpointFilter<FeatureGateFilter<UserGetByIdQuery>>()
             .Produces<ApiResponse<UserGetDto>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ApiResponse<UserGetDto>>(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // PUT /api/users/{id}, from Routes.Users.Update
@@ -116,10 +116,10 @@ internal static class UserManagementEndpoints
             .WithDescription("Updates the specified user's profile information")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<SoloUserUpdateCommand>>()
-            .AddEndpointFilter<ValidationFilter<SoloUserUpdateCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<SoloUserUpdateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<SoloUserUpdateCommand>>()
             .Produces<ApiResponse<UserGetDto>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -149,10 +149,10 @@ internal static class UserManagementEndpoints
             .WithDescription("Accepts a user ID as a route parameter, finds and activates the corresponding user in the database, and returns an OK result.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<UserActivateCommand>>()
-            .AddEndpointFilter<ValidationFilter<UserActivateCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<UserActivateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<UserActivateCommand>>()
             .Produces(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -167,10 +167,10 @@ internal static class UserManagementEndpoints
             .WithDescription("Retrieves the list of permissions assigned to the specified user.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<UserGetPermissionsQuery>>()
-            .AddEndpointFilter<ValidationFilter<UserGetPermissionsQuery>>()
+            .AddEndpointFilter<FluentValidationFilter<UserGetPermissionsQuery>>()
             .AddEndpointFilter<FeatureGateFilter<UserGetPermissionsQuery>>()
             .Produces<ApiResponse<IEnumerable<PermissionGetDto>>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 

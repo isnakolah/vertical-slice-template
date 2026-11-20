@@ -1,0 +1,31 @@
+using System.Net;
+using System.Text.Json;
+using VerticalSlice.Api.Features.Todos.DTOs;
+
+namespace VerticalSlice.Api.Tests.Integration.Features.Todos;
+
+/// <summary>What a client receives when a request breaks its rules: ProblemDetails, keyed by JSON path.</summary>
+public class TodoValidationResponseTests(
+    CustomWebApplicationFactory factory
+) : IntegrationTestBase(factory)
+{
+    [Fact(DisplayName = "Validation: a 400 is ProblemDetails with errors keyed as the client sent them")]
+    public async Task InvalidBody_ReturnsValidationProblem()
+    {
+        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        Client.SetBearerToken(await Client.CreateSoloUser(credentials.Email, credentials.Password));
+
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = "" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = body.RootElement;
+
+        root.GetProperty("status").GetInt32().Should().Be(400);
+        root.GetProperty("success").GetBoolean().Should().BeFalse();
+        root.GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
+        root.GetProperty("errors").GetProperty("title")[0].GetString().Should().Be("Title must not be empty.");
+    }
+}

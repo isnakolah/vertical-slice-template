@@ -54,6 +54,31 @@ public static class ApiResult
         return new ApiResponse<TResponse>(null!, StatusCodes.Status400BadRequest, false, message);
     }
 
+    /// <summary>The 400 for a request that broke its rules. Sent by the validation filter, rarely needed in a handler.</summary>
+    public static ApiResponse<object> ValidationFailed(ValidationErrors errors, string message = "One or more validation errors occurred.")
+    {
+        return new ApiResponse<object>(null!, StatusCodes.Status400BadRequest, false, message) { FieldErrors = errors };
+    }
+
+    /// <summary>
+    /// A 409 for a rule only the database can check, such as a taken email. Report every clash at once:
+    /// <code>
+    /// var clashes = new Rules();
+    /// if (emailTaken) clashes.Add(nameof(request.User.Email), "Email is already in use.");
+    /// if (phoneTaken) clashes.Add(nameof(request.User.PhoneNumber), "Phone number is already in use.");
+    /// if (!clashes.IsValid) return ApiResult.Conflict&lt;UserGetDto&gt;(clashes.Errors);
+    /// </code>
+    /// </summary>
+    public static ApiResponse<TResponse> Conflict<TResponse>(ValidationErrors errors, string message = "The request conflicts with existing data.") where TResponse : class
+    {
+        return new ApiResponse<TResponse>(null!, StatusCodes.Status409Conflict, false, message) { FieldErrors = errors };
+    }
+
+    public static ApiResponse<TResponse> Conflict<TResponse>(string message) where TResponse : class
+    {
+        return new ApiResponse<TResponse>(null!, StatusCodes.Status409Conflict, false, message);
+    }
+
     public static IResult Unauthorized()
     {
         return TypedResults.Unauthorized();

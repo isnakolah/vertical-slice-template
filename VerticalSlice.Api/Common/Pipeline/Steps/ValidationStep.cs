@@ -1,0 +1,22 @@
+namespace VerticalSlice.Api;
+
+/// <summary>
+/// Validates requests sent in-process, by one handler to another or from an event handler, which no endpoint
+/// filter sees. Over HTTP, <see cref="ValidationFilter{TRequest}"/> has already sent the 400, so this passes.
+/// </summary>
+[AppliesWhenValidated]
+public sealed class ValidationStep<TRequest, TResponse>(
+        IDateTimeService clock
+    ) : IPipelineStep<TRequest, TResponse>
+    where TRequest : class
+{
+    public Task<TResponse> Handle(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken)
+    {
+        var errors = Validation.Check(request, clock.UtcNow);
+
+        if (!errors.IsValid)
+            throw new RequestValidationException(typeof(TRequest), errors);
+
+        return next(cancellationToken);
+    }
+}

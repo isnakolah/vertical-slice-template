@@ -15,18 +15,13 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
 )]
 public sealed record TodoUpdateCommand(
         [FromRoute] TodoId Id,
-        [FromBody] TodoWriteDto Todo
-    ) : IHttpRequest<TodoGetDto>;
-
-public sealed class TodoUpdateCommandValidator : AbstractValidator<TodoUpdateCommand>
+        [FromBody] TodoCreateDTO Todo
+    ) : IHttpRequest<TodoGetDto>, IValidatable
 {
-    public TodoUpdateCommandValidator()
+    // The body's rules come from TodoCreateDTO.
+    public void Validate(Rules rules)
     {
-        RuleFor(command => command.Id).NotEmpty();
-
-        RuleFor(command => command.Todo)
-            .NotNull()
-            .SetValidator(new TodoWriteDtoValidator());
+        rules.For(Id).NotEmpty();
     }
 }
 

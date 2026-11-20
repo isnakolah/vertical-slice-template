@@ -145,6 +145,10 @@ namespace VerticalSlice.Api.Generator
         public const string RequestPipeline2 = "VerticalSlice.Api.IRequestPipeline`2";
         public const string CustomResult1 = "VerticalSlice.Api.IResult`1";
         public const string ValidationFilter1 = "VerticalSlice.Api.ValidationFilter`1";
+        public const string FluentValidationFilter1 = "VerticalSlice.Api.FluentValidationFilter`1";
+        public const string AppliesWhenValidatedAttribute = "VerticalSlice.Api.AppliesWhenValidatedAttribute";
+        public const string Validatable = ValidatedTypes.Validatable;
+        public const string HttpValidationProblemDetails = "Microsoft.AspNetCore.Http.HttpValidationProblemDetails";
         public const string FluentValidationException = "VerticalSlice.Api.FluentValidationException";
         public const string StrongId = "VerticalSlice.Api.Id";
 
@@ -160,6 +164,7 @@ namespace VerticalSlice.Api.Generator
             OptionsAttribute, PasswordRateLimitedAttribute, FeatureMetadataAttribute,
             AppliesWhenImplementedAttribute, EndpointFiltersAttribute, PipelineStepsAttribute,
             PipelineStep2, RequestPipeline2, CustomResult1, ValidationFilter1, FluentValidationException, StrongId,
+            FluentValidationFilter1, AppliesWhenValidatedAttribute, Validatable,
         ];
 
         public static readonly HashSet<string> Relevant =

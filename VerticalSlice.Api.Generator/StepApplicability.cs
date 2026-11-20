@@ -15,6 +15,7 @@ namespace VerticalSlice.Api.Generator
         public const string EndpointFiltersAttribute = WellKnownNames.EndpointFiltersAttribute;
         public const string PipelineStepsAttribute = WellKnownNames.PipelineStepsAttribute;
         private const string AppliesWhenImplementedAttribute = WellKnownNames.AppliesWhenImplementedAttribute;
+        private const string AppliesWhenValidatedAttribute = WellKnownNames.AppliesWhenValidatedAttribute;
 
         private readonly Compilation _compilation;
         private readonly HashSet<ITypeSymbol> _implemented = new(SymbolEqualityComparer.Default);
@@ -22,6 +23,7 @@ namespace VerticalSlice.Api.Generator
         public StepApplicability(Compilation compilation)
         {
             _compilation = compilation;
+            Validated = new ValidatedTypes(compilation);
 
             // Closed interfaces that some concrete, registrable class in this project implements,
             // such as IValidator<TodoCreateCommand>.
@@ -31,6 +33,9 @@ namespace VerticalSlice.Api.Generator
                     _implemented.UnionWith(type.AllInterfaces);
             }
         }
+
+        /// <summary>Which types have rules: what <c>[AppliesWhenValidated]</c> checks.</summary>
+        public ValidatedTypes Validated { get; }
 
         /// <summary>The open generic types listed in an assembly attribute, in the order listed.</summary>
         public ImmutableArray<INamedTypeSymbol> ReadConfigured(string attributeName) =>
@@ -63,7 +68,12 @@ namespace VerticalSlice.Api.Generator
 
             foreach (var attribute in openStep.GetAttributes())
             {
-                if (attribute.AttributeClass?.ToDisplayString() != AppliesWhenImplementedAttribute)
+                var name = attribute.AttributeClass?.ToDisplayString();
+
+                if (name == AppliesWhenValidatedAttribute && !Validated.IsValidated(typeArguments[0]))
+                    return false;
+
+                if (name != AppliesWhenImplementedAttribute)
                     continue;
 
                 if (attribute.ConstructorArguments.FirstOrDefault().Value is not INamedTypeSymbol { IsGenericType: true } required)

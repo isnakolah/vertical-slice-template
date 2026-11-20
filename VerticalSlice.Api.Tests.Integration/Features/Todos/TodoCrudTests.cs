@@ -18,7 +18,7 @@ public class TodoCrudTests(
     {
         await SignIn(Client);
 
-        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDto { Title = "  Write the first slice  ", Notes = "Notes" });
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = "  Write the first slice  ", Notes = "Notes" });
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var todo = await response.Content.ReadDataAsync<TodoGetDto>();
@@ -34,7 +34,7 @@ public class TodoCrudTests(
     {
         await SignIn(Client);
 
-        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDto { Title = title });
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = title });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -44,7 +44,7 @@ public class TodoCrudTests(
     {
         await SignIn(Client);
 
-        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDto { Title = new string('a', 201) });
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = new string('a', 201) });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -113,7 +113,7 @@ public class TodoCrudTests(
         await SignIn(Client);
         var created = await CreateTodo(Client, "Before");
 
-        var response = await Client.PutAsJsonAsync(ById(Routes.Todos.Update, created.Id), new TodoWriteDto { Title = "After", Notes = "More" });
+        var response = await Client.PutAsJsonAsync(ById(Routes.Todos.Update, created.Id), new TodoCreateDTO { Title = "After", Notes = "More" });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var updated = await response.Content.ReadDataAsync<TodoGetDto>();
@@ -156,7 +156,7 @@ public class TodoCrudTests(
         await SignIn(outsider);
 
         (await outsider.GetAsync(ById(Routes.Todos.GetById, mine.Id))).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await outsider.PutAsJsonAsync(ById(Routes.Todos.Update, mine.Id), new TodoWriteDto { Title = "Hijacked" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await outsider.PutAsJsonAsync(ById(Routes.Todos.Update, mine.Id), new TodoCreateDTO { Title = "Hijacked" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await outsider.PutAsync(ById(Routes.Todos.Complete, mine.Id), null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await outsider.DeleteAsync(ById(Routes.Todos.Delete, mine.Id))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await ReadList(outsider, Routes.Todos.List)).Should().NotContain(t => t.Id == mine.Id);
@@ -171,7 +171,7 @@ public class TodoCrudTests(
 
     private static async Task<TodoGetDto> CreateTodo(HttpClient client, string title)
     {
-        var response = await client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDto { Title = title });
+        var response = await client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = title });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         return (await response.Content.ReadDataAsync<TodoGetDto>())!;
     }

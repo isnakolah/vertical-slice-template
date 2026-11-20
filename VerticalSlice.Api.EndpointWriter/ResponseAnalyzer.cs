@@ -41,16 +41,21 @@ internal sealed class ResponseAnalyzer
     private readonly Dictionary<ITypeSymbol, IMethodSymbol> _requestHandlers = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<ITypeSymbol, IMethodSymbol> _exceptionHandlers = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<int, string> _statusConstants;
-    private readonly Func<TypeFacts, bool> _isValidated;
+    private readonly Func<TypeFacts, bool> _hasRules;
+    private readonly Func<TypeFacts, bool> _hasFluentValidators;
+    private readonly INamedTypeSymbol? _validationProblem;
     private readonly INamedTypeSymbol? _pipeline;
     private readonly HashSet<ISymbol> _following = new(SymbolEqualityComparer.Default);
     private readonly List<string> _errors = [];
 
-    /// <param name="isValidated">Whether the request's endpoint gets the validation filter.</param>
-    public ResponseAnalyzer(CSharpCompilation compilation, Func<TypeFacts, bool> isValidated)
+    /// <param name="hasRules">Whether the request's endpoint gets the validation filter, for requests with rules.</param>
+    /// <param name="hasFluentValidators">Whether it gets the filter for FluentValidation validators.</param>
+    public ResponseAnalyzer(CSharpCompilation compilation, Func<TypeFacts, bool> hasRules, Func<TypeFacts, bool> hasFluentValidators)
     {
         _compilation = compilation;
-        _isValidated = isValidated;
+        _hasRules = hasRules;
+        _hasFluentValidators = hasFluentValidators;
+        _validationProblem = compilation.GetTypeByMetadataName(WellKnownNames.HttpValidationProblemDetails);
         _pipeline = compilation.GetTypeByMetadataName(WellKnownNames.RequestPipeline2);
 
         _customResult = compilation.GetTypeByMetadataName(WellKnownNames.CustomResult1);
@@ -130,7 +135,10 @@ internal sealed class ResponseAnalyzer
     // that write them. A request's own 401 already covers [Authorize], which has no body to add.
     private IEnumerable<Found> SharedResponses(TypeFacts request, List<Found> ownResponses)
     {
-        if (_isValidated(request))
+        if (_hasRules(request))
+            yield return new Found(400, _validationProblem, IsProblem: true);
+
+        if (_hasFluentValidators(request))
             foreach (var found in OfExceptionHandler(WellKnownNames.FluentValidationException))
                 yield return found;
 
@@ -370,6 +378,16 @@ internal sealed class ResponseAnalyzer
 
         if (statusCode is null)
             return [new Found(200, type)];
+
+        // ApiResponse writes a failure as ProblemDetails, with field errors when it's given some.
+        if (statusCode.Value.ConstantValue is { HasValue: true, Value: int failure and >= 400 })
+        {
+            var hasFieldErrors = operation.Initializer?.Initializers
+                .OfType<ISimpleAssignmentOperation>()
+                .Any(assignment => assignment.Target is IPropertyReferenceOperation { Property.Name: "FieldErrors" }) == true;
+
+            return [new Found(failure, hasFieldErrors ? _validationProblem : null, IsProblem: true)];
+        }
 
         if (statusCode.Value.ConstantValue is { HasValue: true, Value: int status })
             return [new Found(status, type)];

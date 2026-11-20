@@ -11,19 +11,10 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
     summary: "Create a todo",
     description: "Creates a todo in the current user's organization and returns it."
 )]
-public sealed record TodoCreateCommand(
-        [FromBody] TodoWriteDto Todo
-    ) : ICreateHttpRequest<TodoGetDto>;
+// No rules of its own: the generated validator checks the body is there and runs TodoCreateDTO's rules.
+public sealed record TodoCreateCommand([FromBody] TodoCreateDTO Todo)
+    : ICreateHttpRequest<TodoGetDto>;
 
-public sealed class TodoCreateCommandValidator : AbstractValidator<TodoCreateCommand>
-{
-    public TodoCreateCommandValidator()
-    {
-        RuleFor(command => command.Todo)
-            .NotNull()
-            .SetValidator(new TodoWriteDtoValidator());
-    }
-}
 
 public sealed class TodoCreateCommandHandler(
         IApplicationDbContext dbContext,

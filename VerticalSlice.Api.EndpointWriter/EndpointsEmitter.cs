@@ -156,6 +156,7 @@ internal static class EndpointsEmitter
         {
             var produces = response switch
             {
+                { IsProblem: true, BodyType: $"global::{WellKnownNames.HttpValidationProblemDetails}" } => "ProducesValidationProblem",
                 { IsProblem: true } => "ProducesProblem",
                 { BodyType: null } => "Produces",
                 _ => $"Produces<{response.BodyType}>",

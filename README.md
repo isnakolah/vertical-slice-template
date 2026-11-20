@@ -20,7 +20,7 @@ To update the installed template after changing it: `dotnet new install ~/dev/ve
 | Project | Purpose |
 |---|---|
 | `VerticalSlice.Api` | The API. Features live in `Features.*` folders; shared plumbing in `Common/`. |
-| `VerticalSlice.Api.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and registrations for handlers, validators, AutoMapper maps, EF configurations, options, cache key builders and the feature-flag manifest; strongly typed IDs; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer). |
+| `VerticalSlice.Api.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and validators for `IValidatable` requests and DTOs, registrations for handlers, FluentValidation validators, AutoMapper maps, EF configurations, options, cache key builders and the feature-flag manifest; strongly typed IDs; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer). |
 | `VerticalSlice.Api.EndpointWriter` | Runs before compile and writes each feature's minimal API mappings to `Features.<Feature>/<Feature>Endpoints.cs`, plus `Common/Pipeline/EndpointMappings.cs` (committed, don't edit). |
 | `VerticalSlice.Api.Tests.Integration` | xUnit + `WebApplicationFactory` tests against the in-memory provider. |
 
@@ -31,7 +31,7 @@ Platform features included:
 - **FeatureManagement**: a flag for every request, with user and organization overrides and a kill switch.
 - **Caching**: versioned cache keys with invalidation events.
 
-Pipeline (source-generated, no mediator library): logging/timing, validation and feature-gate endpoint filters, a caching step, each applied only where it fits; exception handlers; Serilog → Seq; Swagger/OpenAPI with strongly typed IDs as strings.
+Pipeline (source-generated, no mediator library): logging/timing, validation and feature-gate endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; failures as ProblemDetails (RFC 9457); Serilog → Seq; Swagger/OpenAPI with strongly typed IDs as strings.
 
 ## Run it
 

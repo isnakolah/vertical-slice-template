@@ -35,11 +35,11 @@ internal static class AuthEndpoints
             .WithDescription("Processes a LoginRequestDTO and returns an AuthResponseDTO containing a JWT, refresh token (with expiry), and mapped user information.")
             .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
             .AddEndpointFilter<RequestLoggingFilter<LoginWithEmailCommand>>()
-            .AddEndpointFilter<ValidationFilter<LoginWithEmailCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<LoginWithEmailCommand>>()
             .AddEndpointFilter<FeatureGateFilter<LoginWithEmailCommand>>()
             .Produces<ApiResponse<LoginResponseDto>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<LoginResponseDto>>(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // POST /api/users/auth/logout, from Routes.Users.Logout
@@ -55,7 +55,7 @@ internal static class AuthEndpoints
             .AddEndpointFilter<RequestLoggingFilter<LogoutCurrentUserCommand>>()
             .AddEndpointFilter<FeatureGateFilter<LogoutCurrentUserCommand>>()
             .Produces(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -70,11 +70,11 @@ internal static class AuthEndpoints
             .RequireAuthorization()
             .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
             .AddEndpointFilter<RequestLoggingFilter<RefreshAccessTokenCommand>>()
-            .AddEndpointFilter<ValidationFilter<RefreshAccessTokenCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<RefreshAccessTokenCommand>>()
             .AddEndpointFilter<FeatureGateFilter<RefreshAccessTokenCommand>>()
             .Produces<ApiResponse<LoginResponseDto>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<LoginResponseDto>>(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // POST /api/users/login/provider/{provider}, from Routes.Users.LoginWithProvider
@@ -87,12 +87,11 @@ internal static class AuthEndpoints
             .WithDescription("Accepts an OAuthProvider as a route parameter, initiates the external provider login flow, and returns a LoginResponseDTO with authentication tokens on success.")
             .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
             .AddEndpointFilter<RequestLoggingFilter<LoginWithProviderCommand>>()
-            .AddEndpointFilter<ValidationFilter<LoginWithProviderCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<LoginWithProviderCommand>>()
             .AddEndpointFilter<FeatureGateFilter<LoginWithProviderCommand>>()
             .Produces<ApiResponse<LoginResponseDto>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<LoginResponseDto>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<LoginResponseDto>>(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // POST /api/users/permissions, from Routes.Users.CreatePermission
@@ -105,10 +104,10 @@ internal static class AuthEndpoints
             .WithDescription("Creates a permission with its name, description, optional role assignment, and specified permission types.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<PermissionCreateCommand>>()
-            .AddEndpointFilter<ValidationFilter<PermissionCreateCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<PermissionCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<PermissionCreateCommand>>()
             .Produces<ApiResponse<PermissionGetDto>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -122,10 +121,10 @@ internal static class AuthEndpoints
             .WithDescription("Updates a permission’s description and toggles the specified permission type flag.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<PermissionUpdateCommand>>()
-            .AddEndpointFilter<ValidationFilter<PermissionUpdateCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<PermissionUpdateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<PermissionUpdateCommand>>()
             .Produces(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -171,10 +170,10 @@ internal static class AuthEndpoints
             .WithDescription("Accepts a RoleCreateDTO containing the role name and description, retrieves the organization from the current user context, and persists a new Role entity.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<RoleCreateCommand>>()
-            .AddEndpointFilter<ValidationFilter<RoleCreateCommand>>()
+            .AddEndpointFilter<FluentValidationFilter<RoleCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<RoleCreateCommand>>()
             .Produces(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 

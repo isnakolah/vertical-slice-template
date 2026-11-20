@@ -123,18 +123,18 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             ["PermissionActivateCommand"] = [(200, typeof(void)), (404, typeof(void))],
             ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionGetDto>))],
             ["OrganizationCreateCommand"] = [(201, typeof(OrganizationGetDto))],
-            ["LogoutCurrentUserCommand"] = [(200, typeof(void)), (400, typeof(ApiResponse<object>))],
+            ["LogoutCurrentUserCommand"] = [(200, typeof(void)), (400, typeof(ProblemDetails))],
 
-            // ApiResult helpers that set the status on an ApiResponse.
-            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoGetDto>)), (404, typeof(ApiResponse<TodoGetDto>))],
-            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (401, typeof(ApiResponse<LoginResponseDto>))],
+            // ApiResult helpers that set the status on an ApiResponse. A failure is written as ProblemDetails.
+            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoGetDto>)), (404, typeof(ProblemDetails))],
+            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (401, typeof(ProblemDetails))],
 
             // Followed through a thrown exception's handler.
             ["FeatureKillSwitchCommand"] = [(200, typeof(string)), (404, typeof(ProblemDetails))],
             ["UserDeleteCommand"] = [(200, typeof(void)), (404, typeof(ProblemDetails))],
 
             // Followed through private helper methods.
-            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (401, typeof(ApiResponse<LoginResponseDto>))],
+            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (401, typeof(ProblemDetails))],
 
             // Followed through IRequestPipeline.Send.
             ["GetUserFeaturesQuery"] = [(200, featuresResponse)],
@@ -247,8 +247,11 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     {
         List<(int, Type)> shared = [(500, typeof(ProblemDetails))];
 
-        if (ConcreteTypes.Any(t => t.IsVisible && typeof(IValidator<>).MakeGenericType(request).IsAssignableFrom(t)))
-            shared.Add((400, typeof(ApiResponse<object>)));
+        if (HasRules(request))
+            shared.Add((400, typeof(HttpValidationProblemDetails)));
+
+        if (HasFluentValidator(request))
+            shared.Add((400, typeof(ProblemDetails)));
 
         if (request.GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>() is not null && ownResponses.All(r => r.Status != 401))
             shared.Add((401, typeof(void)));
@@ -339,9 +342,8 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         foreach (var request in routed)
         {
             var block = mappings[request.Name];
-            var hasValidator = ConcreteTypes.Any(t => t.IsVisible && typeof(IValidator<>).MakeGenericType(request).IsAssignableFrom(t));
-
-            HasFilter(block, "ValidationFilter", request).Should().Be(hasValidator, because: $"{request.Name} is validated only if it has a validator");
+            HasFilter(block, "ValidationFilter", request).Should().Be(HasRules(request), because: $"{request.Name} is validated only if it or a member is IValidatable");
+            HasFilter(block, "FluentValidationFilter", request).Should().Be(HasFluentValidator(request), because: $"{request.Name} runs FluentValidation only if it has a validator");
             HasFilter(block, "RequestLoggingFilter", request).Should().BeTrue(because: $"{request.Name} is logged");
             HasFilter(block, "FeatureGateFilter", request).Should().BeTrue(because: $"{request.Name} is behind its feature flag");
         }
@@ -381,6 +383,13 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     }
 
     // The short name or the global::-qualified one: the writer qualifies a name only where it would be ambiguous.
+    // The generated validators register at startup, so this is the runtime's own answer, not a re-derivation.
+    private static bool HasRules(Type request) =>
+        (bool)typeof(Validation).GetMethod(nameof(Validation.HasRules))!.MakeGenericMethod(request).Invoke(null, null)!;
+
+    private static bool HasFluentValidator(Type request) =>
+        ConcreteTypes.Any(t => t.IsVisible && typeof(IValidator<>).MakeGenericType(request).IsAssignableFrom(t));
+
     private static bool HasFilter(string block, string filter, Type request) =>
         Regex.IsMatch(block, $@"\.AddEndpointFilter<(?:global::[\w.]+\.)?{filter}<(?:global::{Regex.Escape(request.Namespace!)}\.)?{request.Name}>>\(\)");
 

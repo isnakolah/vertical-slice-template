@@ -1,25 +1,22 @@
 namespace VerticalSlice.Api;
 
-[AppliesWhenImplemented(typeof(IValidator<>))]
+/// <summary>
+/// Sends the 400 for a request that breaks its rules, before the feature gate and the handler. Applies to every
+/// request that is <see cref="IValidatable"/> or holds a member that is, whether or not the endpoint asks for it.
+/// </summary>
+/// <remarks>Synchronous: a valid request costs one <see cref="Rules"/> and no task.</remarks>
+[AppliesWhenValidated]
 public sealed class ValidationFilter<TRequest>(
-        IEnumerable<IValidator<TRequest>> validators
+        IDateTimeService clock
     ) : IEndpointFilter
-    where TRequest : notnull
+    where TRequest : class
 {
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        var validationContext = new ValidationContext<TRequest>(context.Request<TRequest>());
+        var errors = Validation.Check(context.Request<TRequest>(), clock.UtcNow);
 
-        var validationResults = await Task.WhenAll(
-            validators.Select(v => v.ValidateAsync(validationContext, context.HttpContext.RequestAborted)));
-
-        var failures = validationResults
-            .SelectMany(result => result.Errors.Where(failure => failure != null))
-            .ToArray();
-
-        if (failures.Length != 0)
-            throw new FluentValidationException(failures);
-
-        return await next(context);
+        return errors.IsValid
+            ? next(context)
+            : ValueTask.FromResult<object?>(ApiResult.ValidationFailed(errors));
     }
 }
