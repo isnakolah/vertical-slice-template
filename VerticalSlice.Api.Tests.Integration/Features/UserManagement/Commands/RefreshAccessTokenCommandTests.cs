@@ -1,9 +1,7 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using VerticalSlice.Api.Features.Auth.DTOs;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Commands;
 

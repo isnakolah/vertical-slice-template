@@ -1,7 +1,6 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.Queries;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace VerticalSlice.Api.Tests.Integration;
 

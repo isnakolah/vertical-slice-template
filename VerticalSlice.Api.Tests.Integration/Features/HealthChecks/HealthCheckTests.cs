@@ -1,5 +1,4 @@
 using System.Net;
-using VerticalSlice.Api.Tests.Integration.Web;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.HealthChecks;
 

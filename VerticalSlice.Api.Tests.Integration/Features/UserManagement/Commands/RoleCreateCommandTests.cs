@@ -1,5 +1,4 @@
 using System.Net;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Commands;
 

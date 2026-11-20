@@ -1,6 +1,4 @@
-using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.DTOs;
-using VerticalSlice.Api.Features.FeatureManagement.Services;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 

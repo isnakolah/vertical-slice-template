@@ -1,5 +1,3 @@
-using VerticalSlice.Api.Tests.Integration.Web;
-
 namespace VerticalSlice.Api.Tests.Integration;
 
 public abstract class IntegrationTestBase(

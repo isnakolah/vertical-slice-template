@@ -3,7 +3,6 @@ using System.Text.Json;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using VerticalSlice.Api.Tests.Integration.Web;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.FeatureManagement;

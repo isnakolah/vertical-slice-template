@@ -1,4 +1,3 @@
-using System;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using Microsoft.EntityFrameworkCore;

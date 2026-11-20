@@ -1,6 +1,5 @@
 using System.Net;
 using VerticalSlice.Api.Features.Auth.DTOs;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;
 
