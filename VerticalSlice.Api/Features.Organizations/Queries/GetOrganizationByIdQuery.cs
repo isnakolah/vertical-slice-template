@@ -11,29 +11,28 @@ namespace VerticalSlice.Api.Features.Organizations.Queries;
     description: "Retrieves the organization details for the specified ID."
 )]
 public sealed record GetOrganizationByIdQuery(
-        [FromRoute] OrganizationID ID
-    ) : IHttpRequest<OrganizationGetDTO>;
+        [FromRoute] OrganizationId Id
+    ) : IHttpRequest<OrganizationGetDto>;
 
 public sealed class GetOrganizationByIdQueryHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUser,
         IMapper mapper
-    ) : IHttpRequestHandler<GetOrganizationByIdQuery, OrganizationGetDTO>
+    ) : IHttpRequestHandler<GetOrganizationByIdQuery, OrganizationGetDto>
 {
-    public async Task<ApiResponse<OrganizationGetDTO>> Handle(GetOrganizationByIdQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<OrganizationGetDto>> Handle(GetOrganizationByIdQuery request, CancellationToken cancellationToken)
     {
         var organization = await dbContext
             .GetQueryable<Organization>()
-            .Where(org => org.ID == request.ID)
-            .Where(org => dbContext.OrganizationsOf(currentUser.UserID).Contains(org.ID))
-            .ProjectTo<OrganizationGetDTO>(mapper.ConfigurationProvider)
+            .Where(org => org.Id == request.Id)
+            .Where(org => dbContext.OrganizationsOf(currentUser.UserId).Contains(org.Id))
+            .ProjectTo<OrganizationGetDto>(mapper.ConfigurationProvider)
             .FirstOrDefaultAsync(cancellationToken);
 
         // The same response as an organization that doesn't exist, so outsiders can't tell which IDs are real.
-        if (organization is null)
-            return ApiResult.NotFound<OrganizationGetDTO>("Organization not found");
-
-        return ApiResult.Ok(organization);
+        return organization is null 
+            ? ApiResult.NotFound<OrganizationGetDto>("Organization not found") 
+            : ApiResult.Ok(organization);
     }
 }
 
@@ -41,7 +40,7 @@ public sealed class GetOrganizationByIdQueryValidator : AbstractValidator<GetOrg
 {
     public GetOrganizationByIdQueryValidator()
     {
-        RuleFor(query => query.ID)
+        RuleFor(query => query.Id)
             .NotEmpty()
             .WithMessage("Organization ID cannot be empty.");
     }

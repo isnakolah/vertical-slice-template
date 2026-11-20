@@ -6,9 +6,9 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
 {
     public void Configure(EntityTypeBuilder<Role> builder)
     {
-        builder.HasKey(role => role.ID);
+        builder.HasKey(role => role.Id);
         
-        builder.Property(role => role.ID)
+        builder.Property(role => role.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
@@ -27,19 +27,19 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         // Relationship to Organization
         builder.HasOne(role => role.Organization)
             .WithMany(org => org.Roles)
-            .HasForeignKey(role => role.OrganizationID)
+            .HasForeignKey(role => role.OrganizationId)
             .OnDelete(DeleteBehavior.Cascade);
 
         // Relationship to UserRoles
         builder.HasMany(role => role.UserRoles)
             .WithOne(userRole => userRole.Role)
-            .HasForeignKey(userRole => userRole.RoleID)
+            .HasForeignKey(userRole => userRole.RoleId)
             .OnDelete(DeleteBehavior.Cascade);
 
         // Relationship to RolePermissions
         builder.HasMany(role => role.Permissions)
             .WithOne(permission => permission.Role)
-            .HasForeignKey(permission => permission.RoleID)
+            .HasForeignKey(permission => permission.RoleId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

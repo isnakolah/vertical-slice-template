@@ -14,13 +14,13 @@ public sealed class TwitterOAuthService(
         IConfiguration configuration,
         ILogger<TwitterOAuthService> logger,
         IApplicationDbContext context
-    ) : IOAuthProviderService
+    ) : IoAuthProviderService
 {
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient(nameof(Provider));
 
     public OAuthProvider Provider => OAuthProvider.Twitter;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
     {
         try
         {
@@ -58,21 +58,21 @@ public sealed class TwitterOAuthService(
             var tokenResponseContent = await tokenResponse.Content.ReadAsStringAsync();
             var tokenData = JsonSerializer.Deserialize<TwitterTokenResponse>(tokenResponseContent);
 
-            if (tokenData?.access_token == null)
+            if (tokenData?.AccessToken == null)
             {
                 logger.LogWarning("Twitter token response missing access_token");
                 return OAuthTokenResult.CreateFailure("Invalid token response");
             }
 
-            var expiresIn = tokenData.expires_in ?? 3600;
+            var expiresIn = tokenData.ExpiresIn ?? 3600;
             var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
 
             return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.access_token,
+                accessToken: tokenData.AccessToken,
                 providerRefreshToken: null, // Twitter doesn't provide refresh tokens
                 accessTokenExpiry: expiry,
-                scope: tokenData.scope,
-                tokenType: tokenData.token_type ?? "Bearer"
+                scope: tokenData.Scope,
+                tokenType: tokenData.TokenType ?? "Bearer"
             );
         }
         catch (HttpRequestException ex)
@@ -106,16 +106,16 @@ public sealed class TwitterOAuthService(
             var profileContent = await response.Content.ReadAsStringAsync();
             var profileData = JsonSerializer.Deserialize<TwitterUserProfile>(profileContent);
 
-            if (profileData?.id == null)
+            if (profileData?.Id == null)
             {
                 logger.LogWarning("Twitter profile response missing user id");
                 return OAuthProfileResult.CreateFailure("Invalid profile response");
             }
 
             return OAuthProfileResult.CreateSuccess(
-                providerUserId: profileData.id,
-                name: profileData.name,
-                pictureUrl: profileData.profile_image_url,
+                providerUserId: profileData.Id,
+                name: profileData.Name,
+                pictureUrl: profileData.ProfileImageUrl,
                 locale: null // Twitter doesn't provide locale information
             );
         }
@@ -138,7 +138,7 @@ public sealed class TwitterOAuthService(
         return Task.FromResult(OAuthTokenResult.CreateFailure("Twitter doesn't support token refresh"));
     }
 
-    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserID userId, OAuthTokenResult tokenResult)
+    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserId userId, OAuthTokenResult tokenResult)
     {
         try
         {
@@ -146,7 +146,7 @@ public sealed class TwitterOAuthService(
                 .FirstOrDefaultAsync(t => t.UserId == userId && t.Provider == Provider && !t.IsDeleted);
 
             var currentUser = await context.GetQueryable<ApplicationUser>()
-                .FirstAsync(user => user.ID == userId && user.IsActive);
+                .FirstAsync(user => user.Id == userId && user.IsActive);
 
             var refreshTokenHash = tokenResult.ProviderRefreshToken ?? string.Empty;
             var expiresAt = tokenResult.ProviderAccessTokenExpiry ?? DateTime.UtcNow.AddHours(1);
@@ -186,15 +186,15 @@ public sealed class TwitterOAuthService(
 
     // Internal DTOs for Twitter API responses
     private record TwitterTokenResponse(
-        string? access_token,
-        string? token_type,
-        int? expires_in,
-        string? scope
+        string? AccessToken,
+        string? TokenType,
+        int? ExpiresIn,
+        string? Scope
     );
 
     private record TwitterUserProfile(
-        string? id,
-        string? name,
-        string? profile_image_url
+        string? Id,
+        string? Name,
+        string? ProfileImageUrl
     );
 }

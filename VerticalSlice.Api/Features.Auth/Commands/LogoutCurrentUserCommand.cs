@@ -26,7 +26,7 @@ public sealed class LogoutCommandHandler(
         var activeRefreshTokens = await dbContext
             .GetQueryable<ApplicationUserRefreshToken>()
             .Where(appRefreshToken =>
-                appRefreshToken.UserId == currentUserService.UserID
+                appRefreshToken.UserId == currentUserService.UserId
                 && appRefreshToken.RevokedAt == null
                 && appRefreshToken.ExpiresAt > dateTimeService.UtcNow)
             .ToArrayAsync(cancellationToken);
@@ -43,7 +43,7 @@ public sealed class LogoutCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
         
-        logger.LogInformation("User {UserId} logged out successfully at {Time}", currentUserService.UserID, dateTimeService.UtcNow);
+        logger.LogInformation("User {UserId} logged out successfully at {Time}", currentUserService.UserId, dateTimeService.UtcNow);
         
         return ApiResult.Ok();
     }

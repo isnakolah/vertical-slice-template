@@ -2,9 +2,9 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.Entities;
 
-[StrongId] public readonly partial record struct AddressID;
+[StrongId] public readonly partial record struct AddressId;
 
-public sealed record Address : IAuditableEntity<AddressID>
+public sealed record Address : IAuditableEntity<AddressId>
 {
     private Address()
     {
@@ -12,12 +12,12 @@ public sealed record Address : IAuditableEntity<AddressID>
 
     #region AuditTrail
 
-    public AddressID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public AddressId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 

@@ -10,7 +10,7 @@ public class PermissionActivateCommandTests(
     public async Task PermissionActivate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -37,7 +37,7 @@ public class PermissionActivateCommandTests(
     public async Task PermissionActivate_NonExistentPermission_ReturnsNotFound()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -45,7 +45,7 @@ public class PermissionActivateCommandTests(
         
         // Create a valid-looking but non-existent hashed ID
         // Using a high integer value that likely doesn't exist in the database
-        var nonExistentPermissionId = new ID(99999);
+        var nonExistentPermissionId = new Id(99999);
         
         // Act
         var response = await Client.PutAsync(
@@ -61,7 +61,7 @@ public class PermissionActivateCommandTests(
     public async Task PermissionActivate_Unauthenticated_ReturnsUnauthorized()
     {
         // Arrange - No authentication
-        var mockPermissionId = new ID(99998);
+        var mockPermissionId = new Id(99998);
         
         // Act
         var response = await Client.PutAsync(

@@ -68,7 +68,7 @@ public sealed class RefreshTokenService(
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.ID == userId, cancellationToken);
+            .FirstAsync(user => user.Id == userId, cancellationToken);
 
         // Only the hash is stored, so the raw token has to reach the client now or it's lost.
         var rawToken = GenerateRawToken();

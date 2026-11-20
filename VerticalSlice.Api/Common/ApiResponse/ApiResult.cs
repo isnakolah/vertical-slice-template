@@ -21,7 +21,7 @@ public static class ApiResult
 
 
     [SuppressMessage("StrongIds", "SGID100:Use strongly-typed IDs")]
-    public static CreatedAtRoute<ApiResponse<TResponse>> CreatedAt<TQuery, TResponse>(ID id, TResponse data, string routeParameter = "id")
+    public static CreatedAtRoute<ApiResponse<TResponse>> CreatedAt<TQuery, TResponse>(Id id, TResponse data, string routeParameter = "id")
         where TQuery : IHttpRequest<TResponse>
         where TResponse : class
     {

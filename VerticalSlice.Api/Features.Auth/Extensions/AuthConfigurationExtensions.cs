@@ -18,15 +18,15 @@ public static class AuthConfigurationExtensions
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
         // Register OAuth services
-        services.AddKeyedScoped<IOAuthProviderService, FacebookOAuthService>(OAuthProvider.Facebook);
-        services.AddKeyedScoped<IOAuthProviderService, GoogleOAuthService>(OAuthProvider.Google);
-        services.AddKeyedScoped<IOAuthProviderService, TwitterOAuthService>(OAuthProvider.Twitter);
-        services.AddKeyedScoped<IOAuthProviderService, InstagramOAuthService>(OAuthProvider.Instagram);
-        services.AddKeyedScoped<IOAuthProviderService, LinkedInOAuthService>(OAuthProvider.LinkedIn);
+        services.AddKeyedScoped<IoAuthProviderService, FacebookOAuthService>(OAuthProvider.Facebook);
+        services.AddKeyedScoped<IoAuthProviderService, GoogleOAuthService>(OAuthProvider.Google);
+        services.AddKeyedScoped<IoAuthProviderService, TwitterOAuthService>(OAuthProvider.Twitter);
+        services.AddKeyedScoped<IoAuthProviderService, InstagramOAuthService>(OAuthProvider.Instagram);
+        services.AddKeyedScoped<IoAuthProviderService, LinkedInOAuthService>(OAuthProvider.LinkedIn);
         services.AddSingleton<IFeatureRegistry, FeatureRegistry>();
         services.AddScoped<IFeatureEvaluator, FeatureEvaluator>();
         
-        services.AddScoped<IOAuthProviderServiceFactory, OAuthProviderServiceFactory>();
+        services.AddScoped<IoAuthProviderServiceFactory, OAuthProviderServiceFactory>();
 
         AddAuthentication(services, configuration);
 

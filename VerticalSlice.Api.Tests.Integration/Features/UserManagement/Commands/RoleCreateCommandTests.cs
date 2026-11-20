@@ -11,7 +11,7 @@ public class RoleCreateCommandTests(
     public async Task RoleCreate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -37,7 +37,7 @@ public class RoleCreateCommandTests(
     public async Task RoleCreate_DuplicateName_ReturnsConflict()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -72,7 +72,7 @@ public class RoleCreateCommandTests(
     public async Task RoleCreate_InvalidData_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

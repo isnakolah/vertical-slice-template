@@ -9,30 +9,30 @@ public sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
     {
         // Table & key
         builder
-            .HasKey(userRole => userRole.ID);
+            .HasKey(userRole => userRole.Id);
         
-        builder.Property(userRole => userRole.ID)
+        builder.Property(userRole => userRole.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
         // Core fields
         builder
-            .Property(userRole => userRole.RoleID)
+            .Property(userRole => userRole.RoleId)
             .IsRequired();
 
         builder
-            .Property(userRole => userRole.ApplicationUserID)
+            .Property(userRole => userRole.ApplicationUserId)
             .IsRequired();
 
         // Relationships
         builder.HasOne(userRole => userRole.Role)
             .WithMany(role => role.UserRoles)
-            .HasForeignKey(userRole => userRole.RoleID)
+            .HasForeignKey(userRole => userRole.RoleId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(userRole => userRole.ApplicationUser)
             .WithMany(user => user.Roles)
-            .HasForeignKey(userRole => userRole.ApplicationUserID)
+            .HasForeignKey(userRole => userRole.ApplicationUserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

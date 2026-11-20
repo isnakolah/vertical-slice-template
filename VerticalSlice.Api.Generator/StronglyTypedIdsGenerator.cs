@@ -20,7 +20,7 @@ public sealed class StrongIdsGenerator : IIncrementalGenerator
 using System;
 namespace VerticalSlice.Api
 {
-    /// <summary>Mark a partial struct to generate an ID wrapper backed by VerticalSlice.Api.ID.</summary>
+    /// <summary>Mark a partial struct to generate an ID wrapper backed by VerticalSlice.Api.Id.</summary>
     [AttributeUsage(AttributeTargets.Struct, Inherited = false, AllowMultiple = false)]
     public sealed class StrongIdAttribute : Attribute
     {
@@ -77,12 +77,12 @@ namespace VerticalSlice.Api
 
     private static void Generate(SourceProductionContext spc, Compilation compilation, ImmutableArray<INamedTypeSymbol> types)
     {
-        var idType = compilation.GetTypeByMetadataName("VerticalSlice.Api.ID");
+        var idType = compilation.GetTypeByMetadataName(WellKnownNames.StrongId);
         if (idType is null)
         {
             spc.ReportDiagnostic(Diagnostic.Create(
                 new DiagnosticDescriptor("SGID000", "Missing ID type",
-                    "Could not find VerticalSlice.Api.ID in the compilation. Ensure your ID struct is defined and in scope.",
+                    "Could not find VerticalSlice.Api.Id in the compilation. Ensure your ID struct is defined and in scope.",
                     "StrongIds", DiagnosticSeverity.Error, isEnabledByDefault: true), Location.None));
             return;
         }
@@ -118,23 +118,23 @@ using VerticalSlice.Api;
 [TypeConverter(typeof({name}TypeConverter))]
 public readonly partial record struct {name} : IStronglyTypedId, IComparable<{name}>, IComparable
 {{
-    private readonly ID _value;
+    private readonly Id _value;
     
     public int Value => _value.Value;
     public bool HasValue => _value.HasValue;
 
-    public {name}(ID value) => _value = value;
+    public {name}(Id value) => _value = value;
 
     public override string ToString() => _value.ToString();
 
-    public static implicit operator {name}(ID value) => new(value);
-    public static implicit operator ID({name} id) => id._value;
+    public static implicit operator {name}(Id value) => new(value);
+    public static implicit operator Id({name} id) => id._value;
 
     public static implicit operator string({name} id) => id.ToString();
-    public static implicit operator {name}(string s) => new((ID)s);
+    public static implicit operator {name}(string s) => new((Id)s);
 
     public static implicit operator int({name} id) => id.Value;
-    public static implicit operator {name}(int v) => new((ID)v);
+    public static implicit operator {name}(int v) => new((Id)v);
 
     // EF translates these to SQL through the value converter; used for cursor pagination.
     public static bool operator >({name} left, {name} right) => left.Value > right.Value;
@@ -145,11 +145,11 @@ public readonly partial record struct {name} : IStronglyTypedId, IComparable<{na
     int IComparable.CompareTo(object? other) => other is {name} id ? CompareTo(id) : 1;
 
     // IParsable<T>: enables Minimal API / model binding
-    public static {name} Parse(string s, IFormatProvider? provider) => (ID)s;
+    public static {name} Parse(string s, IFormatProvider? provider) => (Id)s;
     public static bool TryParse(string? s, IFormatProvider? provider, out {name} result)
     {{
         if (string.IsNullOrWhiteSpace(s)) {{ result = default; return false; }}
-        if (ID.TryParse(s, out var id)) {{ result = new {name}(id); return true; }}
+        if (Id.TryParse(s, out var id)) {{ result = new {name}(id); return true; }}
         result = default; return false;
     }}
 }}
@@ -161,7 +161,7 @@ file sealed class {name}JsonConverter : JsonConverter<{name}>
         if (reader.TokenType != JsonTokenType.String)
             throw new JsonException(""Expected string for {name}."");
         var s = reader.GetString() ?? string.Empty;
-        return (ID)s;
+        return (Id)s;
     }}
 
     public override void Write(Utf8JsonWriter writer, {name} value, JsonSerializerOptions options)
@@ -177,7 +177,7 @@ file sealed class {name}TypeConverter : TypeConverter
         => destinationType == typeof(string) || base.CanConvertTo(context, destinationType);
 
     public override object? ConvertFrom(ITypeDescriptorContext? context, System.Globalization.CultureInfo? culture, object value)
-        => value is string s ? ({name})(ID)s : base.ConvertFrom(context, culture, value)!;
+        => value is string s ? ({name})(Id)s : base.ConvertFrom(context, culture, value)!;
 
     public override object? ConvertTo(ITypeDescriptorContext? context, System.Globalization.CultureInfo? culture, object? value, Type destinationType)
         => destinationType == typeof(string) && value is {name} id ? id.ToString()
@@ -213,7 +213,7 @@ public sealed class NoRawIdAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor Rule = new(
         id: "SGID100",
         title: "Use strongly-typed IDs",
-        messageFormat: "Do not use 'VerticalSlice.Api.ID' directly. Use a strongly-typed ID (e.g., OrganizationId).",
+        messageFormat: "Do not use 'VerticalSlice.Api.Id' directly. Use a strongly-typed ID (e.g., OrganizationId).",
         category: "StrongIds",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -257,7 +257,7 @@ public sealed class NoRawIdAnalyzer : DiagnosticAnalyzer
         var compilation = (ctx is SyntaxNodeAnalysisContext s) ? s.SemanticModel.Compilation
                           : (ctx as SymbolAnalysisContext?)!.Value.Compilation;
 
-        var idSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Api.ID");
+        var idSymbol = compilation.GetTypeByMetadataName(WellKnownNames.StrongId);
         return idSymbol is not null && SymbolEqualityComparer.Default.Equals(type, idSymbol);
     }
 

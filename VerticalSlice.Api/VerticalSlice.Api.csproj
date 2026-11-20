@@ -22,14 +22,14 @@
         the attributes or handlers. The folder holds only generated files: the writer deletes the rest.
     -->
     <PropertyGroup>
-        <EndpointMappingsDirectory>$(MSBuildProjectDirectory)/Common/Mediator/Endpoints/</EndpointMappingsDirectory>
+        <EndpointMappingsDirectory>$(MSBuildProjectDirectory)/Common/Pipeline/Endpoints/</EndpointMappingsDirectory>
         <EndpointWriterHost>$(DOTNET_HOST_PATH)</EndpointWriterHost>
         <EndpointWriterHost Condition="'$(EndpointWriterHost)' == ''">dotnet</EndpointWriterHost>
     </PropertyGroup>
 
     <Target Name="CollectEndpointWriterInputs">
         <ItemGroup>
-            <EndpointWriterSource Include="@(Compile)" Exclude="Common/Mediator/Endpoints/**/*.cs" />
+            <EndpointWriterSource Include="@(Compile)" Exclude="Common/Pipeline/Endpoints/**/*.cs" />
         </ItemGroup>
     </Target>
 
@@ -50,8 +50,8 @@
 
         <!-- Covers files added or deleted since the project was evaluated. -->
         <ItemGroup>
-            <Compile Remove="Common/Mediator/Endpoints/**/*.cs" />
-            <Compile Include="Common/Mediator/Endpoints/**/*.cs" />
+            <Compile Remove="Common/Pipeline/Endpoints/**/*.cs" />
+            <Compile Include="Common/Pipeline/Endpoints/**/*.cs" />
         </ItemGroup>
     </Target>
 
@@ -59,7 +59,6 @@
         <PackageReference Include="AutoMapper" Version="14.0.0" />
         <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.0.0" />
         <PackageReference Include="Hashids.net" Version="1.7.0" />
-        <PackageReference Include="MediatR" Version="13.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication" Version="2.3.0" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.8" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.8">
@@ -84,7 +83,6 @@
 
     <ItemGroup>
         <Using Include="AutoMapper" />
-        <Using Include="MediatR" />
         <Using Include="FluentValidation" />
         <Using Include="VerticalSlice.Api" />
         <Using Include="Microsoft.AspNetCore.Http.HttpResults" />

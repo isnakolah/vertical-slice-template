@@ -13,26 +13,26 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
     description: "Updates the specified user's profile information"
 )]
 public sealed record SoloUserUpdateCommand(
-        [FromRoute] ApplicationUserID ID,
-        [FromBody] UserUpdateRequestDTO UserUpdateRequest
-    ) : IHttpRequest<UserGetDTO>;
+        [FromRoute] ApplicationUserId Id,
+        [FromBody] UserUpdateRequestDto UserUpdateRequest
+    ) : IHttpRequest<UserGetDto>;
 
 public sealed class SoloUserUpdateCommandHandler(
         IApplicationDbContext dbContext,
         IMapper mapper,
-        IPublisher publisher
-    ) : IHttpRequestHandler<SoloUserUpdateCommand, UserGetDTO>
+        IEventPublisher publisher
+    ) : IHttpRequestHandler<SoloUserUpdateCommand, UserGetDto>
 {
-    public async Task<ApiResponse<UserGetDTO>> Handle(SoloUserUpdateCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<UserGetDto>> Handle(SoloUserUpdateCommand request, CancellationToken cancellationToken)
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .Where(user => user.ID == request.ID)
-            .FirstAsync(user => user.ID == request.ID, cancellationToken);
+            .Where(user => user.Id == request.Id)
+            .FirstAsync(user => user.Id == request.Id, cancellationToken);
         
         if (PropertiesAreStillTheSame(request, user))
         {
-            return ApiResult.Ok(mapper.Map<UserGetDTO>(user), "User profile is already up to date");
+            return ApiResult.Ok(mapper.Map<UserGetDto>(user), "User profile is already up to date");
         }
 
         user.Update(
@@ -46,9 +46,9 @@ public sealed class SoloUserUpdateCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        await publisher.Publish(new InvalidateUserCacheEvent(user.ID), cancellationToken);
+        await publisher.Publish(new InvalidateUserCacheEvent(user.Id), cancellationToken);
 
-        return ApiResult.Ok(mapper.Map<UserGetDTO>(user));
+        return ApiResult.Ok(mapper.Map<UserGetDto>(user));
     }
 
     private static bool PropertiesAreStillTheSame(SoloUserUpdateCommand request, ApplicationUser user)
@@ -65,16 +65,16 @@ public sealed class SoloUserUpdateCommandValidator : AbstractValidator<SoloUserU
 {
     public SoloUserUpdateCommandValidator(IApplicationDbContext dbContext)
     {
-        RuleFor(command => command.ID)
+        RuleFor(command => command.Id)
             .NotEmpty().WithMessage("User ID is required")
             .MustAsync(async (id, cancellationToken) =>
                 await dbContext
                     .GetQueryable<ApplicationUser>()
-                    .AnyAsync(user => user.ID == id, cancellationToken)
+                    .AnyAsync(user => user.Id == id, cancellationToken)
             ).WithMessage("User with ID '{PropertyValue}' does not exist");
 
         RuleFor(command => command.UserUpdateRequest)
-            .SetValidator(new UserUpdateRequestDTOValidator());
+            .SetValidator(new UserUpdateRequestDtoValidator());
 
         RuleFor(command => command.UserUpdateRequest.Email)
             .MustAsync(async (command, email, cancellationToken) =>
@@ -82,7 +82,7 @@ public sealed class SoloUserUpdateCommandValidator : AbstractValidator<SoloUserU
                 || !await dbContext
                     .GetQueryable<ApplicationUser>()
                     .AnyAsync(
-                        user => user.ID != command.ID && user.Email == email.Trim().ToLower(),
+                        user => user.Id != command.Id && user.Email == email.Trim().ToLower(),
                         cancellationToken))
             .WithMessage("Email '{PropertyValue}' is already in use");
 
@@ -92,7 +92,7 @@ public sealed class SoloUserUpdateCommandValidator : AbstractValidator<SoloUserU
                 || !await dbContext
                     .GetQueryable<ApplicationUser>()
                     .AnyAsync(
-                        user => user.ID != command.ID && user.PhoneNumber == phoneNumber.Trim(),
+                        user => user.Id != command.Id && user.PhoneNumber == phoneNumber.Trim(),
                         cancellationToken))
             .WithMessage("Phone number is already in use");
     }

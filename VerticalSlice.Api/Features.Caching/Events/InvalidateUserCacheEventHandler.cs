@@ -8,7 +8,7 @@ public sealed class InvalidateUserCacheEventHandler(
 {
     public Task Handle(InvalidateUserCacheEvent notification, CancellationToken cancellationToken)
     {
-        versionStore.IncrementUserVersion(notification.UserID);
+        versionStore.IncrementUserVersion(notification.UserId);
 
         return Task.CompletedTask;
     }

@@ -7,10 +7,10 @@ namespace VerticalSlice.Api;
 public interface ICurrentUserService
 {
     public string Name { get; }
-    public ApplicationUserID UserID { get; }
+    public ApplicationUserId UserId { get; }
     public string Email { get; }
-    public OrganizationID OrganizationID { get; }
-    public IEnumerable<RoleID> RolesIDs { get; }
+    public OrganizationId OrganizationId { get; }
+    public IEnumerable<RoleId> RolesIDs { get; }
     public bool IsOAuthBased { get; }
     public OAuthProvider? OAuthProvider { get; }
 }

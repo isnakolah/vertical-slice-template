@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Writes VerticalSlice.Api/Common/Mediator/Endpoints/ before VerticalSlice.Api compiles. Rider's Endpoints window
+    Writes VerticalSlice.Api/Common/Pipeline/Endpoints/ before VerticalSlice.Api compiles. Rider's Endpoints window
     doesn't read source generator output, so endpoint mappings have to be in real files.
   -->
   <PropertyGroup>
@@ -15,6 +15,7 @@
   <ItemGroup>
     <!-- Shared with the generator, so both read types the same way. -->
     <Compile Include="..\VerticalSlice.Api.Generator\TypeFacts.cs" Link="TypeFacts.cs" />
+    <Compile Include="..\VerticalSlice.Api.Generator\StepApplicability.cs" Link="StepApplicability.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -8,15 +8,15 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
     summary: "Retrieves all feature flags for the current organization.",
     description: "Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context."
 )]
-public sealed record GetCurrentOrganizationFeaturesQuery : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDTO>>>;
+public sealed record GetCurrentOrganizationFeaturesQuery : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDto>>>;
 
 public sealed class GetCurrentOrganizationFeaturesQueryHandler(
         ICurrentUserService currentUserService,
-        ISender sender
-    ) : IHttpRequestHandler<GetCurrentOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDTO>>>
+        IRequestPipeline<GetOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> organizationFeatures
+    ) : IHttpRequestHandler<GetCurrentOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDto>>>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDTO>>>> Handle(GetCurrentOrganizationFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> Handle(GetCurrentOrganizationFeaturesQuery request, CancellationToken cancellationToken)
     {
-        return await sender.Send(new GetOrganizationFeaturesQuery(currentUserService.OrganizationID), cancellationToken);
+        return await organizationFeatures.Send(new GetOrganizationFeaturesQuery(currentUserService.OrganizationId), cancellationToken);
     }
 }

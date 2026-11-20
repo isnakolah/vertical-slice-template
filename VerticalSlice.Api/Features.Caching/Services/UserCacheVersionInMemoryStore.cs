@@ -11,10 +11,10 @@ public sealed class UserCacheVersionInMemoryStore(
 {
     private sealed class VersionCounter { public long Value; }
 
-    private static readonly ConcurrentDictionary<string, object> _locks = new();
+    private static readonly ConcurrentDictionary<string, object> Locks = new();
 
-    private static string BuildUserCacheVersionKey(ApplicationUserID userId) => $"u:{userId}";
-    private static string BuildOrgCacheVersionKey(OrganizationID orgId) => $"o:{orgId}";
+    private static string BuildUserCacheVersionKey(ApplicationUserId userId) => $"u:{userId}";
+    private static string BuildOrgCacheVersionKey(OrganizationId orgId) => $"o:{orgId}";
 
     private const string SystemCacheVersionKey = "sys";
 
@@ -23,7 +23,7 @@ public sealed class UserCacheVersionInMemoryStore(
         if (memoryCache.TryGetValue(key, out VersionCounter? counter) && counter is not null)
             return counter;
 
-        var gate = _locks.GetOrAdd(key, _ => new object());
+        var gate = Locks.GetOrAdd(key, _ => new object());
 
         lock (gate)
         {
@@ -47,7 +47,7 @@ public sealed class UserCacheVersionInMemoryStore(
         Interlocked.Increment(ref counter.Value);
     }
 
-    public string GetCurrentVersion(ApplicationUserID userId, OrganizationID organizationId, string key = "")
+    public string GetCurrentVersion(ApplicationUserId userId, OrganizationId organizationId, string key = "")
     {
         var sysVer = EnsureCounter(SystemCacheVersionKey).Value;
         var orgVer = EnsureCounter(BuildOrgCacheVersionKey(organizationId)).Value;
@@ -56,7 +56,7 @@ public sealed class UserCacheVersionInMemoryStore(
         return $"{key}:sys:{sysVer}.org:{organizationId}:{orgVer}.user:{userId}:{userVer}";
     }
 
-    public void IncrementUserVersion(ApplicationUserID userId)
+    public void IncrementUserVersion(ApplicationUserId userId)
     {
         IncrementCounter(BuildUserCacheVersionKey(userId));
     }
@@ -66,8 +66,8 @@ public sealed class UserCacheVersionInMemoryStore(
         IncrementCounter(SystemCacheVersionKey);
     }
 
-    public void IncrementOrganizationVersion(OrganizationID organizationID)
+    public void IncrementOrganizationVersion(OrganizationId organizationId)
     {
-        IncrementCounter(BuildOrgCacheVersionKey(organizationID));
+        IncrementCounter(BuildOrgCacheVersionKey(organizationId));
     }
 }

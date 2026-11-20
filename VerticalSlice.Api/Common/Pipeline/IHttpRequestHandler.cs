@@ -13,14 +13,6 @@ public interface IHttpRequestHandler<in TRequest, TResponse>
     : IRequestHandler<TRequest, ApiResponse<TResponse>>
     where TRequest : IRequest<ApiResponse<TResponse>>;
 
-public interface IIdempotentHttpRequestHandler<in TRequest>
-    : IRequestHandler<TRequest>
-    where TRequest : IRequest;
-
-public interface IIdempotentHttpRequestHandler<in TRequest, TResponse>
-    : IRequestHandler<TRequest, ApiResponse<TResponse>>
-    where TRequest : IRequest<ApiResponse<TResponse>>;
-
 public interface ISortedPaginatedHttpRequestHandler<in TRequest, TResponse>
     : IRequestHandler<TRequest,PaginatedApiResponse<TResponse>>
     where TRequest : IRequest<PaginatedApiResponse<TResponse>>

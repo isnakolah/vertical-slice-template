@@ -12,19 +12,19 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
     description: "Replaces the title and notes of a todo in one of the current user's organizations."
 )]
 public sealed record TodoUpdateCommand(
-        [FromRoute] TodoID ID,
-        [FromBody] TodoWriteDTO Todo
-    ) : IHttpRequest<TodoGetDTO>;
+        [FromRoute] TodoId Id,
+        [FromBody] TodoWriteDto Todo
+    ) : IHttpRequest<TodoGetDto>;
 
 public sealed class TodoUpdateCommandValidator : AbstractValidator<TodoUpdateCommand>
 {
     public TodoUpdateCommandValidator()
     {
-        RuleFor(command => command.ID).NotEmpty();
+        RuleFor(command => command.Id).NotEmpty();
 
         RuleFor(command => command.Todo)
             .NotNull()
-            .SetValidator(new TodoWriteDTOValidator());
+            .SetValidator(new TodoWriteDtoValidator());
     }
 }
 
@@ -32,21 +32,21 @@ public sealed class TodoUpdateCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUser,
         IMapper mapper
-    ) : IHttpRequestHandler<TodoUpdateCommand, TodoGetDTO>
+    ) : IHttpRequestHandler<TodoUpdateCommand, TodoGetDto>
 {
-    public async Task<ApiResponse<TodoGetDTO>> Handle(TodoUpdateCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<TodoGetDto>> Handle(TodoUpdateCommand request, CancellationToken cancellationToken)
     {
         var todo = await dbContext
             .VisibleTodos(currentUser)
-            .FirstOrDefaultAsync(todo => todo.ID == request.ID, cancellationToken);
+            .FirstOrDefaultAsync(todo => todo.Id == request.Id, cancellationToken);
 
         if (todo is null)
-            return ApiResult.NotFound<TodoGetDTO>("Todo not found");
+            return ApiResult.NotFound<TodoGetDto>("Todo not found");
 
         todo.Update(request.Todo.Title, request.Todo.Notes);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ApiResult.Ok(mapper.Map<TodoGetDTO>(todo));
+        return ApiResult.Ok(mapper.Map<TodoGetDto>(todo));
     }
 }

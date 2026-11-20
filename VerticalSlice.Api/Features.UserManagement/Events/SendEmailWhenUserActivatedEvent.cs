@@ -14,10 +14,10 @@ public sealed class SendEmailWhenUserActivatedEvent(
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.ID == notification.User.ID, cancellationToken);
+            .FirstAsync(user => user.Id == notification.User.Id, cancellationToken);
 
         await emailService.SendAsync(user.Email, "Your account has been activated", "Your account has been activated.");
 
-        logger.LogInformation("User {UserId} has been activated", notification.User.ID);
+        logger.LogInformation("User {UserId} has been activated", notification.User.Id);
     }
 }

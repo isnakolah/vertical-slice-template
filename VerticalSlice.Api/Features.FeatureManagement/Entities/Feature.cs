@@ -2,9 +2,9 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Entities;
 
-[StrongId] public readonly partial record struct FeatureID;
+[StrongId] public readonly partial record struct FeatureId;
 
-public sealed record Feature : IAuditableEntity<FeatureID>
+public sealed record Feature : IAuditableEntity<FeatureId>
 {
     private Feature()
     {
@@ -12,12 +12,12 @@ public sealed record Feature : IAuditableEntity<FeatureID>
 
     #region AuditTrail
 
-    public FeatureID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public FeatureId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 

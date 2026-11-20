@@ -14,6 +14,7 @@
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="FluentAssertions" Version="8.5.0" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.8" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.8" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -30,6 +31,12 @@
         <Using Include="Xunit"/>
         <Using Include="FluentAssertions"/>
         <Using Include="VerticalSlice.Api.Tests.Integration.Web"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Compiled in, so its decisions can be tested against small in-memory compilations. -->
+        <Compile Include="..\VerticalSlice.Api.Generator\StepApplicability.cs" Link="Generator\StepApplicability.cs" />
+        <Compile Include="..\VerticalSlice.Api.Generator\TypeFacts.cs" Link="Generator\TypeFacts.cs" />
     </ItemGroup>
 
     <ItemGroup>

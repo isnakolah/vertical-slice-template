@@ -12,8 +12,8 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
     description: "Creates a todo in the current user's organization and returns it."
 )]
 public sealed record TodoCreateCommand(
-        [FromBody] TodoWriteDTO Todo
-    ) : ICreateHttpRequest<TodoGetDTO>;
+        [FromBody] TodoWriteDto Todo
+    ) : ICreateHttpRequest<TodoGetDto>;
 
 public sealed class TodoCreateCommandValidator : AbstractValidator<TodoCreateCommand>
 {
@@ -21,7 +21,7 @@ public sealed class TodoCreateCommandValidator : AbstractValidator<TodoCreateCom
     {
         RuleFor(command => command.Todo)
             .NotNull()
-            .SetValidator(new TodoWriteDTOValidator());
+            .SetValidator(new TodoWriteDtoValidator());
     }
 }
 
@@ -29,12 +29,12 @@ public sealed class TodoCreateCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUser,
         IMapper mapper
-    ) : ICreateHttpRequestHandler<TodoCreateCommand, TodoGetDTO>
+    ) : ICreateHttpRequestHandler<TodoCreateCommand, TodoGetDto>
 {
-    public async Task<CreatedAtRoute<ApiResponse<TodoGetDTO>>> Handle(TodoCreateCommand request, CancellationToken cancellationToken)
+    public async Task<CreatedAtRoute<ApiResponse<TodoGetDto>>> Handle(TodoCreateCommand request, CancellationToken cancellationToken)
     {
-        var todo = Entities.Todo.Create(
-            organizationId: currentUser.OrganizationID,
+        var todo = Todo.Create(
+            organizationId: currentUser.OrganizationId,
             title: request.Todo.Title,
             notes: request.Todo.Notes);
 
@@ -42,8 +42,8 @@ public sealed class TodoCreateCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ApiResult.CreatedAt<TodoGetByIdQuery, TodoGetDTO>(
-            id: todo.ID,
-            data: mapper.Map<TodoGetDTO>(todo));
+        return ApiResult.CreatedAt<TodoGetByIdQuery, TodoGetDto>(
+            id: todo.Id,
+            data: mapper.Map<TodoGetDto>(todo));
     }
 }

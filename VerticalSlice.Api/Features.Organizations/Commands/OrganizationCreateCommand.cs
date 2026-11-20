@@ -14,7 +14,7 @@ namespace VerticalSlice.Api.Features.Organizations.Commands;
     description: "An optional brief summary describing the organization’s purpose or activities; trimmed and set to null if blank."
 )]
 public sealed record OrganizationCreateCommand(
-        [FromBody] OrganizationCreateRequestDTO NewOrganizationRequestDto
+        [FromBody] OrganizationCreateRequestDto NewOrganizationRequestDto
     ) : IHttpRequest;
 
 public sealed class OrganizationCreateCommandHandler(
@@ -51,7 +51,7 @@ public sealed class OrganizationCreateCommandHandler(
 
         var creator = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.ID == currentUser.UserID, cancellationToken);
+            .FirstAsync(user => user.Id == currentUser.UserId, cancellationToken);
 
         // Without this, nobody could see the organization they had just created.
         newOrganization.AddAdminUser(
@@ -65,8 +65,8 @@ public sealed class OrganizationCreateCommandHandler(
 
         return TypedResults.CreatedAtRoute(
             routeName: nameof(GetOrganizationByIdQuery),
-            routeValues: new { id = newOrganization.ID },
-            value: mapper.Map<OrganizationGetDTO>(newOrganization)
+            routeValues: new { id = newOrganization.Id },
+            value: mapper.Map<OrganizationGetDto>(newOrganization)
         );
     }
 }
@@ -76,6 +76,6 @@ public sealed class OrganizationCreateCommandValidator : AbstractValidator<Organ
     public OrganizationCreateCommandValidator(IApplicationDbContext dbContext)
     {
         RuleFor(command => command.NewOrganizationRequestDto)
-            .SetValidator(new OrganizationCreateRequestDTOValidator(dbContext));
+            .SetValidator(new OrganizationCreateRequestDtoValidator(dbContext));
     }
 }

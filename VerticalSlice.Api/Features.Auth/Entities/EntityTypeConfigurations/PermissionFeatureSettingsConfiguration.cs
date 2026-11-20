@@ -10,15 +10,15 @@ public class PermissionFeatureSettingsConfiguration
     {
         // Primary key & table
         builder
-            .HasKey(featureSettings => featureSettings.ID);
+            .HasKey(featureSettings => featureSettings.Id);
         
-        builder.Property(featureSettings => featureSettings.ID)
+        builder.Property(featureSettings => featureSettings.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
         // Feature-specific fields
         builder
-            .Property(featureSettings => featureSettings.PermissionID)
+            .Property(featureSettings => featureSettings.PermissionId)
             .IsRequired();
 
         builder
@@ -29,7 +29,7 @@ public class PermissionFeatureSettingsConfiguration
         builder
             .HasOne(featureSettings => featureSettings.Permission)
             .WithMany(permission => permission.FeatureSettings)
-            .HasForeignKey(featureSettings => featureSettings.PermissionID)
+            .HasForeignKey(featureSettings => featureSettings.PermissionId)
             .OnDelete(DeleteBehavior.Cascade);
 
         // TPH discriminator for derived types

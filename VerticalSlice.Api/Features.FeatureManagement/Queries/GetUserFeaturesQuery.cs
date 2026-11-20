@@ -15,28 +15,27 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
     summary: "Get user's with id active features.",
     description: "Returns enabled, in-date feature overrides for the user's id, grouped by feature name."
 )]
-[Cached(keyBuilderType: typeof(CurrentUserFeaturesKeyBuilder))]
 public sealed record GetUserFeaturesQuery(
-        [FromRoute] ApplicationUserID UserID
-    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDTO>>>;
+        [FromRoute] ApplicationUserId UserId
+    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDto>>>;
 
 public sealed class GetUserFeaturesQueryHandler(
         IDateTimeService dateTimeService,
         IApplicationDbContext dbContext,
         IMapper mapper
-    ) : IHttpRequestHandler<GetUserFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDTO>>>
+    ) : IHttpRequestHandler<GetUserFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDto>>>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDTO>>>> Handle(GetUserFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> Handle(GetUserFeaturesQuery request, CancellationToken cancellationToken)
     {
         var features = await dbContext
             .GetQueryable<FeatureOverride>()
             .AsSplitQuery()
             .Where(featureOverride => 
-                featureOverride.UserID == request.UserID
+                featureOverride.UserId == request.UserId
                 && (featureOverride.StartsOnUtc != null && featureOverride.StartsOnUtc <= dateTimeService.UtcNow)
                 && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc >= dateTimeService.UtcNow)
             )
-            .ProjectTo<FeatureGetDTO>(mapper.ConfigurationProvider)
+            .ProjectTo<FeatureGetDto>(mapper.ConfigurationProvider)
             .ToArrayAsync(cancellationToken);
 
         var groupedFeatures = features
@@ -48,7 +47,7 @@ public sealed class GetUserFeaturesQueryHandler(
             .GroupBy(feature => feature.Group)
             .ToDictionary(feature => feature.Key, feature => feature.AsEnumerable());
 
-        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureGetDTO>>>(groupedFeatures);
+        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureGetDto>>>(groupedFeatures);
     }
 }
 
@@ -61,6 +60,6 @@ public sealed class CurrentUserFeaturesKeyBuilder(
 
     public ValueTask<string> BuildAsync(GetUserFeaturesQuery request, CancellationToken cancellationToken)
     {
-        return ValueTask.FromResult(cacheVersions.GetCurrentVersion(currentUser.UserID, currentUser.OrganizationID, "features"));
+        return ValueTask.FromResult(cacheVersions.GetCurrentVersion(currentUser.UserId, currentUser.OrganizationId, "features"));
     }
 }

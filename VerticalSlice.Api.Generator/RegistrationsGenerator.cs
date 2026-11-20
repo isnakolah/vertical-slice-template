@@ -6,8 +6,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace VerticalSlice.Api.Generator;
 
 /// <summary>
-/// Replaces runtime assembly scanning. Reads every type declared in the project once, then emits
-/// the service registrations and the feature manifest as source, and reports diagnostics. Endpoint
+/// Replaces runtime assembly scanning and MediatR. Reads every type declared in the project once, then
+/// emits the service registrations, the feature manifest and one pipeline per request as source, and
+/// reports diagnostics. Endpoint
 /// mappings come from VerticalSlice.Api.EndpointWriter instead, because Rider's Endpoints window doesn't
 /// read source generator output.
 /// </summary>
@@ -49,6 +50,27 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
 
             spc.AddSource("ServiceRegistrations.g.cs", ServiceRegistrationsEmitter.Emit(facts));
             spc.AddSource("FeatureManifest.g.cs", FeatureManifestEmitter.Emit(facts));
+        });
+
+        // Lookups by name return null after a rename, and generation then quietly skips that type.
+        var missingWellKnownTypes = context.CompilationProvider.Select(static (compilation, _) =>
+            new EquatableArray<string>(WellKnownNames.ProjectTypes
+                .Distinct()
+                .Where(name => compilation.GetTypeByMetadataName(name) is null)
+                .ToArray()));
+
+        context.RegisterSourceOutput(missingWellKnownTypes, static (spc, missing) => Diagnostics.ReportMissingWellKnownTypes(spc, missing));
+
+        // Built from the whole compilation: which steps apply depends on generic constraints and on
+        // which closed interfaces the project implements. The model is equatable, so emitting only
+        // reruns when a pipeline, step or event handler actually changes.
+        var pipelines = context.CompilationProvider.Select(static (compilation, token) => PipelineModel.Build(compilation, token));
+
+        context.RegisterSourceOutput(pipelines, static (spc, model) =>
+        {
+            Diagnostics.Report(spc, model);
+
+            spc.AddSource("Pipelines.g.cs", PipelinesEmitter.Emit(model));
         });
     }
 }

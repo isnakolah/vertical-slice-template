@@ -1,8 +1,8 @@
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
-[StrongId] public readonly partial record struct ApplicationUserRefreshTokenID;
+[StrongId] public readonly partial record struct ApplicationUserRefreshTokenId;
 
-public sealed record ApplicationUserRefreshToken : IAuditableEntity<ApplicationUserRefreshTokenID>
+public sealed record ApplicationUserRefreshToken : IAuditableEntity<ApplicationUserRefreshTokenId>
 {
     private ApplicationUserRefreshToken()
     {
@@ -10,24 +10,24 @@ public sealed record ApplicationUserRefreshToken : IAuditableEntity<ApplicationU
 
     #region AuditTrail
 
-    public ApplicationUserRefreshTokenID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public ApplicationUserRefreshTokenId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 
     #endregion
     
-    public ApplicationUserID UserId { get; private init; }
+    public ApplicationUserId UserId { get; private init; }
     public required ApplicationUser User { get; init; }
     public required string TokenHash { get; init; }
     public DateTime ExpiresAt { get; init; }
     public DateTime? RevokedAt { get; private set; }
 
-    public ApplicationUserRefreshTokenID? ReplacedByTokenId { get; private set; }
+    public ApplicationUserRefreshTokenId? ReplacedByTokenId { get; private set; }
     public ApplicationUserRefreshToken? ReplacedByToken { get; private set; } 
 
     public static ApplicationUserRefreshToken Create(
@@ -39,7 +39,7 @@ public sealed record ApplicationUserRefreshToken : IAuditableEntity<ApplicationU
         return new ApplicationUserRefreshToken
         {
             User = user,
-            UserId = user.ID,
+            UserId = user.Id,
             TokenHash = tokenHash,
             ExpiresAt = expiresAt
         };

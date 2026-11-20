@@ -31,7 +31,6 @@ internal static class ServiceRegistrationsEmitter
             {
             """);
 
-        Method(source, "public static IServiceCollection AddGeneratedRequestHandlers(this IServiceCollection services)", RequestHandlers(types), "return services;");
         Method(source, "public static IServiceCollection AddGeneratedValidators(this IServiceCollection services)", Validators(types), "return services;");
         Method(source, "public static IServiceCollection AddGeneratedExceptionHandlers(this IServiceCollection services)", ExceptionHandlers(types), "return services;");
         Method(source, "public static IServiceCollection AddGeneratedOptions(this IServiceCollection services, IConfiguration configuration)", Options(types), "return services;");
@@ -58,20 +57,6 @@ internal static class ServiceRegistrationsEmitter
 
         source.AppendLine("    }");
         source.AppendLine();
-    }
-
-    // MediatR's scan includes internal types, always registers transient whatever the configured
-    // lifetime is, and keeps one request handler per request but every notification handler.
-    private static IEnumerable<string> RequestHandlers(TypeFacts[] types)
-    {
-        foreach (var type in Registrable(types))
-        {
-            foreach (var handler in type.Implementing(WellKnownNames.RequestHandler2, WellKnownNames.RequestHandler1, WellKnownNames.StreamRequestHandler))
-                yield return $"services.TryAddTransient<{handler.Display}, {type.Display}>();";
-
-            foreach (var handler in type.Implementing(WellKnownNames.NotificationHandler, WellKnownNames.RequestExceptionHandler, WellKnownNames.RequestExceptionAction))
-                yield return $"services.AddTransient<{handler.Display}, {type.Display}>();";
-        }
     }
 
     // FluentValidation's scan only looks at exported types, so an internal validator never runs.
@@ -102,12 +87,13 @@ internal static class ServiceRegistrationsEmitter
         where type.IsClass && type.OptionsSection is not null
         select $"services.Configure<{type.Display}>(configuration.GetSection({Literal(type.OptionsSection!)}));";
 
-    // The key must match CachedAttribute.KeyBuilderType.FullName, which CachingBehavior looks up.
+    // Scoped: builders read the current user. CachingStep injects ICacheKeyBuilder<TRequest>, and only
+    // wraps requests that have one.
     private static IEnumerable<string> CacheKeyBuilders(TypeFacts[] types) =>
         from type in Registrable(types)
         where type.IsClass
         from builder in type.Implementing(WellKnownNames.CacheKeyBuilder)
-        select $"services.AddKeyedSingleton<{builder.Display}, {type.Display}>({Literal(type.ClrFullName)});";
+        select $"services.TryAddScoped<{builder.Display}, {type.Display}>();";
 
     // MappingProfile only looked at exported types, and only called a public Mapping method.
     private static IEnumerable<string> DtoMappings(TypeFacts[] types) =>

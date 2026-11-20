@@ -13,23 +13,23 @@ namespace VerticalSlice.Api.Features.UserManagement.Queries;
     description: "Retrieves the user with the specified ID and returns a UserGetDTO representation."
 )]
 public sealed record UserGetByIdQuery(
-        [FromRoute] ApplicationUserID Id
-    ) : IHttpRequest<UserGetDTO>;
+        [FromRoute] ApplicationUserId Id
+    ) : IHttpRequest<UserGetDto>;
 
 public class UserGetByIdQueryHandler(
         IApplicationDbContext context,
         IConfigurationProvider mapperCfg
-    ) : IHttpRequestHandler<UserGetByIdQuery, UserGetDTO>
+    ) : IHttpRequestHandler<UserGetByIdQuery, UserGetDto>
 {
-    public async Task<ApiResponse<UserGetDTO>> Handle(UserGetByIdQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<UserGetDto>> Handle(UserGetByIdQuery request, CancellationToken cancellationToken)
     {
         var user = await context.GetQueryable<ApplicationUser>()
-            .Where(user => user.ID == request.Id)
-            .ProjectTo<UserGetDTO>(mapperCfg)
+            .Where(user => user.Id == request.Id)
+            .ProjectTo<UserGetDto>(mapperCfg)
             .FirstOrDefaultAsync(cancellationToken);
 
         return user is null 
-            ? ApiResult.NotFound<UserGetDTO>()
+            ? ApiResult.NotFound<UserGetDto>()
             : ApiResult.Ok(user);
     }
 }

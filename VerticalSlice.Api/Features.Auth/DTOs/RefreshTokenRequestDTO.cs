@@ -1,13 +1,13 @@
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record  RefreshTokenRequestDTO
+public sealed record  RefreshTokenRequestDto
 {
     public SensitiveString RefreshToken { get; set; }
 }
 
-public sealed class RefreshTokenRequestDTOValidator : AbstractValidator<RefreshTokenRequestDTO>
+public sealed class RefreshTokenRequestDtoValidator : AbstractValidator<RefreshTokenRequestDto>
 {
-    public RefreshTokenRequestDTOValidator()
+    public RefreshTokenRequestDtoValidator()
     {
         RuleFor(dto => dto.RefreshToken)
             .Cascade(CascadeMode.Stop)

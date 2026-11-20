@@ -14,13 +14,13 @@ public sealed class LinkedInOAuthService(
         IConfiguration configuration,
         ILogger<LinkedInOAuthService> logger,
         IApplicationDbContext context
-    ) : IOAuthProviderService
+    ) : IoAuthProviderService
 {
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient(nameof(Provider));
 
     private static OAuthProvider Provider => OAuthProvider.LinkedIn;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
     {
         try
         {
@@ -55,21 +55,21 @@ public sealed class LinkedInOAuthService(
             var tokenResponseContent = await tokenResponse.Content.ReadAsStringAsync();
             var tokenData = JsonSerializer.Deserialize<LinkedInTokenResponse>(tokenResponseContent);
 
-            if (tokenData?.access_token == null)
+            if (tokenData?.AccessToken == null)
             {
                 logger.LogWarning("LinkedIn token response missing access_token");
                 return OAuthTokenResult.CreateFailure("Invalid token response");
             }
 
-            var expiresIn = tokenData.expires_in ?? 3600;
+            var expiresIn = tokenData.ExpiresIn ?? 3600;
             var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
 
             return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.access_token,
-                providerRefreshToken: tokenData.refresh_token,
+                accessToken: tokenData.AccessToken,
+                providerRefreshToken: tokenData.RefreshToken,
                 accessTokenExpiry: expiry,
-                scope: tokenData.scope,
-                tokenType: tokenData.token_type ?? "Bearer"
+                scope: tokenData.Scope,
+                tokenType: tokenData.TokenType ?? "Bearer"
             );
         }
         catch (HttpRequestException ex)
@@ -103,7 +103,7 @@ public sealed class LinkedInOAuthService(
             var profileContent = await response.Content.ReadAsStringAsync();
             var profileData = JsonSerializer.Deserialize<LinkedInUserProfile>(profileContent);
 
-            if (profileData?.id == null)
+            if (profileData?.Id == null)
             {
                 logger.LogWarning("LinkedIn profile response missing user id");
                 return OAuthProfileResult.CreateFailure("Invalid profile response");
@@ -120,7 +120,7 @@ public sealed class LinkedInOAuthService(
                 {
                     var emailContent = await emailResponse.Content.ReadAsStringAsync();
                     var emailData = JsonSerializer.Deserialize<LinkedInEmailResponse>(emailContent);
-                    email = emailData?.elements?.FirstOrDefault()?.handle?.emailAddress;
+                    email = emailData?.Elements?.FirstOrDefault()?.Handle?.EmailAddress;
                 }
             }
             catch (Exception ex)
@@ -128,12 +128,12 @@ public sealed class LinkedInOAuthService(
                 logger.LogWarning(ex, "Failed to retrieve LinkedIn email");
             }
 
-            var firstName = profileData.firstName?.localized?.GetValueOrDefault("en_US");
-            var lastName = profileData.lastName?.localized?.GetValueOrDefault("en_US");
+            var firstName = profileData.FirstName?.Localized?.GetValueOrDefault("en_US");
+            var lastName = profileData.LastName?.Localized?.GetValueOrDefault("en_US");
             var fullName = $"{firstName} {lastName}".Trim();
 
             return OAuthProfileResult.CreateSuccess(
-                providerUserId: profileData.id,
+                providerUserId: profileData.Id,
                 email: email,
                 name: fullName,
                 firstName: firstName,
@@ -186,21 +186,21 @@ public sealed class LinkedInOAuthService(
             var refreshResponseContent = await refreshResponse.Content.ReadAsStringAsync();
             var tokenData = JsonSerializer.Deserialize<LinkedInTokenResponse>(refreshResponseContent);
 
-            if (tokenData?.access_token == null)
+            if (tokenData?.AccessToken == null)
             {
                 logger.LogWarning("LinkedIn refresh response missing access_token");
                 return OAuthTokenResult.CreateFailure("Invalid refresh response");
             }
 
-            var expiresIn = tokenData.expires_in ?? 3600;
+            var expiresIn = tokenData.ExpiresIn ?? 3600;
             var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
 
             return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.access_token,
-                providerRefreshToken: tokenData.refresh_token ?? refreshToken,
+                accessToken: tokenData.AccessToken,
+                providerRefreshToken: tokenData.RefreshToken ?? refreshToken,
                 accessTokenExpiry: expiry,
-                scope: tokenData.scope,
-                tokenType: tokenData.token_type ?? "Bearer"
+                scope: tokenData.Scope,
+                tokenType: tokenData.TokenType ?? "Bearer"
             );
         }
         catch (HttpRequestException ex)
@@ -215,7 +215,7 @@ public sealed class LinkedInOAuthService(
         }
     }
 
-    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserID userId, OAuthTokenResult tokenResult)
+    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserId userId, OAuthTokenResult tokenResult)
     {
         try
         {
@@ -223,7 +223,7 @@ public sealed class LinkedInOAuthService(
                 .FirstOrDefaultAsync(t => t.UserId == userId && t.Provider == Provider && !t.IsDeleted);
 
             var currentUser = await context.GetQueryable<ApplicationUser>()
-                .FirstAsync(user => user.ID == userId && user.IsActive);
+                .FirstAsync(user => user.Id == userId && user.IsActive);
 
             var refreshTokenHash = tokenResult.ProviderRefreshToken ?? tokenResult.ProviderAccessToken!;
             var expiresAt = tokenResult.ProviderAccessTokenExpiry ?? DateTime.UtcNow.AddHours(1);
@@ -263,32 +263,32 @@ public sealed class LinkedInOAuthService(
 
     // Internal DTOs for LinkedIn API responses
     private record LinkedInTokenResponse(
-        string? access_token,
-        string? token_type,
-        int? expires_in,
-        string? refresh_token,
-        string? scope
+        string? AccessToken,
+        string? TokenType,
+        int? ExpiresIn,
+        string? RefreshToken,
+        string? Scope
     );
 
     private record LinkedInUserProfile(
-        string? id,
-        LinkedInLocalizedString? firstName,
-        LinkedInLocalizedString? lastName
+        string? Id,
+        LinkedInLocalizedString? FirstName,
+        LinkedInLocalizedString? LastName
     );
 
     private record LinkedInLocalizedString(
-        Dictionary<string, string>? localized
+        Dictionary<string, string>? Localized
     );
 
     private record LinkedInEmailResponse(
-        LinkedInEmailElement[]? elements
+        LinkedInEmailElement[]? Elements
     );
 
     private record LinkedInEmailElement(
-        LinkedInEmailHandle? handle
+        LinkedInEmailHandle? Handle
     );
 
     private record LinkedInEmailHandle(
-        string? emailAddress
+        string? EmailAddress
     );
 }

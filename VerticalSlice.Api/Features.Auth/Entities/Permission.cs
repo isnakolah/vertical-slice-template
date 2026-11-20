@@ -1,8 +1,8 @@
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
-[StrongId] public readonly partial record struct PermissionID;
+[StrongId] public readonly partial record struct PermissionId;
 
-public sealed record Permission : IAuditableEntity<PermissionID>
+public sealed record Permission : IAuditableEntity<PermissionId>
 {
     private Permission()
     {
@@ -10,12 +10,12 @@ public sealed record Permission : IAuditableEntity<PermissionID>
 
     #region AuditTrail
 
-    public PermissionID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public PermissionId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 

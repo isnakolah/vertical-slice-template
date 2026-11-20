@@ -3,18 +3,18 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.Entities;
 
-[StrongId] public readonly partial record struct OrganizationUserID;
+[StrongId] public readonly partial record struct OrganizationUserId;
 
-public sealed record OrganizationUser : IAuditableEntity<OrganizationUserID>
+public sealed record OrganizationUser : IAuditableEntity<OrganizationUserId>
 {
     #region AuditTrail
 
-    public OrganizationUserID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public OrganizationUserId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 
@@ -25,10 +25,10 @@ public sealed record OrganizationUser : IAuditableEntity<OrganizationUserID>
     public required string OrganizationEmail { get; init; }
     public required string OrganizationPhone { get; init; }
     
-    public OrganizationID OrganizationID { get; private init; }
+    public OrganizationId OrganizationId { get; private init; }
     public required Organization Organization { get; init; }
 
-    public ApplicationUserID UserID { get; private init; }
+    public ApplicationUserId UserId { get; private init; }
     public required ApplicationUser User { get; init; }
 
     public static OrganizationUser Create(ApplicationUser user, Organization organization, string organizationEmail, string organizationPhone)

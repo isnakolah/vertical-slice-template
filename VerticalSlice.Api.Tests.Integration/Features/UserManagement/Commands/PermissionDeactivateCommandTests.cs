@@ -10,7 +10,7 @@ public class PermissionDeactivateCommandTests(
     public async Task PermissionDeactivate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.SetBearerToken(token);
@@ -36,7 +36,7 @@ public class PermissionDeactivateCommandTests(
     public async Task PermissionDeactivate_NonExistentPermission_ReturnsNotFound()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.SetBearerToken(token);

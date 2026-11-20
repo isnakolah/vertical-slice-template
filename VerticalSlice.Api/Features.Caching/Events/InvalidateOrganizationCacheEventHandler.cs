@@ -8,7 +8,7 @@ public sealed class InvalidateOrganizationCacheEventHandler(
 {
     public Task Handle(InvalidateOrganizationCacheEvent notification, CancellationToken cancellationToken)
     {
-        versionStore.IncrementOrganizationVersion(notification.OrganizationID);
+        versionStore.IncrementOrganizationVersion(notification.OrganizationId);
 
         return Task.CompletedTask;
     }

@@ -1,4 +1,6 @@
 using System.Net;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Reflection;
 using System.Text.Json;
 using AutoMapper;
@@ -11,7 +13,6 @@ using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 using FluentValidation;
-using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
@@ -59,8 +60,8 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     {
         var schemas = _services.GetRequiredService<ISwaggerProvider>().GetSwagger("v1").Components.Schemas;
 
-        schemas["PermissionID"].Type.Should().Be("string");
-        schemas["PermissionID"].Properties.Should().BeEmpty();
+        schemas["PermissionId"].Type.Should().Be("string");
+        schemas["PermissionId"].Properties.Should().BeEmpty();
         schemas.Values.Where(schema => schema.Enum.Count > 0).Should().OnlyContain(schema => schema.Type == "string");
     }
 
@@ -112,37 +113,37 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EndpointMetadata_MatchesWhatHandlersRespondWith()
     {
-        var featuresResponse = typeof(ApiResponse<IDictionary<string, IEnumerable<FeatureGetDTO>>>);
+        var featuresResponse = typeof(ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>);
 
         var handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
         {
             // Framework results, returned as IResult.
             ["RoleCreateCommand"] = [(200, typeof(void))],
             ["PermissionActivateCommand"] = [(200, typeof(void)), (404, typeof(void))],
-            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionGetDTO>))],
-            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationGetDTO))],
+            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionGetDto>))],
+            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationGetDto))],
             ["LogoutCurrentUserCommand"] = [(200, typeof(void)), (400, typeof(ApiResponse<object>))],
 
             // ApiResult helpers that set the status on an ApiResponse.
-            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoGetDTO>)), (404, typeof(ApiResponse<TodoGetDTO>))],
-            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (401, typeof(ApiResponse<LoginResponseDTO>))],
+            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoGetDto>)), (404, typeof(ApiResponse<TodoGetDto>))],
+            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (401, typeof(ApiResponse<LoginResponseDto>))],
 
             // Followed through a thrown exception's handler.
             ["FeatureKillSwitchCommand"] = [(200, typeof(string)), (404, typeof(ProblemDetails))],
             ["UserDeleteCommand"] = [(200, typeof(void)), (404, typeof(ProblemDetails))],
 
             // Followed through private helper methods.
-            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (401, typeof(ApiResponse<LoginResponseDTO>))],
+            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (401, typeof(ApiResponse<LoginResponseDto>))],
 
-            // Followed through ISender.Send.
+            // Followed through IRequestPipeline.Send.
             ["GetUserFeaturesQuery"] = [(200, featuresResponse)],
             ["GetCurrentUserFeaturesQuery"] = [(200, featuresResponse)],
 
             // A call the writer can't bind, because it passes a generated strongly typed ID.
-            ["UserGetListQuery"] = [(200, typeof(PaginatedApiResponse<UserGetDTO>))],
+            ["UserGetListQuery"] = [(200, typeof(PaginatedApiResponse<UserGetDto>))],
 
             // Reported by CreatedAtRoute<T> itself.
-            ["TodoCreateCommand"] = [(201, typeof(ApiResponse<TodoGetDTO>))],
+            ["TodoCreateCommand"] = [(201, typeof(ApiResponse<TodoGetDto>))],
         };
 
         var endpoints = RoutedEndpoints();
@@ -266,15 +267,94 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             .ToArray();
 
     [Fact]
-    public void EveryRequestAndNotificationHandler_IsRegisteredAsTransient()
+    public void EveryRequest_HasAPipelineAroundItsOneHandler()
     {
-        var expected = ClosedInterfaces(ConcreteTypes, typeof(IRequestHandler<,>), typeof(IRequestHandler<>), typeof(INotificationHandler<>));
+        var handlers = ClosedInterfaces(ConcreteTypes, typeof(IRequestHandler<,>));
+
+        handlers.Should().NotBeEmpty();
+
+        using var scope = _services.CreateScope();
+
+        foreach (var (service, handler) in handlers)
+        {
+            var pipelineType = typeof(IRequestPipeline<,>).MakeGenericType(service.GetGenericArguments());
+
+            ShouldBeRegistered(handler, handler, ServiceLifetime.Transient);
+            _descriptors.Should().ContainSingle(d => d.ServiceType == pipelineType, because: $"{handler.Name} needs exactly one pipeline");
+
+            var pipeline = scope.ServiceProvider.GetRequiredService(pipelineType);
+            PipelineDependenciesOf(pipeline).Should().Contain(handler, because: $"the pipeline must end in {handler.Name}");
+        }
+    }
+
+    [Fact]
+    public void EveryNotificationHandler_IsRegisteredAsTransient_AndEventsHaveAPublisher()
+    {
+        var expected = ClosedInterfaces(ConcreteTypes, typeof(INotificationHandler<>));
 
         expected.Should().NotBeEmpty();
 
         foreach (var (service, implementation) in expected)
             ShouldBeRegistered(service, implementation, ServiceLifetime.Transient);
+
+        _services.GetRequiredService<IEventPublisher>().Should().NotBeNull();
     }
+
+    [Fact]
+    public void CachingStep_WrapsExactlyTheRequestsWithACacheKeyBuilder()
+    {
+        var cached = ClosedInterfaces(ConcreteTypes, typeof(ICacheKeyBuilder<>))
+            .Select(pair => pair.Service.GetGenericArguments()[0])
+            .ToHashSet();
+
+        cached.Should().Contain(typeof(global::VerticalSlice.Api.Features.FeatureManagement.Queries.GetUserFeaturesQuery));
+
+        using var scope = _services.CreateScope();
+
+        foreach (var (service, _) in ClosedInterfaces(ConcreteTypes, typeof(IRequestHandler<,>)))
+        {
+            var request = service.GetGenericArguments()[0];
+            var pipeline = scope.ServiceProvider.GetRequiredService(typeof(IRequestPipeline<,>).MakeGenericType(service.GetGenericArguments()));
+            var isCached = PipelineDependenciesOf(pipeline).Any(type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CachingStep<,>));
+
+            isCached.Should().Be(cached.Contains(request), because: $"{request.Name} should be cached only if it has a key builder");
+        }
+    }
+
+    [Fact]
+    public void EndpointFilters_AreAttachedOnlyWhereTheyApply()
+    {
+        var mappings = Directory.GetFiles(EndpointsDirectory(), "*Endpoints.cs")
+            .SelectMany(file => Regex.Split(File.ReadAllText(file), @"(?=\n\s+app\.Map(?:Get|Post|Put|Delete)\()"))
+            .Select(block => (Block: block, Request: Regex.Match(block, @"\[AsParameters\] global::(?<type>[\w.]+) request").Groups["type"].Value))
+            .Where(mapping => mapping.Request != "")
+            .ToDictionary(mapping => mapping.Request, mapping => mapping.Block);
+
+        var routed = typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null).ToArray();
+
+        mappings.Keys.Should().BeEquivalentTo(routed.Select(t => t.FullName));
+
+        foreach (var request in routed)
+        {
+            var block = mappings[request.FullName!];
+            var hasValidator = ConcreteTypes.Any(t => t.IsVisible && typeof(IValidator<>).MakeGenericType(request).IsAssignableFrom(t));
+
+            block.Contains($"ValidationFilter<global::{request.FullName}>").Should().Be(hasValidator, because: $"{request.Name} is validated only if it has a validator");
+            block.Should().Contain($"RequestLoggingFilter<global::{request.FullName}>");
+            block.Should().Contain($"FeatureGateFilter<global::{request.FullName}>");
+
+            // ExceptionHandlingFilter must stay outermost, so filter exceptions become documented responses.
+            block.IndexOf("ExceptionHandlingFilter", StringComparison.Ordinal)
+                .Should().BeLessThan(block.IndexOf("RequestLoggingFilter", StringComparison.Ordinal));
+        }
+    }
+
+    private static string EndpointsDirectory([CallerFilePath] string testFile = "") =>
+        Path.Combine(Path.GetDirectoryName(testFile)!, "..", "VerticalSlice.Api", "Common", "Pipeline", "Endpoints");
+
+    // The generated pipeline's constructor lists its handler and the steps around it.
+    private static Type[] PipelineDependenciesOf(object pipeline) =>
+        pipeline.GetType().GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToArray();
 
     [Fact]
     public void EveryPublicValidator_IsRegisteredAsScoped()
@@ -309,17 +389,14 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     }
 
     [Fact]
-    public void EveryCacheKeyBuilder_IsResolvableByItsFullName()
+    public void EveryCacheKeyBuilder_IsRegisteredAsScoped()
     {
         var expected = ClosedInterfaces(ConcreteTypes, typeof(ICacheKeyBuilder<>));
 
         expected.Should().NotBeEmpty();
 
         foreach (var (service, implementation) in expected)
-        {
-            _services.GetRequiredKeyedService(service, implementation.FullName!)
-                .Should().BeOfType(implementation);
-        }
+            ShouldBeRegistered(service, implementation, ServiceLifetime.Scoped);
     }
 
     [Fact]
@@ -353,7 +430,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
         var dtos = typeof(Program).Assembly.GetExportedTypes()
             .Where(t => t.GetInterfaces().Any(i =>
-                i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IReadDTO<>) || i.GetGenericTypeDefinition() == typeof(ICreateDTO<>))))
+                i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IReadDto<>) || i.GetGenericTypeDefinition() == typeof(ICreateDto<>))))
             .ToArray();
 
         dtos.Should().NotBeEmpty();
@@ -470,7 +547,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             return (HttpMethods.Get, query.Route);
 
         if (type.GetCustomAttribute<CommandAttribute>() is { } command)
-            return (command.Type.ToString(), command.Route);
+            return (command.Type.ToString().ToUpperInvariant(), command.Route);
 
         return null;
     }

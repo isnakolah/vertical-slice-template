@@ -11,11 +11,11 @@ public class UserAccountLifecycleJourney(
     public async Task UserAccountLifecycle_CompleteFlow_ShouldSucceed()
     {
         // Arrange - Create admin user to manage other accounts
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         // Create target user account
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         // Step 1: Get user details to get their ID
@@ -25,8 +25,8 @@ public class UserAccountLifecycleJourney(
         var profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
         profileResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDTO>();
-        var userId = userProfile!.ID;
+        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDto>();
+        var userId = userProfile!.Id;
         
         // Step 2: User should be able to access resources (assuming auto-activated)
         var initialAccessResponse = await Client.GetAsync(Routes.Users.GetCurrent);
@@ -73,7 +73,7 @@ public class UserAccountLifecycleJourney(
     public async Task UserAccountLifecycle_SelfActivation_ShouldFail()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -81,8 +81,8 @@ public class UserAccountLifecycleJourney(
         
         // Get user ID
         var profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDTO>();
-        var userId = userProfile!.ID;
+        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDto>();
+        var userId = userProfile!.Id;
         
         // Act: User attempts to activate their own account
         var selfActivateResponse = await Client.PostAsync(
@@ -98,7 +98,7 @@ public class UserAccountLifecycleJourney(
     public async Task UserAccountLifecycle_SelfDeletion_ShouldFail()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -106,8 +106,8 @@ public class UserAccountLifecycleJourney(
         
         // Get user ID
         var profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDTO>();
-        var userId = userProfile!.ID;
+        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDto>();
+        var userId = userProfile!.Id;
         
         // Act: User attempts to delete their own account
         var selfDeleteResponse = await Client.DeleteAsync(
@@ -122,27 +122,27 @@ public class UserAccountLifecycleJourney(
     public async Task UserAccountLifecycle_MultipleUserManagement_ShouldSucceed()
     {
         // Arrange - Create admin and multiple users
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
         
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
         
         // Get user IDs
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
         var user1Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDTO>();
-        var user1Id = user1Profile!.ID;
+            .Content.ReadDataAsync<UserGetDto>();
+        var user1Id = user1Profile!.Id;
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
         var user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDTO>();
-        var user2Id = user2Profile!.ID;
+            .Content.ReadDataAsync<UserGetDto>();
+        var user2Id = user2Profile!.Id;
         
         // Act as admin
         Client.DefaultRequestHeaders.Authorization = 
@@ -185,7 +185,7 @@ public class UserAccountLifecycleJourney(
     public async Task UserAccountLifecycle_ActivateNonExistentUser_ShouldFail()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -206,7 +206,7 @@ public class UserAccountLifecycleJourney(
     public async Task UserAccountLifecycle_DeleteNonExistentUser_ShouldFail()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

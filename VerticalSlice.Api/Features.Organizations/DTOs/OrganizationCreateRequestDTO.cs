@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Organizations.DTOs;
 
-public sealed record OrganizationCreateRequestDTO
+public sealed record OrganizationCreateRequestDto
 {
     public string Name { get; init; } = string.Empty;
     public string Slug { get; init; } = string.Empty;
@@ -14,14 +14,14 @@ public sealed record OrganizationCreateRequestDTO
     public string? ContactEmail { get; init; }
     public string? ContactPhone { get; init; }
 
-    public AddressCreateDTO[] Addresses { get; init; } = [];
+    public AddressCreateDto[] Addresses { get; init; } = [];
 
     // TODO: Upload logo file and store URL
 }
 
-public sealed class OrganizationCreateRequestDTOValidator : AbstractValidator<OrganizationCreateRequestDTO>
+public sealed class OrganizationCreateRequestDtoValidator : AbstractValidator<OrganizationCreateRequestDto>
 {
-    public OrganizationCreateRequestDTOValidator(IApplicationDbContext dbContext)
+    public OrganizationCreateRequestDtoValidator(IApplicationDbContext dbContext)
     {
         RuleFor(dto => dto.Name)
             .NotEmpty().WithMessage("Name is required")
@@ -76,7 +76,7 @@ public sealed class OrganizationCreateRequestDTOValidator : AbstractValidator<Or
 
 
         RuleFor(dto => dto.Addresses)
-            .ForEach(address => address.SetValidator(new AddressCreateDTOValidator()))
+            .ForEach(address => address.SetValidator(new AddressCreateDtoValidator()))
             .Must(addresses =>  addresses.Count(address => address.IsPrimary) == 1).WithMessage("Exactly one address must be marked as primary");
     }
 

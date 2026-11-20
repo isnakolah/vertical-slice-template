@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
-using MediatR.Registration;
 using System.Threading.RateLimiting;
 using Serilog;
 using Serilog.Events;
@@ -70,23 +69,9 @@ if (frontendAllowedOrigins is { Length: > 0 })
     });
 }
 
-// AddMediatR throws unless it has an assembly to scan, so handlers come from the generator and
-// only MediatR's own services and the pipeline are registered here.
-var mediatRConfiguration = new MediatRServiceConfiguration
-{
-    Lifetime = ServiceLifetime.Scoped,
-    NotificationPublisherType = typeof(ScopedFireAndForgetPublisher)
-};
-
-mediatRConfiguration.AddOpenRequestPreProcessor(typeof(ValidationBehaviour<>));
-mediatRConfiguration.AddOpenRequestPreProcessor(typeof(RequestLoggerBehavior<>));
-mediatRConfiguration.AddOpenRequestPreProcessor(typeof(FeatureGateBehavior<>));
-
-mediatRConfiguration.AddOpenBehavior(typeof(CachingBehavior<,>));
-mediatRConfiguration.AddOpenBehavior(typeof(RequestTimerBehaviour<,>));
-
-builder.Services.AddGeneratedRequestHandlers();
-ServiceRegistrar.AddRequiredServices(builder.Services, mediatRConfiguration);
+// One generated pipeline per request (handler plus the pipeline steps that apply to it), and the
+// event publisher. Endpoint filters are attached per endpoint by the generated mappings.
+builder.Services.AddGeneratedPipelines();
 
 builder.Services.AddSingleton<ExceptionHandlingFilter>();
 builder.Services.AddProblemDetails();

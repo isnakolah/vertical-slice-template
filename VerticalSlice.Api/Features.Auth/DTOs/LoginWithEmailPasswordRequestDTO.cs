@@ -2,15 +2,15 @@ using System.ComponentModel.DataAnnotations;
 
 namespace VerticalSlice.Api.Features.Auth.DTOs;
 
-public sealed record LoginWithEmailPasswordRequestDTO
+public sealed record LoginWithEmailPasswordRequestDto
 {
     [Required] public string Email { get; init; } = string.Empty;
     [Required] public SensitiveString Password { get; init; } = string.Empty;
 }
 
-public sealed class LoginRequestDTOValidator : AbstractValidator<LoginWithEmailPasswordRequestDTO>
+public sealed class LoginRequestDtoValidator : AbstractValidator<LoginWithEmailPasswordRequestDto>
 {
-    public LoginRequestDTOValidator()
+    public LoginRequestDtoValidator()
     {
         RuleFor(dto => dto.Email)
             .Cascade(CascadeMode.Stop)

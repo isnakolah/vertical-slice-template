@@ -8,9 +8,9 @@ public sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
 {
     public void Configure(EntityTypeBuilder<Todo> builder)
     {
-        builder.HasKey(todo => todo.ID);
+        builder.HasKey(todo => todo.Id);
 
-        builder.Property(todo => todo.ID)
+        builder.Property(todo => todo.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
@@ -24,11 +24,11 @@ public sealed class TodoConfiguration : IEntityTypeConfiguration<Todo>
         builder
             .HasOne<Organization>()
             .WithMany()
-            .HasForeignKey(todo => todo.OrganizationID)
+            .HasForeignKey(todo => todo.OrganizationId)
             .OnDelete(DeleteBehavior.Cascade);
 
         // Matches the default list order (newest first, scoped to one organization).
-        builder.HasIndex(todo => new { todo.OrganizationID, todo.CreatedOn });
+        builder.HasIndex(todo => new { OrganizationID = todo.OrganizationId, todo.CreatedOn });
     }
 }
 

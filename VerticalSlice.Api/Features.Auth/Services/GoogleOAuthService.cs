@@ -14,13 +14,13 @@ public sealed class GoogleOAuthService(
         IConfiguration configuration,
         ILogger<GoogleOAuthService> logger,
         IApplicationDbContext context
-    ) : IOAuthProviderService
+    ) : IoAuthProviderService
 {
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient(nameof(Provider));
 
     private static OAuthProvider Provider => OAuthProvider.Google;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
     {
         try
         {
@@ -60,21 +60,21 @@ public sealed class GoogleOAuthService(
             var tokenResponseContent = await tokenResponse.Content.ReadAsStringAsync();
             var tokenData = JsonSerializer.Deserialize<GoogleTokenResponse>(tokenResponseContent);
 
-            if (tokenData?.access_token == null)
+            if (tokenData?.AccessToken == null)
             {
                 logger.LogWarning("Google token response missing access_token");
                 return OAuthTokenResult.CreateFailure("Invalid token response");
             }
 
-            var expiresIn = tokenData.expires_in ?? 3600;
+            var expiresIn = tokenData.ExpiresIn ?? 3600;
             var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
 
             return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.access_token,
-                providerRefreshToken: tokenData.refresh_token,
+                accessToken: tokenData.AccessToken,
+                providerRefreshToken: tokenData.RefreshToken,
                 accessTokenExpiry: expiry,
-                scope: tokenData.scope,
-                tokenType: tokenData.token_type ?? "Bearer"
+                scope: tokenData.Scope,
+                tokenType: tokenData.TokenType ?? "Bearer"
             );
         }
         catch (HttpRequestException ex)
@@ -108,21 +108,21 @@ public sealed class GoogleOAuthService(
             var profileContent = await response.Content.ReadAsStringAsync();
             var profileData = JsonSerializer.Deserialize<GoogleUserProfile>(profileContent);
 
-            if (profileData?.id == null)
+            if (profileData?.Id == null)
             {
                 logger.LogWarning("Google profile response missing user id");
                 return OAuthProfileResult.CreateFailure("Invalid profile response");
             }
 
             return OAuthProfileResult.CreateSuccess(
-                providerUserId: profileData.id,
-                email: profileData.email,
-                name: profileData.name,
-                firstName: profileData.given_name,
-                lastName: profileData.family_name,
-                pictureUrl: profileData.picture,
-                locale: profileData.locale,
-                emailVerified: profileData.verified_email
+                providerUserId: profileData.Id,
+                email: profileData.Email,
+                name: profileData.Name,
+                firstName: profileData.GivenName,
+                lastName: profileData.FamilyName,
+                pictureUrl: profileData.Picture,
+                locale: profileData.Locale,
+                emailVerified: profileData.VerifiedEmail
             );
         }
         catch (HttpRequestException ex)
@@ -170,21 +170,21 @@ public sealed class GoogleOAuthService(
 
             var googleRefreshTokenResponse = await refreshResponse.Content.ReadFromJsonAsync<GoogleTokenResponse>();
 
-            if (googleRefreshTokenResponse?.access_token == null)
+            if (googleRefreshTokenResponse?.AccessToken == null)
             {
                 logger.LogWarning("Google refresh response missing access_token");
                 return OAuthTokenResult.CreateFailure("Invalid refresh response");
             }
 
-            var expiresIn = googleRefreshTokenResponse.expires_in ?? 3600;
+            var expiresIn = googleRefreshTokenResponse.ExpiresIn ?? 3600;
             var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
 
             return OAuthTokenResult.CreateSuccess(
-                accessToken: googleRefreshTokenResponse.access_token,
+                accessToken: googleRefreshTokenResponse.AccessToken,
                 accessTokenExpiry: expiry,
-                providerRefreshToken: googleRefreshTokenResponse.refresh_token ?? refreshToken,
-                scope: googleRefreshTokenResponse.scope,
-                tokenType: googleRefreshTokenResponse.token_type ?? "Bearer"
+                providerRefreshToken: googleRefreshTokenResponse.RefreshToken ?? refreshToken,
+                scope: googleRefreshTokenResponse.Scope,
+                tokenType: googleRefreshTokenResponse.TokenType ?? "Bearer"
             );
         }
         catch (HttpRequestException ex)
@@ -199,7 +199,7 @@ public sealed class GoogleOAuthService(
         }
     }
 
-    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserID userId, OAuthTokenResult tokenResult)
+    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserId userId, OAuthTokenResult tokenResult)
     {
         try
         {
@@ -207,7 +207,7 @@ public sealed class GoogleOAuthService(
                 .FirstOrDefaultAsync(t => t.UserId == userId && t.Provider == Provider && !t.IsDeleted);
 
             var currentUser = await context.GetQueryable<ApplicationUser>()
-                .FirstAsync(user => user.ID == userId && user.IsActive);
+                .FirstAsync(user => user.Id == userId && user.IsActive);
 
             var refreshTokenHash = tokenResult.ProviderRefreshToken ?? tokenResult.ProviderAccessToken!;
             var expiresAt = tokenResult.ProviderAccessTokenExpiry ?? DateTime.UtcNow.AddHours(1);
@@ -247,21 +247,21 @@ public sealed class GoogleOAuthService(
 
     // Internal DTOs for Google API responses
     private record GoogleTokenResponse(
-        string? access_token,
-        string? token_type,
-        int? expires_in,
-        string? refresh_token,
-        string? scope
+        string? AccessToken,
+        string? TokenType,
+        int? ExpiresIn,
+        string? RefreshToken,
+        string? Scope
     );
 
     private record GoogleUserProfile(
-        string? id,
-        string? email,
-        bool? verified_email,
-        string? name,
-        string? given_name,
-        string? family_name,
-        string? picture,
-        string? locale
+        string? Id,
+        string? Email,
+        bool? VerifiedEmail,
+        string? Name,
+        string? GivenName,
+        string? FamilyName,
+        string? Picture,
+        string? Locale
     );
 }

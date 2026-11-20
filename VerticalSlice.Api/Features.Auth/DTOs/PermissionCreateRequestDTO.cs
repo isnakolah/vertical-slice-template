@@ -4,18 +4,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record PermissionCreateRequestDTO
+public sealed record PermissionCreateRequestDto
 {
     public required string Name { get; init; }
     public required string Description { get; init; }
-    public required RoleID? RoleId { get; init; }
+    public required RoleId? RoleId { get; init; }
     public required string[] PermissionTypes { get; init; }
 }
 
-public sealed class PermissionCreateRequestDTOValidator
-    : AbstractValidator<PermissionCreateRequestDTO>
+public sealed class PermissionCreateRequestDtoValidator
+    : AbstractValidator<PermissionCreateRequestDto>
 {
-    public PermissionCreateRequestDTOValidator(ApplicationDbContext dbContext)
+    public PermissionCreateRequestDtoValidator(ApplicationDbContext dbContext)
     {
         RuleLevelCascadeMode = CascadeMode.Stop;
                 

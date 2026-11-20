@@ -14,8 +14,8 @@ namespace VerticalSlice.Api.Features.Organizations.Commands;
     description: "Creates an association between the specified user and organization, including organization contact details."
 )]
 public sealed record OrganizationUserCreateCommand(
-        [FromRoute] OrganizationID OrganizationID,
-        [FromBody] OrganizationUserCreateDTO NewOrganizationUser
+        [FromRoute] OrganizationId OrganizationId,
+        [FromBody] OrganizationUserCreateDto NewOrganizationUser
     ) : IHttpRequest;
 
 public sealed class OrganizationUserCreateCommandHandler(
@@ -28,12 +28,12 @@ public sealed class OrganizationUserCreateCommandHandler(
     {
         var organization = await dbContext
             .GetQueryable<Organization>()
-            .Where(organization => dbContext.OrganizationsOf(currentUser.UserID).Contains(organization.ID))
-            .FirstOrDefaultAsync(organization => organization.ID == request.OrganizationID, cancellationToken);
+            .Where(organization => dbContext.OrganizationsOf(currentUser.UserId).Contains(organization.Id))
+            .FirstOrDefaultAsync(organization => organization.Id == request.OrganizationId, cancellationToken);
 
         // The same response as an organization that doesn't exist, so outsiders can't tell which IDs are real.
         if (organization is null)
-            throw new EntityNotFoundException(typeof(Organization), request.OrganizationID);
+            throw new EntityNotFoundException(typeof(Organization), request.OrganizationId);
 
         var user = ApplicationUser.Create(
             firstName: request.NewOrganizationUser.NewUser.FirstName.Trim(),
@@ -64,6 +64,6 @@ public sealed class OrganizationAddUserCommandValidator
     public OrganizationAddUserCommandValidator(IApplicationDbContext dbContext)
     {
         RuleFor(command => command.NewOrganizationUser)
-            .SetValidator(new OrganizationUserCreateDTOValidator(dbContext));
+            .SetValidator(new OrganizationUserCreateDtoValidator(dbContext));
     }
 }

@@ -40,7 +40,7 @@ public class LoginWithProviderCommandTests(
         var authCode = GetTestAuthCode(provider);
         var redirectUri = GetTestRedirectUri(provider);
         
-        var loginRequest = new LoginWithProviderRequestDTO
+        var loginRequest = new LoginWithProviderRequestDto
         {
             Code = authCode,
             RedirectUri = redirectUri,
@@ -67,7 +67,7 @@ public class LoginWithProviderCommandTests(
             $"LoginWithProviderCommand should return 200 OK for {provider}. Response: {responseContent}");
 
         var apiResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(JsonSerializerOptions.Web);
+            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(JsonSerializerOptions.Web);
 
         // Validate command response structure
         apiResponse.Should().NotBeNull("Command response should not be null");
@@ -90,7 +90,7 @@ public class LoginWithProviderCommandTests(
         user.FirstName.Should().NotBeNullOrWhiteSpace("User first name should be present");
         user.LastName.Should().NotBeNullOrWhiteSpace("User last name should be present");
         user.IsActive.Should().BeTrue("User should be active");
-        user.ID.Should().NotBeNull("User ID should be assigned");
+        user.Id.Should().NotBeNull("User ID should be assigned");
 
         testOutputHelper.WriteLine($"✅ LoginWithProviderCommand test passed for {provider}");
         testOutputHelper.WriteLine($"👤 User: {user.FirstName} {user.LastName} ({user.Email})");
@@ -112,7 +112,7 @@ public class LoginWithProviderCommandTests(
         }
 
         // Arrange
-        var loginRequest = new LoginWithProviderRequestDTO
+        var loginRequest = new LoginWithProviderRequestDto
         {
             Code = "invalid_authorization_code_12345",
             RedirectUri = GetTestRedirectUri(provider),
@@ -136,7 +136,7 @@ public class LoginWithProviderCommandTests(
             $"LoginWithProviderCommand should return 401 for invalid auth code");
 
         var apiResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(JsonSerializerOptions.Web);
+            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(JsonSerializerOptions.Web);
 
         apiResponse.Should().NotBeNull();
         apiResponse.Success.Should().BeFalse();
@@ -162,7 +162,7 @@ public class LoginWithProviderCommandTests(
         }
 
         // Arrange
-        var loginRequest = new LoginWithProviderRequestDTO
+        var loginRequest = new LoginWithProviderRequestDto
         {
             Code = "", // Empty code should trigger validation error
             RedirectUri = GetTestRedirectUri(provider),
@@ -184,7 +184,7 @@ public class LoginWithProviderCommandTests(
             $"LoginWithProviderCommand should return 400 for empty auth code");
 
         var apiResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(JsonSerializerOptions.Web);
+            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(JsonSerializerOptions.Web);
 
         apiResponse.Should().NotBeNull();
         apiResponse.Success.Should().BeFalse();
@@ -210,7 +210,7 @@ public class LoginWithProviderCommandTests(
         }
 
         // Arrange
-        var loginRequest = new LoginWithProviderRequestDTO
+        var loginRequest = new LoginWithProviderRequestDto
         {
             Code = "dummy_code_12345",
             RedirectUri = "not-a-valid-uri", // Invalid URI format
@@ -238,7 +238,7 @@ public class LoginWithProviderCommandTests(
     public async Task LoginWithProviderCommand_UnsupportedProvider_ReturnsBadRequest()
     {
         // Arrange
-        var loginRequest = new LoginWithProviderRequestDTO
+        var loginRequest = new LoginWithProviderRequestDto
         {
             Code = "dummy_code_12345",
             RedirectUri = "http://localhost:3000/callback",

@@ -35,23 +35,23 @@ public sealed class CreateCommandAttribute(
     [StringSyntax(StringSyntaxAttribute.Uri)] string route,
     string summary,
     string description)
-    : CommandAttribute(route, CommandType.POST, summary, description);
+    : CommandAttribute(route, CommandType.Post, summary, description);
 
 public sealed class UpdateCommandAttribute(
     [StringSyntax(StringSyntaxAttribute.Uri)] string route,
     string summary,
     string description)
-    : CommandAttribute(route, CommandType.PUT, summary, description);
+    : CommandAttribute(route, CommandType.Put, summary, description);
 
 public sealed class DeleteCommandAttribute(
     [StringSyntax(StringSyntaxAttribute.Uri)] string route,
     string summary,
     string description)
-    : CommandAttribute(route, CommandType.DELETE, summary, description);
+    : CommandAttribute(route, CommandType.Delete, summary, description);
 
 public enum CommandType
 {
-    POST,
-    PUT,
-    DELETE
+    Post,
+    Put,
+    Delete
 }

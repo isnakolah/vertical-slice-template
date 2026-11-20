@@ -6,9 +6,9 @@ using HashidsNet;
 namespace VerticalSlice.Api;
 
 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-[JsonConverter(typeof(IDJsonConverter))]
+[JsonConverter(typeof(IdJsonConverter))]
 [SuppressMessage("StrongIds", "SGID100:Use strongly-typed IDs")]
-public readonly record struct ID(int Value) : IStronglyTypedId
+public readonly record struct Id(int Value) : IStronglyTypedId
 {
     public const string HashidsSaltEnvironmentVariableName = "HASHIDS_SALT";
     private const int MinimumHashLength = 11;
@@ -23,24 +23,24 @@ public readonly record struct ID(int Value) : IStronglyTypedId
             : string.Empty;
     }
 
-    public static implicit operator ID(int value)
+    public static implicit operator Id(int value)
     {
         return value > 0
-            ? new ID(value)
+            ? new Id(value)
             : default;
     }
 
-    public static implicit operator string(ID id)
+    public static implicit operator string(Id id)
     {
         return id.ToString();
     }
     
-    public static implicit operator int(ID id)
+    public static implicit operator int(Id id)
     {
         return id.Value;
     }
 
-    public static implicit operator ID(string? hash)
+    public static implicit operator Id(string? hash)
     {
         if (string.IsNullOrWhiteSpace(hash))
             return default;
@@ -49,13 +49,13 @@ public readonly record struct ID(int Value) : IStronglyTypedId
         var value = decoded.FirstOrDefault();
 
         return value > 0
-            ? new ID(value)
+            ? new Id(value)
             : default;
     }
 
-    public static bool TryParse(string? str, out ID id)
+    public static bool TryParse(string? str, out Id id)
     {
-        id = (ID)str;
+        id = (Id)str;
     
         return id.HasValue;
     }
@@ -75,9 +75,9 @@ public readonly record struct ID(int Value) : IStronglyTypedId
 }
 
 [SuppressMessage("StrongIds", "SGID100:Use strongly-typed IDs")]
-public class IDJsonConverter : JsonConverter<ID>
+public class IdJsonConverter : JsonConverter<Id>
 {
-    public override ID Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override Id Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.String)
             throw new JsonException($"Unexpected token parsing ID. Expected String, got {reader.TokenType}.");
@@ -87,7 +87,7 @@ public class IDJsonConverter : JsonConverter<ID>
         return value;
     }
 
-    public override void Write(Utf8JsonWriter writer, ID value, JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, Id value, JsonSerializerOptions options)
     {
         // Serialize the raw value (if you need to keep it secret in output, consider writing value.ToString() instead).
         writer.WriteStringValue(value);

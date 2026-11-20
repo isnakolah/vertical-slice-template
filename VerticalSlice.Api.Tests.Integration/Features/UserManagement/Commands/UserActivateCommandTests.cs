@@ -11,8 +11,8 @@ public class UserActivateCommandTests(
     public async Task UserActivate_AdminUser_Succeeds()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         var targetUserToken = await Client.CreateSoloUser(targetUserCredentials.Email, targetUserCredentials.Password);
@@ -21,14 +21,14 @@ public class UserActivateCommandTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
         var targetUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDTO>();
+            .Content.ReadDataAsync<UserGetDto>();
         
         // Act as admin
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
         
         var response = await Client.PostAsync(
-            Routes.Users.Activate.Replace("{id}", targetUserProfile!.ID.ToString()),
+            Routes.Users.Activate.Replace("{id}", targetUserProfile!.Id.ToString()),
             null
         );
         
@@ -40,18 +40,18 @@ public class UserActivateCommandTests(
     public async Task UserActivate_SelfActivation_ReturnsForbidden()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
         
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDTO>();
+            .Content.ReadDataAsync<UserGetDto>();
         
         // Act
         var response = await Client.PostAsync(
-            Routes.Users.Activate.Replace("{id}", userProfile!.ID.ToString()),
+            Routes.Users.Activate.Replace("{id}", userProfile!.Id.ToString()),
             null
         );
         
@@ -63,7 +63,7 @@ public class UserActivateCommandTests(
     public async Task UserActivate_NonExistentUser_ReturnsNotFound()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

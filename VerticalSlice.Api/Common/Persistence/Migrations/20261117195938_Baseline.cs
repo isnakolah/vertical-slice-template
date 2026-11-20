@@ -15,13 +15,13 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "ApplicationUser",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     FirstName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
@@ -36,20 +36,20 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ApplicationUser", x => x.ID);
+                    table.PrimaryKey("PK_ApplicationUser", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
                 name: "Feature",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     Group = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
@@ -61,20 +61,20 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Feature", x => x.ID);
+                    table.PrimaryKey("PK_Feature", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
                 name: "Organization",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
@@ -88,20 +88,20 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Organization", x => x.ID);
+                    table.PrimaryKey("PK_Organization", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
                 name: "Permission",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
@@ -110,20 +110,20 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Permission", x => x.ID);
+                    table.PrimaryKey("PK_Permission", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
                 name: "ApplicationUserOAuthRefreshToken",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     UserId = table.Column<int>(type: "int", nullable: false),
@@ -136,31 +136,31 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ApplicationUserOAuthRefreshToken", x => x.ID);
+                    table.PrimaryKey("PK_ApplicationUserOAuthRefreshToken", x => x.Id);
                     table.ForeignKey(
                         name: "FK_ApplicationUserOAuthRefreshToken_ApplicationUserOAuthRefreshToken_ReplacedByTokenId",
                         column: x => x.ReplacedByTokenId,
                         principalTable: "ApplicationUserOAuthRefreshToken",
-                        principalColumn: "ID");
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_ApplicationUserOAuthRefreshToken_ApplicationUser_UserId",
                         column: x => x.UserId,
                         principalTable: "ApplicationUser",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "ApplicationUserRefreshTokens",
+                name: "ApplicationUserRefreshToken",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     UserId = table.Column<int>(type: "int", nullable: false),
@@ -171,18 +171,18 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ApplicationUserRefreshTokens", x => x.ID);
+                    table.PrimaryKey("PK_ApplicationUserRefreshToken", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ApplicationUserRefreshTokens_ApplicationUserRefreshTokens_ReplacedByTokenId",
+                        name: "FK_ApplicationUserRefreshToken_ApplicationUserRefreshToken_ReplacedByTokenId",
                         column: x => x.ReplacedByTokenId,
-                        principalTable: "ApplicationUserRefreshTokens",
-                        principalColumn: "ID",
+                        principalTable: "ApplicationUserRefreshToken",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_ApplicationUserRefreshTokens_ApplicationUser_UserId",
+                        name: "FK_ApplicationUserRefreshToken_ApplicationUser_UserId",
                         column: x => x.UserId,
                         principalTable: "ApplicationUser",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -190,19 +190,19 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "FeatureOverride",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
-                    FeatureID = table.Column<int>(type: "int", nullable: false),
+                    FeatureId = table.Column<int>(type: "int", nullable: false),
                     Scope = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    OrganizationID = table.Column<int>(type: "int", nullable: true),
-                    UserID = table.Column<int>(type: "int", nullable: true),
+                    OrganizationId = table.Column<int>(type: "int", nullable: true),
+                    UserId = table.Column<int>(type: "int", nullable: true),
                     IsEnabled = table.Column<bool>(type: "bit", nullable: true),
                     RolloutPercentage = table.Column<int>(type: "int", nullable: true),
                     StartsOnUtc = table.Column<DateTime>(type: "datetime2", nullable: true),
@@ -211,36 +211,36 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_FeatureOverride", x => x.ID);
+                    table.PrimaryKey("PK_FeatureOverride", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_FeatureOverride_ApplicationUser_UserID",
-                        column: x => x.UserID,
+                        name: "FK_FeatureOverride_ApplicationUser_UserId",
+                        column: x => x.UserId,
                         principalTable: "ApplicationUser",
-                        principalColumn: "ID");
+                        principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_FeatureOverride_Feature_FeatureID",
-                        column: x => x.FeatureID,
+                        name: "FK_FeatureOverride_Feature_FeatureId",
+                        column: x => x.FeatureId,
                         principalTable: "Feature",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_FeatureOverride_Organization_OrganizationID",
-                        column: x => x.OrganizationID,
+                        name: "FK_FeatureOverride_Organization_OrganizationId",
+                        column: x => x.OrganizationId,
                         principalTable: "Organization",
-                        principalColumn: "ID");
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
                 name: "OrganizationAddresses",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     Type = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
@@ -253,12 +253,12 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_OrganizationAddresses", x => x.ID);
+                    table.PrimaryKey("PK_OrganizationAddresses", x => x.Id);
                     table.ForeignKey(
                         name: "FK_OrganizationAddresses_Organization_OrganizationId",
                         column: x => x.OrganizationId,
                         principalTable: "Organization",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -266,35 +266,35 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "OrganizationUser",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     Status = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     OrganizationEmail = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     OrganizationPhone = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    OrganizationID = table.Column<int>(type: "int", nullable: false),
-                    UserID = table.Column<int>(type: "int", nullable: false)
+                    OrganizationId = table.Column<int>(type: "int", nullable: false),
+                    UserId = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_OrganizationUser", x => x.ID);
+                    table.PrimaryKey("PK_OrganizationUser", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_OrganizationUser_ApplicationUser_UserID",
-                        column: x => x.UserID,
+                        name: "FK_OrganizationUser_ApplicationUser_UserId",
+                        column: x => x.UserId,
                         principalTable: "ApplicationUser",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_OrganizationUser_Organization_OrganizationID",
-                        column: x => x.OrganizationID,
+                        name: "FK_OrganizationUser_Organization_OrganizationId",
+                        column: x => x.OrganizationId,
                         principalTable: "Organization",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -302,28 +302,28 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "Role",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     Description = table.Column<string>(type: "nvarchar(250)", maxLength: 250, nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
-                    OrganizationID = table.Column<int>(type: "int", nullable: false)
+                    OrganizationId = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Role", x => x.ID);
+                    table.PrimaryKey("PK_Role", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Role_Organization_OrganizationID",
-                        column: x => x.OrganizationID,
+                        name: "FK_Role_Organization_OrganizationId",
+                        column: x => x.OrganizationId,
                         principalTable: "Organization",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -331,16 +331,16 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "Todo",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
-                    OrganizationID = table.Column<int>(type: "int", nullable: false),
+                    OrganizationId = table.Column<int>(type: "int", nullable: false),
                     Title = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                     Notes = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
                     IsCompleted = table.Column<bool>(type: "bit", nullable: false),
@@ -348,12 +348,12 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Todo", x => x.ID);
+                    table.PrimaryKey("PK_Todo", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Todo_Organization_OrganizationID",
-                        column: x => x.OrganizationID,
+                        name: "FK_Todo_Organization_OrganizationId",
+                        column: x => x.OrganizationId,
                         principalTable: "Organization",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -361,27 +361,27 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "PermissionFeatureSettings",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
-                    PermissionID = table.Column<int>(type: "int", nullable: false),
+                    PermissionId = table.Column<int>(type: "int", nullable: false),
                     ExpiresOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     SettingsType = table.Column<string>(type: "nvarchar(34)", maxLength: 34, nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_PermissionFeatureSettings", x => x.ID);
+                    table.PrimaryKey("PK_PermissionFeatureSettings", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_PermissionFeatureSettings_Permission_PermissionID",
-                        column: x => x.PermissionID,
+                        name: "FK_PermissionFeatureSettings_Permission_PermissionId",
+                        column: x => x.PermissionId,
                         principalTable: "Permission",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -389,32 +389,32 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "RolePermission",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
-                    RoleID = table.Column<int>(type: "int", nullable: false),
-                    PermissionID = table.Column<int>(type: "int", nullable: false)
+                    RoleId = table.Column<int>(type: "int", nullable: false),
+                    PermissionId = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_RolePermission", x => x.ID);
+                    table.PrimaryKey("PK_RolePermission", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_RolePermission_Permission_PermissionID",
-                        column: x => x.PermissionID,
+                        name: "FK_RolePermission_Permission_PermissionId",
+                        column: x => x.PermissionId,
                         principalTable: "Permission",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_RolePermission_Role_RoleID",
-                        column: x => x.RoleID,
+                        name: "FK_RolePermission_Role_RoleId",
+                        column: x => x.RoleId,
                         principalTable: "Role",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -422,32 +422,32 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "UserRole",
                 columns: table => new
                 {
-                    ID = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    CreatedByID = table.Column<int>(type: "int", nullable: true),
+                    CreatedById = table.Column<int>(type: "int", nullable: true),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastUpdatedByID = table.Column<int>(type: "int", nullable: true),
+                    LastUpdatedById = table.Column<int>(type: "int", nullable: true),
                     LastUpdatedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    DeletedByID = table.Column<int>(type: "int", nullable: true),
+                    DeletedById = table.Column<int>(type: "int", nullable: true),
                     DeletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
-                    RoleID = table.Column<int>(type: "int", nullable: false),
-                    ApplicationUserID = table.Column<int>(type: "int", nullable: false)
+                    RoleId = table.Column<int>(type: "int", nullable: false),
+                    ApplicationUserId = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_UserRole", x => x.ID);
+                    table.PrimaryKey("PK_UserRole", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_UserRole_ApplicationUser_ApplicationUserID",
-                        column: x => x.ApplicationUserID,
+                        name: "FK_UserRole_ApplicationUser_ApplicationUserId",
+                        column: x => x.ApplicationUserId,
                         principalTable: "ApplicationUser",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_UserRole_Role_RoleID",
-                        column: x => x.RoleID,
+                        name: "FK_UserRole_Role_RoleId",
+                        column: x => x.RoleId,
                         principalTable: "Role",
-                        principalColumn: "ID",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -490,21 +490,21 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ApplicationUserRefreshTokens_ReplacedByTokenId",
-                table: "ApplicationUserRefreshTokens",
+                name: "IX_ApplicationUserRefreshToken_ReplacedByTokenId",
+                table: "ApplicationUserRefreshToken",
                 column: "ReplacedByTokenId",
                 unique: true,
                 filter: "[ReplacedByTokenId] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ApplicationUserRefreshTokens_TokenHash",
-                table: "ApplicationUserRefreshTokens",
+                name: "IX_ApplicationUserRefreshToken_TokenHash",
+                table: "ApplicationUserRefreshToken",
                 column: "TokenHash",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ApplicationUserRefreshTokens_UserId",
-                table: "ApplicationUserRefreshTokens",
+                name: "IX_ApplicationUserRefreshToken_UserId",
+                table: "ApplicationUserRefreshToken",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
@@ -519,27 +519,27 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_FeatureOverride_FeatureID_IsEnabled",
+                name: "IX_FeatureOverride_FeatureId_IsEnabled",
                 table: "FeatureOverride",
-                columns: new[] { "FeatureID", "IsEnabled" })
-                .Annotation("SqlServer:Include", new[] { "LastUpdatedOn", "LastUpdatedByID" });
+                columns: new[] { "FeatureId", "IsEnabled" })
+                .Annotation("SqlServer:Include", new[] { "LastUpdatedOn", "LastUpdatedById" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_FeatureOverride_OrganizationID",
+                name: "IX_FeatureOverride_FeatureId_Scope_OrganizationId_UserId",
                 table: "FeatureOverride",
-                column: "OrganizationID");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_FeatureOverride_UserID",
-                table: "FeatureOverride",
-                column: "UserID");
-
-            migrationBuilder.CreateIndex(
-                name: "UX_FeatureOverride_Scope",
-                table: "FeatureOverride",
-                columns: new[] { "FeatureID", "Scope", "OrganizationID", "UserID" },
+                columns: new[] { "FeatureId", "Scope", "OrganizationId", "UserId" },
                 unique: true,
-                filter: "[OrganizationID] IS NOT NULL AND [UserID] IS NOT NULL");
+                filter: "[OrganizationId] IS NOT NULL AND [UserId] IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FeatureOverride_OrganizationId",
+                table: "FeatureOverride",
+                column: "OrganizationId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FeatureOverride_UserId",
+                table: "FeatureOverride",
+                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Organization_Slug",
@@ -553,49 +553,49 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 column: "OrganizationId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_OrganizationUser_OrganizationID",
+                name: "IX_OrganizationUser_OrganizationId",
                 table: "OrganizationUser",
-                column: "OrganizationID");
+                column: "OrganizationId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_OrganizationUser_UserID",
+                name: "IX_OrganizationUser_UserId",
                 table: "OrganizationUser",
-                column: "UserID");
+                column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PermissionFeatureSettings_PermissionID",
+                name: "IX_PermissionFeatureSettings_PermissionId",
                 table: "PermissionFeatureSettings",
-                column: "PermissionID");
+                column: "PermissionId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Role_OrganizationID",
+                name: "IX_Role_OrganizationId",
                 table: "Role",
-                column: "OrganizationID");
+                column: "OrganizationId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_RolePermission_PermissionID",
+                name: "IX_RolePermission_PermissionId",
                 table: "RolePermission",
-                column: "PermissionID");
+                column: "PermissionId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_RolePermission_RoleID",
+                name: "IX_RolePermission_RoleId",
                 table: "RolePermission",
-                column: "RoleID");
+                column: "RoleId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Todo_OrganizationID_CreatedOn",
+                name: "IX_Todo_OrganizationId_CreatedOn",
                 table: "Todo",
-                columns: new[] { "OrganizationID", "CreatedOn" });
+                columns: new[] { "OrganizationId", "CreatedOn" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserRole_ApplicationUserID",
+                name: "IX_UserRole_ApplicationUserId",
                 table: "UserRole",
-                column: "ApplicationUserID");
+                column: "ApplicationUserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserRole_RoleID",
+                name: "IX_UserRole_RoleId",
                 table: "UserRole",
-                column: "RoleID");
+                column: "RoleId");
         }
 
         /// <inheritdoc />
@@ -605,7 +605,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 name: "ApplicationUserOAuthRefreshToken");
 
             migrationBuilder.DropTable(
-                name: "ApplicationUserRefreshTokens");
+                name: "ApplicationUserRefreshToken");
 
             migrationBuilder.DropTable(
                 name: "FeatureOverride");

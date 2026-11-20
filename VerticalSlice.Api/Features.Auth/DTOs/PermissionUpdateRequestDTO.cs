@@ -2,16 +2,16 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record PermissionUpdateRequestDTO
+public sealed record PermissionUpdateRequestDto
 {
     public string Description { get; init; } = "";
     public Dictionary<string, bool>? PermissionTypeToggles { get; init; }
 }
 
-public sealed class PermissionUpdateRequestDTOValidator
-    : AbstractValidator<PermissionUpdateRequestDTO>
+public sealed class PermissionUpdateRequestDtoValidator
+    : AbstractValidator<PermissionUpdateRequestDto>
 {
-    public PermissionUpdateRequestDTOValidator()
+    public PermissionUpdateRequestDtoValidator()
     {
         RuleFor(dto => dto.Description)
             .NotEmpty().WithMessage("Description is required");

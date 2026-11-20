@@ -2,9 +2,9 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record PermissionGetDTO : IReadDTO<Permission>
+public sealed record PermissionGetDto : IReadDto<Permission>
 {
-    public PermissionID Id { get; init; }
+    public PermissionId Id { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
     public DateTime? DeletedAt { get; init; }
@@ -16,7 +16,7 @@ public sealed record PermissionGetDTO : IReadDTO<Permission>
 
     public void Mapping(Profile profile)
     {
-        profile.CreateMap<Permission, PermissionGetDTO>();
+        profile.CreateMap<Permission, PermissionGetDto>();
 
     }
 }

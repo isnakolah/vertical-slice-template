@@ -14,13 +14,13 @@ public sealed class FacebookOAuthService(
         IConfiguration configuration,
         ILogger<FacebookOAuthService> logger,
         IApplicationDbContext context
-    ) : IOAuthProviderService
+    ) : IoAuthProviderService
 {
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient(nameof(Provider));
 
     private static OAuthProvider Provider => OAuthProvider.Facebook;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
     {
         try
         {
@@ -52,21 +52,21 @@ public sealed class FacebookOAuthService(
             var tokenResponseContent = await tokenResponse.Content.ReadAsStringAsync();
             var tokenData = JsonSerializer.Deserialize<FacebookTokenResponse>(tokenResponseContent);
 
-            if (tokenData?.access_token == null)
+            if (tokenData?.AccessToken == null)
             {
                 logger.LogWarning("Facebook token response missing access_token");
                 return OAuthTokenResult.CreateFailure("Invalid token response");
             }
 
-            var expiresIn = tokenData.expires_in ?? 3600;
+            var expiresIn = tokenData.ExpiresIn ?? 3600;
             var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
 
             return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.access_token,
+                accessToken: tokenData.AccessToken,
                 providerRefreshToken: null, // Facebook doesn't provide refresh tokens by default
                 accessTokenExpiry: expiry,
                 scope: null,
-                tokenType: tokenData.token_type ?? "Bearer"
+                tokenType: tokenData.TokenType ?? "Bearer"
             );
         }
         catch (HttpRequestException ex)
@@ -101,19 +101,19 @@ public sealed class FacebookOAuthService(
 
             var profile = await response.Content.ReadFromJsonAsync<FacebookUserProfile>();
 
-            if (profile?.id == null)
+            if (profile?.Id == null)
             {
                 logger.LogWarning("Facebook profile response missing user id");
                 return OAuthProfileResult.CreateFailure("Invalid profile response");
             }
 
             return OAuthProfileResult.CreateSuccess(
-                providerUserId: profile.id,
-                email: profile.email,
-                name: profile.name,
-                firstName: profile.first_name,
-                lastName: profile.last_name,
-                pictureUrl: profile.picture?.data?.url,
+                providerUserId: profile.Id,
+                email: profile.Email,
+                name: profile.Name,
+                firstName: profile.FirstName,
+                lastName: profile.LastName,
+                pictureUrl: profile.Picture?.Data?.Url,
                 locale: null, // Facebook doesn't provide locale in basic fields
                 emailVerified: null // Facebook doesn't provide email verification status in basic fields
             );
@@ -162,21 +162,21 @@ public sealed class FacebookOAuthService(
             var refreshResponseContent = await refreshResponse.Content.ReadAsStringAsync();
             var tokenData = JsonSerializer.Deserialize<FacebookTokenResponse>(refreshResponseContent);
 
-            if (tokenData?.access_token == null)
+            if (tokenData?.AccessToken == null)
             {
                 logger.LogWarning("Facebook refresh response missing access_token");
                 return OAuthTokenResult.CreateFailure("Invalid refresh response");
             }
 
-            var expiresIn = tokenData.expires_in ?? 3600;
+            var expiresIn = tokenData.ExpiresIn ?? 3600;
             var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
 
             return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.access_token,
+                accessToken: tokenData.AccessToken,
                 accessTokenExpiry: expiry,
-                providerRefreshToken: tokenData.access_token,// Facebook uses the new access token as refresh token
+                providerRefreshToken: tokenData.AccessToken,// Facebook uses the new access token as refresh token
                 scope: null,
-                tokenType: tokenData.token_type ?? "Bearer"
+                tokenType: tokenData.TokenType ?? "Bearer"
             );
         }
         catch (HttpRequestException ex)
@@ -193,7 +193,7 @@ public sealed class FacebookOAuthService(
         }
     }
 
-    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserID userId, OAuthTokenResult tokenResult)
+    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserId userId, OAuthTokenResult tokenResult)
     {
         try
         {
@@ -206,7 +206,7 @@ public sealed class FacebookOAuthService(
 
             var currentUser = await context
                 .GetQueryable<ApplicationUser>()
-                .FirstAsync(user => user.ID == userId && !user.IsActive);
+                .FirstAsync(user => user.Id == userId && !user.IsActive);
 
             if (existingOAuthRefreshToken is not null)
             {
@@ -253,25 +253,25 @@ public sealed class FacebookOAuthService(
 
     // Internal DTOs for Facebook API responses
     private record FacebookTokenResponse(
-        string? access_token,
-        string? token_type,
-        int? expires_in
+        string? AccessToken,
+        string? TokenType,
+        int? ExpiresIn
     );
 
     private record FacebookUserProfile(
-        string? id,
-        string? email,
-        string? name,
-        string? first_name,
-        string? last_name,
-        FacebookPicture? picture
+        string? Id,
+        string? Email,
+        string? Name,
+        string? FirstName,
+        string? LastName,
+        FacebookPicture? Picture
     );
 
     private record FacebookPicture(
-        FacebookPictureData? data
+        FacebookPictureData? Data
     );
 
     private record FacebookPictureData(
-        string? url
+        string? Url
     );
 }

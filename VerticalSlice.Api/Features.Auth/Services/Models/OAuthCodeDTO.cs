@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Features.Auth.Services.Models;
 /// Data transfer object containing OAuth authorization code and related parameters
 /// required for token exchange with external providers.
 /// </summary>
-public sealed record OAuthCodeDTO
+public sealed record OAuthCodeDto
 {
     /// <summary>
     /// The authorization code received from the OAuth provider after user consent.

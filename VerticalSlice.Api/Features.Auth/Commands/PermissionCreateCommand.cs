@@ -13,7 +13,7 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Creates a permission with its name, description, optional role assignment, and specified permission types."
 )]
 public sealed record PermissionCreateCommand(
-        [FromBody] PermissionCreateRequestDTO NewPermission
+        [FromBody] PermissionCreateRequestDto NewPermission
     ) : IHttpRequest;
 
 public sealed class PermissionCreateCommandHandler(
@@ -32,7 +32,7 @@ public sealed class PermissionCreateCommandHandler(
             var role = await dbContext
                 .GetQueryable<Role>()
                 .FirstOrDefaultAsync(
-                    role => role.ID.Value == request.NewPermission.RoleId.Value,
+                    role => role.Id.Value == request.NewPermission.RoleId.Value,
                     cancellationToken);
 
             if (role is null)
@@ -59,7 +59,7 @@ public sealed class PermissionCreateCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var permissionDto = mapper.Map<PermissionGetDTO>(newPermission);
+        var permissionDto = mapper.Map<PermissionGetDto>(newPermission);
 
         return TypedResults.Ok(ApiResult.Ok(permissionDto));
     }
@@ -71,6 +71,6 @@ public sealed class PermissionCreateCommandValidator
     public PermissionCreateCommandValidator(ApplicationDbContext dbContext)
     {
         RuleFor(command => command.NewPermission)
-            .SetValidator(new PermissionCreateRequestDTOValidator(dbContext));
+            .SetValidator(new PermissionCreateRequestDtoValidator(dbContext));
     }
 }

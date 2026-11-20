@@ -10,7 +10,7 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_ValidId_ReturnsOrganization()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
@@ -35,7 +35,7 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_NonExistentId_ReturnsNotFound()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
@@ -56,7 +56,7 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_InvalidGuid_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
@@ -92,8 +92,8 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_CrossOrganizationAccess_ReturnsForbidden()
     {
         // Arrange
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
 
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
         var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);

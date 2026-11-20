@@ -1,6 +1,6 @@
 namespace VerticalSlice.Api;
 
-public interface IReadDTO<TEntity> where TEntity : IBaseEntity
+public interface IReadDto<TEntity> where TEntity : IBaseEntity
 {
     void Mapping(Profile profile);
 }

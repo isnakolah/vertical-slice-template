@@ -13,8 +13,8 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Updates a permission’s description and toggles the specified permission type flag."
 )]
 public sealed record PermissionUpdateCommand(
-        [FromRoute] PermissionID Id, 
-        [FromBody] PermissionUpdateRequestDTO PermissionUpdateRequestDTO
+        [FromRoute] PermissionId Id, 
+        [FromBody] PermissionUpdateRequestDto PermissionUpdateRequestDto
     ) : IHttpRequest;
 
 public sealed class PermissionUpdateCommandHandler(
@@ -26,14 +26,14 @@ public sealed class PermissionUpdateCommandHandler(
         var permission = await dbContext
             .GetQueryable<Permission>()
             .FirstAsync(
-                predicate: permission => permission.ID == request.Id.Value,
+                predicate: permission => permission.Id == request.Id.Value,
                 cancellationToken: cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(request.PermissionUpdateRequestDTO.Description))
+        if (!string.IsNullOrWhiteSpace(request.PermissionUpdateRequestDto.Description))
         {
-            permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description);
+            permission.UpdateDescription(request.PermissionUpdateRequestDto.Description);
 
-            var toggles = request.PermissionUpdateRequestDTO.PermissionTypeToggles;
+            var toggles = request.PermissionUpdateRequestDto.PermissionTypeToggles;
 
             if (toggles != null && toggles.Count != 0)
             {
@@ -63,10 +63,10 @@ public sealed class PermissionUpdateCommandValidator
             {
                 return await dbContext
                     .GetQueryable<Permission>()
-                    .AnyAsync(permission => permission.ID == id, cancellationToken);
+                    .AnyAsync(permission => permission.Id == id, cancellationToken);
             }).WithMessage("Permission with Id '{PropertyValue}' does not exist.");
 
-        RuleFor(command => command.PermissionUpdateRequestDTO)
-            .SetValidator(new PermissionUpdateRequestDTOValidator());
+        RuleFor(command => command.PermissionUpdateRequestDto)
+            .SetValidator(new PermissionUpdateRequestDtoValidator());
     }
 }

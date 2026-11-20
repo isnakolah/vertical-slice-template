@@ -66,8 +66,8 @@ pkill -f "dotnet.*VerticalSlice.Api"
 ### Vertical Slice + Clean Architecture Pattern
 - **Features.\*** folders organize code by feature/domain (UserManagement, Organizations, Auth, etc.)
 - Each feature contains Commands, Queries, DTOs, Entities, Events, and their Handlers
-- MediatR handles CQRS pattern - all requests go through the mediator pipeline
-- Request pipeline behaviors: `ValidationBehaviour`, `RequestLoggerBehavior`, `FeatureGateBehavior`, `RequestTimerBehaviour`
+- No mediator library: each request gets a generated pipeline, `IRequestPipeline<TRequest, TResponse>`, that calls its one handler. Endpoints inject it, and so do handlers that send another request in-process.
+- Cross-cutting steps are listed once, in `Common/Pipeline/PipelineConfiguration.cs`, and each applies only to the requests it fits (see [Cross-cutting steps](#cross-cutting-steps))
 
 ### Core Components
 - **Common/** - Shared infrastructure, cross-cutting concerns
@@ -84,6 +84,18 @@ pkill -f "dotnet.*VerticalSlice.Api"
 - Validators extend `AbstractValidator<TCommand>` using FluentValidation
 - Endpoints are generated at build time from attributes: `[CreateCommand]`, `[UpdateCommand]`, `[DeleteCommand]`, `[Query]`
 
+### Cross-cutting steps
+There are two kinds, both listed in `Common/Pipeline/PipelineConfiguration.cs` in the order they run:
+
+- **Endpoint filters** (`[assembly: EndpointFilters(...)]`) are minimal API `IEndpointFilter`s with one type parameter, the request. They only run for HTTP calls. Today: `RequestLoggingFilter<T>` (logging and timing), `ValidationFilter<T>` and `FeatureGateFilter<T>`. The endpoint writer adds them inside `ExceptionHandlingFilter`, so what they throw becomes the documented responses.
+- **Pipeline steps** (`[assembly: PipelineSteps(...)]`) implement `IPipelineStep<TRequest, TResponse>`. They also run when a handler sends another request in-process. Today: `CachingStep<,>`. The generator nests them around the handler, first listed outermost.
+
+A filter or step applies to a request only when the request satisfies the step's generic constraints (`where TRequest : IMyMarker`, `class`, `struct`, `new()`, or a constraint mentioning `TResponse`), and, if the step has `[AppliesWhenImplemented(typeof(X<>))]`, when the project has a concrete `X<TheRequest>`. That's how `ValidationFilter` only wraps requests with a validator and `CachingStep` only wraps requests with an `ICacheKeyBuilder<T>`. Both tools use the same check (`VerticalSlice.Api.Generator/StepApplicability.cs`), so nothing is decided at runtime.
+
+To add a step: write the class, constrain it (or add `[AppliesWhenImplemented]`), list it in `PipelineConfiguration.cs`, build, and commit the regenerated endpoint files.
+
+Domain events are raised on entities (`IHasDomainEvent`) and published after `SaveChangesAsync` through `IEventPublisher`. The generated publisher runs each event's handlers in parallel on a background task with its own scope; failures are logged, never returned to the client.
+
 ### Database Migrations
 The app applies EF migrations from `Common/Persistence/Migrations` at startup, so a schema change needs a migration: `dotnet ef migrations add <Name> --project VerticalSlice.Api --startup-project VerticalSlice.Api --output-dir Common/Persistence/Migrations`. A test fails if the model and migrations differ. The in-memory provider has no migrations and uses `EnsureCreated`.
 
@@ -93,9 +105,9 @@ Use `PageAsync` for list endpoints. It orders by the sort key with the ID breaki
 ### Generated Registration
 Build-time code replaces assembly scanning.
 
-**Endpoints:** before each compile, `VerticalSlice.Api.EndpointWriter` writes `Common/Mediator/Endpoints/`: one file per `Features.*` folder, with one `MapGet`/`MapPost`/`MapPut`/`MapDelete` call per public routed request, and `EndpointMappings.cs` to call them all. They're real, committed files because Rider's Endpoints window doesn't read source generator output. Don't edit them, and don't add your own files to that folder because the writer deletes anything it didn't write. Change the route attribute or the handler, build, and commit the updated files with your change.
+**Endpoints:** before each compile, `VerticalSlice.Api.EndpointWriter` writes `Common/Pipeline/Endpoints/`: one file per `Features.*` folder, with one `MapGet`/`MapPost`/`MapPut`/`MapDelete` call per public routed request, and `EndpointMappings.cs` to call them all. They're real, committed files because Rider's Endpoints window doesn't read source generator output. Don't edit them, and don't add your own files to that folder because the writer deletes anything it didn't write. Change the route attribute or the handler, build, and commit the updated files with your change.
 
-The `Produces` lines come from reading each handler: its returned `Results`, `TypedResults` and `ApiResult` calls, the methods and requests it delegates to, and the handlers of exceptions it throws. A request whose declared response is already a `Microsoft.AspNetCore.Http.HttpResults` type, such as `CreatedAtRoute<T>`, reports its own success metadata. Responses from the pipeline are added too: 400 when the request has a public validator, 401 for `[Authorize]`, and 500 from the fallback exception handler. OpenAPI keeps one body per status, so return a handler's own 400s through `ApiResult.BadRequest`, which has the same shape as a failed validation.
+The `Produces` lines come from reading each handler: its returned `Results`, `TypedResults` and `ApiResult` calls, the methods and requests it delegates to, and the handlers of exceptions it throws. A request whose declared response is already a `Microsoft.AspNetCore.Http.HttpResults` type, such as `CreatedAtRoute<T>`, reports its own success metadata. Responses from the endpoint filters are added too: 400 when the request's endpoint gets `ValidationFilter`, 401 for `[Authorize]`, and 500 from the fallback exception handler. OpenAPI keeps one body per status, so return a handler's own 400s through `ApiResult.BadRequest`, which has the same shape as a failed validation.
 
 Mark a request with `[PasswordRateLimited]` to limit its endpoint per client. Use it on routes that handle credentials.
 
@@ -105,11 +117,11 @@ Data that belongs to an organization is read through a query scoped to the curre
 
 | Generated code | Covers |
 |---|---|
-| `AddGeneratedRequestHandlers` | MediatR request and notification handlers |
+| `AddGeneratedPipelines` | One `IRequestPipeline<,>` per request with its handler, the configured pipeline steps, notification handlers and `IEventPublisher` |
 | `AddGeneratedValidators` | Public FluentValidation validators; internal ones aren't registered |
 | `AddGeneratedExceptionHandlers` | `IExceptionHandler<T>` implementations |
 | `AddGeneratedOptions` | Classes marked `[Options]` |
-| `AddGeneratedCacheKeyBuilders` | `ICacheKeyBuilder<T>` implementations |
+| `AddGeneratedCacheKeyBuilders` | `ICacheKeyBuilder<T>` implementations, scoped |
 | `AddGeneratedProfiles` | AutoMapper profiles |
 | `ApplyGeneratedDtoMappings` | Public DTOs implementing `IReadDTO<T>` or `ICreateDTO<T>` |
 | `ApplyGeneratedEntityConfigurations` | `IEntityTypeConfiguration<T>` implementations |
@@ -119,8 +131,11 @@ Build diagnostics replace the old startup checks:
 - `ELG001` (error): a public request, or anything implementing non-generic `IHttpRequest`, has no route attribute.
 - `ELG002` (warning): a non-public type has a route attribute, so no endpoint is mapped for it.
 - `ELG003` (error): a type that must be registered can't be referenced from generated code because it's file-local, private, protected or an open generic, or because its parameterless constructor isn't accessible.
-- `ELG004` (error): a type needs something generated registration doesn't do: a route on a non-MediatR type, AutoMapper resolvers, converters or `[AutoMap]`, or a handler for a type that can be derived from.
+- `ELG004` (error): a type needs something generated registration doesn't do: a route on a type that isn't an `IRequest<TResponse>`, AutoMapper resolvers, converters or `[AutoMap]`, or a handler for an event type that can be derived from.
 - `ELG005` (error, from `VerticalSlice.Api.EndpointWriter`): a routed request has no handler, or its handler responds in a way the writer can't read, such as a result from an unknown `Results` method or a reassigned variable. Return a `Results`, `TypedResults` or `ApiResult` call directly.
+- `ELG006` (error): a request has no handler, or more than one.
+- `ELG007` (error): a type listed in `[EndpointFilters]` or `[PipelineSteps]` isn't an accessible, non-abstract open generic of the right shape.
+- `ELG008` (error): a type the generator or endpoint writer finds by name (listed in `WellKnownNames` in `VerticalSlice.Api.Generator/TypeFacts.cs`) isn't in the compilation, usually after a rename. Update the name there.
 
 `GeneratedRegistrationsTests` scans the assembly with reflection and fails if the generated code misses anything.
 
@@ -139,7 +154,7 @@ The sync updates the "VerticalSlice API" spec and its generated collection in th
 ### Key Technologies
 - **.NET 9.0** with C# nullable reference types enabled
 - **Entity Framework Core** with SQL Server
-- **MediatR** for mediator pattern and CQRS
+- **Source-generated request pipelines** in place of a mediator library
 - **FluentValidation** for input validation
 - **AutoMapper** for DTO mappings
 - **Serilog** with Seq for structured logging

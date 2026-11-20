@@ -3,13 +3,13 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Todos.Entities;
 
-[StrongId] public readonly partial record struct TodoID;
+[StrongId] public readonly partial record struct TodoId;
 
 /// <summary>
 /// Placeholder slice: replace Todos with your first real feature.
 /// A todo belongs to an organization, which shows the tenancy pattern every slice should follow.
 /// </summary>
-public sealed record Todo : IAuditableEntity<TodoID>
+public sealed record Todo : IAuditableEntity<TodoId>
 {
     private Todo()
     {
@@ -17,28 +17,28 @@ public sealed record Todo : IAuditableEntity<TodoID>
 
     #region AuditTrail
 
-    public TodoID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public TodoId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 
     #endregion
 
-    public OrganizationID OrganizationID { get; private set; }
+    public OrganizationId OrganizationId { get; private set; }
     public string Title { get; private set; } = "";
     public string? Notes { get; private set; }
     public bool IsCompleted { get; private set; }
     public DateTime? CompletedOn { get; private set; }
 
-    public static Todo Create(OrganizationID organizationId, string title, string? notes)
+    public static Todo Create(OrganizationId organizationId, string title, string? notes)
     {
         return new Todo
         {
-            OrganizationID = organizationId,
+            OrganizationId = organizationId,
             Title = title.Trim(),
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };
@@ -52,6 +52,8 @@ public sealed record Todo : IAuditableEntity<TodoID>
 
     public void Complete(DateTime completedOn)
     {
+        // TODO(human): decide what completing an already-completed todo means.
+        // As written, a second PUT /complete silently moves CompletedOn forward.
         IsCompleted = true;
         CompletedOn = completedOn;
     }

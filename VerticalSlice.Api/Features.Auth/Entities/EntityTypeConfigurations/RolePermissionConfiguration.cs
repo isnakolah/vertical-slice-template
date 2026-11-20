@@ -9,31 +9,31 @@ public class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermissi
     {
         // Table & key
         builder
-            .HasKey(rolePermission => rolePermission.ID);
+            .HasKey(rolePermission => rolePermission.Id);
         
         builder
-            .Property(rolePermission => rolePermission.ID)
+            .Property(rolePermission => rolePermission.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
         // Core fields
         builder
-            .Property(rolePermission => rolePermission.RoleID)
+            .Property(rolePermission => rolePermission.RoleId)
             .IsRequired();
 
         builder
-            .Property(rolePermission => rolePermission.PermissionID)
+            .Property(rolePermission => rolePermission.PermissionId)
             .IsRequired();
 
         // Relationships
         builder.HasOne(rolePermission => rolePermission.Role)
             .WithMany(role => role.Permissions)
-            .HasForeignKey(rolePermission => rolePermission.RoleID)
+            .HasForeignKey(rolePermission => rolePermission.RoleId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(rolePermission => rolePermission.Permission)
             .WithMany(permission => permission.RolePermissions)
-            .HasForeignKey(rolePermission => rolePermission.PermissionID)
+            .HasForeignKey(rolePermission => rolePermission.PermissionId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

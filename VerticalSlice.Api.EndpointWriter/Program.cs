@@ -55,9 +55,35 @@ var types = trees
     .OrderBy(facts => facts.ClrFullName, StringComparer.Ordinal)
     .ToArray();
 
-var analyzer = new ResponseAnalyzer(compilation, types);
+// The same decision the generator makes for pipeline steps, applied to the configured endpoint filters.
+var applicability = new StepApplicability(compilation);
+var endpointFilters = applicability.ReadConfigured(StepApplicability.EndpointFiltersAttribute);
+var filtersByRequest = new Dictionary<string, IReadOnlyList<string>>();
+
+IReadOnlyList<string> FiltersOf(TypeFacts request)
+{
+    if (filtersByRequest.TryGetValue(request.ClrFullName, out var cached))
+        return cached;
+
+    var symbol = compilation.GetTypeByMetadataName(request.ClrFullName);
+
+    var filters = symbol is null
+        ? []
+        : endpointFilters
+            .Where(filter => applicability.AppliesTo(filter, symbol))
+            .Select(filter => filter.Construct(symbol).ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
+            .ToArray();
+
+    return filtersByRequest[request.ClrFullName] = filters;
+}
+
+var validationFilter = compilation.GetTypeByMetadataName(WellKnownNames.ValidationFilter1);
+var validationFilterPrefix = validationFilter is null
+    ? null
+    : validationFilter.ConstructUnboundGenericType().ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Split('<')[0] + "<";
+var analyzer = new ResponseAnalyzer(compilation, request => validationFilterPrefix is not null && FiltersOf(request).Any(filter => filter.StartsWith(validationFilterPrefix, StringComparison.Ordinal)));
 var routeConstants = new RouteConstantReader(compilation);
-var files = EndpointsEmitter.Emit(types, analyzer.Analyze, routeConstants.Read);
+var files = EndpointsEmitter.Emit(types, analyzer.Analyze, routeConstants.Read, FiltersOf);
 
 // Nothing is written on failure, so the last good files stay in place.
 if (analyzer.Errors.Count > 0)

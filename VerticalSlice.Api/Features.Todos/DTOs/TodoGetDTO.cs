@@ -2,9 +2,9 @@ using VerticalSlice.Api.Features.Todos.Entities;
 
 namespace VerticalSlice.Api.Features.Todos.DTOs;
 
-public sealed record TodoGetDTO : IReadDTO<Todo>
+public sealed record TodoGetDto : IReadDto<Todo>
 {
-    public string ID { get; init; } = string.Empty;
+    public string Id { get; init; } = string.Empty;
     public DateTime CreatedOn { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
     public string Title { get; init; } = "";
@@ -14,6 +14,6 @@ public sealed record TodoGetDTO : IReadDTO<Todo>
 
     public void Mapping(Profile profile)
     {
-        profile.CreateMap<Todo, TodoGetDTO>();
+        profile.CreateMap<Todo, TodoGetDto>();
     }
 }

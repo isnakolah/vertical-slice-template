@@ -24,19 +24,19 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
 
             modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -63,7 +63,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsKillSwitch")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -74,7 +74,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
                     b.HasIndex("IsEnabled");
 
@@ -86,19 +86,19 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
 
             modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureOverride", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -107,7 +107,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<DateTime?>("EndsOnUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("FeatureID")
+                    b.Property<int>("FeatureId")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsDeleted")
@@ -116,13 +116,13 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool?>("IsEnabled")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("OrganizationID")
+                    b.Property<int?>("OrganizationId")
                         .HasColumnType("int");
 
                     b.Property<int?>("RolloutPercentage")
@@ -141,35 +141,33 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<DateTime?>("StartsOnUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("UserID")
+                    b.Property<int?>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
-                    b.HasIndex("OrganizationID");
+                    b.HasIndex("OrganizationId");
 
-                    b.HasIndex("UserID");
+                    b.HasIndex("UserId");
 
-                    b.HasIndex("FeatureID", "IsEnabled")
-                        .HasDatabaseName("IX_FeatureOverride_FeatureID_IsEnabled");
+                    b.HasIndex("FeatureId", "IsEnabled");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("FeatureID", "IsEnabled"), new[] { "LastUpdatedOn", "LastUpdatedByID" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("FeatureId", "IsEnabled"), new[] { "LastUpdatedOn", "LastUpdatedById" });
 
-                    b.HasIndex("FeatureID", "Scope", "OrganizationID", "UserID")
+                    b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
                         .IsUnique()
-                        .HasDatabaseName("UX_FeatureOverride_Scope")
-                        .HasFilter("[OrganizationID] IS NOT NULL AND [UserID] IS NOT NULL");
+                        .HasFilter("[OrganizationId] IS NOT NULL AND [UserId] IS NOT NULL");
 
                     b.ToTable("FeatureOverride");
                 });
 
             modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.Organization", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ContactEmail")
                         .HasMaxLength(100)
@@ -179,13 +177,13 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -198,7 +196,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -226,7 +224,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -236,19 +234,19 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
 
             modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.OrganizationUser", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -257,7 +255,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -267,7 +265,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("OrganizationID")
+                    b.Property<int>("OrganizationId")
                         .HasColumnType("int");
 
                     b.Property<string>("OrganizationPhone")
@@ -278,36 +276,36 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("UserID")
+                    b.Property<int>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
-                    b.HasIndex("OrganizationID");
+                    b.HasIndex("OrganizationId");
 
-                    b.HasIndex("UserID");
+                    b.HasIndex("UserId");
 
                     b.ToTable("OrganizationUser");
                 });
 
             modelBuilder.Entity("VerticalSlice.Api.Features.Todos.Entities.Todo", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime?>("CompletedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -319,7 +317,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -329,7 +327,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
-                    b.Property<int>("OrganizationID")
+                    b.Property<int>("OrganizationId")
                         .HasColumnType("int");
 
                     b.Property<string>("Title")
@@ -337,28 +335,28 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
-                    b.HasIndex("OrganizationID", "CreatedOn");
+                    b.HasIndex("OrganizationId", "CreatedOn");
 
                     b.ToTable("Todo");
                 });
 
             modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -388,7 +386,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -411,7 +409,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<string>("ProviderName")
                         .HasColumnType("nvarchar(max)");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
                     b.HasIndex("CreatedOn");
 
@@ -431,19 +429,19 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
 
             modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -455,7 +453,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -483,7 +481,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
                     b.HasIndex("ReplacedByTokenId");
 
@@ -495,19 +493,19 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
 
             modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -519,7 +517,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -539,7 +537,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
                     b.HasIndex("ReplacedByTokenId")
                         .IsUnique()
@@ -550,24 +548,24 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("ApplicationUserRefreshTokens", (string)null);
+                    b.ToTable("ApplicationUserRefreshToken");
                 });
 
             modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Permission", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -584,7 +582,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -595,26 +593,26 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
                     b.ToTable("Permission");
                 });
 
             modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -626,13 +624,13 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("PermissionID")
+                    b.Property<int>("PermissionId")
                         .HasColumnType("int");
 
                     b.Property<string>("SettingsType")
@@ -640,9 +638,9 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(34)
                         .HasColumnType("nvarchar(34)");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
-                    b.HasIndex("PermissionID");
+                    b.HasIndex("PermissionId");
 
                     b.ToTable("PermissionFeatureSettings");
 
@@ -653,19 +651,19 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
 
             modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Role", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -682,7 +680,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
@@ -693,31 +691,31 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<int>("OrganizationID")
+                    b.Property<int>("OrganizationId")
                         .HasColumnType("int");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
-                    b.HasIndex("OrganizationID");
+                    b.HasIndex("OrganizationId");
 
                     b.ToTable("Role");
                 });
 
             modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.RolePermission", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -726,45 +724,45 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("PermissionID")
+                    b.Property<int>("PermissionId")
                         .HasColumnType("int");
 
-                    b.Property<int>("RoleID")
+                    b.Property<int>("RoleId")
                         .HasColumnType("int");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
-                    b.HasIndex("PermissionID");
+                    b.HasIndex("PermissionId");
 
-                    b.HasIndex("RoleID");
+                    b.HasIndex("RoleId");
 
                     b.ToTable("RolePermission");
                 });
 
             modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.UserRole", b =>
                 {
-                    b.Property<int>("ID")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("ApplicationUserID")
+                    b.Property<int>("ApplicationUserId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("CreatedByID")
+                    b.Property<int?>("CreatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedByID")
+                    b.Property<int?>("DeletedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedOn")
@@ -773,20 +771,20 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedByID")
+                    b.Property<int?>("LastUpdatedById")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("LastUpdatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("RoleID")
+                    b.Property<int>("RoleId")
                         .HasColumnType("int");
 
-                    b.HasKey("ID");
+                    b.HasKey("Id");
 
-                    b.HasIndex("ApplicationUserID");
+                    b.HasIndex("ApplicationUserId");
 
-                    b.HasIndex("RoleID");
+                    b.HasIndex("RoleId");
 
                     b.ToTable("UserRole");
                 });
@@ -809,17 +807,17 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 {
                     b.HasOne("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", "Feature")
                         .WithMany("FeatureOverrides")
-                        .HasForeignKey("FeatureID")
+                        .HasForeignKey("FeatureId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
                         .WithMany()
-                        .HasForeignKey("OrganizationID");
+                        .HasForeignKey("OrganizationId");
 
                     b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
                         .WithMany()
-                        .HasForeignKey("UserID");
+                        .HasForeignKey("UserId");
 
                     b.Navigation("Feature");
 
@@ -832,11 +830,11 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 {
                     b.OwnsMany("VerticalSlice.Api.Features.Organizations.Entities.Address", "Addresses", b1 =>
                         {
-                            b1.Property<int>("ID")
+                            b1.Property<int>("Id")
                                 .ValueGeneratedOnAdd()
                                 .HasColumnType("int");
 
-                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("ID"));
+                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
 
                             b1.Property<string>("City")
                                 .IsRequired()
@@ -848,13 +846,13 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                                 .HasMaxLength(100)
                                 .HasColumnType("nvarchar(100)");
 
-                            b1.Property<int?>("CreatedByID")
+                            b1.Property<int?>("CreatedById")
                                 .HasColumnType("int");
 
                             b1.Property<DateTime>("CreatedOn")
                                 .HasColumnType("datetime2");
 
-                            b1.Property<int?>("DeletedByID")
+                            b1.Property<int?>("DeletedById")
                                 .HasColumnType("int");
 
                             b1.Property<DateTime?>("DeletedOn")
@@ -868,7 +866,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                                 .HasColumnType("bit")
                                 .HasDefaultValue(false);
 
-                            b1.Property<int?>("LastUpdatedByID")
+                            b1.Property<int?>("LastUpdatedById")
                                 .HasColumnType("int");
 
                             b1.Property<DateTime?>("LastUpdatedOn")
@@ -892,7 +890,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                                 .HasMaxLength(50)
                                 .HasColumnType("nvarchar(50)");
 
-                            b1.HasKey("ID");
+                            b1.HasKey("Id");
 
                             b1.HasIndex("OrganizationId");
 
@@ -909,13 +907,13 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 {
                     b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
                         .WithMany("OrganizationUsers")
-                        .HasForeignKey("OrganizationID")
+                        .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
                         .WithMany()
-                        .HasForeignKey("UserID")
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -928,7 +926,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 {
                     b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", null)
                         .WithMany()
-                        .HasForeignKey("OrganizationID")
+                        .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -972,7 +970,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 {
                     b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Permission", "Permission")
                         .WithMany("FeatureSettings")
-                        .HasForeignKey("PermissionID")
+                        .HasForeignKey("PermissionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -983,7 +981,7 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 {
                     b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
                         .WithMany("Roles")
-                        .HasForeignKey("OrganizationID")
+                        .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -994,13 +992,13 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 {
                     b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Permission", "Permission")
                         .WithMany("RolePermissions")
-                        .HasForeignKey("PermissionID")
+                        .HasForeignKey("PermissionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Role", "Role")
                         .WithMany("Permissions")
-                        .HasForeignKey("RoleID")
+                        .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1013,13 +1011,13 @@ namespace VerticalSlice.Api.Common.Persistence.Migrations
                 {
                     b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "ApplicationUser")
                         .WithMany("Roles")
-                        .HasForeignKey("ApplicationUserID")
+                        .HasForeignKey("ApplicationUserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Role", "Role")
                         .WithMany("UserRoles")
-                        .HasForeignKey("RoleID")
+                        .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

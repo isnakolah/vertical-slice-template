@@ -17,7 +17,7 @@ internal sealed class FeatureEvaluator(
 {
     private static readonly TimeSpan TimeToLive = TimeSpan.FromMinutes(2);
 
-    public async Task<bool> IsEnabledAsync(string featureName, OrganizationID? orgId, ApplicationUserID? userId, CancellationToken cancellationToken = default)
+    public async Task<bool> IsEnabledAsync(string featureName, OrganizationId? orgId, ApplicationUserId? userId, CancellationToken cancellationToken = default)
     {
         var version = await GetVersionAsync(cancellationToken);
 
@@ -48,10 +48,10 @@ internal sealed class FeatureEvaluator(
             .GetQueryable<FeatureOverride>()
             .AsNoTracking()
             .Where(o =>
-                o.FeatureID == feature.ID
+                o.FeatureId == feature.Id
                 && (o.Scope == FeatureScope.System
-                    || (o.Scope == FeatureScope.Organization && o.OrganizationID == orgId)
-                    || (o.Scope == FeatureScope.User && o.UserID == userId)))
+                    || (o.Scope == FeatureScope.Organization && o.OrganizationId == orgId)
+                    || (o.Scope == FeatureScope.User && o.UserId == userId)))
             .ToListAsync(cancellationToken);
 
         Apply(featureOverrides.Where(featureOverride => featureOverride.Scope == FeatureScope.System),

@@ -8,10 +8,10 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
     public void Configure(EntityTypeBuilder<ApplicationUser> builder)
     {
         builder
-            .HasKey(user => user.ID);
+            .HasKey(user => user.Id);
         
         builder
-            .Property(user => user.ID)
+            .Property(user => user.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 

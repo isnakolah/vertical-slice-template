@@ -73,7 +73,7 @@ public class PersistenceTests
         var excluded = await context.Set<Feature>().FirstAsync(feature => feature.Name == "feature-00");
         var filtered = context.Set<Feature>().Where(feature => feature.Name != "feature-00");
 
-        var page = await filtered.PageAsync(feature => feature.Name, false, feature => feature.ID, excluded.ID, 5, CancellationToken.None);
+        var page = await filtered.PageAsync(feature => feature.Name, false, feature => feature.Id, excluded.Id, 5, CancellationToken.None);
 
         (await page.ToListAsync()).Should().BeEmpty();
     }
@@ -112,11 +112,11 @@ public class PersistenceTests
         const int pageSize = 7;
 
         var results = new List<string>();
-        FeatureID? cursor = null;
+        FeatureId? cursor = null;
 
         while (true)
         {
-            var page = await (await query.PageAsync(sortKey, descending, feature => feature.ID, cursor, pageSize, CancellationToken.None)).ToListAsync();
+            var page = await (await query.PageAsync(sortKey, descending, feature => feature.Id, cursor, pageSize, CancellationToken.None)).ToListAsync();
 
             results.AddRange(page.Select(select));
 
@@ -125,7 +125,7 @@ public class PersistenceTests
                 return results;
             }
 
-            cursor = page[^1].ID;
+            cursor = page[^1].Id;
         }
     }
 }

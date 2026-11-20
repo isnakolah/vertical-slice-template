@@ -14,13 +14,13 @@ public sealed class InstagramOAuthService(
         IConfiguration configuration,
         ILogger<InstagramOAuthService> logger,
         IApplicationDbContext context
-    ) : IOAuthProviderService
+    ) : IoAuthProviderService
 {
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient(nameof(Provider));
 
     private static OAuthProvider Provider => OAuthProvider.Instagram;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
     {
         try
         {
@@ -55,14 +55,14 @@ public sealed class InstagramOAuthService(
             var tokenResponseContent = await tokenResponse.Content.ReadAsStringAsync();
             var tokenData = JsonSerializer.Deserialize<InstagramTokenResponse>(tokenResponseContent);
 
-            if (tokenData?.access_token == null)
+            if (tokenData?.AccessToken == null)
             {
                 logger.LogWarning("Instagram token response missing access_token");
                 return OAuthTokenResult.CreateFailure("Invalid token response");
             }
 
             return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.access_token,
+                accessToken: tokenData.AccessToken,
                 providerRefreshToken: null, // Instagram doesn't provide refresh tokens by default
                 accessTokenExpiry: DateTime.UtcNow.AddSeconds(3600),
                 scope: null,
@@ -98,15 +98,15 @@ public sealed class InstagramOAuthService(
             var profileContent = await response.Content.ReadAsStringAsync();
             var profileData = JsonSerializer.Deserialize<InstagramUserProfile>(profileContent);
 
-            if (profileData?.id == null)
+            if (profileData?.Id == null)
             {
                 logger.LogWarning("Instagram profile response missing user id");
                 return OAuthProfileResult.CreateFailure("Invalid profile response");
             }
 
             return OAuthProfileResult.CreateSuccess(
-                providerUserId: profileData.id,
-                name: profileData.username
+                providerUserId: profileData.Id,
+                name: profileData.Username
             );
         }
         catch (HttpRequestException ex)
@@ -129,7 +129,7 @@ public sealed class InstagramOAuthService(
         return OAuthTokenResult.CreateFailure("Instagram doesn't support token refresh");
     }
 
-    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserID userId, OAuthTokenResult tokenResult)
+    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserId userId, OAuthTokenResult tokenResult)
     {
         try
         {
@@ -138,7 +138,7 @@ public sealed class InstagramOAuthService(
                 .FirstOrDefaultAsync(t => t.UserId == userId && t.Provider == Provider && !t.IsDeleted);
 
             var currentUser = await context.GetQueryable<ApplicationUser>()
-                .FirstAsync(user => user.ID == userId && !user.IsActive);
+                .FirstAsync(user => user.Id == userId && !user.IsActive);
 
             if (existingToken is not null)
             {
@@ -182,11 +182,11 @@ public sealed class InstagramOAuthService(
 
     // Internal DTOs for Instagram API responses
     private record InstagramTokenResponse(
-        string? access_token
+        string? AccessToken
     );
 
     private record InstagramUserProfile(
-        string? id,
-        string? username
+        string? Id,
+        string? Username
     );
 }

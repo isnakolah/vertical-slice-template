@@ -28,7 +28,7 @@ public sealed class TokenGenerator(
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstOrDefaultAsync(u => u.ID == userId, cancellationToken);
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
         if (user is null)
         {
@@ -37,10 +37,10 @@ public sealed class TokenGenerator(
 
         var roleIds = await dbContext
             .GetQueryable<UserRole>()
-            .Where(userRole => userRole.ApplicationUserID == userId)
+            .Where(userRole => userRole.ApplicationUserId == userId)
             .Include(userRole => userRole.Role)
             .Where(userRole => userRole.Role.IsActive)
-            .Select(userRole => userRole.Role.ID)
+            .Select(userRole => userRole.Role.Id)
             .ToArrayAsync(cancellationToken);
         
         var organizationId = await dbContext
@@ -48,16 +48,16 @@ public sealed class TokenGenerator(
             .Where(
                 organization => organization.OrganizationUsers
                     .Any(orgUser => 
-                        orgUser.UserID == userId 
+                        orgUser.UserId == userId 
                         && orgUser.Status == OrganizationUserStatus.Active
                     )
                 )
-            .Select(organization => organization.ID)
+            .Select(organization => organization.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
         var claims = new List<Claim>
         {
-            new(ClaimTypes.NameIdentifier, user.ID.ToString()),
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Email, user.Email),
             new("organizationId", organizationId.ToString())

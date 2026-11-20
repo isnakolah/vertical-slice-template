@@ -12,7 +12,7 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Commands;
     description: "Enables or disables a feature across the entire system. Optionally propagates the new state to all overrides when ForceOverridesState is true."
 )]
 public sealed record FeatureKillSwitchCommand(
-        [FromRoute] FeatureID FeatureID,
+        [FromRoute] FeatureId FeatureId,
         [FromQuery] bool TargetState,
         [FromQuery] bool ForceOverridesState = false
     ) : IHttpRequest;
@@ -21,18 +21,18 @@ public sealed class FeatureKillSwitchCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUserService,
         IDateTimeService dateTimeService, 
-        IPublisher publisher
+        IEventPublisher publisher
     ) : IHttpRequestHandler<FeatureKillSwitchCommand>
 {
     public async Task<IResult> Handle(FeatureKillSwitchCommand request, CancellationToken cancellationToken)
     {
         var feature = await dbContext
             .GetQueryable<Feature>()
-            .FirstOrDefaultAsync(feature => feature.ID == request.FeatureID, cancellationToken);
+            .FirstOrDefaultAsync(feature => feature.Id == request.FeatureId, cancellationToken);
 
         if (feature is null)
         {
-            throw new EntityNotFoundException(typeof(Feature), request.FeatureID);
+            throw new EntityNotFoundException(typeof(Feature), request.FeatureId);
         }
 
         if (feature.IsEnabled == request.TargetState)
@@ -54,13 +54,13 @@ public sealed class FeatureKillSwitchCommandHandler(
             await dbContext
                 .GetQueryable<FeatureOverride>()
                 .Where(featOverride => 
-                    featOverride.FeatureID == request.FeatureID 
+                    featOverride.FeatureId == request.FeatureId 
                     && featOverride.IsEnabled != request.TargetState)
                 .ExecuteUpdateAsync(
                     propertyCalls => propertyCalls
                         .SetProperty(featureOverride => featureOverride.IsEnabled, _ => request.TargetState)
                         .SetProperty(featureOverride => featureOverride.LastUpdatedOn, _ => dateTimeService.UtcNow)
-                        .SetProperty(featureOverride => featureOverride.LastUpdatedByID, _ => currentUserService.UserID),
+                        .SetProperty(featureOverride => featureOverride.LastUpdatedById, _ => currentUserService.UserId),
                     cancellationToken);
         }
 

@@ -2,23 +2,23 @@ using VerticalSlice.Api.Features.FeatureManagement.Entities;
 
 namespace VerticalSlice.Api.DTOs;
 
-public sealed record FeatureGetDTO : IReadDTO<FeatureOverride>
+public sealed record FeatureGetDto : IReadDto<FeatureOverride>
 {
-    public string FeatureID { get; init; } = string.Empty;
-    public string FeatureOverrideID { get; init; } = string.Empty;
+    public string FeatureId { get; init; } = string.Empty;
+    public string FeatureOverrideId { get; init; } = string.Empty;
     public string Group { get; set; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string? Description { get; init; }
     public string Scope { get; init; } = string.Empty;
-    public string UserID { get; init; } = string.Empty;
+    public string UserId { get; init; } = string.Empty;
 
     public void Mapping(Profile profile)
     {
-        profile.CreateMap<FeatureOverride, FeatureGetDTO>()
-            .ForMember(dto => dto.FeatureID,
-                memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.FeatureID))
-            .ForMember(dto => dto.FeatureOverrideID,
-                memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.ID))
+        profile.CreateMap<FeatureOverride, FeatureGetDto>()
+            .ForMember(dto => dto.FeatureId,
+                memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.FeatureId))
+            .ForMember(dto => dto.FeatureOverrideId,
+                memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.Id))
             .ForMember(dto => dto.Group,
                 memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.Feature.Group))
             .ForMember(dto => dto.Name,
@@ -27,8 +27,8 @@ public sealed record FeatureGetDTO : IReadDTO<FeatureOverride>
                 memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.Feature.Description))
             .ForMember(dto => dto.Scope,
                 memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.Scope.ToString()))
-            .ForMember(dto => dto.UserID,
-                memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.UserID));
+            .ForMember(dto => dto.UserId,
+                memberOptions => memberOptions.MapFrom(featureOverride => featureOverride.UserId));
 
     }
 }

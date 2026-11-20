@@ -4,9 +4,9 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.Entities;
 
-[StrongId] public readonly partial record struct OrganizationID;
+[StrongId] public readonly partial record struct OrganizationId;
 
-public sealed record Organization : IAuditableEntity<OrganizationID>, IHasDomainEvent
+public sealed record Organization : IAuditableEntity<OrganizationId>, IHasDomainEvent
 {
     private Organization()
     {
@@ -14,12 +14,12 @@ public sealed record Organization : IAuditableEntity<OrganizationID>, IHasDomain
 
     #region AuditTrail
 
-    public OrganizationID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public OrganizationId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 

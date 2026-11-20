@@ -12,26 +12,26 @@ namespace VerticalSlice.Api.Features.Todos.Queries;
     description: "Returns a todo from one of the current user's organizations."
 )]
 public sealed record TodoGetByIdQuery(
-        [FromRoute] TodoID ID
-    ) : IHttpRequest<TodoGetDTO>;
+        [FromRoute] TodoId Id
+    ) : IHttpRequest<TodoGetDto>;
 
 public sealed class TodoGetByIdQueryHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUser,
         IMapper mapper
-    ) : IHttpRequestHandler<TodoGetByIdQuery, TodoGetDTO>
+    ) : IHttpRequestHandler<TodoGetByIdQuery, TodoGetDto>
 {
-    public async Task<ApiResponse<TodoGetDTO>> Handle(TodoGetByIdQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<TodoGetDto>> Handle(TodoGetByIdQuery request, CancellationToken cancellationToken)
     {
         var todo = await dbContext
             .VisibleTodos(currentUser)
-            .Where(todo => todo.ID == request.ID)
-            .ProjectTo<TodoGetDTO>(mapper.ConfigurationProvider)
+            .Where(todo => todo.Id == request.Id)
+            .ProjectTo<TodoGetDto>(mapper.ConfigurationProvider)
             .FirstOrDefaultAsync(cancellationToken);
 
         // The same response as a todo that doesn't exist, so outsiders can't tell which IDs are real.
         if (todo is null)
-            return ApiResult.NotFound<TodoGetDTO>("Todo not found");
+            return ApiResult.NotFound<TodoGetDto>("Todo not found");
 
         return ApiResult.Ok(todo);
     }

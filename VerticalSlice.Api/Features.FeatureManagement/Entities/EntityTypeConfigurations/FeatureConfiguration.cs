@@ -8,10 +8,10 @@ internal sealed class FeatureConfiguration : IEntityTypeConfiguration<Feature>
     public void Configure(EntityTypeBuilder<Feature> builder)
     {
         builder
-            .HasKey(feature => feature.ID);
+            .HasKey(feature => feature.Id);
 
         builder
-            .Property(feature => feature.ID)
+            .Property(feature => feature.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
@@ -40,6 +40,6 @@ internal sealed class FeatureConfiguration : IEntityTypeConfiguration<Feature>
         builder
             .HasMany(feature => feature.FeatureOverrides)
             .WithOne(featureOverride => featureOverride.Feature)
-            .HasForeignKey(featureOverride => featureOverride.FeatureID);
+            .HasForeignKey(featureOverride => featureOverride.FeatureId);
     }
 }

@@ -11,16 +11,16 @@ public class SoloUserUpdateCommandTests(
     public async Task SoloUserUpdate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDTO>();
+            .Content.ReadDataAsync<UserGetDto>();
         
-        var updateRequest = new UserUpdateRequestDTO
+        var updateRequest = new UserUpdateRequestDto
         {
             FirstName = "UpdatedFirstName",
             LastName = "UpdatedLastName",
@@ -31,14 +31,14 @@ public class SoloUserUpdateCommandTests(
         
         // Act
         var response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", userProfile!.ID.ToString()),
+            Routes.Users.Update.Replace("{id}", userProfile!.Id.ToString()),
             updateRequest
         );
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var updatedUser = await response.Content.ReadDataAsync<UserGetDTO>();
+        var updatedUser = await response.Content.ReadDataAsync<UserGetDto>();
         updatedUser.Should().NotBeNull();
         updatedUser!.FirstName.Should().Be("UpdatedFirstName");
         updatedUser.LastName.Should().Be("UpdatedLastName");
@@ -48,8 +48,8 @@ public class SoloUserUpdateCommandTests(
     public async Task SoloUserUpdate_AnotherUser_ReturnsForbidden()
     {
         // Arrange
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
         var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
@@ -58,13 +58,13 @@ public class SoloUserUpdateCommandTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
         var user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDTO>();
+            .Content.ReadDataAsync<UserGetDto>();
         
         // Act as user1 trying to update user2
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
         
-        var updateRequest = new UserUpdateRequestDTO
+        var updateRequest = new UserUpdateRequestDto
         {
             FirstName = "HackedName",
             LastName = "HackedLastName",
@@ -74,7 +74,7 @@ public class SoloUserUpdateCommandTests(
         };
         
         var response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", user2Profile!.ID.ToString()),
+            Routes.Users.Update.Replace("{id}", user2Profile!.Id.ToString()),
             updateRequest
         );
         
@@ -86,16 +86,16 @@ public class SoloUserUpdateCommandTests(
     public async Task SoloUserUpdate_InvalidData_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDTO>();
+            .Content.ReadDataAsync<UserGetDto>();
         
-        var invalidUpdateRequest = new UserUpdateRequestDTO
+        var invalidUpdateRequest = new UserUpdateRequestDto
         {
             FirstName = "", // Invalid - empty
             LastName = "", // Invalid - empty
@@ -106,7 +106,7 @@ public class SoloUserUpdateCommandTests(
         
         // Act
         var response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", userProfile!.ID.ToString()),
+            Routes.Users.Update.Replace("{id}", userProfile!.Id.ToString()),
             invalidUpdateRequest
         );
         

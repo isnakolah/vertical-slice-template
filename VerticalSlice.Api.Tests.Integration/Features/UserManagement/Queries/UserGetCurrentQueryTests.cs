@@ -12,7 +12,7 @@ public class UserGetCurrentQueryTests(
     public async Task GetCurrentUser_AuthenticatedUser_ReturnsProfile()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -24,12 +24,12 @@ public class UserGetCurrentQueryTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var userProfile = payload!.Data;
         userProfile.Should().NotBeNull();
         userProfile.Email.Should().Be(userCredentials.Email);
         userProfile.PhoneNumber.Should().NotBeNullOrWhiteSpace();
-        userProfile.ID.Should().NotBeEmpty();
+        userProfile.Id.Should().NotBeEmpty();
     }
     
     [Fact(DisplayName = "UserGetCurrentQuery: Unauthenticated request returns unauthorized")]

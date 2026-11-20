@@ -22,7 +22,7 @@ internal static class EndpointsEmitter
         """;
 
     /// <summary>Returns one file per feature, followed by the file that maps them all.</summary>
-    public static IReadOnlyList<(string FileName, string Source)> Emit(TypeFacts[] types, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, string?> routeConstantOf)
+    public static IReadOnlyList<(string FileName, string Source)> Emit(TypeFacts[] types, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf)
     {
         var features = types
             .Where(t => t is { Route: not null, IsExported: true })
@@ -31,7 +31,7 @@ internal static class EndpointsEmitter
             .ToArray();
 
         var files = features
-            .Select(feature => ($"{feature.Key}Endpoints.cs", EmitFeature(feature.Key, feature, responsesOf, routeConstantOf)))
+            .Select(feature => ($"{feature.Key}Endpoints.cs", EmitFeature(feature.Key, feature, responsesOf, routeConstantOf, filtersOf)))
             .ToList();
 
         files.Add((MappingsFileName, EmitMappings(features.Select(feature => feature.Key))));
@@ -66,7 +66,7 @@ internal static class EndpointsEmitter
         return source.ToString();
     }
 
-    private static string EmitFeature(string feature, IEnumerable<TypeFacts> requests, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, string?> routeConstantOf)
+    private static string EmitFeature(string feature, IEnumerable<TypeFacts> requests, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf)
     {
         var source = new StringBuilder();
 
@@ -80,7 +80,7 @@ internal static class EndpointsEmitter
             """);
 
         foreach (var request in requests)
-            EmitEndpoint(source, request, feature, responsesOf(request), routeConstantOf(request));
+            EmitEndpoint(source, request, feature, responsesOf(request), routeConstantOf(request), filtersOf(request));
 
         source.AppendLine("""
                     return app;
@@ -91,16 +91,19 @@ internal static class EndpointsEmitter
         return source.ToString();
     }
 
-    private static void EmitEndpoint(StringBuilder source, TypeFacts type, string feature, ProducedResponse[] responses, string? routeConstant)
+    private static void EmitEndpoint(StringBuilder source, TypeFacts type, string feature, ProducedResponse[] responses, string? routeConstant, IReadOnlyList<string> filters)
     {
         var route = type.Route!;
 
         // Only reads stop when the client disconnects: stopping a command midway could leave partial data.
         var (tokenParameter, tokenArgument) = route.Verb == "Get"
-            ? (", global::System.Threading.CancellationToken cancellationToken", ", cancellationToken")
-            : (string.Empty, string.Empty);
+            ? (", global::System.Threading.CancellationToken cancellationToken", "cancellationToken")
+            : (string.Empty, "global::System.Threading.CancellationToken.None");
 
-        source.AppendLine($"        app.Map{route.Verb}({routeConstant ?? Literal(route.Template)}, static async ([FromServices] global::MediatR.IMediator mediator, [AsParameters] {type.Display} request{tokenParameter}) => await mediator.Send(request{tokenArgument}))");
+        var declaredResponse = type.Implementing(WellKnownNames.Request).First().FirstArgument;
+        var pipeline = $"global::VerticalSlice.Api.IRequestPipeline<{type.Display}, {declaredResponse}>";
+
+        source.AppendLine($"        app.Map{route.Verb}({routeConstant ?? Literal(route.Template)}, static ([FromServices] {pipeline} pipeline, [AsParameters] {type.Display} request{tokenParameter}) => pipeline.Send(request, {tokenArgument}))");
 
         foreach (var response in responses)
         {
@@ -120,6 +123,13 @@ internal static class EndpointsEmitter
         source.AppendLine($"            .WithDescription({Literal(route.Description)})");
         source.AppendLine("            .WithOpenApi()");
         source.Append("            .AddEndpointFilter<ExceptionHandlingFilter>()");
+
+        // Inside the exception filter, so what they throw becomes the documented responses.
+        foreach (var filter in filters)
+        {
+            source.AppendLine();
+            source.Append($"            .AddEndpointFilter<{filter}>()");
+        }
 
         if (type.IsPasswordRateLimited)
         {

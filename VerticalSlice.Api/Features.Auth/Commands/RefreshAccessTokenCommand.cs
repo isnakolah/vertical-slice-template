@@ -15,19 +15,19 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Redeems a valid refresh token (internal or OAuth provider) to issue a new access token and rotated refresh token."
 )]
 public sealed record RefreshAccessTokenCommand(
-        [FromBody] RefreshTokenRequestDTO RefreshTokenRequest
-    ) : IHttpRequest<LoginResponseDTO>;
+        [FromBody] RefreshTokenRequestDto RefreshTokenRequest
+    ) : IHttpRequest<LoginResponseDto>;
 
 public sealed class RefreshAccessTokenCommandHandler(
-        IOAuthProviderServiceFactory oAuthProviderServiceFactory,
+        IoAuthProviderServiceFactory oAuthProviderServiceFactory,
         ITokenGeneratorService tokenGeneratorService,
         IRefreshTokenService refreshTokenService,
         ICurrentUserService currentUserService,
         IApplicationDbContext dbContext,
         IMapper mapper
-    ) : IHttpRequestHandler<RefreshAccessTokenCommand, LoginResponseDTO>
+    ) : IHttpRequestHandler<RefreshAccessTokenCommand, LoginResponseDto>
 {
-    public async Task<ApiResponse<LoginResponseDTO>> Handle(RefreshAccessTokenCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<LoginResponseDto>> Handle(RefreshAccessTokenCommand request, CancellationToken cancellationToken)
     {
         if (currentUserService.IsOAuthBased)
         {
@@ -37,34 +37,34 @@ public sealed class RefreshAccessTokenCommandHandler(
         return await HandleInternalRefresh(request.RefreshTokenRequest, cancellationToken);
     }
 
-    private async Task<ApiResponse<LoginResponseDTO>> HandleInternalRefresh(RefreshTokenRequestDTO refreshRequest, CancellationToken cancellationToken)
+    private async Task<ApiResponse<LoginResponseDto>> HandleInternalRefresh(RefreshTokenRequestDto refreshRequest, CancellationToken cancellationToken)
     {
         var newRefreshToken = await refreshTokenService.RotateRefreshTokenAsync(
             token: refreshRequest.RefreshToken,
-            userId: currentUserService.UserID,
+            userId: currentUserService.UserId,
             cancellationToken: cancellationToken
         );
 
         var (newAuthToken, newTokenExpiryDate) = await tokenGeneratorService.GenerateUserToken(
-            userId: currentUserService.UserID,
+            userId: currentUserService.UserId,
             cancellationToken: cancellationToken
         );
 
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.ID == currentUserService.UserID, cancellationToken);
+            .FirstAsync(user => user.Id == currentUserService.UserId, cancellationToken);
 
-        return ApiResult.Ok(new LoginResponseDTO
+        return ApiResult.Ok(new LoginResponseDto
         {
             AccessToken = newAuthToken,
             AuthTokenExpiry = newTokenExpiryDate,
             RefreshToken = newRefreshToken.Token,
             RefreshTokenExpiry = newRefreshToken.ExpiresAt,
-            User = mapper.Map<UserGetDTO>(user)
+            User = mapper.Map<UserGetDto>(user)
         });
     }
 
-    private async Task<ApiResponse<LoginResponseDTO>> HandleOAuthProviderRefresh(RefreshTokenRequestDTO refreshRequest, CancellationToken cancellationToken)
+    private async Task<ApiResponse<LoginResponseDto>> HandleOAuthProviderRefresh(RefreshTokenRequestDto refreshRequest, CancellationToken cancellationToken)
     {
         var oAuthProviderService = oAuthProviderServiceFactory
             .GetProviderService(currentUserService.OAuthProvider!.Value);
@@ -75,30 +75,30 @@ public sealed class RefreshAccessTokenCommandHandler(
 
         if (!oAuthRefreshResult.Success)
         {
-            return ApiResult.Unauthorized<LoginResponseDTO>(oAuthRefreshResult.Error ?? "Failed to refresh OAuth provider token");
+            return ApiResult.Unauthorized<LoginResponseDto>(oAuthRefreshResult.Error ?? "Failed to refresh OAuth provider token");
         }
 
         var (newAuthToken, newTokenExpiryDate) = await tokenGeneratorService.GenerateUserToken(
-            userId: currentUserService.UserID,
+            userId: currentUserService.UserId,
             cancellationToken: cancellationToken
         );
         
         var newInternalRefreshToken = await refreshTokenService.GenerateRefreshTokenAsync(
-            userId: currentUserService.UserID,
+            userId: currentUserService.UserId,
             cancellationToken: cancellationToken
         );
 
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.ID == currentUserService.UserID, cancellationToken);
+            .FirstAsync(user => user.Id == currentUserService.UserId, cancellationToken);
 
-        return ApiResult.Ok(new LoginResponseDTO
+        return ApiResult.Ok(new LoginResponseDto
         {
             AccessToken = newAuthToken,
             AuthTokenExpiry = newTokenExpiryDate,
             RefreshToken = newInternalRefreshToken.Token,
             RefreshTokenExpiry = newInternalRefreshToken.ExpiresAt,
-            User = mapper.Map<UserGetDTO>(user),
+            User = mapper.Map<UserGetDto>(user),
             ProviderRefreshToken = oAuthRefreshResult.ProviderRefreshToken ?? oAuthRefreshResult.ProviderRefreshToken
         });
     }
@@ -119,7 +119,7 @@ public sealed class RefreshTokenCommandValidator : AbstractValidator<RefreshAcce
                     .GetQueryable<ApplicationUserRefreshToken>()
                     .AnyAsync(refreshToken => 
                         refreshToken.TokenHash == tokenHash
-                        && refreshToken.UserId == currentUserService.UserID
+                        && refreshToken.UserId == currentUserService.UserId
                         && refreshToken.RevokedAt == null
                         && refreshToken.ExpiresAt > dateTimeService.UtcNow,
                         cancellation);

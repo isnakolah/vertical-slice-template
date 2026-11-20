@@ -2,7 +2,7 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api.Features.Auth.Services;
 
-public sealed class OAuthProviderServiceFactory : IOAuthProviderServiceFactory
+public sealed class OAuthProviderServiceFactory : IoAuthProviderServiceFactory
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly Lazy<HashSet<OAuthProvider>> _supportedProviders;
@@ -14,7 +14,7 @@ public sealed class OAuthProviderServiceFactory : IOAuthProviderServiceFactory
         _supportedProviders = new Lazy<HashSet<OAuthProvider>>(DiscoverSupportedProviders);
     }
 
-    public IOAuthProviderService GetProviderService(OAuthProvider provider)
+    public IoAuthProviderService GetProviderService(OAuthProvider provider)
     {
         if (_disposed)
         {
@@ -55,7 +55,7 @@ public sealed class OAuthProviderServiceFactory : IOAuthProviderServiceFactory
             
             try
             {
-                var service = _serviceProvider.GetKeyedService<IOAuthProviderService>(provider);
+                var service = _serviceProvider.GetKeyedService<IoAuthProviderService>(provider);
                 if (service != null)
                 {
                     supported.Add(provider);
@@ -76,11 +76,11 @@ public sealed class OAuthProviderServiceFactory : IOAuthProviderServiceFactory
         return supported;
     }
 
-    private IOAuthProviderService ResolveService(OAuthProvider provider)
+    private IoAuthProviderService ResolveService(OAuthProvider provider)
     {
         try
         {
-            return _serviceProvider.GetRequiredKeyedService<IOAuthProviderService>(provider);
+            return _serviceProvider.GetRequiredKeyedService<IoAuthProviderService>(provider);
         }
         catch (InvalidOperationException ex)
         {

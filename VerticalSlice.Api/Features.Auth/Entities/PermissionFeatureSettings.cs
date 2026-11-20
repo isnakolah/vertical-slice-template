@@ -1,11 +1,11 @@
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
-[StrongId] public readonly partial record struct PermissionFeatureSettingsID;
+[StrongId] public readonly partial record struct PermissionFeatureSettingsId;
 
 /// <summary>
 /// Base settings for a permission feature (e.g. paywall, A/B test).
 /// </summary>
-public abstract record PermissionFeatureSettings : IAuditableEntity<PermissionFeatureSettingsID>
+public abstract record PermissionFeatureSettings : IAuditableEntity<PermissionFeatureSettingsId>
 {
     protected PermissionFeatureSettings()
     {
@@ -13,18 +13,18 @@ public abstract record PermissionFeatureSettings : IAuditableEntity<PermissionFe
 
     #region AuditTrail
 
-    public PermissionFeatureSettingsID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public PermissionFeatureSettingsId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 
     #endregion
 
-    public PermissionID PermissionID { get; init; }
+    public PermissionId PermissionId { get; init; }
     public Permission Permission { get; init; } = null!;
     public DateTime? ExpiresOn { get; init; }
 }

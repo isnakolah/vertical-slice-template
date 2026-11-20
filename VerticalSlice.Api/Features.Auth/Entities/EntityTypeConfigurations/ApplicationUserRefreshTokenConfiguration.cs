@@ -8,13 +8,11 @@ public sealed class ApplicationUserRefreshTokenConfiguration : IEntityTypeConfig
     public void Configure(EntityTypeBuilder<ApplicationUserRefreshToken> builder)
     {
         builder
-            .HasKey(refreshToken => refreshToken.ID);
+            .HasKey(refreshToken => refreshToken.Id);
         
-        builder.Property(refreshToken => refreshToken.ID)
+        builder.Property(refreshToken => refreshToken.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
-
-        builder.ToTable("ApplicationUserRefreshTokens");
 
         builder.Property(refreshToken => refreshToken.TokenHash)
             .IsRequired()

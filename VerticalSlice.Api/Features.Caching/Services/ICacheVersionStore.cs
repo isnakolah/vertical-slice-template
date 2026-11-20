@@ -5,9 +5,9 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Services;
 
 public interface ICacheVersionStore
 {
-    string GetCurrentVersion(ApplicationUserID userID, OrganizationID organizationID, string key = "");
-    void IncrementUserVersion(ApplicationUserID userID);
+    string GetCurrentVersion(ApplicationUserId userId, OrganizationId organizationId, string key = "");
+    void IncrementUserVersion(ApplicationUserId userId);
     void IncrementSystemVersion();
-    void IncrementOrganizationVersion(OrganizationID organizationID);
+    void IncrementOrganizationVersion(OrganizationId organizationId);
 }
 

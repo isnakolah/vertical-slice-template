@@ -11,7 +11,7 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Activates the permission with the specified ID."
 )]
 public sealed record PermissionActivateCommand(
-        [FromRoute] PermissionID Id
+        [FromRoute] PermissionId Id
     ) : IHttpRequest;
     
 public sealed class PermissionActivateCommandHandler(
@@ -22,7 +22,7 @@ public sealed class PermissionActivateCommandHandler(
     {
         var permission = await dbContext
             .GetQueryable<Permission>()
-            .FirstOrDefaultAsync(permission => permission.ID == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(permission => permission.Id == request.Id, cancellationToken);
 
         if (permission is null) return TypedResults.NotFound();
 

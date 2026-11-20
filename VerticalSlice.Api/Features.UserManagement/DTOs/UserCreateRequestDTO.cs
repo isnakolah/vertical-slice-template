@@ -3,20 +3,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record UserCreateRequestDTO
+public sealed record UserCreateRequestDto
 {
     public string FirstName { get; init; } = string.Empty;
     public string LastName { get; init; } = string.Empty;
     public SensitiveString Email { get; init; } = string.Empty;
     public SensitiveString Password { get; init; } = string.Empty;
     public SensitiveString PhoneNumber { get; init; } = string.Empty;
-    public RoleID? RoleId { get; init; }
+    public RoleId? RoleId { get; init; }
 } 
 
-public sealed class UserCreateRequestDTOValidator
-    : AbstractValidator<UserCreateRequestDTO>
+public sealed class UserCreateRequestDtoValidator
+    : AbstractValidator<UserCreateRequestDto>
 {
-    public UserCreateRequestDTOValidator(IApplicationDbContext dbContext)
+    public UserCreateRequestDtoValidator(IApplicationDbContext dbContext)
     {
         RuleFor(dto => dto.FirstName)
             .Cascade(CascadeMode.Stop)

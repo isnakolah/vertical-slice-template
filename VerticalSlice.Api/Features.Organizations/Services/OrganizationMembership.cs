@@ -7,14 +7,14 @@ namespace VerticalSlice.Api;
 public static class OrganizationMembership
 {
     /// <summary>The organizations a user can act in, read from the database so that a change applies before their token expires.</summary>
-    public static IQueryable<OrganizationID> OrganizationsOf(this IApplicationDbContext dbContext, ApplicationUserID userId)
+    public static IQueryable<OrganizationId> OrganizationsOf(this IApplicationDbContext dbContext, ApplicationUserId userId)
     {
         return dbContext
             .GetQueryable<OrganizationUser>()
             .Where(member =>
-                member.UserID == userId
+                member.UserId == userId
                 && member.Status == OrganizationUserStatus.Active
                 && !member.IsDeleted)
-            .Select(member => member.OrganizationID);
+            .Select(member => member.OrganizationId);
     }
 }

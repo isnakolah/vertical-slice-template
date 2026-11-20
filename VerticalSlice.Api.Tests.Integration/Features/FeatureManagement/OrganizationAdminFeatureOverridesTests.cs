@@ -17,7 +17,7 @@ public class OrganizationAdminFeatureOverridesTests(
     [Fact(DisplayName = "Features: Signing up gives the new organization's admin every enabled feature")]
     public async Task SigningUp_CreatesAnOverridePerEnabledFeature()
     {
-        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         Client.SetBearerToken(await Client.CreateSoloUser(credentials.Email, credentials.Password));
 
         // Written by a background handler, so wait before reading: /features/me caches what it finds.
@@ -25,7 +25,7 @@ public class OrganizationAdminFeatureOverridesTests(
 
         overrides.Should().OnlyContain(o =>
             o.Scope == FeatureScope.Organization
-            && o.OrganizationID != null
+            && o.OrganizationId != null
             && o.IsEnabled == true);
 
         var response = await Client.GetAsync(Routes.Features.GetCurrentUser);
@@ -62,7 +62,7 @@ public class OrganizationAdminFeatureOverridesTests(
             overrides = await dbContext
                 .GetQueryable<FeatureOverride>()
                 .AsNoTracking()
-                .Where(o => o.UserID == user.ID)
+                .Where(o => o.UserId == user.Id)
                 .ToArrayAsync();
         }
 

@@ -11,24 +11,24 @@ namespace VerticalSlice.Api.Features.UserManagement.Queries;
     description: "Retrieves the profile of the currently authenticated user based on their authentication token."
 )]
 public sealed record UserGetCurrentQuery
-    : IHttpRequest<UserGetDTO>;
+    : IHttpRequest<UserGetDto>;
 
 public sealed class UserGetCurrentQueryHandler(
         ICurrentUserService currentUser,
         IApplicationDbContext dbContext,
         IMapper mapper
-    ) : IHttpRequestHandler<UserGetCurrentQuery, UserGetDTO>
+    ) : IHttpRequestHandler<UserGetCurrentQuery, UserGetDto>
 {
-    public async Task<ApiResponse<UserGetDTO>> Handle(UserGetCurrentQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<UserGetDto>> Handle(UserGetCurrentQuery request, CancellationToken cancellationToken)
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .Where(u => u.ID == currentUser.UserID)
-            .ProjectTo<UserGetDTO>(mapper.ConfigurationProvider)
+            .Where(u => u.Id == currentUser.UserId)
+            .ProjectTo<UserGetDto>(mapper.ConfigurationProvider)
             .FirstOrDefaultAsync(cancellationToken);
         
         return user is null
-            ? ApiResult.NotFound<UserGetDTO>("User not found") 
+            ? ApiResult.NotFound<UserGetDto>("User not found") 
             : ApiResult.Ok(user);
     }
 }

@@ -11,7 +11,7 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
     description: "Soft-deletes a todo in one of the current user's organizations."
 )]
 public sealed record TodoDeleteCommand(
-        [FromRoute] TodoID ID
+        [FromRoute] TodoId Id
     ) : IHttpRequest;
 
 public sealed class TodoDeleteCommandHandler(
@@ -23,7 +23,7 @@ public sealed class TodoDeleteCommandHandler(
     {
         var todo = await dbContext
             .VisibleTodos(currentUser)
-            .FirstOrDefaultAsync(todo => todo.ID == request.ID, cancellationToken);
+            .FirstOrDefaultAsync(todo => todo.Id == request.Id, cancellationToken);
 
         if (todo is null)
             return ApiResult.NotFound();

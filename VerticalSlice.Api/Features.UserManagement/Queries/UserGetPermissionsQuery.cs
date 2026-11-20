@@ -13,20 +13,20 @@ namespace VerticalSlice.Api.Features.UserManagement.Queries;
     description: "Retrieves the list of permissions assigned to the specified user."
 )]
 public sealed record UserGetPermissionsQuery(
-        [FromRoute] ApplicationUserID UserId
-    ) : IHttpRequest<IEnumerable<PermissionGetDTO>>;
+        [FromRoute] ApplicationUserId UserId
+    ) : IHttpRequest<IEnumerable<PermissionGetDto>>;
     
 public sealed class UserGetPermissionQueryHandler(
         IApplicationDbContext dbContext,
         IMemoryCache cache,
         IMapper mapper
-    ) : IHttpRequestHandler<UserGetPermissionsQuery, IEnumerable<PermissionGetDTO>>
+    ) : IHttpRequestHandler<UserGetPermissionsQuery, IEnumerable<PermissionGetDto>>
 {
-    public async Task<ApiResponse<IEnumerable<PermissionGetDTO>>> Handle(UserGetPermissionsQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IEnumerable<PermissionGetDto>>> Handle(UserGetPermissionsQuery request, CancellationToken cancellationToken)
     {
         var key = $"{request.UserId}-user-permissions";
 
-        if (cache.TryGetValue<PermissionGetDTO[]>(key, out var userPermissions) && userPermissions is {Length: >0})
+        if (cache.TryGetValue<PermissionGetDto[]>(key, out var userPermissions) && userPermissions is {Length: >0})
         {
             return ApiResult.Ok(userPermissions.AsEnumerable());
         }
@@ -36,10 +36,10 @@ public sealed class UserGetPermissionQueryHandler(
             .Include(userRole => userRole.Role)
                 .ThenInclude(role => role.Permissions)
                     .ThenInclude(rolePermissions => rolePermissions.Permission)
-            .Where(userRole => userRole.ApplicationUserID == request.UserId)
+            .Where(userRole => userRole.ApplicationUserId == request.UserId)
             .SelectMany(userRole => userRole.Role.Permissions)
             .Select(rolePermission => rolePermission.Permission)
-            .ProjectTo<PermissionGetDTO>(mapper.ConfigurationProvider)
+            .ProjectTo<PermissionGetDto>(mapper.ConfigurationProvider)
             .ToArrayAsync(cancellationToken);
 
         cache.Set(key, userPermissions);
@@ -59,7 +59,7 @@ public sealed class UserGetPermissionQueryValidator
                 return await dbContext
                     .GetQueryable<ApplicationUser>()
                     .Where(user => user.IsActive)
-                    .AnyAsync(user => user.ID == id, cancellationToken);
+                    .AnyAsync(user => user.Id == id, cancellationToken);
             }).WithMessage("User's id, must be of a valid user");
     }
 }

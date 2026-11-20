@@ -38,6 +38,45 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor HandlerCount = new(
+        id: "ELG006",
+        title: "Request doesn't have exactly one handler",
+        messageFormat: "'{0}' has {1} handlers. Exactly one IRequestHandler<{0}, TResponse> must exist, so its pipeline knows what to call.",
+        category: "VerticalSlice.Registrations",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor InvalidStep = new(
+        id: "ELG007",
+        title: "Configured filter or pipeline step can't be used",
+        messageFormat: "'{0}' is listed in [EndpointFilters] or [PipelineSteps] but {1}",
+        category: "VerticalSlice.Registrations",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor MissingWellKnownType = new(
+        id: "ELG008",
+        title: "A type the generator looks for by name doesn't exist",
+        messageFormat: "'{0}' isn't in the compilation, so code generated for it would be skipped. If it was renamed or moved, update WellKnownNames in VerticalSlice.Api.Generator/TypeFacts.cs.",
+        category: "VerticalSlice.Registrations",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static void ReportMissingWellKnownTypes(SourceProductionContext context, EquatableArray<string> missing)
+    {
+        foreach (var name in missing)
+            context.ReportDiagnostic(Diagnostic.Create(MissingWellKnownType, Location.None, name));
+    }
+
+    public static void Report(SourceProductionContext context, PipelineModel model)
+    {
+        foreach (var problem in model.HandlerCounts)
+            context.ReportDiagnostic(Diagnostic.Create(HandlerCount, problem.Location.ToLocation(), problem.Request, problem.Count));
+
+        foreach (var step in model.InvalidSteps)
+            context.ReportDiagnostic(Diagnostic.Create(InvalidStep, Location.None, step.Step, step.Reason));
+    }
+
     public static void Report(SourceProductionContext context, TypeFacts[] types)
     {
         foreach (var type in types)
@@ -58,7 +97,7 @@ internal static class Diagnostics
 
     // Non-generic IHttpRequest was always checked at startup, whatever the accessibility. Public
     // classes of any request shape are now checked too. Internal ones stay exempt because they can
-    // be sent through MediatR without being endpoints, as SoloUserCreateCommand is. Structs of the
+    // be sent in-process through their pipeline without being endpoints, as SoloUserCreateCommand is. Structs of the
     // other shapes stay exempt because route attributes can only go on classes.
     private static bool NeedsRoute(TypeFacts type) =>
         type.Implementing(WellKnownNames.HttpRequest).Any()
@@ -66,7 +105,7 @@ internal static class Diagnostics
 
     // Follows each old scanner's own rules, so that types they never looked at aren't flagged:
     // validators and DTO mappings only covered exported types, and FluentValidation, EF, [Options]
-    // and MediatR request handlers skipped open generics.
+    // and request handlers skipped open generics.
     private static bool CannotBeRegistered(TypeFacts type)
     {
         if (!type.IsConcrete)
@@ -78,8 +117,7 @@ internal static class Diagnostics
             || type.OptionsSection is not null
             || type.IsAutoMapperProfile
             || type.Implementing(
-                WellKnownNames.RequestHandler2, WellKnownNames.RequestHandler1, WellKnownNames.StreamRequestHandler,
-                WellKnownNames.NotificationHandler, WellKnownNames.RequestExceptionHandler, WellKnownNames.RequestExceptionAction,
+                WellKnownNames.RequestHandler2, WellKnownNames.NotificationHandler,
                 WellKnownNames.ExceptionHandler, WellKnownNames.CacheKeyBuilder,
                 WellKnownNames.Request, WellKnownNames.HttpRequest1).Any();
 
@@ -87,8 +125,7 @@ internal static class Diagnostics
             return true;
 
         var scannedWhenOpenGeneric = type.Implementing(
-            WellKnownNames.NotificationHandler, WellKnownNames.RequestExceptionHandler, WellKnownNames.RequestExceptionAction,
-            WellKnownNames.ExceptionHandler, WellKnownNames.CacheKeyBuilder,
+            WellKnownNames.NotificationHandler, WellKnownNames.ExceptionHandler, WellKnownNames.CacheKeyBuilder,
             WellKnownNames.Request, WellKnownNames.HttpRequest1).Any();
 
         if (scannedWhenOpenGeneric && type.IsOpenGeneric)
@@ -99,8 +136,8 @@ internal static class Diagnostics
 
     private static IEnumerable<string> UnsupportedReasons(TypeFacts type)
     {
-        if (type.Route is not null && !type.Implementing(WellKnownNames.BaseRequest).Any())
-            yield return "has a route attribute but isn't a MediatR request, so every call to its endpoint would fail.";
+        if (type.Route is not null && !type.Implementing(WellKnownNames.Request).Any())
+            yield return "has a route attribute but isn't an IRequest<TResponse>, so no pipeline exists for its endpoint to call.";
 
         if (type.Route is { Template: "" })
             yield return "has a route attribute, but its route couldn't be read from a constructor argument named 'route'.";
@@ -109,11 +146,11 @@ internal static class Diagnostics
             yield return "relies on AutoMapper's assembly scan, which is no longer used. Register it by hand, or teach the generator about it.";
 
         var handlesBroadType = !type.IsOpenGeneric && type.IsConcrete && type
-            .Implementing(WellKnownNames.NotificationHandler, WellKnownNames.RequestExceptionHandler, WellKnownNames.RequestExceptionAction)
+            .Implementing(WellKnownNames.NotificationHandler)
             .Any(handler => !handler.FirstArgumentIsSealed);
 
         if (handlesBroadType)
-            yield return "handles a type that can be derived from. MediatR's scan also ran it for derived types, and generated code doesn't. Handle a sealed type instead.";
+            yield return "handles an event type that can be derived from. The generated publisher only runs handlers of an event's exact type. Handle a sealed type instead.";
     }
 
     private static void Add(SourceProductionContext context, DiagnosticDescriptor descriptor, TypeFacts type) =>

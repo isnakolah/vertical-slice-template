@@ -12,7 +12,7 @@ public class UserProfileCrudJourney(
     public async Task UserProfileCrud_CompleteFlow_ShouldSucceed()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         // Step 1: Create user account
         var createToken = await Client.CreateSoloUser(
             email: userCredentials.Email,
@@ -29,17 +29,17 @@ public class UserProfileCrudJourney(
         var profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
         profileResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var profilePayload = await profileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var profilePayload = await profileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var userProfile = profilePayload!.Data;
         userProfile.Should().NotBeNull();
         userProfile.Email.Should().Be(userCredentials.Email);
         userProfile.PhoneNumber.Should().NotBeNullOrWhiteSpace();
         
-        var userId = userProfile.ID;
+        var userId = userProfile.Id;
         var originalPhoneNumber = userProfile.PhoneNumber;
         
         // Step 3: Update profile information
-        var updateRequest = new UserUpdateRequestDTO
+        var updateRequest = new UserUpdateRequestDto
         {
             FirstName = "UpdatedFirstName",
             LastName = "UpdatedLastName", 
@@ -55,7 +55,7 @@ public class UserProfileCrudJourney(
         
         updateResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var updatePayload = await updateResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var updatePayload = await updateResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var updatedUser = updatePayload!.Data;
         updatedUser.Should().NotBeNull();
         updatedUser.FirstName.Should().Be("UpdatedFirstName");
@@ -68,7 +68,7 @@ public class UserProfileCrudJourney(
         var verifyResponse = await Client.GetAsync(Routes.Users.GetCurrent);
         verifyResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var verifyPayload = await verifyResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var verifyPayload = await verifyResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var verifiedProfile = verifyPayload!.Data;
         verifiedProfile.Should().NotBeNull();
         verifiedProfile.FirstName.Should().Be("UpdatedFirstName");
@@ -81,8 +81,8 @@ public class UserProfileCrudJourney(
     public async Task UserProfileCrud_UpdateAnotherUser_ShouldFail()
     {
         // Arrange - Create two users
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         
         // Create first user
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
@@ -95,15 +95,15 @@ public class UserProfileCrudJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
             
         var user2ProfileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var user2Profile = user2Payload!.Data;
-        var user2Id = user2Profile.ID;
+        var user2Id = user2Profile.Id;
         
         // Act: Login as user1 and attempt to update user2's profile
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
         
-        var updateRequest = new UserUpdateRequestDTO
+        var updateRequest = new UserUpdateRequestDto
         {
             FirstName = "Hacker",
             LastName = "Attempt",
@@ -125,19 +125,19 @@ public class UserProfileCrudJourney(
     public async Task UserProfileCrud_UpdateWithInvalidData_ShouldFail()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
         var profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var profilePayload = await profileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var profilePayload = await profileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var userProfile = profilePayload!.Data;
-        var userId = userProfile.ID;
+        var userId = userProfile.Id;
         
         // Act: Attempt to update with invalid data (empty names)
-        var invalidUpdateRequest = new UserUpdateRequestDTO
+        var invalidUpdateRequest = new UserUpdateRequestDto
         {
             FirstName = "", // Invalid - empty
             LastName = "", // Invalid - empty
@@ -159,7 +159,7 @@ public class UserProfileCrudJourney(
     public async Task UserProfileCrud_ViewUserById_ShouldSucceed()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -167,9 +167,9 @@ public class UserProfileCrudJourney(
         
         // Get user ID from current profile
         var currentProfileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var currentProfilePayload = await currentProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var currentProfilePayload = await currentProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var currentProfile = currentProfilePayload!.Data;
-        var userId = currentProfile.ID;
+        var userId = currentProfile.Id;
         
         // Act: Get user by specific ID
         var userByIdResponse = await Client.GetAsync(
@@ -179,10 +179,10 @@ public class UserProfileCrudJourney(
         // Assert
         userByIdResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var userByIdPayload = await userByIdResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var userByIdPayload = await userByIdResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var userById = userByIdPayload!.Data;
         userById.Should().NotBeNull();
-        userById.ID.Should().Be(userId);
+        userById.Id.Should().Be(userId);
         userById.Email.Should().Be(userCredentials.Email);
         userById.PhoneNumber.Should().NotBeNullOrWhiteSpace();
     }
@@ -190,23 +190,23 @@ public class UserProfileCrudJourney(
     [Fact(DisplayName = "Profile journey: Update with duplicate phone number should fail")]
     public async Task UserProfileCrud_UpdateWithDuplicatePhone_ShouldFail()
     {
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
 
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
         var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
 
         Client.SetBearerToken(user1Token);
         var user1ProfileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var user1Payload = await user1ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var user1Payload = await user1ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var user1Profile = user1Payload!.Data;
 
         Client.SetBearerToken(user2Token);
         var user2ProfileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDTO>>(JsonSerializerOptions.Web);
+        var user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
         var user2Profile = user2Payload!.Data;
 
-        var duplicatePhoneRequest = new UserUpdateRequestDTO
+        var duplicatePhoneRequest = new UserUpdateRequestDto
         {
           FirstName = user2Profile.FirstName,
           LastName = user2Profile.LastName,
@@ -215,7 +215,7 @@ public class UserProfileCrudJourney(
         };
 
         var response = await Client.PutAsJsonAsync(
-            requestUri: Routes.Users.Update.Replace("{id}", user2Profile.ID.ToString()),
+            requestUri: Routes.Users.Update.Replace("{id}", user2Profile.Id.ToString()),
             value: duplicatePhoneRequest
         );
 

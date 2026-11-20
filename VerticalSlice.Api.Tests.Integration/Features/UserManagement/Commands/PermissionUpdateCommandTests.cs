@@ -10,7 +10,7 @@ public class PermissionUpdateCommandTests(
     public async Task PermissionUpdate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -23,7 +23,7 @@ public class PermissionUpdateCommandTests(
         {
             Name = "UpdatedPermission",
             Description = "Updated permission description",
-            PermissionTypes = new[] { "RoleBased", "FeatureLock", "ABTest" }
+            PermissionTypes = new[] { "RoleBased", "FeatureLock", "AbTest" }
         };
         
         // Act
@@ -44,7 +44,7 @@ public class PermissionUpdateCommandTests(
     public async Task PermissionUpdate_InvalidData_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

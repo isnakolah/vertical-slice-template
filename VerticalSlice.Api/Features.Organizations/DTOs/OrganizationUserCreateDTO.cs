@@ -5,17 +5,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Organizations.DTOs;
 
-public sealed record OrganizationUserCreateDTO
+public sealed record OrganizationUserCreateDto
 {
     [Required] public required string OrganizationEmail { get; init; }
     [Required] public required string RoleId { get; init; }
     [Required] public required string OrganizationPhone { get; init; }
-    [Required] public required UserCreateRequestDTO NewUser { get; init; }
+    [Required] public required UserCreateRequestDto NewUser { get; init; }
 }
 
-public sealed class OrganizationUserCreateDTOValidator : AbstractValidator<OrganizationUserCreateDTO>
+public sealed class OrganizationUserCreateDtoValidator : AbstractValidator<OrganizationUserCreateDto>
 {
-    public OrganizationUserCreateDTOValidator(IApplicationDbContext dbContext)
+    public OrganizationUserCreateDtoValidator(IApplicationDbContext dbContext)
     {
         RuleFor(dto => dto.OrganizationEmail)
             .NotEmpty().WithMessage("Organization email is required")
@@ -36,6 +36,6 @@ public sealed class OrganizationUserCreateDTOValidator : AbstractValidator<Organ
             .WithMessage("Phone '{PropertyValue}' is already in use");
 
         RuleFor(dto => dto.NewUser)
-            .SetValidator(new UserCreateRequestDTOValidator(dbContext));
+            .SetValidator(new UserCreateRequestDtoValidator(dbContext));
     }
 }

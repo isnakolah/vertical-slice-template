@@ -16,16 +16,16 @@ public sealed class SetupOrganizationAdminFeatureOverridesEventHandler (
             .Where(feature =>
                 !feature.IsDeprecated
                 && feature.IsEnabled)
-            .Select(feature => feature.ID)
+            .Select(feature => feature.Id)
             .ToArrayAsync(cancellationToken);
 
         var organizationFeatureOverriders = featureIDs
             .Distinct()
-            .Select(featureID => FeatureOverride.Create(
-                featureID: featureID,
+            .Select(featureId => FeatureOverride.Create(
+                featureId: featureId,
                 scope: FeatureScope.Organization,
-                organizationID: notification.Organization.ID,
-                userID: notification.User.ID,
+                organizationId: notification.Organization.Id,
+                userId: notification.User.Id,
                 isEnabled: true,
                 startsOnUtc: dateTimeService.UtcNow)
             )

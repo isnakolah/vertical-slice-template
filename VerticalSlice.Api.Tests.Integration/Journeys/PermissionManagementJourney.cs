@@ -11,7 +11,7 @@ public class PermissionManagementJourney(
     public async Task PermissionManagement_CompleteFlow_ShouldSucceed()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -19,8 +19,8 @@ public class PermissionManagementJourney(
         
         // Get current user profile to get user ID
         var profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDTO>();
-        var userId = userProfile!.ID;
+        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDto>();
+        var userId = userProfile!.Id;
         
         // Step 1: Get available permission types
         var permissionTypesResponse = await Client.GetAsync(Routes.Users.PermissionTypes);
@@ -42,7 +42,7 @@ public class PermissionManagementJourney(
         // In that case, we'll use the default SoloUser role
         
         // Step 3: Create a permission
-        var permissionCreateRequest = new PermissionCreateRequestDTO
+        var permissionCreateRequest = new PermissionCreateRequestDto
         {
             Name = "TestPermission",
             Description = "Test permission for journey testing",
@@ -71,14 +71,14 @@ public class PermissionManagementJourney(
     public async Task PermissionManagement_ActivateDeactivateFlow_ShouldSucceed()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
         // Step 1: Create a permission
-        var permissionCreateRequest = new PermissionCreateRequestDTO
+        var permissionCreateRequest = new PermissionCreateRequestDto
         {
             Name = "ToggleablePermission",
             Description = "Permission that can be toggled on/off",
@@ -115,14 +115,14 @@ public class PermissionManagementJourney(
     public async Task PermissionManagement_UpdatePermission_ShouldSucceed()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
         // Step 1: Create a permission to update
-        var permissionCreateRequest = new PermissionCreateRequestDTO
+        var permissionCreateRequest = new PermissionCreateRequestDto
         {
             Name = "UpdatablePermission",
             Description = "Original description",
@@ -141,7 +141,7 @@ public class PermissionManagementJourney(
         {
             Name = "UpdatedPermission",
             Description = "Updated description",
-            PermissionTypes = new[] { "RoleBased", "FeatureLock", "ABTest" }
+            PermissionTypes = new[] { "RoleBased", "FeatureLock", "AbTest" }
         };
         
         var updateResponse = await Client.PutAsJsonAsync(
@@ -156,14 +156,14 @@ public class PermissionManagementJourney(
     public async Task PermissionManagement_CreateWithInvalidData_ShouldFail()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
         // Act: Attempt to create permission with invalid data
-        var invalidPermissionRequest = new PermissionCreateRequestDTO
+        var invalidPermissionRequest = new PermissionCreateRequestDto
         {
             Name = "", // Invalid - empty name
             Description = "", // Invalid - empty description
@@ -184,7 +184,7 @@ public class PermissionManagementJourney(
     public async Task PermissionManagement_GetUserPermissions_ShouldSucceed()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -192,8 +192,8 @@ public class PermissionManagementJourney(
         
         // Get user ID
         var profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDTO>();
-        var userId = userProfile!.ID;
+        var userProfile = await profileResponse.Content.ReadDataAsync<UserGetDto>();
+        var userId = userProfile!.Id;
         
         // Act: Get user permissions
         var permissionsResponse = await Client.GetAsync(

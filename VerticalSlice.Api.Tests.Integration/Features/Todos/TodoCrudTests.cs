@@ -18,11 +18,11 @@ public class TodoCrudTests(
     {
         await SignIn(Client);
 
-        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDTO { Title = "  Write the first slice  ", Notes = "Notes" });
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDto { Title = "  Write the first slice  ", Notes = "Notes" });
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var todo = await response.Content.ReadDataAsync<TodoGetDTO>();
-        todo!.ID.Should().NotBeNullOrWhiteSpace();
+        var todo = await response.Content.ReadDataAsync<TodoGetDto>();
+        todo!.Id.Should().NotBeNullOrWhiteSpace();
         todo.Title.Should().Be("Write the first slice");
         todo.IsCompleted.Should().BeFalse();
     }
@@ -34,7 +34,7 @@ public class TodoCrudTests(
     {
         await SignIn(Client);
 
-        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDTO { Title = title });
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDto { Title = title });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -44,7 +44,7 @@ public class TodoCrudTests(
     {
         await SignIn(Client);
 
-        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDTO { Title = new string('a', 201) });
+        var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDto { Title = new string('a', 201) });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -63,10 +63,10 @@ public class TodoCrudTests(
         await SignIn(Client);
         var created = await CreateTodo(Client, "Read me");
 
-        var response = await Client.GetAsync(ById(Routes.Todos.GetById, created.ID));
+        var response = await Client.GetAsync(ById(Routes.Todos.GetById, created.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadDataAsync<TodoGetDTO>())!.Title.Should().Be("Read me");
+        (await response.Content.ReadDataAsync<TodoGetDto>())!.Title.Should().Be("Read me");
     }
 
     [Fact(DisplayName = "Todos: Get by unknown ID returns 404")]
@@ -90,7 +90,7 @@ public class TodoCrudTests(
         first.Should().HaveCount(2);
         first.Select(t => t.Title).Should().Equal("Todo 2", "Todo 1");
 
-        var second = await ReadList(Client, $"{Routes.Todos.List}?pageSize=2&lastId={first[^1].ID}");
+        var second = await ReadList(Client, $"{Routes.Todos.List}?pageSize=2&lastId={first[^1].Id}");
         second.Select(t => t.Title).Should().Equal("Todo 0");
     }
 
@@ -100,7 +100,7 @@ public class TodoCrudTests(
         await SignIn(Client);
         var done = await CreateTodo(Client, "Done");
         await CreateTodo(Client, "Open");
-        (await Client.PutAsync(ById(Routes.Todos.Complete, done.ID), null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PutAsync(ById(Routes.Todos.Complete, done.Id), null)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var completed = await ReadList(Client, $"{Routes.Todos.List}?isCompleted=true");
 
@@ -113,10 +113,10 @@ public class TodoCrudTests(
         await SignIn(Client);
         var created = await CreateTodo(Client, "Before");
 
-        var response = await Client.PutAsJsonAsync(ById(Routes.Todos.Update, created.ID), new TodoWriteDTO { Title = "After", Notes = "More" });
+        var response = await Client.PutAsJsonAsync(ById(Routes.Todos.Update, created.Id), new TodoWriteDto { Title = "After", Notes = "More" });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var updated = await response.Content.ReadDataAsync<TodoGetDTO>();
+        var updated = await response.Content.ReadDataAsync<TodoGetDto>();
         updated!.Title.Should().Be("After");
         updated.Notes.Should().Be("More");
     }
@@ -127,10 +127,10 @@ public class TodoCrudTests(
         await SignIn(Client);
         var created = await CreateTodo(Client, "Finish me");
 
-        var response = await Client.PutAsync(ById(Routes.Todos.Complete, created.ID), null);
+        var response = await Client.PutAsync(ById(Routes.Todos.Complete, created.Id), null);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var completed = await response.Content.ReadDataAsync<TodoGetDTO>();
+        var completed = await response.Content.ReadDataAsync<TodoGetDto>();
         completed!.IsCompleted.Should().BeTrue();
         completed.CompletedOn.Should().NotBeNull();
     }
@@ -141,9 +141,9 @@ public class TodoCrudTests(
         await SignIn(Client);
         var created = await CreateTodo(Client, "Delete me");
 
-        (await Client.DeleteAsync(ById(Routes.Todos.Delete, created.ID))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.DeleteAsync(ById(Routes.Todos.Delete, created.Id))).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        (await Client.GetAsync(ById(Routes.Todos.GetById, created.ID))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.GetAsync(ById(Routes.Todos.GetById, created.Id))).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact(DisplayName = "Todos: Another organization's todo is not found")]
@@ -155,32 +155,32 @@ public class TodoCrudTests(
         var outsider = _factory.CreateClient();
         await SignIn(outsider);
 
-        (await outsider.GetAsync(ById(Routes.Todos.GetById, mine.ID))).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await outsider.PutAsJsonAsync(ById(Routes.Todos.Update, mine.ID), new TodoWriteDTO { Title = "Hijacked" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await outsider.PutAsync(ById(Routes.Todos.Complete, mine.ID), null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await outsider.DeleteAsync(ById(Routes.Todos.Delete, mine.ID))).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await ReadList(outsider, Routes.Todos.List)).Should().NotContain(t => t.ID == mine.ID);
+        (await outsider.GetAsync(ById(Routes.Todos.GetById, mine.Id))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await outsider.PutAsJsonAsync(ById(Routes.Todos.Update, mine.Id), new TodoWriteDto { Title = "Hijacked" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await outsider.PutAsync(ById(Routes.Todos.Complete, mine.Id), null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await outsider.DeleteAsync(ById(Routes.Todos.Delete, mine.Id))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ReadList(outsider, Routes.Todos.List)).Should().NotContain(t => t.Id == mine.Id);
     }
 
     // Each test signs up a fresh user, who gets their own organization: tests share one in-memory database.
     private static async Task SignIn(HttpClient client)
     {
-        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         client.SetBearerToken(await client.CreateSoloUser(credentials.Email, credentials.Password));
     }
 
-    private static async Task<TodoGetDTO> CreateTodo(HttpClient client, string title)
+    private static async Task<TodoGetDto> CreateTodo(HttpClient client, string title)
     {
-        var response = await client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDTO { Title = title });
+        var response = await client.PostAsJsonAsync(Routes.Todos.Create, new TodoWriteDto { Title = title });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadDataAsync<TodoGetDTO>())!;
+        return (await response.Content.ReadDataAsync<TodoGetDto>())!;
     }
 
-    private static async Task<TodoGetDTO[]> ReadList(HttpClient client, string uri)
+    private static async Task<TodoGetDto[]> ReadList(HttpClient client, string uri)
     {
         var response = await client.GetAsync(uri);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return (await response.Content.ReadDataAsync<TodoGetDTO[]>())!;
+        return (await response.Content.ReadDataAsync<TodoGetDto[]>())!;
     }
 
     private static string ById(string route, string id) => route.Replace("{id}", id);

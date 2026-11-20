@@ -17,7 +17,7 @@ The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag key
 
 ## After adding or changing a slice
 
-1. `dotnet build`. It regenerates `Common/Mediator/Endpoints/<Feature>Endpoints.cs`: commit it.
+1. `dotnet build`. It regenerates `Common/Pipeline/Endpoints/<Feature>Endpoints.cs`: commit it.
 2. `dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations` from `VerticalSlice.Api/`. `PersistenceTests.Migrations_match_the_model` fails until you do.
 3. Add tests under `VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`).
 

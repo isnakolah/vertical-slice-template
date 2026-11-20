@@ -17,20 +17,20 @@ public enum TodoSortBy { CreatedOn, Title }
 )]
 public sealed record TodoGetListQuery(
         [FromQuery] bool? IsCompleted = null,
-        [FromQuery] TodoID? LastID = null,
+        [FromQuery] TodoId? LastId = null,
         [FromQuery] int? PageSize = 10,
         [FromQuery] string? SearchTerm = null,
         [FromQuery] TodoSortBy SortBy = TodoSortBy.CreatedOn,
         [FromQuery] bool SortDescending = true
-    ) : ISortedPaginatedHttpRequest<TodoID, TodoSortBy, TodoGetDTO>;
+    ) : ISortedPaginatedHttpRequest<TodoId, TodoSortBy, TodoGetDto>;
 
 public sealed class TodoGetListQueryHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUser,
         IConfigurationProvider mapperCfg
-    ) : ISortedPaginatedHttpRequestHandler<TodoGetListQuery, TodoGetDTO>
+    ) : ISortedPaginatedHttpRequestHandler<TodoGetListQuery, TodoGetDto>
 {
-    public async Task<PaginatedApiResponse<TodoGetDTO>> Handle(TodoGetListQuery request, CancellationToken cancellationToken)
+    public async Task<PaginatedApiResponse<TodoGetDto>> Handle(TodoGetListQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext
             .VisibleTodos(currentUser)
@@ -48,15 +48,15 @@ public sealed class TodoGetListQueryHandler(
         });
 
         var todos = await page
-            .ProjectTo<TodoGetDTO>(mapperCfg)
+            .ProjectTo<TodoGetDto>(mapperCfg)
             .ToArrayAsync(cancellationToken);
 
         var pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);
-        var nextId = todos.Length == pageSize ? todos[^1].ID : string.Empty;
+        var nextId = todos.Length == pageSize ? todos[^1].Id : string.Empty;
 
-        return ApiResult.Ok(todos, request.LastID.GetValueOrDefault(), nextId, pageSize);
+        return ApiResult.Ok(todos, request.LastId.GetValueOrDefault(), nextId, pageSize);
 
         Task<IQueryable<Todo>> Page<TKey>(Expression<Func<Todo, TKey>> sortKey) =>
-            query.PageAsync(sortKey, request.SortDescending, todo => todo.ID, request.LastID, request.PageSize, cancellationToken);
+            query.PageAsync(sortKey, request.SortDescending, todo => todo.Id, request.LastId, request.PageSize, cancellationToken);
     }
 }

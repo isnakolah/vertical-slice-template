@@ -1,6 +1,6 @@
 namespace VerticalSlice.Api.Features.Auth.DTOs;
 
-public sealed record LoginWithProviderRequestDTO
+public sealed record LoginWithProviderRequestDto
 {
     public string Code { get; init; } = string.Empty;
     public string RedirectUri { get; init; } = string.Empty;
@@ -10,9 +10,9 @@ public sealed record LoginWithProviderRequestDTO
     public string[]? Permissions { get; init; } // For Facebook
 }
 
-public sealed class LoginWithProviderRequestDTOValidator : AbstractValidator<LoginWithProviderRequestDTO>
+public sealed class LoginWithProviderRequestDtoValidator : AbstractValidator<LoginWithProviderRequestDto>
 {
-    public LoginWithProviderRequestDTOValidator()
+    public LoginWithProviderRequestDtoValidator()
     {
         RuleFor(dto => dto.Code)
             .Cascade(CascadeMode.Stop)

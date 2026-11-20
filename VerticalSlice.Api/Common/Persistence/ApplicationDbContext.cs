@@ -13,7 +13,7 @@ namespace VerticalSlice.Api;
 public sealed class ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options,
         IDateTimeService dateTimeService,
-        IPublisher publisher,
+        IEventPublisher publisher,
         ICurrentUserService currentUserService
     ) : DbContext(options), IApplicationDbContext
 {
@@ -59,23 +59,23 @@ public sealed class ApplicationDbContext(
     {
         foreach (var entry in ChangeTracker.Entries<IBaseEntity>())
         {
-            var changeUserID = GetCurrentUserIdSafely();
+            var changeUserId = GetCurrentUserIdSafely();
 
             switch (entry.State)
             {
                 case EntityState.Added:
                     SetEntityProperty(entry.Entity, "CreatedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "CreatedByID", changeUserID);
+                    SetEntityProperty(entry.Entity, "CreatedByID", changeUserId);
                     break;
                 case EntityState.Deleted:
                     SetEntityProperty(entry.Entity, "DeletedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "DeletedByID", changeUserID);
+                    SetEntityProperty(entry.Entity, "DeletedByID", changeUserId);
                     SetEntityProperty(entry.Entity, "IsDeleted", true);
                     entry.State = EntityState.Modified;
                     break;
                 case EntityState.Modified:
                     SetEntityProperty(entry.Entity, "LastUpdatedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "LastUpdatedByID", changeUserID);
+                    SetEntityProperty(entry.Entity, "LastUpdatedByID", changeUserId);
                     break;
             }
         }
@@ -161,11 +161,11 @@ public sealed class ApplicationDbContext(
         }
     }
     
-    private ApplicationUserID? GetCurrentUserIdSafely()
+    private ApplicationUserId? GetCurrentUserIdSafely()
     {
         try
         {
-            return currentUserService.UserID;
+            return currentUserService.UserId;
         }
         catch
         {
@@ -276,8 +276,8 @@ file static class StrongIdFactory<TStrongId>
     private static Func<int, TStrongId> Build()
     {
         var value = Expression.Parameter(typeof(int));
-        var id = Expression.New(typeof(ID).GetConstructor([typeof(int)])!, value);
-        var strongId = Expression.New(typeof(TStrongId).GetConstructor([typeof(ID)])!, id);
+        var id = Expression.New(typeof(Id).GetConstructor([typeof(int)])!, value);
+        var strongId = Expression.New(typeof(TStrongId).GetConstructor([typeof(Id)])!, id);
 
         return Expression.Lambda<Func<int, TStrongId>>(strongId, value).Compile();
     }

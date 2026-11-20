@@ -15,7 +15,7 @@ public sealed class CurrentUserService(
         User?.FindFirst(ClaimTypes.Name)?.Value
         ?? string.Empty;
 
-    public ApplicationUserID UserID =>
+    public ApplicationUserId UserId =>
         User?.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? null!;
 
@@ -23,14 +23,14 @@ public sealed class CurrentUserService(
         User?.FindFirst(ClaimTypes.Email)?.Value
         ?? string.Empty;
 
-    public OrganizationID OrganizationID =>
+    public OrganizationId OrganizationId =>
         User?.FindFirst("organizationId")?.Value
         ?? null!;
 
-    public IEnumerable<RoleID> RolesIDs =>
+    public IEnumerable<RoleId> RolesIDs =>
         User?
             .FindAll(ClaimTypes.Role)
-            .Select(claim => (RoleID) claim.Value)
+            .Select(claim => (RoleId) claim.Value)
         ?? [];
 
     public bool IsOAuthBased => OAuthProvider.HasValue;

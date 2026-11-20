@@ -11,7 +11,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
     description: "Accepts a user ID as a route parameter, finds and activates the corresponding user in the database, and returns an OK result."
 )]
 public sealed record UserActivateCommand(
-        [FromRoute] ApplicationUserID Id
+        [FromRoute] ApplicationUserId Id
     ) : IHttpRequest;
 
 public sealed class UserActivateCommandHandler(
@@ -22,7 +22,7 @@ public sealed class UserActivateCommandHandler(
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.ID == request.Id, cancellationToken);
+            .FirstAsync(user => user.Id == request.Id, cancellationToken);
 
         user.Activate();
 
@@ -42,7 +42,7 @@ public sealed class UserActivateCommandValidator : AbstractValidator<UserActivat
             .MustAsync(async (id, cancellationToken) =>
             {
                 return await dbContext.GetQueryable<ApplicationUser>()
-                    .AnyAsync(user => user.ID == id, cancellationToken);
+                    .AnyAsync(user => user.Id == id, cancellationToken);
             }).WithMessage("UserId must be a valid user");
     }
 }

@@ -3,9 +3,9 @@ using VerticalSlice.Api.Features.UserManagement.Events;
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
 [StrongId]
-public readonly partial record struct ApplicationUserID;
+public readonly partial record struct ApplicationUserId;
 
-public sealed record ApplicationUser : IAuditableEntity<ApplicationUserID>, IHasDomainEvent
+public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IHasDomainEvent
 {
     private ApplicationUser()
     {
@@ -13,12 +13,12 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserID>, IHas
 
     #region AuditTrail
 
-    public ApplicationUserID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public ApplicationUserId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 

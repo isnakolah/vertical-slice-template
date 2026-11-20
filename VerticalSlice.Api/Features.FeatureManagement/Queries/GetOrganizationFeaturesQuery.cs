@@ -15,33 +15,33 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
     description: "Fetches all currently active and enabled feature overrides associated with the specified organization and logged-in user. The results are grouped by feature category for easier consumption by clients."
 )]
 public sealed record GetOrganizationFeaturesQuery(
-        [FromRoute] OrganizationID OrganizationID
-    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDTO>>>;
+        [FromRoute] OrganizationId OrganizationId
+    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDto>>>;
 
 public sealed class GetOrganizationFeaturesQueryHandler(
         IApplicationDbContext dbContext,
         IDateTimeService dateTimeService,
         IMapper mapper
-    ) : IHttpRequestHandler<GetOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDTO>>>
+    ) : IHttpRequestHandler<GetOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDto>>>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDTO>>>> Handle(GetOrganizationFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> Handle(GetOrganizationFeaturesQuery request, CancellationToken cancellationToken)
     {
         var adminUserId = await dbContext
             .GetQueryable<OrganizationUser>()
-            .Where(orgUser => orgUser.OrganizationID == request.OrganizationID)
+            .Where(orgUser => orgUser.OrganizationId == request.OrganizationId)
             .OrderBy(orgUser => orgUser.CreatedOn)
-            .Select(orgUser => orgUser.User.ID)
+            .Select(orgUser => orgUser.User.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
         var features = await dbContext
             .GetQueryable<FeatureOverride>()
             .AsSplitQuery()
             .Where(featureOverride =>
-                featureOverride.UserID == adminUserId
+                featureOverride.UserId == adminUserId
                 && (featureOverride.StartsOnUtc != null && featureOverride.StartsOnUtc <= dateTimeService.UtcNow)
                 && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc >= dateTimeService.UtcNow)
             )
-            .ProjectTo<FeatureGetDTO>(mapper.ConfigurationProvider)
+            .ProjectTo<FeatureGetDto>(mapper.ConfigurationProvider)
             .ToArrayAsync(cancellationToken);
 
         var groupedFeatures = features
@@ -53,6 +53,6 @@ public sealed class GetOrganizationFeaturesQueryHandler(
             .GroupBy(feature => feature.Group)
             .ToDictionary(feature => feature.Key, feature => feature.AsEnumerable());
 
-        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureGetDTO>>>(groupedFeatures);
+        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureGetDto>>>(groupedFeatures);
     }
 }

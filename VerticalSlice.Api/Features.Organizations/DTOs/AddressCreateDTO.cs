@@ -1,6 +1,6 @@
 namespace VerticalSlice.Api.Features.Organizations.DTOs;
 
-public sealed record AddressCreateDTO
+public sealed record AddressCreateDto
 {
     public bool IsPrimary { get; init; }
     public string Type { get; init; } = string.Empty;
@@ -11,9 +11,9 @@ public sealed record AddressCreateDTO
     public required string Country { get; init; } = string.Empty;
 }
 
-public sealed class AddressCreateDTOValidator : AbstractValidator<AddressCreateDTO>
+public sealed class AddressCreateDtoValidator : AbstractValidator<AddressCreateDto>
 {
-    public AddressCreateDTOValidator()
+    public AddressCreateDtoValidator()
     {
         RuleFor(dto => dto.Type)
             .NotEmpty().WithMessage("Address type is required");

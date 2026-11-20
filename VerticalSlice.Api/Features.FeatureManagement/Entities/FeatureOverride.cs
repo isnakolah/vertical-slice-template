@@ -4,9 +4,9 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Entities;
 
-[StrongId] public readonly partial record struct FeatureOverrideID;
+[StrongId] public readonly partial record struct FeatureOverrideId;
 
-public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideID>
+public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideId>
 {
     private FeatureOverride()
     {
@@ -14,26 +14,26 @@ public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideID>
     
     #region AuditTrail
     
-    public FeatureOverrideID ID { get; init; }
-    public ApplicationUserID? CreatedByID { get; init; }
+    public FeatureOverrideId Id { get; init; }
+    public ApplicationUserId? CreatedById { get; init; }
     public DateTime CreatedOn { get; init; }
-    public ApplicationUserID? LastUpdatedByID { get; init; }
+    public ApplicationUserId? LastUpdatedById { get; init; }
     public DateTime? LastUpdatedOn { get; init; }
-    public ApplicationUserID? DeletedByID { get; init; }
+    public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
 
     #endregion
 
-    public required FeatureID FeatureID { get; init; }
+    public required FeatureId FeatureId { get; init; }
     public Feature Feature { get; init; } = null!; 
 
     public FeatureScope Scope { get; init; }
 
-    public OrganizationID? OrganizationID { get; init; }
+    public OrganizationId? OrganizationId { get; init; }
     public Organization? Organization { get; init; } = null!;
 
-    public ApplicationUserID? UserID { get; init; }
+    public ApplicationUserId? UserId { get; init; }
     public ApplicationUser? User { get; init; } = null!;
     
     public bool? IsEnabled { get; private set; }
@@ -43,10 +43,10 @@ public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideID>
     public byte[] RowVersion { get; private set; } = [];
     
     public static FeatureOverride Create(
-        FeatureID featureID,
+        FeatureId featureId,
         FeatureScope scope,
-        OrganizationID? organizationID = null,
-        ApplicationUserID? userID = null,
+        OrganizationId? organizationId = null,
+        ApplicationUserId? userId = null,
         bool? isEnabled = null,
         int? rolloutPercentage = null,
         DateTime? startsOnUtc = null,
@@ -54,10 +54,10 @@ public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideID>
     {
         return new FeatureOverride
         {
-            FeatureID = featureID,
+            FeatureId = featureId,
             Scope = scope,
-            OrganizationID = organizationID,
-            UserID = userID,
+            OrganizationId = organizationId,
+            UserId = userId,
             IsEnabled = isEnabled,
             RolloutPercentage = rolloutPercentage,
             StartsOnUtc = startsOnUtc,

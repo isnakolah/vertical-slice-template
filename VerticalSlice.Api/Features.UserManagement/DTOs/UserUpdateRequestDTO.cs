@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record UserUpdateRequestDTO
+public sealed record UserUpdateRequestDto
 {
     public string FirstName { get; init; } = string.Empty;
     public string LastName { get; init; } = string.Empty;
@@ -12,9 +12,9 @@ public sealed record UserUpdateRequestDTO
     public string ProfileImageUrl { get; init; } = string.Empty;
 }
 
-public sealed class UserUpdateRequestDTOValidator : AbstractValidator<UserUpdateRequestDTO>
+public sealed class UserUpdateRequestDtoValidator : AbstractValidator<UserUpdateRequestDto>
 {
-    public UserUpdateRequestDTOValidator()
+    public UserUpdateRequestDtoValidator()
     {
         RuleFor(dto => dto.FirstName)
             .NotEmpty().WithMessage("First name is required")

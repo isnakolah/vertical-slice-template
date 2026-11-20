@@ -13,7 +13,7 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Accepts a RoleCreateDTO containing the role name and description, retrieves the organization from the current user context, and persists a new Role entity."
 )]
 public sealed record RoleCreateCommand(
-        [FromBody] RoleCreateDTO RoleCreateDTO
+        [FromBody] RoleCreateDto RoleCreateDto
     ) : IHttpRequest;
  
 public sealed class RoleCreateCommandHandler(
@@ -24,16 +24,16 @@ public sealed class RoleCreateCommandHandler(
     public async Task<IResult> Handle(RoleCreateCommand request, CancellationToken cancellationToken)
     {
         var organization = await dbContext.GetQueryable<Organization>()
-            .FirstOrDefaultAsync(org => org.ID == currentUserService.OrganizationID, cancellationToken);
+            .FirstOrDefaultAsync(org => org.Id == currentUserService.OrganizationId, cancellationToken);
         
         if (organization is null)
         {
-            return ApiResult.BadRequest($"Organization with ID {currentUserService.OrganizationID} not found");
+            return ApiResult.BadRequest($"Organization with ID {currentUserService.OrganizationId} not found");
         }
 
         var newRole = Role.Create(
-            name: request.RoleCreateDTO.Name,
-            description: request.RoleCreateDTO.Description,
+            name: request.RoleCreateDto.Name,
+            description: request.RoleCreateDto.Description,
             organization: organization);
 
         dbContext.Add(newRole);
@@ -49,6 +49,6 @@ public sealed class RoleCreateCommandValidator
 {
     public RoleCreateCommandValidator(ICurrentUserService currentUserService, IApplicationDbContext dbContext)
     {
-        RuleFor(command => command.RoleCreateDTO).SetValidator(new RoleCreateDTOValidator(currentUserService, dbContext));
+        RuleFor(command => command.RoleCreateDto).SetValidator(new RoleCreateDtoValidator(currentUserService, dbContext));
     }
 }

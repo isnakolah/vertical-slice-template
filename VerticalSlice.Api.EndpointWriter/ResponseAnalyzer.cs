@@ -41,22 +41,19 @@ internal sealed class ResponseAnalyzer
     private readonly Dictionary<ITypeSymbol, IMethodSymbol> _requestHandlers = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<ITypeSymbol, IMethodSymbol> _exceptionHandlers = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<int, string> _statusConstants;
-    private readonly HashSet<string> _validatedRequests;
+    private readonly Func<TypeFacts, bool> _isValidated;
+    private readonly INamedTypeSymbol? _pipeline;
     private readonly HashSet<ISymbol> _following = new(SymbolEqualityComparer.Default);
     private readonly List<string> _errors = [];
 
-    public ResponseAnalyzer(CSharpCompilation compilation, TypeFacts[] types)
+    /// <param name="isValidated">Whether the request's endpoint gets the validation filter.</param>
+    public ResponseAnalyzer(CSharpCompilation compilation, Func<TypeFacts, bool> isValidated)
     {
         _compilation = compilation;
+        _isValidated = isValidated;
+        _pipeline = compilation.GetTypeByMetadataName(WellKnownNames.RequestPipeline2);
 
-        // Only public validators are registered, so only those run.
-        _validatedRequests = types
-            .Where(type => type is { IsExported: true, IsConcrete: true, IsOpenGeneric: false })
-            .SelectMany(type => type.Implementing(WellKnownNames.Validator))
-            .Select(validator => validator.FirstArgument!)
-            .ToHashSet();
-
-        _customResult = compilation.GetTypeByMetadataName("VerticalSlice.Api.IResult`1");
+        _customResult = compilation.GetTypeByMetadataName(WellKnownNames.CustomResult1);
         _request = compilation.GetTypeByMetadataName(WellKnownNames.Request);
         _statusConstants = ReadStatusConstants(compilation);
 
@@ -100,7 +97,7 @@ internal sealed class ResponseAnalyzer
 
             if (symbol is null || HandlerOf(symbol) is not { } handler)
             {
-                AddError(request.Location.ToLocation(), $"no handler for '{request.Name}' returns the response it declares, so MediatR can't dispatch it");
+                AddError(request.Location.ToLocation(), $"no handler for '{request.Name}' returns the response it declares, so its pipeline has nothing to call");
                 return [];
             }
 
@@ -129,12 +126,12 @@ internal sealed class ResponseAnalyzer
             .ToArray();
     }
 
-    // Responses from the pipeline around the handler, read from the same exception handlers that
-    // write them. A request's own 401 already covers [Authorize], which has no body to add.
+    // Responses from the endpoint filters around the handler, read from the same exception handlers
+    // that write them. A request's own 401 already covers [Authorize], which has no body to add.
     private IEnumerable<Found> SharedResponses(TypeFacts request, List<Found> ownResponses)
     {
-        if (_validatedRequests.Contains(request.Display))
-            foreach (var found in OfExceptionHandler("VerticalSlice.Api.FluentValidationException"))
+        if (_isValidated(request))
+            foreach (var found in OfExceptionHandler(WellKnownNames.FluentValidationException))
                 yield return found;
 
         if (request.RequiresAuthorization && ownResponses.All(found => found.Status != 401))
@@ -255,6 +252,10 @@ internal sealed class ResponseAnalyzer
         if (MethodOf(invocation, model) is not { } method)
             return OfStaticType(invocation, model);
 
+        if (method.Name == "Send" && invocation.ArgumentList.Arguments.Count > 0
+            && SymbolEqualityComparer.Default.Equals(method.ContainingType.OriginalDefinition, _pipeline))
+            return OfSend(invocation, model);
+
         switch (method.ContainingType.ToDisplayString())
         {
             case "Microsoft.AspNetCore.Http.Results" or "Microsoft.AspNetCore.Http.TypedResults":
@@ -263,10 +264,6 @@ internal sealed class ResponseAnalyzer
             case "System.Threading.Tasks.Task" or "System.Threading.Tasks.ValueTask"
                 when method.Name == "FromResult" && invocation.ArgumentList.Arguments.Count == 1:
                 return Classify(invocation.ArgumentList.Arguments[0].Expression, model);
-
-            case "MediatR.ISender" or "MediatR.IMediator"
-                when method.Name == "Send" && invocation.ArgumentList.Arguments.Count > 0:
-                return OfSend(invocation, model);
         }
 
         // Abstract methods have a declaration but no code to read, so only their type says anything.
@@ -351,8 +348,8 @@ internal sealed class ResponseAnalyzer
             : OfStaticType(invocation, model);
     }
 
-    // MediatR resolves IRequestHandler<TRequest, TResponse> using the response the request declares,
-    // so a handler for the same request with another response type never runs.
+    // A pipeline calls the IRequestHandler<TRequest, TResponse> closed over the response the request
+    // declares, so a handler for the same request with another response type never runs.
     private IMethodSymbol? HandlerOf(ITypeSymbol request)
     {
         var declared = request.AllInterfaces.FirstOrDefault(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, _request));

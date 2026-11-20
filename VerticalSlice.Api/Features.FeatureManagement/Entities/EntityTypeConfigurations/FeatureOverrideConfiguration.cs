@@ -8,10 +8,10 @@ internal sealed class FeatureOverrideConfiguration : IEntityTypeConfiguration<Fe
     public void Configure(EntityTypeBuilder<FeatureOverride> builder)
     {
         builder
-            .HasKey(FeatureOverride => FeatureOverride.ID);
+            .HasKey(featureOverride => featureOverride.Id);
 
         builder
-            .Property(featureOverride => featureOverride.ID)
+            .Property(featureOverride => featureOverride.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
@@ -19,19 +19,14 @@ internal sealed class FeatureOverrideConfiguration : IEntityTypeConfiguration<Fe
             .Property(featureOverride => featureOverride.RowVersion)
             .IsRowVersion();
 
-        builder.HasIndex(o => new
-            {
-                o.FeatureID,
-                o.Scope,
-                o.OrganizationID,
-                o.UserID
-            })
-            .IsUnique()
-            .HasDatabaseName("UX_FeatureOverride_Scope");
-        
+        // Index names are left to EF, which derives them from the column names, so renaming a property
+        // can't leave a stale name behind.
         builder
-            .HasIndex(o => new { o.FeatureID, o.IsEnabled })
-            .HasDatabaseName("IX_FeatureOverride_FeatureID_IsEnabled")
-            .IncludeProperties(o => new { o.LastUpdatedOn, o.LastUpdatedByID });
+            .HasIndex(o => new { o.FeatureId, o.Scope, o.OrganizationId, o.UserId })
+            .IsUnique();
+
+        builder
+            .HasIndex(o => new { o.FeatureId, o.IsEnabled })
+            .IncludeProperties(o => new { o.LastUpdatedOn, o.LastUpdatedById });
     }
 }

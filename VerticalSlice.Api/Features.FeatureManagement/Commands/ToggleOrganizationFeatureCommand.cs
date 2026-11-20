@@ -13,8 +13,8 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Commands;
     description: "Sets the organization's override state for the feature to enabled or disabled. Does not affect user-level overrides or the system default."
 )]
 public sealed record ToggleOrganizationFeatureCommand(
-        [FromRoute] FeatureID FeatureID,
-        [FromRoute] OrganizationID  OrganizationID,
+        [FromRoute] FeatureId FeatureId,
+        [FromRoute] OrganizationId  OrganizationId,
         [FromQuery] bool TargetState
     ) : IHttpRequest;
     
@@ -22,7 +22,7 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
         IApplicationDbContext dbContext,
         IDateTimeService dateTimeService,
         ICurrentUserService currentUserService,
-        IPublisher publisher
+        IEventPublisher publisher
     ) : IHttpRequestHandler<ToggleOrganizationFeatureCommand>
 {
     public async Task<IResult> Handle(ToggleOrganizationFeatureCommand request, CancellationToken cancellationToken)
@@ -30,12 +30,12 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
         var feature = await dbContext
             .GetQueryable<Feature>()
             .FirstOrDefaultAsync(
-                feature => feature.ID == request.FeatureID, 
+                feature => feature.Id == request.FeatureId, 
                 cancellationToken);
 
         if (feature is null)
         {
-            throw new EntityNotFoundException(typeof(Feature), request.FeatureID);
+            throw new EntityNotFoundException(typeof(Feature), request.FeatureId);
         }
 
         if (feature.IsEnabled == request.TargetState)
@@ -46,17 +46,17 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
         await dbContext
             .GetQueryable<FeatureOverride>()
             .Where(featOverride => 
-                featOverride.FeatureID == request.FeatureID 
-                && featOverride.OrganizationID == request.OrganizationID
+                featOverride.FeatureId == request.FeatureId 
+                && featOverride.OrganizationId == request.OrganizationId
                 && featOverride.IsEnabled != request.TargetState)
             .ExecuteUpdateAsync(
                 propertyCalls => propertyCalls
                     .SetProperty(featureOverride => featureOverride.IsEnabled, _ => request.TargetState)
                     .SetProperty(featureOverride => featureOverride.LastUpdatedOn, _ => dateTimeService.UtcNow)
-                    .SetProperty(featureOverride => featureOverride.LastUpdatedByID, _ => currentUserService.UserID),
+                    .SetProperty(featureOverride => featureOverride.LastUpdatedById, _ => currentUserService.UserId),
                 cancellationToken);
 
-        await publisher.Publish(new InvalidateOrganizationCacheEvent(request.OrganizationID), cancellationToken);
+        await publisher.Publish(new InvalidateOrganizationCacheEvent(request.OrganizationId), cancellationToken);
 
         return Results.Ok($"Feature has been {(request.TargetState ? "enabled" : "disabled")} for organization");
     }

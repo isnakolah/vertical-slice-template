@@ -8,10 +8,10 @@ public sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organiz
     public void Configure(EntityTypeBuilder<Organization> builder)
     {
         builder
-            .HasKey(organization => organization.ID);
+            .HasKey(organization => organization.Id);
         
         builder
-            .Property(organization => organization.ID)
+            .Property(organization => organization.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
@@ -62,10 +62,10 @@ public sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organiz
                 navBuilder =>
                 {
                     navBuilder
-                        .HasKey(address => address.ID);
+                        .HasKey(address => address.Id);
 
                     navBuilder
-                        .Property(address => address.ID)
+                        .Property(address => address.Id)
                         .ValueGeneratedOnAdd()
                         .UseIdentityColumn();
 
@@ -98,14 +98,14 @@ public sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organiz
                         .Property(address => address.IsPrimary)
                         .HasDefaultValue(false);
 
-                    navBuilder.ToTable("OrganizationAddresses");
+                    navBuilder.ToTable($"{nameof(Organization)}{nameof(Organization.Addresses)}");
                 }
             );
 
         // Relationships
         builder.HasMany(o => o.Roles)
             .WithOne()
-            .HasForeignKey(r => r.OrganizationID)
+            .HasForeignKey(r => r.OrganizationId)
             .OnDelete(DeleteBehavior.Cascade);
 
         // OrganizationUser relationship is configured in OrganizationUserEntityTypeConfiguration

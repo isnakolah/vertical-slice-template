@@ -11,7 +11,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
     description: "Accepts a user ID as a route parameter, deletes the corresponding user from the database, and returns an OK result."
 )]
 public sealed record UserDeleteCommand(
-        [FromRoute] ApplicationUserID Id
+        [FromRoute] ApplicationUserId Id
     ) : IHttpRequest;
 
 public sealed class UserDeleteCommandHandler(
@@ -22,7 +22,7 @@ public sealed class UserDeleteCommandHandler(
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstOrDefaultAsync(user => user.ID == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(user => user.Id == request.Id, cancellationToken);
 
         if (user is null)
             throw new EntityNotFoundException(typeof(ApplicationUser), request.Id);

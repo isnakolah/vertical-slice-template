@@ -8,9 +8,9 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
     public void Configure(EntityTypeBuilder<Permission> builder)
     {
         // Table & key
-        builder.HasKey(permission => permission.ID);
+        builder.HasKey(permission => permission.Id);
         
-        builder.Property(permission => permission.ID)
+        builder.Property(permission => permission.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
@@ -29,7 +29,7 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
         
         builder.HasMany(permission => permission.FeatureSettings)
             .WithOne(featureSetting => featureSetting.Permission)
-            .HasForeignKey(featureSetting => featureSetting.PermissionID)
+            .HasForeignKey(featureSetting => featureSetting.PermissionId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

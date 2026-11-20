@@ -10,7 +10,7 @@ public class PermissionTypesQueryTests(
     public async Task GetPermissionTypes_AuthenticatedUser_ReturnsPermissionTypes()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -42,7 +42,7 @@ public class PermissionTypesQueryTests(
     public async Task GetPermissionTypes_ValidRequest_ContainsExpectedTypes()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -58,6 +58,6 @@ public class PermissionTypesQueryTests(
         permissionTypes.Should().NotBeNullOrEmpty();
         
         // Verify response contains common permission types
-        permissionTypes.Should().ContainAll("RoleBased", "FeatureLock", "ABTest", "Paywall");
+        permissionTypes.Should().ContainAll("RoleBased", "FeatureLock", "AbTest", "Paywall");
     }
 }

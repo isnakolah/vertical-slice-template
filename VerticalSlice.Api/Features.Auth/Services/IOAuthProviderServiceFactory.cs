@@ -2,7 +2,7 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api.Features.Auth.Services;
 
-public interface IOAuthProviderServiceFactory : IDisposable
+public interface IoAuthProviderServiceFactory : IDisposable
 {
-    IOAuthProviderService GetProviderService(OAuthProvider provider);
+    IoAuthProviderService GetProviderService(OAuthProvider provider);
 }

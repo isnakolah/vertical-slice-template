@@ -12,6 +12,6 @@ public enum PermissionType
 {
     RoleBased,
     FeatureLock,
-    ABTest,
+    AbTest,
     Paywall
 }

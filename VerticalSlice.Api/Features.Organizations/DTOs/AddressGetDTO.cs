@@ -2,9 +2,9 @@ using VerticalSlice.Api.Features.Organizations.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.DTOs;
 
-public sealed record AddressGetDTO : IReadDTO<Address>
+public sealed record AddressGetDto : IReadDto<Address>
 {
-    public string ID { get; init; } = string.Empty;
+    public string Id { get; init; } = string.Empty;
     public string Type { get; private init; } = "";
     public bool IsPrimary { get; private init; }
     public string Street { get; init; } = string.Empty;
@@ -15,6 +15,6 @@ public sealed record AddressGetDTO : IReadDTO<Address>
 
     public void Mapping(Profile profile)
     {
-        profile.CreateMap<Address, AddressGetDTO>();
+        profile.CreateMap<Address, AddressGetDto>();
     }
 }

@@ -55,7 +55,7 @@ namespace VerticalSlice.Api.Generator
     }
 
     /// <summary>A closed interface a type implements.</summary>
-    /// <param name="OpenName">Namespace-qualified metadata name, such as <c>MediatR.IRequest`1</c>.</param>
+    /// <param name="OpenName">Namespace-qualified metadata name, such as <c>VerticalSlice.Api.IRequest`1</c>.</param>
     /// <param name="Display">The closed type as <c>global::</c>-qualified source text.</param>
     /// <param name="FirstArgument">The first type argument as source text, if there is one.</param>
     /// <param name="FirstArgumentIsSealed">Whether nothing can derive from the first type argument.</param>
@@ -97,22 +97,17 @@ namespace VerticalSlice.Api.Generator
 
     internal static class WellKnownNames
     {
-        public const string RequestHandler2 = "MediatR.IRequestHandler`2";
-        public const string RequestHandler1 = "MediatR.IRequestHandler`1";
-        public const string NotificationHandler = "MediatR.INotificationHandler`1";
-        public const string StreamRequestHandler = "MediatR.IStreamRequestHandler`2";
-        public const string RequestExceptionHandler = "MediatR.IRequestExceptionHandler`3";
-        public const string RequestExceptionAction = "MediatR.IRequestExceptionAction`2";
-        public const string Request = "MediatR.IRequest`1";
-        public const string BaseRequest = "MediatR.IBaseRequest";
+        public const string RequestHandler2 = "VerticalSlice.Api.IRequestHandler`2";
+        public const string NotificationHandler = "VerticalSlice.Api.INotificationHandler`1";
+        public const string Request = "VerticalSlice.Api.IRequest`1";
 
         public const string Validator = "FluentValidation.IValidator`1";
         public const string EntityConfiguration = "Microsoft.EntityFrameworkCore.IEntityTypeConfiguration`1";
 
         public const string ExceptionHandler = "VerticalSlice.Api.IExceptionHandler`1";
         public const string CacheKeyBuilder = "VerticalSlice.Api.Common.Services.ICacheKeyBuilder`1";
-        public const string ReadDto = "VerticalSlice.Api.IReadDTO`1";
-        public const string CreateDto = "VerticalSlice.Api.ICreateDTO`1";
+        public const string ReadDto = "VerticalSlice.Api.IReadDto`1";
+        public const string CreateDto = "VerticalSlice.Api.ICreateDto`1";
 
         public const string HttpRequest = "VerticalSlice.Api.IHttpRequest";
         public const string HttpRequest1 = "VerticalSlice.Api.IHttpRequest`1";
@@ -122,10 +117,7 @@ namespace VerticalSlice.Api.Generator
         [
             HttpRequest,
             HttpRequest1,
-            "VerticalSlice.Api.ICachedHttpRequest`1",
             "VerticalSlice.Api.ICreateHttpRequest`1",
-            "VerticalSlice.Api.IIdempotentHttpRequest",
-            "VerticalSlice.Api.IIdempotentHttpRequest`1",
             "VerticalSlice.Api.ISortedPaginatedHttpRequest`3",
         ];
 
@@ -139,10 +131,40 @@ namespace VerticalSlice.Api.Generator
             "AutoMapper.IMappingAction`2",
         ];
 
+        public const string QueryAttribute = "VerticalSlice.Api.QueryAttribute";
+        public const string CreateCommandAttribute = "VerticalSlice.Api.CreateCommandAttribute";
+        public const string UpdateCommandAttribute = "VerticalSlice.Api.UpdateCommandAttribute";
+        public const string DeleteCommandAttribute = "VerticalSlice.Api.DeleteCommandAttribute";
+        public const string OptionsAttribute = "VerticalSlice.Api.OptionsAttribute";
+        public const string PasswordRateLimitedAttribute = "VerticalSlice.Api.PasswordRateLimitedAttribute";
+        public const string FeatureMetadataAttribute = "VerticalSlice.Api.Features.FeatureManagement.Attributes.FeatureMetadataAttribute";
+        public const string AppliesWhenImplementedAttribute = "VerticalSlice.Api.AppliesWhenImplementedAttribute";
+        public const string EndpointFiltersAttribute = "VerticalSlice.Api.EndpointFiltersAttribute";
+        public const string PipelineStepsAttribute = "VerticalSlice.Api.PipelineStepsAttribute";
+        public const string PipelineStep2 = "VerticalSlice.Api.IPipelineStep`2";
+        public const string RequestPipeline2 = "VerticalSlice.Api.IRequestPipeline`2";
+        public const string CustomResult1 = "VerticalSlice.Api.IResult`1";
+        public const string ValidationFilter1 = "VerticalSlice.Api.ValidationFilter`1";
+        public const string FluentValidationException = "VerticalSlice.Api.FluentValidationException";
+        public const string StrongId = "VerticalSlice.Api.Id";
+
+        /// <summary>
+        /// Every type of this project that the generator and endpoint writer find by name. A rename the
+        /// strings miss would make them quietly skip work, so each must resolve or the build fails (ELG008).
+        /// </summary>
+        public static readonly string[] ProjectTypes =
+        [
+            RequestHandler2, NotificationHandler, Request, ExceptionHandler, CacheKeyBuilder, ReadDto, CreateDto,
+            ..HttpRequestInterfaces,
+            QueryAttribute, CreateCommandAttribute, UpdateCommandAttribute, DeleteCommandAttribute,
+            OptionsAttribute, PasswordRateLimitedAttribute, FeatureMetadataAttribute,
+            AppliesWhenImplementedAttribute, EndpointFiltersAttribute, PipelineStepsAttribute,
+            PipelineStep2, RequestPipeline2, CustomResult1, ValidationFilter1, FluentValidationException, StrongId,
+        ];
+
         public static readonly HashSet<string> Relevant =
         [
-            RequestHandler2, RequestHandler1, NotificationHandler, StreamRequestHandler,
-            RequestExceptionHandler, RequestExceptionAction, Request, BaseRequest,
+            RequestHandler2, NotificationHandler, Request,
             Validator, EntityConfiguration, ExceptionHandler, CacheKeyBuilder, ReadDto, CreateDto,
             ..HttpRequestInterfaces,
             ..AutoMapperHelpers,
@@ -167,7 +189,7 @@ namespace VerticalSlice.Api.Generator
                     x.Interface.TypeArguments.FirstOrDefault() is { } argument && (argument.IsSealed || argument.IsValueType)))
                 .ToArray();
 
-            var options = FindAttribute(type, "VerticalSlice.Api.OptionsAttribute");
+            var options = FindAttribute(type, WellKnownNames.OptionsAttribute);
             var route = ReadRoute(type);
             var isProfile = IsAutoMapperProfile(type);
             var hasAutoMap = FindAttribute(type, "AutoMapper.AutoMapAttribute") is not null;
@@ -192,7 +214,7 @@ namespace VerticalSlice.Api.Generator
                     { DeclaredAccessibility: Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal },
                 HasPublicMappingMethod: HasPublicMappingMethod(type),
                 RequiresAuthorization: FindAttribute(type, "Microsoft.AspNetCore.Authorization.AuthorizeAttribute") is not null,
-                IsPasswordRateLimited: FindAttribute(type, "VerticalSlice.Api.PasswordRateLimitedAttribute") is not null,
+                IsPasswordRateLimited: FindAttribute(type, WellKnownNames.PasswordRateLimitedAttribute) is not null,
                 IsAutoMapperProfile: isProfile,
                 HasAutoMapAttribute: hasAutoMap,
                 OptionsSection: options is null ? null : ReadOptionsSection(options, type),
@@ -213,7 +235,7 @@ namespace VerticalSlice.Api.Generator
                 yield return current;
         }
 
-        // Matches Type.FullName, which uses '+' for nesting and is what CachedAttribute looks up at runtime.
+        // Matches Type.FullName, which uses '+' for nesting.
         private static string ClrFullNameOf(INamedTypeSymbol type)
         {
             var names = ChainOf(type).Reverse().Select(t => t.MetadataName);
@@ -290,10 +312,10 @@ namespace VerticalSlice.Api.Generator
 
         private static readonly string[] RouteAttributes =
         [
-            "VerticalSlice.Api.QueryAttribute",
-            "VerticalSlice.Api.CreateCommandAttribute",
-            "VerticalSlice.Api.UpdateCommandAttribute",
-            "VerticalSlice.Api.DeleteCommandAttribute",
+            WellKnownNames.QueryAttribute,
+            WellKnownNames.CreateCommandAttribute,
+            WellKnownNames.UpdateCommandAttribute,
+            WellKnownNames.DeleteCommandAttribute,
         ];
 
         /// <summary>The attribute that gives a request type its route, if it has one.</summary>
@@ -308,9 +330,9 @@ namespace VerticalSlice.Api.Generator
 
             var verb = MatchedAttributeName(attribute, RouteAttributes) switch
             {
-                "VerticalSlice.Api.QueryAttribute" => "Get",
-                "VerticalSlice.Api.CreateCommandAttribute" => "Post",
-                "VerticalSlice.Api.UpdateCommandAttribute" => "Put",
+                WellKnownNames.QueryAttribute => "Get",
+                WellKnownNames.CreateCommandAttribute => "Post",
+                WellKnownNames.UpdateCommandAttribute => "Put",
                 _ => "Delete",
             };
 
@@ -336,7 +358,7 @@ namespace VerticalSlice.Api.Generator
         private static FeatureFacts? ReadFeature(INamedTypeSymbol type)
         {
             var attribute = type.GetAttributes().FirstOrDefault(a =>
-                a.AttributeClass?.ToDisplayString() == "VerticalSlice.Api.Features.FeatureManagement.Attributes.FeatureMetadataAttribute");
+                a.AttributeClass?.ToDisplayString() == WellKnownNames.FeatureMetadataAttribute);
 
             return attribute is null
                 ? null

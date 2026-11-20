@@ -1,16 +1,15 @@
 using VerticalSlice.Api.Features.FeatureManagement.Services;
-using MediatR.Pipeline;
 
 namespace VerticalSlice.Api;
 
-public sealed class FeatureGateBehavior<TRequest>(
+public sealed class FeatureGateFilter<TRequest>(
         IFeatureRegistry registry,
         IFeatureEvaluator evaluator,
         ICurrentUserService currentUser
-    ) : IRequestPreProcessor<TRequest>
+    ) : IEndpointFilter
     where TRequest : notnull
 {
-    public async Task Process(TRequest request, CancellationToken cancellationToken)
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         // TODO: Check if user is SuperAdmin
         if (!registry.TryGetFeatureKey(typeof(TRequest), out var key))
@@ -19,11 +18,13 @@ public sealed class FeatureGateBehavior<TRequest>(
         var featureIsEnabled = await evaluator
             .IsEnabledAsync(
                 key,
-                currentUser.OrganizationID, 
-                currentUser.UserID, 
-                cancellationToken);
+                currentUser.OrganizationId, 
+                currentUser.UserId, 
+                context.HttpContext.RequestAborted);
 
         if (!featureIsEnabled) 
             throw new UnauthorizedAccessException($"Feature '{key}' is not enabled for the current user or organization.");
+
+        return await next(context);
     }
 }

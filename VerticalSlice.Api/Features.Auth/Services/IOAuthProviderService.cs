@@ -7,7 +7,7 @@ namespace VerticalSlice.Api.Features.Auth.Services;
 /// Provides methods to handle OAuth code exchange, profile retrieval, and token refresh
 /// for external authentication providers.
 /// </summary>
-public interface IOAuthProviderService
+public interface IoAuthProviderService
 {
     /// <summary>
     /// Exchanges an OAuth authorization code for access and refresh tokens from the specified provider.
@@ -15,7 +15,7 @@ public interface IOAuthProviderService
     /// <param name="provider">The OAuth provider (Google, Facebook, etc.)</param>
     /// <param name="codeDto">The authorization code and related parameters from the OAuth flow</param>
     /// <returns>A task containing the token exchange result with success/error information and provider tokens</returns>
-    Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDto);
+    Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto);
 
     /// <summary>
     /// Retrieves user profile information from the specified provider using an access token.

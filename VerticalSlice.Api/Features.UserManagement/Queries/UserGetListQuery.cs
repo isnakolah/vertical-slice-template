@@ -17,12 +17,12 @@ public enum UserSortBy {FirstName, LastName, Email, CreatedAt}
 )]
 public sealed record UserGetListQuery(
         [FromQuery] bool? IsActive,
-        [FromQuery] ApplicationUserID? LastID = null,
+        [FromQuery] ApplicationUserId? LastId = null,
         [FromQuery] int? PageSize = 10,
         [FromQuery] string? SearchTerm = null,
         [FromQuery] UserSortBy SortBy = UserSortBy.CreatedAt,
         [FromQuery] bool SortDescending = true
-    ) : ISortedPaginatedHttpRequest<ApplicationUserID, UserSortBy, UserGetDTO>
+    ) : ISortedPaginatedHttpRequest<ApplicationUserId, UserSortBy, UserGetDto>
 {
     public int? PageSize { get; } = Math.Clamp(PageSize ?? 0, 1, 100);
 }
@@ -30,9 +30,9 @@ public sealed record UserGetListQuery(
 public sealed class UserGetListQueryHandler(
         IApplicationDbContext dbContext,
         IConfigurationProvider mapperCfg
-    ) : ISortedPaginatedHttpRequestHandler<UserGetListQuery, UserGetDTO>
+    ) : ISortedPaginatedHttpRequestHandler<UserGetListQuery, UserGetDto>
 {
-    public async Task<PaginatedApiResponse<UserGetDTO>> Handle(UserGetListQuery request, CancellationToken cancellationToken)
+    public async Task<PaginatedApiResponse<UserGetDto>> Handle(UserGetListQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.GetQueryable<ApplicationUser>()
             .ConditionalWhere(
@@ -54,15 +54,15 @@ public sealed class UserGetListQueryHandler(
         });
 
         var users = await page
-            .ProjectTo<UserGetDTO>(mapperCfg)
+            .ProjectTo<UserGetDto>(mapperCfg)
             .ToArrayAsync(cancellationToken);
 
         var pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);
-        var nextId = users.Length == pageSize ? users[^1].ID : string.Empty;
+        var nextId = users.Length == pageSize ? users[^1].Id : string.Empty;
 
-        return ApiResult.Ok(users, request.LastID.GetValueOrDefault(), nextId, pageSize);
+        return ApiResult.Ok(users, request.LastId.GetValueOrDefault(), nextId, pageSize);
 
         Task<IQueryable<ApplicationUser>> Page<TKey>(Expression<Func<ApplicationUser, TKey>> sortKey) =>
-            query.PageAsync(sortKey, request.SortDescending, user => user.ID, request.LastID, request.PageSize, cancellationToken);
+            query.PageAsync(sortKey, request.SortDescending, user => user.Id, request.LastId, request.PageSize, cancellationToken);
     }
 }

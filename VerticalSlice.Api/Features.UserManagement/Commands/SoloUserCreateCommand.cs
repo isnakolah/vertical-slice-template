@@ -15,22 +15,22 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
     description: "Accepts a UserCreateRequestDTO, creates an ApplicationUser with its own Organization and SoloUser role, persists both entities, and returns the created user's ID, full name, email, and assigned role."
 )]
 public sealed record SoloUserCreateCommand(
-        [FromBody] UserCreateRequestDTO UserCreateRequestDTO
-    ) : ICreateHttpRequest<UserGetDTO>;
+        [FromBody] UserCreateRequestDto UserCreateRequestDto
+    ) : ICreateHttpRequest<UserGetDto>;
 
 public sealed class SoloUserCreateCommandHandler (
         IApplicationDbContext dbContext,
         IPasswordHasherService passwordHasher
-    ) : ICreateHttpRequestHandler<SoloUserCreateCommand, UserGetDTO>
+    ) : ICreateHttpRequestHandler<SoloUserCreateCommand, UserGetDto>
 {
-    public async Task<CreatedAtRoute<ApiResponse<UserGetDTO>>> Handle(SoloUserCreateCommand request, CancellationToken cancellationToken)
+    public async Task<CreatedAtRoute<ApiResponse<UserGetDto>>> Handle(SoloUserCreateCommand request, CancellationToken cancellationToken)
     {
         var user = ApplicationUser.Create(
-            firstName: request.UserCreateRequestDTO.FirstName.Trim(),
-            lastName: request.UserCreateRequestDTO.LastName.Trim(), 
-            email: request.UserCreateRequestDTO.Email.Value.Trim(), 
-            phoneNumber: request.UserCreateRequestDTO.PhoneNumber.Value.Trim(),
-            passwordHash: passwordHasher.HashPassword(request.UserCreateRequestDTO.Password))
+            firstName: request.UserCreateRequestDto.FirstName.Trim(),
+            lastName: request.UserCreateRequestDto.LastName.Trim(), 
+            email: request.UserCreateRequestDto.Email.Value.Trim(), 
+            phoneNumber: request.UserCreateRequestDto.PhoneNumber.Value.Trim(),
+            passwordHash: passwordHasher.HashPassword(request.UserCreateRequestDto.Password))
         ;
 
         user.Activate();
@@ -65,17 +65,17 @@ public sealed class SoloUserCreateCommandHandler (
 
         await dbContext.SaveChangesAsync(cancellationToken: cancellationToken);
 
-        return ApiResult.CreatedAt<UserGetByIdQuery, UserGetDTO>(
-            id: user.ID,
-            data: new UserGetDTO
+        return ApiResult.CreatedAt<UserGetByIdQuery, UserGetDto>(
+            id: user.Id,
+            data: new UserGetDto
             {
-                ID = user.ID,
+                Id = user.Id,
                 CreatedOn = user.CreatedOn,
                 FirstName = user.FirstName,
                 LastName = user.LastName,
                 Email = user.Email,
                 Role = user.Roles.FirstOrDefault()?.Role.Name ?? string.Empty,
-                RoleID = user.Roles.FirstOrDefault()?.Role.ID ?? default,
+                RoleId = user.Roles.FirstOrDefault()?.Role.Id ?? default,
             }
         );
     }
@@ -86,7 +86,7 @@ public sealed class UserCreateCommandValidator
 {
     public UserCreateCommandValidator(IApplicationDbContext dbContext)
     {
-        RuleFor(command => command.UserCreateRequestDTO)
-            .SetValidator(new UserCreateRequestDTOValidator(dbContext));
+        RuleFor(command => command.UserCreateRequestDto)
+            .SetValidator(new UserCreateRequestDtoValidator(dbContext));
     }
 }

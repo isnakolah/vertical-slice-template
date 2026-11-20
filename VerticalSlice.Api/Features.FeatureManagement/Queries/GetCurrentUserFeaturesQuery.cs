@@ -10,15 +10,15 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
     summary: "Get current user's active features.",
     description: "Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name."
 )]
-public sealed record GetCurrentUserFeaturesQuery : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDTO>>>;
+public sealed record GetCurrentUserFeaturesQuery : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDto>>>;
 
 public sealed class GetCurrentUserFeaturesQueryHandler(
         ICurrentUserService currentUserService,
-        ISender sender
-    ) : IHttpRequestHandler<GetCurrentUserFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDTO>>>
+        IRequestPipeline<GetUserFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> userFeatures
+    ) : IHttpRequestHandler<GetCurrentUserFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDto>>>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDTO>>>> Handle(GetCurrentUserFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> Handle(GetCurrentUserFeaturesQuery request, CancellationToken cancellationToken)
     {
-        return await sender.Send(new GetUserFeaturesQuery(currentUserService.UserID), cancellationToken);
+        return await userFeatures.Send(new GetUserFeaturesQuery(currentUserService.UserId), cancellationToken);
     }
 }

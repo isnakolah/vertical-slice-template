@@ -8,19 +8,19 @@ public sealed class ApplicationUserOAuthRefreshTokenConfiguration : IEntityTypeC
     public void Configure(EntityTypeBuilder<ApplicationUserOAuthRefreshToken> builder)
     {
         // Primary Key
-        builder.HasKey(token => token.ID);
+        builder.HasKey(token => token.Id);
 
-        builder.Property(token => token.ID)
+        builder.Property(token => token.Id)
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
         // Audit fields
-        builder.Property(token => token.CreatedByID);
+        builder.Property(token => token.CreatedById);
         builder.Property(token => token.CreatedOn)
             .IsRequired();
-        builder.Property(token => token.LastUpdatedByID);
+        builder.Property(token => token.LastUpdatedById);
         builder.Property(token => token.LastUpdatedOn);
-        builder.Property(token => token.DeletedByID);
+        builder.Property(token => token.DeletedById);
         builder.Property(token => token.DeletedOn);
         builder.Property(token => token.IsDeleted)
             .IsRequired();

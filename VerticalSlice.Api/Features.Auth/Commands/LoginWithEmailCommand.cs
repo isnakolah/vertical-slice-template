@@ -15,8 +15,8 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Processes a LoginRequestDTO and returns an AuthResponseDTO containing a JWT, refresh token (with expiry), and mapped user information."
 )]
 public sealed record LoginWithEmailCommand(
-        [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDto
-    ) : IHttpRequest<LoginResponseDTO>;
+        [FromBody] LoginWithEmailPasswordRequestDto LoginWithEmailPasswordRequestDto
+    ) : IHttpRequest<LoginResponseDto>;
 
 public sealed class LoginWithEmailCommandHandler(
         ITokenGeneratorService tokenGeneratorService,
@@ -24,10 +24,10 @@ public sealed class LoginWithEmailCommandHandler(
         IPasswordHasherService passwordHasher,
         IApplicationDbContext dbContext,
         IMapper mapper,
-        IPublisher publisher
-    ): IHttpRequestHandler<LoginWithEmailCommand, LoginResponseDTO>
+        IEventPublisher publisher
+    ): IHttpRequestHandler<LoginWithEmailCommand, LoginResponseDto>
 {
-    public async Task<ApiResponse<LoginResponseDTO>> Handle(LoginWithEmailCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<LoginResponseDto>> Handle(LoginWithEmailCommand request, CancellationToken cancellationToken)
     {
         // TODO: push event to load the user permission to cache(faster login)
         var user = await dbContext
@@ -38,24 +38,24 @@ public sealed class LoginWithEmailCommandHandler(
             user == null 
             || !passwordHasher.VerifyPassword(user.PasswordHash, request.LoginWithEmailPasswordRequestDto.Password))
         {
-            return ApiResult.Unauthorized<LoginResponseDTO>("Invalid email or password");
+            return ApiResult.Unauthorized<LoginResponseDto>("Invalid email or password");
         }
 
-        var (authToken, authTokenExpiresAt) = await tokenGeneratorService.GenerateUserToken(user.ID.Value, cancellationToken);
+        var (authToken, authTokenExpiresAt) = await tokenGeneratorService.GenerateUserToken(user.Id.Value, cancellationToken);
 
-        var refreshToken = await refreshTokenService.GenerateRefreshTokenAsync(user.ID.Value, cancellationToken);
+        var refreshToken = await refreshTokenService.GenerateRefreshTokenAsync(user.Id.Value, cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
         await publisher.Publish(new WarmApplicationUserFeaturesEvent(user), cancellationToken);
 
-        return ApiResult.Ok(new LoginResponseDTO
+        return ApiResult.Ok(new LoginResponseDto
         {
             AccessToken = authToken,
             AuthTokenExpiry = authTokenExpiresAt,
             RefreshToken = refreshToken.Token,
             RefreshTokenExpiry = refreshToken.ExpiresAt,
-            User = mapper.Map<UserGetDTO>(user)
+            User = mapper.Map<UserGetDto>(user)
         });
     }
 }
@@ -65,6 +65,6 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginWithEmailComm
     public LoginCommandValidator()
     {
         RuleFor(command => command.LoginWithEmailPasswordRequestDto)
-            .SetValidator(new LoginRequestDTOValidator());
+            .SetValidator(new LoginRequestDtoValidator());
     }
 }
