@@ -86,7 +86,8 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
             var endpoint = endpoints[type.Name];
             endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Should().Equal(route!.Value.Verb);
-            endpoint.RoutePattern.RawText.Should().Be(route.Value.Template);
+            // Mapped on its feature's group, which stores the pattern with a leading slash: the same route.
+            endpoint.RoutePattern.RawText!.TrimStart('/').Should().Be(route.Value.Template.TrimStart('/'));
         }
     }
 
@@ -324,33 +325,72 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EndpointFilters_AreAttachedOnlyWhereTheyApply()
     {
-        var mappings = Directory.GetFiles(EndpointsDirectory(), "*Endpoints.cs")
-            .SelectMany(file => Regex.Split(File.ReadAllText(file), @"(?=\n\s+app\.Map(?:Get|Post|Put|Delete)\()"))
-            .Select(block => (Block: block, Request: Regex.Match(block, @"\[AsParameters\] global::(?<type>[\w.]+) request").Groups["type"].Value))
-            .Where(mapping => mapping.Request != "")
-            .ToDictionary(mapping => mapping.Request, mapping => mapping.Block);
+        var files = EndpointFiles();
+        var mappings = files
+            .SelectMany(file => Regex.Split(File.ReadAllText(file), @"(?=\n\s+endpoints\.Map(?:Get|Post|Put|Delete)\()"))
+            .Select(block => (Block: block, Name: Regex.Match(block, @"\.WithName\(""(?<name>\w+)""\)").Groups["name"].Value))
+            .Where(mapping => mapping.Name != "")
+            .ToDictionary(mapping => mapping.Name, mapping => mapping.Block);
 
         var routed = typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null).ToArray();
 
-        mappings.Keys.Should().BeEquivalentTo(routed.Select(t => t.FullName));
+        mappings.Keys.Should().BeEquivalentTo(routed.Select(t => t.Name));
 
         foreach (var request in routed)
         {
-            var block = mappings[request.FullName!];
+            var block = mappings[request.Name];
             var hasValidator = ConcreteTypes.Any(t => t.IsVisible && typeof(IValidator<>).MakeGenericType(request).IsAssignableFrom(t));
 
-            block.Contains($"ValidationFilter<global::{request.FullName}>").Should().Be(hasValidator, because: $"{request.Name} is validated only if it has a validator");
-            block.Should().Contain($"RequestLoggingFilter<global::{request.FullName}>");
-            block.Should().Contain($"FeatureGateFilter<global::{request.FullName}>");
+            HasFilter(block, "ValidationFilter", request).Should().Be(hasValidator, because: $"{request.Name} is validated only if it has a validator");
+            HasFilter(block, "RequestLoggingFilter", request).Should().BeTrue(because: $"{request.Name} is logged");
+            HasFilter(block, "FeatureGateFilter", request).Should().BeTrue(because: $"{request.Name} is behind its feature flag");
+        }
 
-            // ExceptionHandlingFilter must stay outermost, so filter exceptions become documented responses.
-            block.IndexOf("ExceptionHandlingFilter", StringComparison.Ordinal)
-                .Should().BeLessThan(block.IndexOf("RequestLoggingFilter", StringComparison.Ordinal));
+        // ExceptionHandlingFilter must stay outermost, so filter exceptions become documented responses:
+        // it's on each feature's group, which wraps the filters of every endpoint mapped on it.
+        foreach (var file in files)
+        {
+            var source = File.ReadAllText(file);
+            var firstEndpoint = source.IndexOf("endpoints.Map", StringComparison.Ordinal);
+
+            source.IndexOf(".AddEndpointFilter<ExceptionHandlingFilter>()", StringComparison.Ordinal)
+                .Should().BeInRange(0, firstEndpoint, because: $"{Path.GetFileName(file)} adds it to the group before mapping endpoints");
+            Regex.IsMatch(source, @"\bapp\.Map(?:Get|Post|Put|Delete)\(").Should().BeFalse(because: "every endpoint is mapped on its feature's group");
         }
     }
 
-    private static string EndpointsDirectory([CallerFilePath] string testFile = "") =>
-        Path.Combine(Path.GetDirectoryName(testFile)!, "..", "VerticalSlice.Api", "Common", "Pipeline", "Endpoints");
+    [Fact]
+    public void EndpointMappings_AreWrittenIntoTheirFeatureFolder()
+    {
+        var routed = typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null).ToArray();
+
+        routed.Should().NotBeEmpty();
+
+        foreach (var request in routed)
+        {
+            // VerticalSlice.Api.Features.Todos.Commands gives Todos, and its file Features.Todos/TodosEndpoints.cs.
+            var feature = request.Namespace!.Split('.')[^2];
+            var file = Path.Combine(ApiDirectory(), $"Features.{feature}", $"{feature}Endpoints.cs");
+
+            File.Exists(file).Should().BeTrue(because: $"{request.Name}'s endpoint belongs in its feature folder");
+            File.ReadAllText(file).Should().Contain($".WithName(\"{request.Name}\")");
+        }
+
+        Directory.Exists(Path.Combine(ApiDirectory(), "Common", "Pipeline", "Endpoints"))
+            .Should().BeFalse(because: "endpoint mappings no longer go in a shared folder");
+    }
+
+    // The short name or the global::-qualified one: the writer qualifies a name only where it would be ambiguous.
+    private static bool HasFilter(string block, string filter, Type request) =>
+        Regex.IsMatch(block, $@"\.AddEndpointFilter<(?:global::[\w.]+\.)?{filter}<(?:global::{Regex.Escape(request.Namespace!)}\.)?{request.Name}>>\(\)");
+
+    private static string[] EndpointFiles() =>
+        Directory.GetDirectories(ApiDirectory(), "Features.*")
+            .SelectMany(directory => Directory.GetFiles(directory, "*Endpoints.cs"))
+            .ToArray();
+
+    private static string ApiDirectory([CallerFilePath] string testFile = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(testFile)!, "..", "VerticalSlice.Api"));
 
     // The generated pipeline's constructor lists its handler and the steps around it.
     private static Type[] PipelineDependenciesOf(object pipeline) =>

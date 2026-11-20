@@ -7,6 +7,7 @@ This slice exists to show the conventions end to end. Copy it for your first rea
 | File | Notes |
 |---|---|
 | `Routes.cs` | A `partial class Routes` with the feature's route constants. |
+| `TodosEndpoints.cs` | Generated on build from the route attributes: the feature's minimal API mappings. Commit it, don't edit it. |
 | `Entities/Todo.cs` | `[StrongId] partial record struct TodoID` and an `IAuditableEntity<TodoID>`. Audit fields and soft delete are handled by `ApplicationDbContext`. |
 | `Entities/EntityTypeConfigurations/TodoConfiguration.cs` | Public `IEntityTypeConfiguration<T>`: applied automatically. |
 | `DTOs/` | Read DTOs implement `IReadDTO<T>` with a public `Mapping(Profile)`. Validators must be **public** to be registered. |
@@ -16,7 +17,7 @@ The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag key
 
 ## After adding or changing a slice
 
-1. `dotnet build`. It regenerates `Common/Pipeline/Endpoints/<Feature>Endpoints.cs`: commit it.
+1. `dotnet build`. It writes `Features.<Feature>/<Feature>Endpoints.cs` and updates `Common/Pipeline/EndpointMappings.cs`: commit both.
 2. `dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations` from `VerticalSlice.Api/`. `PersistenceTests.Migrations_match_the_model` fails until you do.
 3. Add tests under `VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`).
 

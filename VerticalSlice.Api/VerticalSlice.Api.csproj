@@ -18,28 +18,31 @@
 
     <!--
         Rider's Endpoints window doesn't read source generator output, so endpoint mappings are written
-        to real files before each compile, one per feature. They're committed: don't edit them, change
-        the attributes or handlers. The folder holds only generated files: the writer deletes the rest.
+        to real files before each compile: Features.<Feature>/<Feature>Endpoints.cs for each feature, and
+        Common/Pipeline/EndpointMappings.cs to map them all. They're committed: don't edit them, change
+        the attributes or handlers. The writer only touches files carrying its own header.
     -->
     <PropertyGroup>
-        <EndpointMappingsDirectory>$(MSBuildProjectDirectory)/Common/Pipeline/Endpoints/</EndpointMappingsDirectory>
+        <EndpointMappingsFile>$(MSBuildProjectDirectory)/Common/Pipeline/EndpointMappings.cs</EndpointMappingsFile>
         <EndpointWriterHost>$(DOTNET_HOST_PATH)</EndpointWriterHost>
         <EndpointWriterHost Condition="'$(EndpointWriterHost)' == ''">dotnet</EndpointWriterHost>
     </PropertyGroup>
 
     <Target Name="CollectEndpointWriterInputs">
         <ItemGroup>
-            <EndpointWriterSource Include="@(Compile)" Exclude="Common/Pipeline/Endpoints/**/*.cs" />
+            <EndpointWriterSource Include="@(Compile)" />
         </ItemGroup>
     </Target>
 
-    <Target Name="WriteEndpointMappings" BeforeTargets="CoreCompile" DependsOnTargets="CollectEndpointWriterInputs" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(EndpointWriterSource);@(EndpointWriterTool);$(MSBuildProjectFile)" Outputs="$(EndpointMappingsDirectory)EndpointMappings.cs">
+    <Target Name="WriteEndpointMappings" BeforeTargets="CoreCompile" DependsOnTargets="CollectEndpointWriterInputs" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(EndpointWriterSource);@(EndpointWriterTool);$(MSBuildProjectFile)" Outputs="$(EndpointMappingsFile)">
         <!-- Set here because IntermediateOutputPath isn't defined yet when the project body is evaluated. -->
         <PropertyGroup>
             <EndpointWriterArguments>$(IntermediateOutputPath)EndpointWriter.rsp</EndpointWriterArguments>
+            <EndpointWriterFileList>$(IntermediateOutputPath)EndpointWriter.files</EndpointWriterFileList>
         </PropertyGroup>
         <ItemGroup>
-            <EndpointWriterArgument Include="-o:$(EndpointMappingsDirectory)" />
+            <EndpointWriterArgument Include="-m:$(EndpointMappingsFile)" />
+            <EndpointWriterArgument Include="-l:$(EndpointWriterFileList)" />
             <EndpointWriterArgument Include="-d:$(DefineConstants)" />
             <EndpointWriterArgument Include="@(ReferencePathWithRefAssemblies->'-r:%(FullPath)')" />
             <EndpointWriterArgument Include="@(EndpointWriterSource->'-s:%(FullPath)')" />
@@ -48,10 +51,14 @@
         <WriteLinesToFile File="$(EndpointWriterArguments)" Lines="@(EndpointWriterArgument)" Overwrite="true" WriteOnlyWhenDifferent="true" />
         <Exec Command="&quot;$(EndpointWriterHost)&quot; &quot;@(EndpointWriterTool)&quot; &quot;$(EndpointWriterArguments)&quot;" />
 
-        <!-- Covers files added or deleted since the project was evaluated. -->
+        <!-- Covers files the writer added or deleted since the project was evaluated. -->
+        <ReadLinesFromFile File="$(EndpointWriterFileList)">
+            <Output TaskParameter="Lines" ItemName="_WrittenEndpointFile" />
+        </ReadLinesFromFile>
         <ItemGroup>
-            <Compile Remove="Common/Pipeline/Endpoints/**/*.cs" />
-            <Compile Include="Common/Pipeline/Endpoints/**/*.cs" />
+            <Compile Remove="@(Compile)" Condition="!Exists('%(FullPath)')" />
+            <_NewEndpointFile Include="@(_WrittenEndpointFile)" Exclude="@(Compile->'%(FullPath)')" />
+            <Compile Include="@(_NewEndpointFile)" />
         </ItemGroup>
     </Target>
 

@@ -4,7 +4,11 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 // Called from VerticalSlice.Api.csproj with a response file holding one argument per line:
-//   -o:<directory to write, which holds only generated files>  -d:<preprocessor symbols>  -r:<reference>  -s:<source file>
+//   -m:<path of EndpointMappings.cs>  -l:<file to list the written files in>
+//   -d:<preprocessor symbols>  -r:<reference>  -s:<source file>
+//
+// Each feature's mappings are written into its Features.* folder, beside its Routes.cs. Files this
+// writer wrote before are recognised by their header, so it never deletes or overwrites anything else.
 
 if (args.Length != 1 || !File.Exists(args[0]))
 {
@@ -19,14 +23,26 @@ string[] Values(string prefix) => arguments
     .Select(line => line[prefix.Length..])
     .ToArray();
 
-var outputDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Values("-o:").Single())) + Path.DirectorySeparatorChar;
+var mappingsPath = Path.GetFullPath(Values("-m:").Single());
+var listPath = Path.GetFullPath(Values("-l:").Single());
 var symbols = Values("-d:").SelectMany(value => value.Split(';', StringSplitOptions.RemoveEmptyEntries));
 var parseOptions = new CSharpParseOptions(LanguageVersion.Latest, preprocessorSymbols: symbols);
 
-var trees = Values("-s:")
-    .Select(path => Path.GetFullPath(path))
-    .Where(path => !path.StartsWith(outputDirectory, StringComparison.Ordinal))
-    .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path))
+var sources = Values("-s:")
+    .Select(Path.GetFullPath)
+    .Distinct(StringComparer.Ordinal)
+    .Select(path => (Path: path, Text: File.ReadAllText(path)))
+    .ToArray();
+
+// Its own earlier output is left out: it's about to be replaced, and may refer to types that are gone.
+var previouslyWritten = sources
+    .Where(source => EndpointsEmitter.IsWrittenByEndpointWriter(source.Text))
+    .Select(source => source.Path)
+    .ToHashSet(StringComparer.Ordinal);
+
+var trees = sources
+    .Where(source => !previouslyWritten.Contains(source.Path))
+    .Select(source => CSharpSyntaxTree.ParseText(source.Text, parseOptions, source.Path))
     .ToArray();
 
 var compilation = CSharpCompilation.Create(
@@ -83,7 +99,7 @@ var validationFilterPrefix = validationFilter is null
     : validationFilter.ConstructUnboundGenericType().ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Split('<')[0] + "<";
 var analyzer = new ResponseAnalyzer(compilation, request => validationFilterPrefix is not null && FiltersOf(request).Any(filter => filter.StartsWith(validationFilterPrefix, StringComparison.Ordinal)));
 var routeConstants = new RouteConstantReader(compilation);
-var files = EndpointsEmitter.Emit(types, analyzer.Analyze, routeConstants.Read, FiltersOf);
+var files = EndpointsEmitter.Emit(types, analyzer.Analyze, routeConstants.Read, FiltersOf, new TypeNames(compilation, trees));
 
 // Nothing is written on failure, so the last good files stay in place.
 if (analyzer.Errors.Count > 0)
@@ -94,16 +110,41 @@ if (analyzer.Errors.Count > 0)
     return 1;
 }
 
-Directory.CreateDirectory(outputDirectory);
+var targets = files
+    .Select(file => (File: file, Path: file.Feature is null ? mappingsPath : Path.Combine(file.FeatureDirectory ?? DirectoryForUnfiledFeature(file.Feature), file.FileName)))
+    .ToArray();
 
-var written = files.Select(file => outputDirectory + file.FileName).ToHashSet();
+var written = targets.Select(target => target.Path).ToHashSet(StringComparer.Ordinal);
 
-foreach (var stale in Directory.GetFiles(outputDirectory, "*.cs").Where(path => !written.Contains(path)))
+// A feature that was removed or renamed leaves its old file behind otherwise.
+foreach (var stale in previouslyWritten.Where(path => !written.Contains(path)))
+{
     File.Delete(stale);
+
+    // Such as the shared folder the mappings used to be written to.
+    var directory = Path.GetDirectoryName(stale)!;
+
+    if (!Directory.EnumerateFileSystemEntries(directory).Any())
+        Directory.Delete(directory);
+}
 
 // Always written, even when unchanged: the new timestamp is what tells MSBuild this step is up to date.
 // Emit returns the stamp file last, so it's never older than the files around it.
-foreach (var (fileName, source) in files)
-    File.WriteAllText(outputDirectory + fileName, source.ReplaceLineEndings("\n"));
+foreach (var (file, path) in targets)
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, file.Source.ReplaceLineEndings("\n"));
+}
+
+// MSBuild reads this to compile files that didn't exist when the project was evaluated.
+File.WriteAllLines(listPath, written);
 
 return 0;
+
+// Where a feature's file goes when none of its requests is inside a Features.* folder, so there's no
+// obvious home for it. Called with the feature name taken from the requests' namespace, such as "Billing".
+string DirectoryForUnfiledFeature(string feature)
+{
+    // TODO(human)
+    throw new NotImplementedException($"No Features.* folder holds the requests of feature '{feature}'.");
+}

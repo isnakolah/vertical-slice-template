@@ -28,9 +28,16 @@ jobs:
       - name: Build
         run: dotnet build VerticalSlice.sln --no-restore
 
-      # The endpoint writer regenerates committed files on build: fail if they weren't committed.
+      # The endpoint writer regenerates committed files on build: fail if any changed, appeared or
+      # disappeared, such as the file of a new feature that wasn't added.
       - name: Check generated endpoints are committed
-        run: git diff --exit-code -- VerticalSlice.Api/Common/Pipeline/Endpoints
+        run: |
+          changes=$(git status --porcelain -- ':(glob)VerticalSlice.Api/Features.*/*Endpoints.cs' VerticalSlice.Api/Common/Pipeline/EndpointMappings.cs)
+          if [ -n "$changes" ]; then
+            echo "Build changed generated endpoint files. Build locally and commit them:"
+            echo "$changes"
+            exit 1
+          fi
 
       - name: Prepare test settings
         run: cp VerticalSlice.Api.Tests.Integration/.env.example VerticalSlice.Api.Tests.Integration/.env

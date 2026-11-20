@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Writes VerticalSlice.Api/Common/Pipeline/Endpoints/ before VerticalSlice.Api compiles. Rider's Endpoints window
+    Writes each feature's <Feature>Endpoints.cs before VerticalSlice.Api compiles. Rider's Endpoints window
     doesn't read source generator output, so endpoint mappings have to be in real files.
   -->
   <PropertyGroup>

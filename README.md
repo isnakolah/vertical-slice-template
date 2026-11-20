@@ -21,7 +21,7 @@ To update the installed template after changing it: `dotnet new install ~/dev/ve
 |---|---|
 | `VerticalSlice.Api` | The API. Features live in `Features.*` folders; shared plumbing in `Common/`. |
 | `VerticalSlice.Api.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and registrations for handlers, validators, AutoMapper maps, EF configurations, options, cache key builders and the feature-flag manifest; strongly typed IDs; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer). |
-| `VerticalSlice.Api.EndpointWriter` | Runs before compile and writes the minimal API mappings to `Common/Pipeline/Endpoints/` (committed, don't edit). |
+| `VerticalSlice.Api.EndpointWriter` | Runs before compile and writes each feature's minimal API mappings to `Features.<Feature>/<Feature>Endpoints.cs`, plus `Common/Pipeline/EndpointMappings.cs` (committed, don't edit). |
 | `VerticalSlice.Api.Tests.Integration` | xUnit + `WebApplicationFactory` tests against the in-memory provider. |
 
 Platform features included:
