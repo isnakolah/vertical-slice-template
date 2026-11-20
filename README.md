@@ -105,8 +105,7 @@ By default the API runs as a Release build with the in-memory database, so the n
 ## Known follow-ups
 
 Carried over from the source project, left as-is:
-- `Microsoft.Identity.Web` and `Testcontainers.MsSql` are referenced but unused.
-- The test project uses 9.x ASP.NET/EF packages on net10.
-- AutoMapper 14 has published advisories.
+- AutoMapper 14 has published advisories. The fixed versions (15+) need a license key for commercial use.
+- FluentAssertions 8 also needs a license for commercial use.
 - Some namespaces don't match folders (Auth entities and DTOs live in `...UserManagement.*`). Changing them changes feature flag keys.
 - Redis is in docker-compose and `.env` but isn't wired up. The distributed cache is in-memory.

@@ -5,7 +5,6 @@ using VerticalSlice.Api.Features.FeatureManagement.Services;
 using System.Threading.RateLimiting;
 using Serilog;
 using Serilog.Events;
-using Microsoft.OpenApi.Models;
 
 DotEnvLoader.LoadFromCurrentDirectory();
 
@@ -45,6 +44,7 @@ builder.Services.AddGeneratedOptions(builder.Configuration);
 builder.Services.AddMemoryCache();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddGeneratedValidators();
 builder.Services.AddHttpClient();
 
 builder.Services.AddScoped<IDateTimeService, UtcNowService>();
@@ -78,48 +78,10 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddEndpointsApiExplorer();
 
-builder.Services.AddOpenApi(options =>
-{
-    options.AddDocumentTransformer((document, _, _) =>
-    {
-        document.Components ??= new OpenApiComponents();
-        document.Components.SecuritySchemes ??= new Dictionary<string, OpenApiSecurityScheme>();
-        
-        document.Components.SecuritySchemes.Add("Bearer", new OpenApiSecurityScheme
-        {
-            Type = SecuritySchemeType.Http,
-            Scheme = "bearer",
-            BearerFormat = "JWT",
-            Description = "JWT Authorization header using the Bearer scheme. Enter your token in the text input below."
-        });
-
-        document.SecurityRequirements = new List<OpenApiSecurityRequirement>
-        {
-            new()
-            {
-                {
-                    new OpenApiSecurityScheme
-                    {
-                        Reference = new OpenApiReference
-                        {
-                            Type = ReferenceType.SecurityScheme,
-                            Id = "Bearer"
-                        }
-                    },
-                    Array.Empty<string>()
-                }
-            }
-        };
-
-        return Task.CompletedTask;
-    });
-});
- 
 builder.Services.AddGeneratedExceptionHandlers();
 
 builder.Services.AddAutoMapper(config => config.AddGeneratedProfiles());
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddGeneratedValidators();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -163,7 +125,6 @@ Console.WriteLine("[startup] Feature registry sync completed");
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
     app.UseSwagger();
     app.UseSwaggerUI(opt =>
     {
