@@ -1,6 +1,7 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.Queries;
 using Microsoft.EntityFrameworkCore;
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Tests.Integration;
 
@@ -10,26 +11,27 @@ public class UserSearchTests(CustomWebApplicationFactory factory) : IClassFixtur
     public async Task Search_matches_the_start_of_first_name_last_name_or_email_only()
     {
         // Unique values, because the tests share an in-memory database.
-        var unique = Guid.NewGuid().ToString("N");
-        var firstName = $"F{unique}";
-        var lastName = $"L{unique}";
-        var email = $"e{unique}@example.com";
+        string unique = Guid.NewGuid().ToString("N");
+        string firstName = $"F{unique}";
+        string lastName = $"L{unique}";
+        string email = $"e{unique}@example.com";
 
-        using var scope = factory.Services.CreateScope();
-        var services = scope.ServiceProvider;
-        var dbContext = services.GetRequiredService<ApplicationDbContext>();
+        using IServiceScope scope = factory.Services.CreateScope();
+        IServiceProvider services = scope.ServiceProvider;
+        ApplicationDbContext dbContext = services.GetRequiredService<ApplicationDbContext>();
 
         dbContext.Add(ApplicationUser.Create(firstName, lastName, email, "+254700000000", "hash"));
 
         // The base method: nothing here needs the audit fields or domain events.
         await ((DbContext)dbContext).SaveChangesAsync();
 
-        var handler = new UserGetListQueryHandler(dbContext, services.GetRequiredService<AutoMapper.IConfigurationProvider>());
+        UserGetListQueryHandler handler = new UserGetListQueryHandler(dbContext);
 
         async Task<int> Search(string term)
         {
-            var response = await handler.HandleAsync(new UserGetListQuery(null, SearchTerm: term), CancellationToken.None);
+            (PaginatedApiResponse<UserViewModel> response, PagingErrors.CursorNotFound? error) = await handler.HandleAsync(new UserGetListQuery(null, SearchTerm: term), CancellationToken.None);
 
+            error.Should().BeNull();
             return response.Data.Count();
         }
 

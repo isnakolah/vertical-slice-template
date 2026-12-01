@@ -48,7 +48,7 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IHas
         string phoneNumber,
         string passwordHash)
     {
-        var user = new ApplicationUser
+        ApplicationUser user = new ApplicationUser
         {
             FirstName = firstName,
             LastName = lastName,
@@ -68,7 +68,7 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IHas
         string email, 
         string providerName)
     {
-        var user = new ApplicationUser
+        ApplicationUser user = new ApplicationUser
         {
             FirstName = firstName,
             LastName = lastName,

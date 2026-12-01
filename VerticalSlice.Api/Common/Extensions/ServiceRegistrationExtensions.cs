@@ -1,16 +1,19 @@
 using Microsoft.Extensions.Options;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace VerticalSlice.Api;
 
 public static class ServiceRegistrationExtensions
 {
-    public static IServiceCollection RegisterServices(this IServiceCollection services, IConfiguration configuration)
+    extension(IServiceCollection services)
     {
-        AddSwaggerGen(services);
+        public IServiceCollection RegisterServices(IConfiguration configuration)
+        {
+            AddSwaggerGen(services);
 
-        return services;
+            return services;
+        }
     }
 
     private static void AddSwaggerGen(IServiceCollection services)
@@ -29,27 +32,16 @@ public static class ServiceRegistrationExtensions
                 BearerFormat = "JWT"
             });
 
-            var requirement = new OpenApiSecurityRequirement
+            genOptions.AddSecurityRequirement(document => new OpenApiSecurityRequirement
             {
-                {
-                    new OpenApiSecurityScheme
-                    {
-                        Reference = new OpenApiReference
-                        {
-                            Type = ReferenceType.SecurityScheme,
-                            Id = "Bearer"
-                        }
-                    }, 
-                    []
-                }
-            };
-
-            genOptions.AddSecurityRequirement(requirement);
+                [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+            });
 
             genOptions.SchemaFilter<StronglyTypedIdSchemaFilter>();
+            genOptions.OperationFilter<ErrorResponsesOperationFilter>();
             genOptions.MapType<SensitiveString>(() => new OpenApiSchema
             {
-                Type = "string",
+                Type = JsonSchemaType.String,
                 Format = "string"
             });
         });

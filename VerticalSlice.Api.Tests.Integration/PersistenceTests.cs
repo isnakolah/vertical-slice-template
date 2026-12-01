@@ -17,9 +17,9 @@ public class PersistenceTests
     [Fact]
     public void Several_new_rows_of_a_type_can_be_added_to_one_context()
     {
-        using var context = SqlServerContext();
+        using ApplicationDbContext context = SqlServerContext();
 
-        var add = () =>
+        Action add = () =>
         {
             context.Add(Feature.Create(group: "group", name: "first"));
             context.Add(Feature.Create(group: "group", name: "second"));
@@ -31,7 +31,7 @@ public class PersistenceTests
     [Fact]
     public void Migrations_match_the_model()
     {
-        using var context = SqlServerContext();
+        using ApplicationDbContext context = SqlServerContext();
 
         context.Database.HasPendingModelChanges().Should().BeFalse("run 'dotnet ef migrations add' after changing the model");
     }
@@ -41,9 +41,9 @@ public class PersistenceTests
     [InlineData(true)]
     public async Task Paging_returns_every_row_once_in_order_when_sort_keys_are_unique(bool descending)
     {
-        await using var context = await SeededContext();
+        await using ApplicationDbContext context = await SeededContext();
 
-        var names = await WalkAsync(context.Set<Feature>(), feature => feature.Name, descending, row => row.Name);
+        List<string> names = await WalkAsync(context.Set<Feature>(), feature => feature.Name, descending, row => row.Name);
 
         names.Should().HaveCount(25).And.OnlyHaveUniqueItems();
         names.Should().Equal(descending
@@ -56,24 +56,26 @@ public class PersistenceTests
     [InlineData(true)]
     public async Task Paging_returns_every_row_once_when_sort_keys_tie(bool descending)
     {
-        await using var context = await SeededContext();
+        await using ApplicationDbContext context = await SeededContext();
 
-        var names = await WalkAsync(context.Set<Feature>(), feature => feature.Group, descending, row => row.Name);
+        List<string> names = await WalkAsync(context.Set<Feature>(), feature => feature.Group, descending, row => row.Name);
 
         names.Should().HaveCount(25).And.OnlyHaveUniqueItems();
     }
 
     [Fact]
-    public async Task Paging_finds_nothing_after_a_cursor_outside_the_filter()
+    public async Task Paging_after_a_cursor_outside_the_filter_is_CursorNotFound()
     {
-        await using var context = await SeededContext();
+        await using ApplicationDbContext context = await SeededContext();
 
-        var excluded = await context.Set<Feature>().FirstAsync(feature => feature.Name == "feature-00");
-        var filtered = context.Set<Feature>().Where(feature => feature.Name != "feature-00");
+        Feature excluded = await context.Set<Feature>().FirstAsync(feature => feature.Name == "feature-00");
+        IQueryable<Feature> filtered = context.Set<Feature>().Where(feature => feature.Name != "feature-00");
 
-        var page = await filtered.PageAsync(feature => feature.Name, false, feature => feature.Id, excluded.Id, 5, CancellationToken.None);
+        (IQueryable<Feature> _, PagingErrors.CursorNotFound? error) = await filtered.PageAsync(feature => feature.Name, false, feature => feature.Id, excluded.Id, 5, CancellationToken.None);
 
-        (await page.ToListAsync()).Should().BeEmpty();
+        // Was an empty page, which a client couldn't tell from the end of the list.
+        error.Should().NotBeNull();
+        error!.LastId.Should().Be(excluded.Id.ToString());
     }
 
     [Theory]
@@ -87,10 +89,10 @@ public class PersistenceTests
 
     private static async Task<ApplicationDbContext> SeededContext()
     {
-        var context = InMemoryContext();
+        ApplicationDbContext context = InMemoryContext();
 
         // Group has few values, so that sort has plenty of ties.
-        for (var i = 0; i < 25; i++)
+        for (int i = 0; i < 25; i++)
         {
             context.Add(Feature.Create(group: $"group-{i % 3}", name: $"feature-{i:00}"));
         }
@@ -109,12 +111,15 @@ public class PersistenceTests
     {
         const int pageSize = 7;
 
-        var results = new List<string>();
+        List<string> results = new List<string>();
         FeatureId? cursor = null;
 
         while (true)
         {
-            var page = await (await query.PageAsync(sortKey, descending, feature => feature.Id, cursor, pageSize, CancellationToken.None)).ToListAsync();
+            (IQueryable<Feature> pageQuery, PagingErrors.CursorNotFound? error) = await query.PageAsync(sortKey, descending, feature => feature.Id, cursor, pageSize, CancellationToken.None);
+
+            error.Should().BeNull();
+            List<Feature> page = await pageQuery.ToListAsync();
 
             results.AddRange(page.Select(select));
 

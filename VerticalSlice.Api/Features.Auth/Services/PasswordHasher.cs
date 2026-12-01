@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Cryptography.KeyDerivation;
 
@@ -12,13 +13,13 @@ public sealed class PasswordHasher : IPasswordHasherService
     /// <inheritdoc />
     public string HashPassword(string password)
     {
-        var salt = new byte[SaltSize];
+        byte[] salt = new byte[SaltSize];
 
-        using var rng = RandomNumberGenerator.Create();
+        using RandomNumberGenerator rng = RandomNumberGenerator.Create();
 
         rng.GetBytes(salt);
 
-        var key = KeyDerivation.Pbkdf2(
+        byte[] key = KeyDerivation.Pbkdf2(
             password: password,
             salt: salt,
             prf: KeyDerivationPrf.HMACSHA256,
@@ -31,15 +32,19 @@ public sealed class PasswordHasher : IPasswordHasherService
     /// <inheritdoc />
     public bool VerifyPassword(string hashedPassword, string password)
     {
-        var parts = hashedPassword.Split('.', 3);
+        string[] parts = hashedPassword.Split('.', 3);
 
-        if (parts.Length != 3) return false;
+        // A stored hash that isn't in this format, such as the empty one of an account created through a provider,
+        // matches no password. Parsed without exceptions, so a bad row can't turn a sign-in into a 500.
+        if (parts.Length != 3
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int iterations)
+            || iterations <= 0
+            || !TryFromBase64(parts[1], out byte[] salt)
+            || !TryFromBase64(parts[2], out byte[] expectedKey)
+            || expectedKey.Length == 0)
+            return false;
 
-        var iterations = Convert.ToInt32(parts[0]);
-        var salt = Convert.FromBase64String(parts[1]);
-        var expectedKey = Convert.FromBase64String(parts[2]);
-
-        var actualKey = KeyDerivation.Pbkdf2(
+        byte[] actualKey = KeyDerivation.Pbkdf2(
             password: password,
             salt: salt,
             prf: KeyDerivationPrf.HMACSHA256,
@@ -47,5 +52,19 @@ public sealed class PasswordHasher : IPasswordHasherService
             numBytesRequested: expectedKey.Length);
 
         return CryptographicOperations.FixedTimeEquals(actualKey, expectedKey);
+    }
+
+    private static bool TryFromBase64(string value, out byte[] bytes)
+    {
+        byte[] buffer = new byte[value.Length];
+
+        if (!Convert.TryFromBase64String(value, buffer, out int written))
+        {
+            bytes = [];
+            return false;
+        }
+
+        bytes = buffer[..written];
+        return true;
     }
 }

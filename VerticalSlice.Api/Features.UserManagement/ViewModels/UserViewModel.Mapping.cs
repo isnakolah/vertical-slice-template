@@ -1,0 +1,55 @@
+// Written by VerticalSlice.Api.EndpointWriter from UserViewModel.cs
+// before each build. Don't edit this file: change the view model's members or its Mapping rules, or write
+// Projection or From in the view model yourself, and this file leaves that member out.
+#nullable enable
+
+using VerticalSlice.Api.Features.UserManagement.Entities;
+
+namespace VerticalSlice.Api.Features.UserManagement.ViewModels;
+
+partial record UserViewModel
+{
+    /// <summary>Reads a <see cref="ApplicationUser"/> as this view model in SQL. Nested view models are inlined.</summary>
+    public static readonly System.Linq.Expressions.Expression<Func<ApplicationUser, UserViewModel>> Projection =
+        from => new UserViewModel
+        {
+            Id = (string)from.Id,
+            CreatedOn = from.CreatedOn,
+            FirstName = from.FirstName,
+            LastName = from.LastName,
+            Email = from.Email,
+            PhoneNumber = from.PhoneNumber,
+            IsActive = from.IsActive,
+            Role = from.Roles.OrderBy(userRole => userRole.CreatedOn).Select(userRole => userRole.Role.Name).FirstOrDefault() ?? string.Empty,
+            RoleId = from.Roles.OrderBy(userRole => userRole.CreatedOn).Select(userRole => (string?)userRole.RoleId).FirstOrDefault() ?? string.Empty,
+        };
+
+    /// <summary>Maps a <see cref="ApplicationUser"/> already in memory. Navigations it reads must be loaded.</summary>
+    public static UserViewModel From(ApplicationUser from) => new()
+    {
+        Id = (string)from.Id,
+        CreatedOn = from.CreatedOn,
+        FirstName = from.FirstName,
+        LastName = from.LastName,
+        Email = from.Email,
+        PhoneNumber = from.PhoneNumber,
+        IsActive = from.IsActive,
+        Role = from.Roles.OrderBy(userRole => userRole.CreatedOn).Select(userRole => userRole.Role.Name).FirstOrDefault() ?? string.Empty,
+        RoleId = from.Roles.OrderBy(userRole => userRole.CreatedOn).Select(userRole => (string?)userRole.RoleId).FirstOrDefault() ?? string.Empty,
+    };
+}
+
+public static class UserViewModelMappings
+{
+    extension(IQueryable<ApplicationUser> query)
+    {
+        /// <summary>Selects each row as a <see cref="UserViewModel"/>, in SQL.</summary>
+        public IQueryable<UserViewModel> ProjectToUserViewModel() => query.Select(UserViewModel.Projection);
+    }
+
+    extension(ApplicationUser from)
+    {
+        /// <summary>Maps this <see cref="ApplicationUser"/> to a <see cref="UserViewModel"/> in memory.</summary>
+        public UserViewModel ToUserViewModel() => UserViewModel.From(from);
+    }
+}

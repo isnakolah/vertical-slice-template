@@ -68,9 +68,9 @@ public readonly struct Field<T>
         if (HasFailed)
             return this;
 
-        var failed = false;
+        bool failed = false;
 
-        foreach (var (passes, requirement) in requirements)
+        foreach ((bool passes, string? requirement) in requirements)
         {
             if (passes)
                 continue;

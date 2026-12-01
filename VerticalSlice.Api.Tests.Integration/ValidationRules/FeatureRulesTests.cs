@@ -52,7 +52,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Users: a registration's errors are keyed at the body's root, as the client sent them")]
     public void Registration_KeysAtBodyRoot()
     {
-        var errors = Validation.Check(new SoloUserCreateCommand(NewUser(email: "not-an-email", phoneNumber: "012")));
+        ValidationErrors errors = Validation.Check(new SoloUserCreateCommand(NewUser(email: "not-an-email", phoneNumber: "012")));
 
         errors.ShouldHaveError("email", "Email must be a valid email address.");
         errors.ShouldHaveError("phoneNumber", "Phone number must be a valid phone number.");
@@ -65,7 +65,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Users: a password lists every requirement it misses")]
     public void Registration_PasswordChecklist()
     {
-        var errors = Validation.Check(new SoloUserCreateCommand(NewUser() with { Password = "short" }));
+        ValidationErrors errors = Validation.Check(new SoloUserCreateCommand(NewUser() with { Password = "short" }));
 
         errors.ShouldHaveError("password",
             "Password must be 8 to 100 characters.",
@@ -77,7 +77,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Users: a profile image must be an absolute http or https URL")]
     public void ProfileUpdate_ImageUrl()
     {
-        var update = new UserUpdateRequestDTO
+        UserUpdateRequestDTO update = new UserUpdateRequestDTO
         {
             FirstName = "Ada",
             LastName = "Lovelace",
@@ -97,7 +97,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Organizations: a nested user's errors are keyed under the member that holds it")]
     public void OrganizationUser_NestedKeys()
     {
-        var dto = new OrganizationUserCreateDTO
+        OrganizationUserCreateDTO dto = new OrganizationUserCreateDTO
         {
             OrganizationEmail = "ada@acme.example",
             OrganizationPhone = "123",
@@ -105,7 +105,7 @@ public class FeatureRulesTests
             NewUser = NewUser(email: "nope"),
         };
 
-        var errors = Validation.Check(new OrganizationUserCreateCommand(default, dto));
+        ValidationErrors errors = Validation.Check(new OrganizationUserCreateCommand(default, dto));
 
         errors.ShouldHaveError("newUser.email", "Email must be a valid email address.");
         errors.ShouldHaveError("organizationPhone", "Organization phone must be a valid phone number.");
@@ -114,7 +114,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Organizations: a missing nested object is required, and the parent's own rules wait for it")]
     public void OrganizationUser_MissingNewUser()
     {
-        var dto = new OrganizationUserCreateDTO
+        OrganizationUserCreateDTO dto = new OrganizationUserCreateDTO
         {
             OrganizationEmail = "",
             OrganizationPhone = "",
@@ -122,7 +122,7 @@ public class FeatureRulesTests
             NewUser = null!,
         };
 
-        var errors = Validation.Check(new OrganizationUserCreateCommand(default, dto));
+        ValidationErrors errors = Validation.Check(new OrganizationUserCreateCommand(default, dto));
 
         errors.ShouldHaveError("newUser", "New user is required.");
         errors.ShouldHaveNoErrorFor("organizationEmail");
@@ -131,7 +131,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Organizations: each address is checked, and keyed by its position")]
     public void Organization_AddressKeys()
     {
-        var errors = Validation.Check(new OrganizationCreateCommand(NewOrganization(Address(), Address(isPrimary: false, postalCode: "ABC"))));
+        ValidationErrors errors = Validation.Check(new OrganizationCreateCommand(NewOrganization(Address(), Address(isPrimary: false, postalCode: "ABC"))));
 
         errors.ShouldHaveError("addresses[1].postalCode", "Postal code must be a valid postal code, such as 12345 or 12345-6789.");
         errors.ShouldHaveNoErrorFor("addresses[0].postalCode");
@@ -147,7 +147,7 @@ public class FeatureRulesTests
     {
         Validation.Check(new OrganizationCreateCommand(NewOrganization())).ShouldBeValid();
 
-        var errors = Validation.Check(new OrganizationCreateCommand(NewOrganization() with
+        ValidationErrors errors = Validation.Check(new OrganizationCreateCommand(NewOrganization() with
         {
             WebsiteUrl = "acme",
             ContactEmail = "acme",
@@ -162,7 +162,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Auth: a provider login needs a code and an absolute redirect URI")]
     public void ProviderLogin_Request()
     {
-        var errors = Validation.Check(new LoginWithProviderCommand(OAuthProvider.Google, new LoginWithProviderRequestDTO { Code = "", RedirectUri = "/callback" }));
+        ValidationErrors errors = Validation.Check(new LoginWithProviderCommand(OAuthProvider.Google, new LoginWithProviderRequestDTO { Code = "", RedirectUri = "/callback" }));
 
         errors.ShouldHaveError("code", "Authorization code must not be empty.");
         errors.ShouldHaveError("redirectUri", "Redirect URI must be an absolute http or https URL.");
@@ -181,7 +181,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Auth: each unknown permission type is reported by position")]
     public void PermissionCreate_TypesByPosition()
     {
-        var dto = new PermissionCreateRequestDTO
+        PermissionCreateRequestDTO dto = new PermissionCreateRequestDTO
         {
             Name = "Reports",
             Description = "Read reports",
@@ -189,7 +189,7 @@ public class FeatureRulesTests
             PermissionTypes = [nameof(PermissionType.RoleBased), "Teleport"],
         };
 
-        var errors = Validation.Check(new PermissionCreateCommand(dto));
+        ValidationErrors errors = Validation.Check(new PermissionCreateCommand(dto));
 
         errors.ShouldHaveError("permissionTypes[1]", "Permission types item 2 must be a valid permission type.");
         errors.ShouldHaveNoErrorFor("permissionTypes[0]");
@@ -198,7 +198,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Auth: an unknown permission toggle is named in its message")]
     public void PermissionUpdate_UnknownToggle()
     {
-        var dto = new PermissionUpdateRequestDTO
+        PermissionUpdateRequestDTO dto = new PermissionUpdateRequestDTO
         {
             Description = "Read reports",
             PermissionTypeToggles = new() { [nameof(PermissionType.RoleBased)] = true, ["Teleport"] = false },

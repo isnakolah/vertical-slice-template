@@ -28,9 +28,9 @@ namespace VerticalSlice.Api.Generator
 
         public override int GetHashCode()
         {
-            var hash = 17;
+            int hash = 17;
 
-            foreach (var item in _items ?? [])
+            foreach (T item in _items ?? [])
                 hash = unchecked((hash * 31) + item.GetHashCode());
 
             return hash;
@@ -48,7 +48,7 @@ namespace VerticalSlice.Api.Generator
 
         public static LocationFacts From(Location location)
         {
-            var lineSpan = location.GetLineSpan();
+            FileLinePositionSpan lineSpan = location.GetLineSpan();
 
             return new LocationFacts(lineSpan.Path ?? "", location.SourceSpan, lineSpan.Span);
         }
@@ -106,7 +106,6 @@ namespace VerticalSlice.Api.Generator
         public const string ExceptionHandler = "VerticalSlice.Api.IExceptionHandler`1";
         public const string CacheKeyBuilder = "VerticalSlice.Api.Common.Services.ICacheKeyBuilder`1";
         public const string ReadDTO = "VerticalSlice.Api.IViewModel`1";
-        public const string CreateDTO = "VerticalSlice.Api.ICreateDTO`1";
 
         public const string HttpRequest = "VerticalSlice.Api.IHttpRequest";
         public const string HttpRequest1 = "VerticalSlice.Api.IHttpRequest`1";
@@ -143,6 +142,7 @@ namespace VerticalSlice.Api.Generator
         public const string PipelineStep2 = "VerticalSlice.Api.IPipelineStep`2";
         public const string RequestPipeline2 = "VerticalSlice.Api.IRequestPipeline`2";
         public const string CustomResult1 = "VerticalSlice.Api.IResult`1";
+        public const string ApiResponse1 = "VerticalSlice.Api.ApiResponse`1";
         public const string ValidationFilter1 = "VerticalSlice.Api.ValidationFilter`1";
         public const string AppliesWhenValidatedAttribute = "VerticalSlice.Api.AppliesWhenValidatedAttribute";
         public const string Validatable = ValidatedTypes.Validatable;
@@ -155,19 +155,19 @@ namespace VerticalSlice.Api.Generator
         /// </summary>
         public static readonly string[] ProjectTypes =
         [
-            RequestHandler2, NotificationHandler, Request, ExceptionHandler, CacheKeyBuilder, ReadDTO, CreateDTO,
+            RequestHandler2, NotificationHandler, Request, ExceptionHandler, CacheKeyBuilder, ReadDTO,
             ..HttpRequestInterfaces,
             QueryAttribute, CreateCommandAttribute, UpdateCommandAttribute, DeleteCommandAttribute,
             OptionsAttribute, PasswordRateLimitedAttribute, FeatureMetadataAttribute,
             AppliesWhenImplementedAttribute, EndpointFiltersAttribute, PipelineStepsAttribute,
-            PipelineStep2, RequestPipeline2, CustomResult1, ValidationFilter1, StrongId,
+            PipelineStep2, RequestPipeline2, CustomResult1, ApiResponse1, ValidationFilter1, StrongId,
             AppliesWhenValidatedAttribute, Validatable,
         ];
 
         public static readonly HashSet<string> Relevant =
         [
             RequestHandler2, NotificationHandler, Request,
-            EntityConfiguration, ExceptionHandler, CacheKeyBuilder, ReadDTO, CreateDTO,
+            EntityConfiguration, ExceptionHandler, CacheKeyBuilder, ReadDTO,
             ..HttpRequestInterfaces,
             ..AutoMapperHelpers,
         ];
@@ -179,9 +179,12 @@ namespace VerticalSlice.Api.Generator
             typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
 
         /// <summary>Returns the facts for a type, or null when no scan would be interested in it.</summary>
+        /// <summary>Whether the type carries a route attribute, so its endpoint needs a pipeline to call.</summary>
+        public static bool HasRoute(INamedTypeSymbol type) => FindRouteAttribute(type) is not null;
+
         public static TypeFacts? Extract(INamedTypeSymbol type)
         {
-            var interfaces = type.AllInterfaces
+            InterfaceFacts[] interfaces = type.AllInterfaces
                 .Select(i => (Interface: i, OpenName: OpenNameOf(i)))
                 .Where(x => WellKnownNames.Relevant.Contains(x.OpenName))
                 .Select(x => new InterfaceFacts(
@@ -191,15 +194,15 @@ namespace VerticalSlice.Api.Generator
                     x.Interface.TypeArguments.FirstOrDefault() is { } argument && (argument.IsSealed || argument.IsValueType)))
                 .ToArray();
 
-            var options = FindAttribute(type, WellKnownNames.OptionsAttribute);
-            var route = ReadRoute(type);
-            var isProfile = IsAutoMapperProfile(type);
-            var hasAutoMap = FindAttribute(type, "AutoMapper.AutoMapAttribute") is not null;
+            AttributeData? options = FindAttribute(type, WellKnownNames.OptionsAttribute);
+            RouteFacts? route = ReadRoute(type);
+            bool isProfile = IsAutoMapperProfile(type);
+            bool hasAutoMap = FindAttribute(type, "AutoMapper.AutoMapAttribute") is not null;
 
             if (interfaces.Length == 0 && options is null && route is null && !isProfile && !hasAutoMap)
                 return null;
 
-            var parameterlessConstructor = ParameterlessConstructorOf(type);
+            IMethodSymbol? parameterlessConstructor = ParameterlessConstructorOf(type);
 
             return new TypeFacts(
                 Display: type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
@@ -233,15 +236,15 @@ namespace VerticalSlice.Api.Generator
 
         private static IEnumerable<INamedTypeSymbol> ChainOf(INamedTypeSymbol type)
         {
-            for (var current = type; current is not null; current = current.ContainingType)
+            for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
                 yield return current;
         }
 
         // Matches Type.FullName, which uses '+' for nesting.
         private static string ClrFullNameOf(INamedTypeSymbol type)
         {
-            var names = ChainOf(type).Reverse().Select(t => t.MetadataName);
-            var nesting = string.Join("+", names);
+            IEnumerable<string> names = ChainOf(type).Reverse().Select(t => t.MetadataName);
+            string nesting = string.Join("+", names);
 
             return type.ContainingNamespace.IsGlobalNamespace
                 ? nesting
@@ -255,9 +258,9 @@ namespace VerticalSlice.Api.Generator
 
         private static bool HasPublicMappingMethod(INamedTypeSymbol type)
         {
-            for (var current = type; current is not null; current = current.BaseType)
+            for (INamedTypeSymbol? current = type; current is not null; current = current.BaseType)
             {
-                var found = current.GetMembers("Mapping")
+                bool found = current.GetMembers("Mapping")
                     .OfType<IMethodSymbol>()
                     .Any(m => m.DeclaredAccessibility == Accessibility.Public);
 
@@ -275,7 +278,7 @@ namespace VerticalSlice.Api.Generator
 
         private static bool IsAutoMapperProfile(INamedTypeSymbol type)
         {
-            for (var current = type.BaseType; current is not null; current = current.BaseType)
+            for (INamedTypeSymbol? current = type.BaseType; current is not null; current = current.BaseType)
             {
                 if (current.ToDisplayString() == "AutoMapper.Profile")
                     return true;
@@ -288,9 +291,9 @@ namespace VerticalSlice.Api.Generator
         // matches subclasses of the attribute: a custom [Authorize] must still protect an endpoint.
         private static AttributeData? FindAttribute(INamedTypeSymbol type, params string[] attributeNames)
         {
-            for (var current = type; current is not null; current = current.BaseType)
+            for (INamedTypeSymbol? current = type; current is not null; current = current.BaseType)
             {
-                var match = current.GetAttributes().FirstOrDefault(a => MatchedAttributeName(a, attributeNames) is not null);
+                AttributeData? match = current.GetAttributes().FirstOrDefault(a => MatchedAttributeName(a, attributeNames) is not null);
 
                 if (match is not null)
                     return match;
@@ -301,9 +304,9 @@ namespace VerticalSlice.Api.Generator
 
         private static string? MatchedAttributeName(AttributeData attribute, string[] attributeNames)
         {
-            for (var current = attribute.AttributeClass; current is not null; current = current.BaseType)
+            for (INamedTypeSymbol? current = attribute.AttributeClass; current is not null; current = current.BaseType)
             {
-                var name = current.ToDisplayString();
+                string name = current.ToDisplayString();
 
                 if (attributeNames.Contains(name))
                     return name;
@@ -325,12 +328,12 @@ namespace VerticalSlice.Api.Generator
 
         private static RouteFacts? ReadRoute(INamedTypeSymbol type)
         {
-            var attribute = FindRouteAttribute(type);
+            AttributeData? attribute = FindRouteAttribute(type);
 
             if (attribute is null)
                 return null;
 
-            var verb = MatchedAttributeName(attribute, RouteAttributes) switch
+            string verb = MatchedAttributeName(attribute, RouteAttributes) switch
             {
                 WellKnownNames.QueryAttribute => "Get",
                 WellKnownNames.CreateCommandAttribute => "Post",
@@ -347,7 +350,7 @@ namespace VerticalSlice.Api.Generator
 
         private static string ReadOptionsSection(AttributeData attribute, INamedTypeSymbol type)
         {
-            foreach (var named in attribute.NamedArguments)
+            foreach (KeyValuePair<string, TypedConstant> named in attribute.NamedArguments)
             {
                 if (named is { Key: "SectionName", Value.Value: string section })
                     return section;
@@ -359,7 +362,7 @@ namespace VerticalSlice.Api.Generator
         // Not inherited: FeatureMetadataAttribute declares Inherited = false.
         private static FeatureFacts? ReadFeature(INamedTypeSymbol type)
         {
-            var attribute = type.GetAttributes().FirstOrDefault(a =>
+            AttributeData? attribute = type.GetAttributes().FirstOrDefault(a =>
                 a.AttributeClass?.ToDisplayString() == WellKnownNames.FeatureMetadataAttribute);
 
             return attribute is null
@@ -375,9 +378,9 @@ namespace VerticalSlice.Api.Generator
             if (attribute.AttributeConstructor is not { } constructor)
                 return null;
 
-            var parameters = constructor.Parameters;
+            System.Collections.Immutable.ImmutableArray<IParameterSymbol> parameters = constructor.Parameters;
 
-            for (var i = 0; i < parameters.Length && i < attribute.ConstructorArguments.Length; i++)
+            for (int i = 0; i < parameters.Length && i < attribute.ConstructorArguments.Length; i++)
             {
                 if (parameters[i].Name == parameterName)
                     return attribute.ConstructorArguments[i].Value;

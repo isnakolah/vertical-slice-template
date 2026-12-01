@@ -9,28 +9,31 @@ public static class Policies
     public const int PasswordMinLength = 8;
     public const int PasswordMaxLength = 100;
 
-    /// <summary>Required, 8 to 100 characters, with an upper and lower case letter, a number and a special character.</summary>
-    public static Field<string?> Password(this Field<string?> field)
+    extension(Field<string?> field)
     {
-        var value = field.Value.AsSpan();
-
-        // One pass over the text, however many requirements there are.
-        bool upper = false, lower = false, digit = false, special = false;
-
-        foreach (var c in value)
+        /// <summary>Required, 8 to 100 characters, with an upper and lower case letter, a number and a special character.</summary>
+        public Field<string?> Password()
         {
-            if (char.IsUpper(c)) upper = true;
-            else if (char.IsLower(c)) lower = true;
-            else if (char.IsDigit(c)) digit = true;
-            else if (!char.IsLetterOrDigit(c)) special = true;
-        }
+            ReadOnlySpan<char> value = field.Value.AsSpan();
 
-        return field.NotEmpty().CheckAll(
-            // A literal, not an interpolation of the constants: that would build the string on every call.
-            (value.Length is >= PasswordMinLength and <= PasswordMaxLength, "must be 8 to 100 characters"),
-            (upper, "must contain an upper case letter"),
-            (lower, "must contain a lower case letter"),
-            (digit, "must contain a number"),
-            (special, "must contain a special character"));
+            // One pass over the text, however many requirements there are.
+            bool upper = false, lower = false, digit = false, special = false;
+
+            foreach (char c in value)
+            {
+                if (char.IsUpper(c)) upper = true;
+                else if (char.IsLower(c)) lower = true;
+                else if (char.IsDigit(c)) digit = true;
+                else if (!char.IsLetterOrDigit(c)) special = true;
+            }
+
+            return field.NotEmpty().CheckAll(
+                // A literal, not an interpolation of the constants: that would build the string on every call.
+                (value.Length is >= PasswordMinLength and <= PasswordMaxLength, "must be 8 to 100 characters"),
+                (upper, "must contain an upper case letter"),
+                (lower, "must contain a lower case letter"),
+                (digit, "must contain a number"),
+                (special, "must contain a special character"));
+        }
     }
 }

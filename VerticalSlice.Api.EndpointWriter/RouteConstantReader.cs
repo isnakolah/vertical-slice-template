@@ -12,7 +12,7 @@ internal sealed class RouteConstantReader(CSharpCompilation compilation)
     /// <summary>Returns the constant as <c>global::</c>-qualified source text, or null when the route is written out.</summary>
     public string? Read(TypeFacts request)
     {
-        var type = compilation.GetTypeByMetadataName(request.ClrFullName);
+        INamedTypeSymbol? type = compilation.GetTypeByMetadataName(request.ClrFullName);
 
         if (type is null
             || TypeFactsExtractor.FindRouteAttribute(type) is not { } attribute
@@ -20,7 +20,7 @@ internal sealed class RouteConstantReader(CSharpCompilation compilation)
             || RouteArgumentOf(syntax, attribute) is not { } argument)
             return null;
 
-        var symbol = compilation.GetSemanticModel(syntax.SyntaxTree).GetSymbolInfo(argument.Expression).Symbol;
+        ISymbol? symbol = compilation.GetSemanticModel(syntax.SyntaxTree).GetSymbolInfo(argument.Expression).Symbol;
 
         return symbol is IFieldSymbol { IsConst: true } constant
             ? $"{constant.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.{constant.Name}"
@@ -29,14 +29,14 @@ internal sealed class RouteConstantReader(CSharpCompilation compilation)
 
     private static AttributeArgumentSyntax? RouteArgumentOf(AttributeSyntax syntax, AttributeData attribute)
     {
-        var arguments = syntax.ArgumentList?.Arguments ?? [];
+        SeparatedSyntaxList<AttributeArgumentSyntax> arguments = syntax.ArgumentList?.Arguments ?? [];
 
-        var named = arguments.FirstOrDefault(argument => argument.NameColon?.Name.Identifier.Text == RouteParameter);
+        AttributeArgumentSyntax? named = arguments.FirstOrDefault(argument => argument.NameColon?.Name.Identifier.Text == RouteParameter);
 
         if (named is not null)
             return named;
 
-        var position = attribute.AttributeConstructor?.Parameters.ToList().FindIndex(parameter => parameter.Name == RouteParameter) ?? -1;
+        int position = attribute.AttributeConstructor?.Parameters.ToList().FindIndex(parameter => parameter.Name == RouteParameter) ?? -1;
 
         return position >= 0 && position < arguments.Count && arguments[position].NameColon is null && arguments[position].NameEquals is null
             ? arguments[position]

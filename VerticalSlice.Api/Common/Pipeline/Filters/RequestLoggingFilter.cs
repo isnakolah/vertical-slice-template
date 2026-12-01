@@ -9,12 +9,12 @@ public sealed class RequestLoggingFilter<TRequest>(
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        var requestName = typeof(TRequest).Name;
+        string requestName = typeof(TRequest).Name;
 
         logger.LogInformation("Request: {Name}", requestName);
 
-        var started = Stopwatch.GetTimestamp();
-        var result = await next(context);
+        long started = Stopwatch.GetTimestamp();
+        object? result = await next(context);
 
         logger.LogInformation(
             "Handled {RequestName} in {ElapsedMilliseconds} ms.",

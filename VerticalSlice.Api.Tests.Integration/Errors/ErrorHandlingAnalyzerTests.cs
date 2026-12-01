@@ -1,0 +1,251 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+
+namespace VerticalSlice.Api.Tests.Integration.Errors;
+
+/// <summary>The ET rules that close the gaps the compiler leaves (see <see cref="ExhaustivenessTests"/>).</summary>
+public class ErrorHandlingAnalyzerTests
+{
+    private const string Outcome = "Outcome<string, TodoErrors.NotFound, TodoErrors.AlreadyCompleted>";
+    private const string Errors = "Errors<TodoErrors.NotFound, TodoErrors.AlreadyCompleted>";
+
+    [Fact(DisplayName = "ET rules: a handler-shaped method that handles every error is clean")]
+    public async Task CleanCode_HasNoFindings()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static string Read({{Outcome}} outcome)
+                {
+                    var (value, error) = outcome;
+
+                    if (error is not null)
+                        return error switch { TodoErrors.NotFound e => e.Code, TodoErrors.AlreadyCompleted e => e.Code };
+
+                    return value;
+                }
+
+                static int Status(Error error) => error switch { ValidationError => 400, UnauthorizedError => 401, ForbiddenError => 403, NotFoundError => 404, ConflictError => 409, UnexpectedError => 500 };
+            }
+            """);
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory(DisplayName = "ET0001: a catch-all arm in a switch over errors is an error")]
+    [InlineData("_")]
+    [InlineData("var other")]
+    [InlineData("Error")]
+    [InlineData("{ }")]
+    public async Task CatchAllArm_IsET0001(string arm)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static int Status({{Errors}} error) => error switch
+                {
+                    TodoErrors.NotFound => 404,
+                    {{arm}} => 0,
+                };
+            }
+            """);
+
+        diagnostics.Select(d => d.Id).Should().Equal("ET0001");
+        diagnostics[0].Severity.Should().Be(DiagnosticSeverity.Error);
+    }
+
+    [Fact(DisplayName = "ET0001: a guarded arm isn't a catch-all")]
+    public async Task GuardedArm_IsNotACatchAll()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static int Status({{Errors}} error) => error switch
+                {
+                    TodoErrors.NotFound n when n.Code.Length > 100 => 1,
+                    TodoErrors.NotFound => 404,
+                    TodoErrors.AlreadyCompleted => 409,
+                };
+            }
+            """);
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "ET0001: naming the one error of a single-error outcome isn't a catch-all")]
+    public async Task SingleErrorArm_IsNotACatchAll()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze("""
+            static class C
+            {
+                static Outcome<string, TodoErrors.NotFound, TodoErrors.AlreadyCompleted> Pass(Outcome<int, TodoErrors.AlreadyCompleted> outcome)
+                {
+                    var (value, error) = outcome;
+
+                    if (error != null)
+                        return error switch
+                        {
+                            TodoErrors.AlreadyCompleted alreadyCompleted => alreadyCompleted,
+                        };
+
+                    return value.ToString();
+                }
+            }
+            """);
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "ET0001: a discard over a single error is still a catch-all")]
+    public async Task DiscardOverSingleError_IsET0001()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze("""
+            static class C
+            {
+                static string Code(TodoErrors.AlreadyCompleted error) => error switch { _ => error.Code };
+            }
+            """);
+
+        diagnostics.Select(d => d.Id).Should().Equal("ET0001");
+    }
+
+    [Fact(DisplayName = "ET0002: a switch statement over errors is an error")]
+    public async Task SwitchStatement_IsET0002()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static int Status({{Errors}} error)
+                {
+                    switch (error)
+                    {
+                        case TodoErrors.NotFound: return 404;
+                        case TodoErrors.AlreadyCompleted: return 409;
+                    }
+
+                    return 0;
+                }
+            }
+            """);
+
+        diagnostics.Select(d => d.Id).Should().Equal("ET0002");
+    }
+
+    [Fact(DisplayName = "ET0003: matching a whole error kind in an operation's switch is an error")]
+    public async Task KindArm_IsET0003()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static int Status({{Errors}} error) => error switch
+                {
+                    NotFoundError => 404,
+                    TodoErrors.AlreadyCompleted => 409,
+                };
+            }
+            """);
+
+        diagnostics.Select(d => d.Id).Should().Equal("ET0003");
+    }
+
+    [Fact(DisplayName = "ET0004: an error outside a static XxxErrors class is a warning")]
+    public async Task LooseError_IsET0004()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.AnalyzeStandalone("""
+            namespace VerticalSlice.Api
+            {
+                public closed record Error(string Code);
+                public closed record NotFoundError(string Code) : Error(Code);
+
+                public sealed record Loose() : NotFoundError("loose");
+
+                public static class WidgetErrors
+                {
+                    public sealed record NotFound() : NotFoundError("widget.not_found");
+                }
+            }
+            """);
+
+        diagnostics.Should().ContainSingle();
+        diagnostics[0].Id.Should().Be("ET0004");
+        diagnostics[0].Severity.Should().Be(DiagnosticSeverity.Warning);
+        diagnostics[0].GetMessage().Should().Contain("Loose");
+    }
+
+    [Theory(DisplayName = "ET0006: deconstructions that are checked straight away are accepted")]
+    [InlineData("var (value, error) = outcome; if (error is not null) return error.ToString()!; return value;")]
+    [InlineData("var (value, error) = outcome; if (error != null) throw new InvalidOperationException(); return value;")]
+    [InlineData("var (value, error) = outcome; if (null != error) { return \"failed\"; } return value;")]
+    [InlineData("var (value, error) = outcome; if ((error is { })) return \"failed\"; return value;")]
+    [InlineData("var (_, error) = outcome; return error is null ? \"ok\" : \"failed\";")]
+    public async Task CheckedDeconstruction_IsAccepted(string body)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(Method(body));
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory(DisplayName = "ET0006: deconstructions that can read a default value are errors")]
+    [InlineData("var (value, _) = outcome; return value;", "discarded")]
+    [InlineData("var (value, error) = outcome; return value;", "right after")]
+    [InlineData("var (value, error) = outcome; var copy = value; if (error is not null) return \"failed\"; return copy;", "right after")]
+    [InlineData("var (value, error) = outcome; if (error is not null) Console.WriteLine(error); return value;", "must leave")]
+    [InlineData("var (value, error) = outcome; if (error is null) return value; return \"failed\";", "right after")]
+    public async Task UncheckedDeconstruction_IsET0006(string body, string reason)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(Method(body));
+
+        diagnostics.Select(d => d.Id).Should().Equal("ET0006");
+        diagnostics[0].GetMessage().Should().Contain(reason);
+    }
+
+    [Theory(DisplayName = "ET0006: a type check that names a step's only error counts as the check")]
+    [InlineData("var (value, error) = outcome; if (error is TodoErrors.NotFound notFound) return notFound.Code; return value;")]
+    [InlineData("var (value, error) = outcome; if (error is TodoErrors.NotFound) return \"missing\"; return value;")]
+    [InlineData("var (value, error) = outcome; if (error is NotFoundError notFound) return notFound.Code; return value;")]
+    public async Task TypeCheckOfTheOnlyError_IsAccepted(string body)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(SingleErrorMethod(body));
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "ET0006: a type check that names one of several errors lets the others through")]
+    public async Task TypeCheckOfOneOfSeveralErrors_IsET0006()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(
+            Method("var (value, error) = outcome; if (error is TodoErrors.NotFound notFound) return notFound.Code; return value;"));
+
+        diagnostics.Should().ContainSingle().Which.Id.Should().Be("ET0006");
+        diagnostics[0].GetMessage().Should().Contain("doesn't cover every error");
+    }
+
+    [Fact(DisplayName = "ET0006: a type check that doesn't leave is an error")]
+    public async Task TypeCheckThatDoesNotLeave_IsET0006()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(SingleErrorMethod(
+            "var (value, error) = outcome; if (error is TodoErrors.NotFound notFound) Console.WriteLine(notFound); return value;"));
+
+        diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain("must leave");
+    }
+
+    private static string SingleErrorMethod(string body) => $$"""
+        static class C
+        {
+            static string Read(Outcome<string, TodoErrors.NotFound> outcome)
+            {
+                {{body}}
+            }
+        }
+        """;
+
+    private static string Method(string body) => $$"""
+        static class C
+        {
+            static string Read({{Outcome}} outcome)
+            {
+                {{body}}
+            }
+        }
+        """;
+}

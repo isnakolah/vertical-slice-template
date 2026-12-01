@@ -19,32 +19,33 @@ internal sealed class FeatureEvaluator(
 
     public async Task<bool> IsEnabledAsync(string featureName, OrganizationId? orgId, ApplicationUserId? userId, CancellationToken cancellationToken = default)
     {
-        var version = await GetVersionAsync(cancellationToken);
+        int version = await GetVersionAsync(cancellationToken);
 
-        var cacheKey = $"f:{version}:{featureName}:{orgId}:{userId}";
+        string cacheKey = $"f:{version}:{featureName}:{orgId}:{userId}";
 
         if (memCache.TryGetValue(cacheKey, out bool cached))
         {
             return cached;
         }
-    
-        var feature = await dbContext
+
+        (Feature feature, FeatureErrors.NotRegistered? lookupError) = await dbContext
             .GetQueryable<Feature>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(
-                predicate: feature => feature.Name == featureName,
+            .FirstOrErrorAsync(
+                predicate: registered => registered.Name == featureName,
+                onMissing: () => new FeatureErrors.NotRegistered(featureName),
                 cancellationToken: cancellationToken);
 
-        if (feature is null || feature.IsKillSwitch)
-        {
-            memCache.Set(cacheKey, false, TimeToLive);
+        // A feature that isn't registered is off, the same as one behind its kill switch.
+        if (lookupError is FeatureErrors.NotRegistered)
+            return CacheDisabled(cacheKey);
 
-            return false;
-        }
+        if (feature.IsKillSwitch)
+            return CacheDisabled(cacheKey);
 
-        var isFeatureEnabled = feature.IsEnabled;
+        bool isFeatureEnabled = feature.IsEnabled;
 
-        var featureOverrides = await dbContext
+        List<FeatureOverride> featureOverrides = await dbContext
             .GetQueryable<FeatureOverride>()
             .AsNoTracking()
             .Where(o =>
@@ -67,7 +68,7 @@ internal sealed class FeatureEvaluator(
     }
     private void Apply(IEnumerable<FeatureOverride> featureOverrides, ref bool featureEnabled)
     {
-        foreach (var featureOverride in featureOverrides)
+        foreach (FeatureOverride featureOverride in featureOverrides)
         {
             if (featureOverride.StartsOnUtc is { } startDate && startDate > dateTimeService.UtcNow)
                 continue;
@@ -82,10 +83,18 @@ internal sealed class FeatureEvaluator(
         if (distCache is null) 
             return 0;
 
-        var b = await distCache.GetAsync("features:v", ct);
+        byte[]? b = await distCache.GetAsync("features:v", ct);
 
-        return b is null 
-            ? 0 
-            : BitConverter.ToInt32(b, 0);
+        // Anything shorter than an int isn't a version BumpAsync wrote; reading it would throw.
+        return b is { Length: >= sizeof(int) }
+            ? BitConverter.ToInt32(b, 0)
+            : 0;
+    }
+
+    private bool CacheDisabled(string cacheKey)
+    {
+        memCache.Set(cacheKey, false, TimeToLive);
+
+        return false;
     }
 }

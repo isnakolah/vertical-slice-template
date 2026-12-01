@@ -10,11 +10,7 @@ public sealed class GeneralExceptionHandler(
     {
         logger.LogError(exception, "Unhandled exception occurred.");
 
-        return ValueTask.FromResult(Results.Problem(new ProblemDetails
-        {
-            Status = StatusCodes.Status500InternalServerError,
-            Title = "Internal Server Error",
-            Detail = "An unexpected error occurred."
-        }));
+        // The same shape as every other error, and nothing about the cause.
+        return ValueTask.FromResult<IResult>(new ServerErrors.Unexpected().ToProblem());
     }
 }

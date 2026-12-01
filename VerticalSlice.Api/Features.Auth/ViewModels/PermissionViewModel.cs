@@ -2,7 +2,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Auth.ViewModels;
 
-public sealed record PermissionViewModel : IViewModel<Permission>
+public sealed partial record PermissionViewModel : IViewModel<Permission>
 {
     public PermissionId Id { get; init; }
     public DateTime CreatedAt { get; init; }
@@ -11,12 +11,20 @@ public sealed record PermissionViewModel : IViewModel<Permission>
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
     public bool IsActive { get; init; }
+
+    /// <summary>The role the permission was created for, when it was; a permission can belong to many roles.</summary>
+    [MapIgnore]
     public string RoleId { get; init; } = "";
+
+    /// <summary>Permission types aren't stored yet, so this is always empty.</summary>
+    [MapIgnore]
     public IEnumerable<string> Types { get; init; } = [];
 
-    public void Mapping(Profile profile)
+    // Name, Description and IsActive map by name. See PermissionViewModel.Mapping.cs.
+    Mapping<Permission, PermissionViewModel> Mapping => from => new()
     {
-        profile.CreateMap<Permission, PermissionViewModel>();
-
-    }
+        CreatedAt = from.CreatedOn,
+        UpdatedAt = from.LastUpdatedOn,
+        DeletedAt = from.DeletedOn,
+    };
 }

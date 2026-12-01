@@ -3,6 +3,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
+using LogoutCurrentUserOutcome = Outcome<
+    Ok,
+    AuthErrors.NoActiveSession,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.SaveFailed>;
+
 [Authorize]
 [PasswordRateLimited]
 [CreateCommand(
@@ -10,20 +17,20 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     summary: "Log out the current user",
     description: "Revokes all of the current user's refresh tokens. Access tokens already issued keep working until they expire."
 )]
-public sealed record LogoutCurrentUserCommand
-    : IHttpRequest;
+public sealed record LogoutCurrentUserCommand;
 
 public sealed class LogoutCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUserService,
         IDateTimeService dateTimeService,
         ILogger<LogoutCommandHandler> logger
-    ) : IHttpRequestHandler<LogoutCurrentUserCommand>
+    ) : IRequestHandler<LogoutCurrentUserCommand, LogoutCurrentUserOutcome>
 {
-    public async Task<IResult> HandleAsync(LogoutCurrentUserCommand request, CancellationToken cancellationToken)
+    public async Task<LogoutCurrentUserOutcome> HandleAsync(
+        LogoutCurrentUserCommand request, CancellationToken cancellationToken)
     {
         // TODO: logout provider tokens if applicable (e.g., OAuth)
-        var activeRefreshTokens = await dbContext
+        ApplicationUserRefreshToken[] activeRefreshTokens = await dbContext
             .GetQueryable<ApplicationUserRefreshToken>()
             .Where(appRefreshToken =>
                 appRefreshToken.UserId == currentUserService.UserId
@@ -32,19 +39,25 @@ public sealed class LogoutCommandHandler(
             .ToArrayAsync(cancellationToken);
 
         if (activeRefreshTokens.Length == 0)
-        {
-            return ApiResult.BadRequest("No active session found for the current user.");
-        }
+            return new AuthErrors.NoActiveSession();
 
-        foreach (var refreshToken in activeRefreshTokens)
-        {
+        foreach (ApplicationUserRefreshToken refreshToken in activeRefreshTokens)
             refreshToken.Revoke(dateTimeService.UtcNow);
-        }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
-        
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Refresh tokens have no concurrency token, so a change since the read means they were deleted.
+                PersistenceErrors.Changed => new AuthErrors.NoActiveSession(),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
+
         logger.LogInformation("User {UserId} logged out successfully at {Time}", currentUserService.UserId, dateTimeService.UtcNow);
-        
-        return ApiResult.Ok();
+
+        return TypedResults.Ok();
     }
 }

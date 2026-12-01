@@ -1,32 +1,24 @@
+using VerticalSlice.Api.Features.Auth;
+using VerticalSlice.Api.Features.UserManagement.Entities;
+
 namespace VerticalSlice.Api;
 
 /// <summary>A refresh token as the client receives it: the raw value, which is never stored.</summary>
 public sealed record IssuedRefreshToken(string Token, DateTime ExpiresAt);
 
+/// <summary>
+/// Issues and rotates refresh tokens. Neither method saves: the caller saves once, with
+/// <c>SaveChangesOrErrorAsync</c>, so a sign-in stores its whole session or none of it.
+/// </summary>
 public interface IRefreshTokenService
 {
-    /// <summary>
-    /// Generates and persists a new refresh token for the specified user, returning the raw token string.
-    /// </summary>
-    /// <param name="userId">The identifier of the user.</param>
-    /// <param name="cancellationToken"></param>
-    /// <returns>The generated refresh token.</returns>
-    Task<IssuedRefreshToken> GenerateRefreshTokenAsync(int userId, CancellationToken cancellationToken);
+    /// <summary>Adds a new refresh token for the user to the context, storing only its hash, and returns the raw token.</summary>
+    IssuedRefreshToken IssueRefreshToken(ApplicationUser user);
 
     /// <summary>
-    /// Validates the provided refresh token for the user, rotates it (revoking the old token), and returns a new token.
+    /// Revokes the user's refresh token and issues its replacement. <see cref="AuthErrors.RefreshTokenInvalid"/> when the
+    /// token isn't one this user was issued, or is expired, revoked or already rotated.
     /// </summary>
-    /// <param name="token">The existing refresh token.</param>
-    /// <param name="userId">The identifier of the user.</param>
-    /// <param name="cancellationToken"></param>
-    /// <returns>The new refresh token, or null when the token isn't this user's, or is expired, revoked or already rotated.</returns>
-    Task<IssuedRefreshToken?> RotateRefreshTokenAsync(string token, int userId, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Revokes the specified refresh token for the user (e.g., on logout).
-    /// </summary>
-    /// <param name="token">The refresh token to revoke.</param>
-    /// <param name="userId">The identifier of the user.</param>
-    /// <param name="cancellationToken"></param>
-    Task RevokeRefreshTokenAsync(string token, int userId, CancellationToken cancellationToken);
+    Task<Outcome<IssuedRefreshToken, AuthErrors.RefreshTokenInvalid>> RotateRefreshTokenAsync(
+        string token, ApplicationUser user, CancellationToken cancellationToken);
 }

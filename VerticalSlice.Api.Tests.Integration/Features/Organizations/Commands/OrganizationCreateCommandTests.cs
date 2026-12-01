@@ -1,4 +1,5 @@
 using System.Net;
+using VerticalSlice.Api.Features.Auth.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.Organizations.Commands;
 
@@ -10,8 +11,8 @@ public class OrganizationCreateCommandTests(
     public async Task OrganizationCreate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -25,9 +26,9 @@ public class OrganizationCreateCommandTests(
             ContactPhone = "+1234567890",
             Addresses = FakeData.FakeOrganizationAddresses()
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Organizations.Create,
             organizationCreateRequest
         );
@@ -40,8 +41,8 @@ public class OrganizationCreateCommandTests(
     public async Task OrganizationCreate_InvalidData_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -53,9 +54,9 @@ public class OrganizationCreateCommandTests(
             WebsiteUrl = "invalid-url",
             ContactEmail = "invalid-email"
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Organizations.Create,
             invalidOrganizationRequest
         );
@@ -73,9 +74,9 @@ public class OrganizationCreateCommandTests(
             Name = "Test Organization", Slug = $"test-org-{Guid.NewGuid():N}",
             Description = "Test organization"
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Organizations.Create,
             organizationCreateRequest
         );
@@ -88,8 +89,8 @@ public class OrganizationCreateCommandTests(
     public async Task OrganizationCreate_DuplicateName_ReturnsConflict()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -109,8 +110,8 @@ public class OrganizationCreateCommandTests(
             Name = "Duplicate Org", Slug = $"test-org-{Guid.NewGuid():N}",
             Description = "Second organization with same name"
         };
-        
-        var response = await Client.PostAsJsonAsync(
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Organizations.Create,
             duplicateRequest
         );

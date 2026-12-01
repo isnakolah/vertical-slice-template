@@ -1,8 +1,15 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
+
+using UserActivateOutcome = Outcome<
+    Ok,
+    UserErrors.NotFound,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
 
 [Authorize]
 [CreateCommand(
@@ -12,30 +19,41 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 )]
 public sealed record UserActivateCommand(
         [FromRoute] ApplicationUserId Id
-    ) : IHttpRequest, IValidatable
+    ) : IValidatable
 {
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }
 
 public sealed class UserActivateCommandHandler(
         IApplicationDbContext dbContext
-    ) : IHttpRequestHandler<UserActivateCommand>
+    ) : IRequestHandler<UserActivateCommand, UserActivateOutcome>
 {
-    public async Task<IResult> HandleAsync(UserActivateCommand request, CancellationToken cancellationToken)
+    public async Task<UserActivateOutcome> HandleAsync(UserActivateCommand request, CancellationToken cancellationToken)
     {
-        var user = await dbContext
+        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstOrDefaultAsync(user => user.Id == request.Id, cancellationToken);
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == request.Id,
+                onMissing: () => new UserErrors.NotFound(request.Id),
+                cancellationToken: cancellationToken);
 
-        if (user is null)
-        {
-            return ApiResult.NotFound<object>("User not found.");
-        }
+        if (error is UserErrors.NotFound)
+            return error;
 
         user.Activate();
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        return ApiResult.Ok();
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Users have no concurrency token, so a change since the read means the user was deleted.
+                PersistenceErrors.Changed => new UserErrors.NotFound(request.Id),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
+
+        return TypedResults.Ok();
     }
 }

@@ -6,59 +6,90 @@ namespace VerticalSlice.Api;
 
 public static class FeatureManagementConfigurationExtensions
 {
-    public static IServiceCollection AddFeatureManagementConfiguration(this IServiceCollection services)
+    extension(IServiceCollection services)
     {
-        services.AddSingleton<IFeatureRegistry, FeatureRegistry>();
-        
-        services.AddScoped<IFeatureEvaluator, FeatureEvaluator>();
+        public IServiceCollection AddFeatureManagementConfiguration()
+        {
+            services.AddSingleton<IFeatureRegistry, FeatureRegistry>();
+            
+            services.AddScoped<IFeatureEvaluator, FeatureEvaluator>();
 
-        return services;
+            return services;
+        }
     }
 
-    public static async Task UseFeatureManagementConfiguration(this WebApplication builder)
+    extension(WebApplication builder)
     {
-        using var scope = builder.Services.CreateScope();
-
-        var dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        var featureRegistry = scope.ServiceProvider.GetRequiredService<IFeatureRegistry>();
-
-        // SQL Server enforces unique names, but the in-memory provider doesn't: hosts starting together
-        // on a shared in-memory database, as the tests do, can both insert the same feature.
-        var existingFeatures = (
-            await dbContext
-                .GetQueryable<Feature>()
-                .IgnoreQueryFilters([QueryFilters.SoftDelete])
-                .ToArrayAsync()
-        ).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => f);
-
-        foreach (var (_, id, group, _) in featureRegistry.All)
+        public async Task UseFeatureManagementConfiguration()
         {
-            if (existingFeatures.TryGetValue(id, out var existing))
+            using IServiceScope scope = builder.Services.CreateScope();
+
+            IApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+            IFeatureRegistry featureRegistry = scope.ServiceProvider.GetRequiredService<IFeatureRegistry>();
+
+            // SQL Server enforces unique names, but the in-memory provider doesn't: hosts starting together
+            // on a shared in-memory database, as the tests do, can both insert the same feature.
+            Dictionary<string, Feature> existingFeatures = (
+                await dbContext
+                    .GetQueryable<Feature>()
+                    .IgnoreQueryFilters([QueryFilters.SoftDelete])
+                    .ToArrayAsync()
+            ).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => f);
+
+            foreach ((Type _, string? id, string? group, bool _) in featureRegistry.All)
             {
-                var desiredGroup = group ?? string.Empty;
-
-                if (!string.Equals(existing.Group, desiredGroup, StringComparison.Ordinal))
+                if (existingFeatures.TryGetValue(id, out Feature? existing))
                 {
-                    existing.Update(group: desiredGroup);
+                    string desiredGroup = group ?? string.Empty;
+
+                    if (!string.Equals(existing.Group, desiredGroup, StringComparison.Ordinal))
+                    {
+                        existing.Update(group: desiredGroup);
+                    }
+
+                    if (!string.Equals(existing.Description, existing.Description, StringComparison.Ordinal))
+                    {
+                        existing.Update(description: existing.Description);
+                    }
                 }
-
-                if (!string.Equals(existing.Description, existing.Description, StringComparison.Ordinal))
+                else
                 {
-                    existing.Update(description: existing.Description);
+                    dbContext.Add(
+                        Feature.Create(
+                            group: group ?? string.Empty,
+                            name: id,
+                            isEnabled: true // initial default for brand-new features
+                        )
+                    );
                 }
             }
-            else
+
+            SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(CancellationToken.None);
+
+            if (saveError != null)
             {
-                dbContext.Add(
-                    Feature.Create(
-                        group: group ?? string.Empty,
-                        name: id,
-                        isEnabled: true // initial default for brand-new features
-                    )
-                );
+                Error error = saveError switch
+                {
+                    PersistenceErrors.Duplicate duplicate => duplicate,
+                    PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                    PersistenceErrors.Changed changed => changed,
+                    PersistenceErrors.SaveFailed saveFailed => saveFailed,
+                };
+
+                // Another instance starting at the same time registered the same features first, and SQL Server's
+                // unique index on the name refused this copy: the features are there, which is all this needs.
+                if (error is PersistenceErrors.Duplicate)
+                {
+                    scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+                        .CreateLogger(nameof(FeatureManagementConfigurationExtensions))
+                        .LogInformation("Another instance registered the features first: {ErrorCode}", error.Code);
+
+                    return;
+                }
+
+                // Startup, not a request: without their rows every gated endpoint answers 403, so the app doesn't start.
+                throw new InvalidOperationException($"The feature registry couldn't be saved ({error.Code}).", (error as PersistenceErrors.SaveFailed)?.Cause);
             }
         }
-
-        await dbContext.SaveChangesAsync();
     }
 }

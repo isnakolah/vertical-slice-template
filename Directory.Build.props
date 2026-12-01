@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <!-- C# 15 for `union` and `closed`, which the errors-as-values model is built on (see Common/Errors). -->
+    <LangVersion>15</LangVersion>
+    <Nullable>enable</Nullable>
+    <!--
+      Every warning fails the build. The one that matters most is CS8509: a switch expression that misses an
+      error case. Adding an error kind, or an error to an operation, must break every switch that ignores it.
+    -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

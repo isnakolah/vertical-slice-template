@@ -1,3 +1,4 @@
+using EntityFramework.Exceptions.SqlServer;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Common.Services;
@@ -8,7 +9,7 @@ using Serilog.Events;
 
 DotEnvLoader.LoadFromCurrentDirectory();
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((ctx, cfg) =>
 {
@@ -21,20 +22,23 @@ builder.Host.UseSerilog((ctx, cfg) =>
         .WriteTo.Seq(ctx.Configuration.GetValue<string>("Seq:Url") ?? "http://seq:5341");
 });
 
-var devDatabaseProvider = builder.Configuration.GetValue<string>("DevDatabase:Provider");
-var useInMemoryDatabase = string.Equals(devDatabaseProvider, "inmemory", StringComparison.OrdinalIgnoreCase);
+string? devDatabaseProvider = builder.Configuration.GetValue<string>("DevDatabase:Provider");
+bool useInMemoryDatabase = string.Equals(devDatabaseProvider, "inmemory", StringComparison.OrdinalIgnoreCase);
 Console.WriteLine($"[startup] Database provider: {(useInMemoryDatabase ? "inmemory" : "sqlserver")}");
 
 builder.Services.AddDbContext<IApplicationDbContext, ApplicationDbContext>(options =>
 {
     if (useInMemoryDatabase)
     {
-        var databaseName = builder.Configuration.GetValue<string>("DevDatabase:Name") ?? "verticalslice-local-dev";
+        string databaseName = builder.Configuration.GetValue<string>("DevDatabase:Name") ?? "verticalslice-local-dev";
         options.UseInMemoryDatabase(databaseName);
         return;
     }
 
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+    // UseExceptionProcessor turns SQL Server's error numbers into typed exceptions (UniqueConstraintException, ...),
+    // which SaveChangesOrErrorAsync returns as PersistenceErrors. The in-memory database enforces no constraints.
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"))
+        .UseExceptionProcessor();
 });
 
 builder.Services.ConfigureHttpJsonOptions(options => 
@@ -51,7 +55,7 @@ builder.Services.AddTransient<IEmailService, EmailService>();
 builder.Services.AddTransient<ICurrentUserService, CurrentUserService>();
 
 builder.Services.AddAuthConfiguration(builder.Configuration);
-var frontendAllowedOrigins = builder.Configuration
+string[]? frontendAllowedOrigins = builder.Configuration
     .GetSection("Frontend:AllowedOrigins")
     .Get<string[]>();
 
@@ -74,12 +78,15 @@ builder.Services.AddGeneratedPipelines();
 
 builder.Services.AddSingleton<ExceptionHandlingFilter>();
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<HttpExceptionAdapter>();
+// Minimal APIs only throw a binding failure in Development; elsewhere they send a bare 400. Throwing everywhere lets
+// HttpExceptionAdapter answer RequestErrors.Malformed in every environment.
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddGeneratedExceptionHandlers();
 
-builder.Services.AddAutoMapper(config => config.AddGeneratedProfiles());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddRateLimiter(options =>
 {
@@ -87,7 +94,7 @@ builder.Services.AddRateLimiter(options =>
 
     options.AddPolicy(PasswordRateLimitedAttribute.PolicyName, context =>
     {
-        var clientIp = context.Connection.RemoteIpAddress?.ToString();
+        string? clientIp = context.Connection.RemoteIpAddress?.ToString();
 
         return clientIp is null
             ? RateLimitPartition.GetNoLimiter("unlimited")
@@ -106,13 +113,28 @@ builder.Services.AddGeneratedCacheKeyBuilders();
 builder.Services.AddSingleton<ICacheVersionStore, UserCacheVersionInMemoryStore>();
 
 Console.WriteLine("[startup] Building web application");
-var app = builder.Build();
+WebApplication app = builder.Build();
+
+// Outside the exception handler, so each request is logged with the status the client got: a malformed ID is the
+// 400 it was answered with, not the 500 an exception would look like from inside.
+app.UseSerilogRequestLogging(options =>
+{
+    // Container health checks run constantly and would otherwise fill the logs.
+    options.GetLevel = (context, _, exception) =>
+        exception is null && context.Response.StatusCode < 500
+            ? context.Request.Path == "/health" ? LogEventLevel.Verbose : LogEventLevel.Information
+            : LogEventLevel.Error;
+});
+
+// Next, so what ASP.NET or a stray fault throws anywhere below is answered as an error value, with no details.
+// HttpExceptionAdapter logs the faults it turns into 500s.
+app.UseExceptionHandler();
 
 // Apply database migrations automatically on startup
-using (var scope = app.Services.CreateScope())
+using (IServiceScope scope = app.Services.CreateScope())
 {
     Console.WriteLine("[startup] Applying database migrations");
-    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
     await db.MigrateDatabaseAsync();
     Console.WriteLine("[startup] Database migrations completed");
@@ -136,14 +158,6 @@ if (frontendAllowedOrigins is { Length: > 0 })
     app.UseCors("FrontendDevClient");
 }
 
-app.UseSerilogRequestLogging(options =>
-{
-    // Container health checks run constantly and would otherwise fill the logs.
-    options.GetLevel = (context, _, exception) =>
-        exception is null && context.Response.StatusCode < 500
-            ? context.Request.Path == "/health" ? LogEventLevel.Verbose : LogEventLevel.Information
-            : LogEventLevel.Error;
-});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

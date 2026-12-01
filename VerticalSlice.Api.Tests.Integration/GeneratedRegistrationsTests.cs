@@ -3,8 +3,6 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Reflection;
 using System.Text.Json;
-using AutoMapper;
-using AutoMapper.Internal;
 using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
@@ -20,6 +18,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.Swagger;
 
 using VerticalSlice.Api.Features.Auth.ViewModels;
@@ -47,7 +46,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
     public GeneratedRegistrationsTests(CustomWebApplicationFactory factory)
     {
-        var host = factory.WithWebHostBuilder(builder =>
+        WebApplicationFactory<Program> host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => _descriptors.AddRange(services)));
 
         _host = host;
@@ -57,33 +56,34 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void OpenApiDocument_DescribesIdsAndEnumsAsTheyAreSent()
     {
-        var schemas = _services.GetRequiredService<ISwaggerProvider>().GetSwagger("v1").Components.Schemas;
+        IDictionary<string, IOpenApiSchema>? schemas = _services.GetRequiredService<ISwaggerProvider>().GetSwagger("v1").Components?.Schemas;
 
-        schemas["PermissionId"].Type.Should().Be("string");
-        schemas["PermissionId"].Properties.Should().BeEmpty();
-        schemas.Values.Where(schema => schema.Enum.Count > 0).Should().OnlyContain(schema => schema.Type == "string");
+        schemas.Should().NotBeNull();
+        schemas!["PermissionId"].Type.Should().Be(JsonSchemaType.String);
+        (schemas["PermissionId"].Properties ?? new Dictionary<string, IOpenApiSchema>()).Should().BeEmpty();
+        schemas.Values.Where(schema => schema.Enum is { Count: > 0 }).Should().OnlyContain(schema => schema.Type == JsonSchemaType.String);
     }
 
     [Fact]
     public void EveryRoutedRequest_HasAnEndpointWithTheDeclaredVerbAndRoute()
     {
-        var endpoints = _services.GetRequiredService<EndpointDataSource>().Endpoints
+        Dictionary<string, RouteEndpoint> endpoints = _services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<IEndpointNameMetadata>() is not null)
             .ToDictionary(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName);
 
-        var routed = typeof(Program).Assembly.GetExportedTypes()
+        (Type Type, (string Verb, string Template)? Route)[] routed = typeof(Program).Assembly.GetExportedTypes()
             .Select(t => (Type: t, Route: RouteOf(t)))
             .Where(x => x.Route is not null)
             .ToArray();
 
         routed.Should().NotBeEmpty();
 
-        foreach (var (type, route) in routed)
+        foreach ((Type? type, (string Verb, string Template)? route) in routed)
         {
             endpoints.Should().ContainKey(type.Name);
 
-            var endpoint = endpoints[type.Name];
+            RouteEndpoint endpoint = endpoints[type.Name];
             endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Should().Equal(route!.Value.Verb);
             // Mapped on its feature's group, which stores the pattern with a leading slash: the same route.
             endpoint.RoutePattern.RawText!.TrimStart('/').Should().Be(route.Value.Template.TrimStart('/'));
@@ -93,14 +93,14 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void AuthorizeAttribute_MakesAnEndpointRequireAuthorization()
     {
-        var endpoints = _services.GetRequiredService<EndpointDataSource>().Endpoints
+        Dictionary<string, RouteEndpoint> endpoints = _services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<IEndpointNameMetadata>() is not null)
             .ToDictionary(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName);
 
-        foreach (var type in typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null))
+        foreach (Type? type in typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null))
         {
-            var requiresAuthorization = endpoints[type.Name].Metadata
+            bool requiresAuthorization = endpoints[type.Name].Metadata
                 .GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>()
                 .Count > 0;
 
@@ -113,50 +113,55 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EndpointMetadata_MatchesWhatHandlersRespondWith()
     {
-        var featuresResponse = typeof(ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>);
+        Type featuresResponse = typeof(ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>);
 
-        var handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
+        Dictionary<string, (int Status, Type Body)[]> handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
         {
             // Framework results, returned as IResult.
-            ["RoleCreateCommand"] = [(200, typeof(void)), (400, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-            ["PermissionActivateCommand"] = [(200, typeof(void)), (404, typeof(void))],
-            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionViewModel>)), (400, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationViewModel)), (409, typeof(HttpValidationProblemDetails))],
-            ["LogoutCurrentUserCommand"] = [(200, typeof(void)), (400, typeof(ProblemDetails))],
+            ["RoleCreateCommand"] = [(200, typeof(void)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            ["PermissionActivateCommand"] = [(200, typeof(void)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionViewModel>)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            // CurrentUserErrors.NotFound is a 401 problem beside [Authorize]'s bodiless 401; the gate's 403; the 409s by ProducesErrors.
+            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationViewModel)), (401, typeof(void)), (401, typeof(ProblemDetails)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            ["LogoutCurrentUserCommand"] = [(200, typeof(void)), (400, typeof(HttpValidationProblemDetails)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
 
             // ApiResult helpers that set the status on an ApiResponse. A failure is written as ProblemDetails.
-            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoViewModel>)), (404, typeof(ProblemDetails))],
-            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (401, typeof(ProblemDetails))],
+            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoViewModel>)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails))],
+            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (401, typeof(ProblemDetails)), (403, typeof(ProblemDetails))],
 
-            // Followed through a thrown exception's handler.
-            ["FeatureKillSwitchCommand"] = [(200, typeof(string)), (404, typeof(ProblemDetails))],
-            ["UserDeleteCommand"] = [(200, typeof(void)), (404, typeof(ProblemDetails))],
+            // Ok<string> reports its own 200; ProducesErrors adds a problem per status, the feature gate's 403 included.
+            ["FeatureKillSwitchCommand"] = [(200, typeof(string)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+
+            // Ok reports the success; ProducesErrors the feature gate's 403, user.not_found's 404 and the save's 409s.
+            ["UserDeleteCommand"] = [(200, typeof(void)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
 
             // Followed through private helper methods.
-            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (400, typeof(ProblemDetails)), (401, typeof(ProblemDetails))],
+            // [Authorize]'s bodiless 401 is documented next to the outcome's 401 (CurrentUserErrors.NotFound, AuthErrors.ProviderRejected).
+            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (401, typeof(void)), (401, typeof(ProblemDetails)), (403, typeof(ProblemDetails))],
 
-            // Followed through IRequestPipeline.Send.
-            ["GetUserFeaturesQuery"] = [(200, featuresResponse)],
-            ["GetCurrentUserFeaturesQuery"] = [(200, featuresResponse)],
+            // Outcomes sent as ApiResponse<T>: UserErrors.NotFound is a 404, CurrentUserErrors.NotFound a 401 problem
+            // beside [Authorize]'s bodiless 401, and the feature gate's FeatureErrors.Disabled a 403.
+            ["GetUserFeaturesQuery"] = [(200, featuresResponse), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails))],
+            ["GetCurrentUserFeaturesQuery"] = [(200, featuresResponse), (401, typeof(void)), (401, typeof(ProblemDetails)), (403, typeof(ProblemDetails))],
 
-            // A call the writer can't bind, because it passes a generated strongly typed ID.
-            ["UserGetListQuery"] = [(200, typeof(PaginatedApiResponse<UserViewModel>))],
+            // PaginatedApiResponse<T> sent as it is; PagingErrors.CursorNotFound is a 400 naming lastId.
+            ["UserGetListQuery"] = [(200, typeof(PaginatedApiResponse<UserViewModel>)), (400, typeof(HttpValidationProblemDetails)), (403, typeof(ProblemDetails))],
 
-            // Reported by CreatedAtRoute<T> itself.
-            ["TodoCreateCommand"] = [(201, typeof(ApiResponse<TodoViewModel>))],
+            // The success reported by CreatedAtRoute<T> itself; the database's refusals, all 409s, by ProducesErrors.
+            ["TodoCreateCommand"] = [(201, typeof(ApiResponse<TodoViewModel>)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
 
-            // CreatedAtRoute<T> reports the success; a failure the handler throws is still followed.
-            ["SoloUserCreateCommand"] = [(201, typeof(ApiResponse<UserViewModel>)), (409, typeof(HttpValidationProblemDetails))],
+            // CreatedAtRoute<T> reports the success; user.details_taken and the save's refusals, all 409s, by ProducesErrors.
+            ["SoloUserCreateCommand"] = [(201, typeof(ApiResponse<UserViewModel>)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
 
-            // A record that's missing is a 404 from the handler, not a 400 from validation.
-            ["UserActivateCommand"] = [(200, typeof(void)), (404, typeof(ProblemDetails))],
+            // A record that's missing is a 404 from the handler (user.not_found), not a 400 from validation.
+            ["UserActivateCommand"] = [(200, typeof(void)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
         };
 
-        var endpoints = RoutedEndpoints();
+        Dictionary<string, RouteEndpoint> endpoints = RoutedEndpoints();
 
-        foreach (var (request, responses) in handlerResponses)
+        foreach ((string? request, (int Status, Type Body)[]? responses) in handlerResponses)
         {
-            var type = typeof(Program).Assembly.GetExportedTypes().Single(t => t.Name == request);
+            Type type = typeof(Program).Assembly.GetExportedTypes().Single(t => t.Name == request);
 
             ResponsesOf(endpoints[request]).Should().BeEquivalentTo(
                 responses.Concat(SharedResponsesOf(type, responses)).ToArray(),
@@ -167,11 +172,11 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EveryRoutedEndpoint_DocumentsItsResponsesOnce()
     {
-        var endpoints = RoutedEndpoints();
+        Dictionary<string, RouteEndpoint> endpoints = RoutedEndpoints();
 
-        foreach (var type in typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null))
+        foreach (Type? type in typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null))
         {
-            var responses = ResponsesOf(endpoints[type.Name]);
+            (int Status, Type Body)[] responses = ResponsesOf(endpoints[type.Name]);
 
             responses.Should().OnlyHaveUniqueItems(because: $"{type.Name} must not repeat a response");
             responses.Select(r => r.Body).Should().NotContain(typeof(object), because: $"{type.Name} must document its real body type");
@@ -183,7 +188,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void FallbackResponse_IsWrittenAsProblemJson()
     {
-        foreach (var endpoint in RoutedEndpoints().Values)
+        foreach (RouteEndpoint endpoint in RoutedEndpoints().Values)
         {
             endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
                 .Single(metadata => metadata.StatusCode == 500)
@@ -194,11 +199,11 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void OnlyMarkedRequests_AreRateLimited()
     {
-        var endpoints = RoutedEndpoints();
+        Dictionary<string, RouteEndpoint> endpoints = RoutedEndpoints();
 
-        foreach (var type in typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null))
+        foreach (Type? type in typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null))
         {
-            var policy = endpoints[type.Name].Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+            string? policy = endpoints[type.Name].Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
             policy.Should().Be(
                 type.GetCustomAttribute<PasswordRateLimitedAttribute>() is null ? null : PasswordRateLimitedAttribute.PolicyName,
@@ -220,8 +225,8 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     public async Task RateLimitedEndpoint_RejectsAClientOverTheLimit()
     {
         // TestServer has no client address by default, which the policy leaves unlimited.
-        var address = new IPAddress([203, 0, 113, 7]);
-        var server = _host.Server;
+        IPAddress address = new IPAddress([203, 0, 113, 7]);
+        TestServer server = _host.Server;
 
         Task<HttpContext> Logout() => server.SendAsync(context =>
         {
@@ -230,24 +235,12 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             context.Connection.RemoteIpAddress = address;
         });
 
-        for (var i = 0; i < 20; i++)
+        for (int i = 0; i < 20; i++)
             (await Logout()).Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
 
         (await Logout()).Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
     }
 
-    [Fact]
-    public async Task AuthorizationException_IsHandledAsUnauthorized()
-    {
-        var handler = _services.GetRequiredService<IExceptionHandler<AuthorizationException>>();
-
-        handler.Should().BeOfType<AuthorizationExceptionHandler>();
-
-        (await handler.HandleAsync(new AuthorizationException()))
-            .Should().BeOfType<Microsoft.AspNetCore.Http.HttpResults.UnauthorizedHttpResult>();
-    }
-
-    // What the generated code adds to every handler's own responses.
     private static (int Status, Type Body)[] SharedResponsesOf(Type request, IEnumerable<(int Status, Type Body)> ownResponses)
     {
         List<(int, Type)> shared = [(500, typeof(ProblemDetails))];
@@ -275,20 +268,20 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EveryRequest_HasAPipelineAroundItsOneHandler()
     {
-        var handlers = ClosedInterfaces(ConcreteTypes, typeof(IRequestHandler<,>));
+        List<(Type Service, Type Implementation)> handlers = ClosedInterfaces(ConcreteTypes, typeof(IRequestHandler<,>));
 
         handlers.Should().NotBeEmpty();
 
-        using var scope = _services.CreateScope();
+        using IServiceScope scope = _services.CreateScope();
 
-        foreach (var (service, handler) in handlers)
+        foreach ((Type? service, Type? handler) in handlers)
         {
-            var pipelineType = typeof(IRequestPipeline<,>).MakeGenericType(service.GetGenericArguments());
+            Type pipelineType = typeof(IRequestPipeline<,>).MakeGenericType(service.GetGenericArguments());
 
             ShouldBeRegistered(handler, handler, ServiceLifetime.Transient);
             _descriptors.Should().ContainSingle(d => d.ServiceType == pipelineType, because: $"{handler.Name} needs exactly one pipeline");
 
-            var pipeline = scope.ServiceProvider.GetRequiredService(pipelineType);
+            object pipeline = scope.ServiceProvider.GetRequiredService(pipelineType);
             PipelineDependenciesOf(pipeline).Should().Contain(handler, because: $"the pipeline must end in {handler.Name}");
         }
     }
@@ -296,11 +289,11 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EveryNotificationHandler_IsRegisteredAsTransient_AndEventsHaveAPublisher()
     {
-        var expected = ClosedInterfaces(ConcreteTypes, typeof(INotificationHandler<>));
+        List<(Type Service, Type Implementation)> expected = ClosedInterfaces(ConcreteTypes, typeof(INotificationHandler<>));
 
         expected.Should().NotBeEmpty();
 
-        foreach (var (service, implementation) in expected)
+        foreach ((Type? service, Type? implementation) in expected)
             ShouldBeRegistered(service, implementation, ServiceLifetime.Transient);
 
         _services.GetRequiredService<IEventPublisher>().Should().NotBeNull();
@@ -309,19 +302,19 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void CachingStep_WrapsExactlyTheRequestsWithACacheKeyBuilder()
     {
-        var cached = ClosedInterfaces(ConcreteTypes, typeof(ICacheKeyBuilder<>))
+        HashSet<Type> cached = ClosedInterfaces(ConcreteTypes, typeof(ICacheKeyBuilder<>))
             .Select(pair => pair.Service.GetGenericArguments()[0])
             .ToHashSet();
 
         cached.Should().Contain(typeof(global::VerticalSlice.Api.Features.FeatureManagement.Queries.GetUserFeaturesQuery));
 
-        using var scope = _services.CreateScope();
+        using IServiceScope scope = _services.CreateScope();
 
-        foreach (var (service, _) in ClosedInterfaces(ConcreteTypes, typeof(IRequestHandler<,>)))
+        foreach ((Type? service, Type _) in ClosedInterfaces(ConcreteTypes, typeof(IRequestHandler<,>)))
         {
-            var request = service.GetGenericArguments()[0];
-            var pipeline = scope.ServiceProvider.GetRequiredService(typeof(IRequestPipeline<,>).MakeGenericType(service.GetGenericArguments()));
-            var isCached = PipelineDependenciesOf(pipeline).Any(type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CachingStep<,>));
+            Type request = service.GetGenericArguments()[0];
+            object pipeline = scope.ServiceProvider.GetRequiredService(typeof(IRequestPipeline<,>).MakeGenericType(service.GetGenericArguments()));
+            bool isCached = PipelineDependenciesOf(pipeline).Any(type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CachingStep<,>));
 
             isCached.Should().Be(cached.Contains(request), because: $"{request.Name} should be cached only if it has a key builder");
         }
@@ -330,20 +323,20 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EndpointFilters_AreAttachedOnlyWhereTheyApply()
     {
-        var files = EndpointFiles();
-        var mappings = files
+        string[] files = EndpointFiles();
+        Dictionary<string, string> mappings = files
             .SelectMany(file => Regex.Split(File.ReadAllText(file), @"(?=\n\s+endpoints\.Map(?:Get|Post|Put|Delete)\()"))
             .Select(block => (Block: block, Name: Regex.Match(block, @"\.WithName\(""(?<name>\w+)""\)").Groups["name"].Value))
             .Where(mapping => mapping.Name != "")
             .ToDictionary(mapping => mapping.Name, mapping => mapping.Block);
 
-        var routed = typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null).ToArray();
+        Type[] routed = typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null).ToArray();
 
         mappings.Keys.Should().BeEquivalentTo(routed.Select(t => t.Name));
 
-        foreach (var request in routed)
+        foreach (Type? request in routed)
         {
-            var block = mappings[request.Name];
+            string block = mappings[request.Name];
             HasFilter(block, "ValidationFilter", request).Should().Be(HasRules(request), because: $"{request.Name} is validated only if it or a member is IValidatable");
             HasFilter(block, "RequestLoggingFilter", request).Should().BeTrue(because: $"{request.Name} is logged");
             HasFilter(block, "FeatureGateFilter", request).Should().BeTrue(because: $"{request.Name} is behind its feature flag");
@@ -351,10 +344,10 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
         // ExceptionHandlingFilter must stay outermost, so filter exceptions become documented responses:
         // it's on each feature's group, which wraps the filters of every endpoint mapped on it.
-        foreach (var file in files)
+        foreach (string file in files)
         {
-            var source = File.ReadAllText(file);
-            var firstEndpoint = source.IndexOf("endpoints.Map", StringComparison.Ordinal);
+            string source = File.ReadAllText(file);
+            int firstEndpoint = source.IndexOf("endpoints.Map", StringComparison.Ordinal);
 
             source.IndexOf(".AddEndpointFilter<ExceptionHandlingFilter>()", StringComparison.Ordinal)
                 .Should().BeInRange(0, firstEndpoint, because: $"{Path.GetFileName(file)} adds it to the group before mapping endpoints");
@@ -365,15 +358,15 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EndpointMappings_AreWrittenIntoTheirFeatureFolder()
     {
-        var routed = typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null).ToArray();
+        Type[] routed = typeof(Program).Assembly.GetExportedTypes().Where(t => RouteOf(t) is not null).ToArray();
 
         routed.Should().NotBeEmpty();
 
-        foreach (var request in routed)
+        foreach (Type? request in routed)
         {
             // VerticalSlice.Api.Features.Todos.Commands gives Todos, and its file Features.Todos/TodosEndpoints.cs.
-            var feature = request.Namespace!.Split('.')[^2];
-            var file = Path.Combine(ApiDirectory(), $"Features.{feature}", $"{feature}Endpoints.cs");
+            string feature = request.Namespace!.Split('.')[^2];
+            string file = Path.Combine(ApiDirectory(), $"Features.{feature}", $"{feature}Endpoints.cs");
 
             File.Exists(file).Should().BeTrue(because: $"{request.Name}'s endpoint belongs in its feature folder");
             File.ReadAllText(file).Should().Contain($".WithName(\"{request.Name}\")");
@@ -406,86 +399,57 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EveryExceptionHandler_IsRegisteredAsSingleton()
     {
-        var expected = ClosedInterfaces(ConcreteTypes, typeof(IExceptionHandler<>));
+        List<(Type Service, Type Implementation)> expected = ClosedInterfaces(ConcreteTypes, typeof(IExceptionHandler<>));
 
         expected.Should().NotBeEmpty();
 
-        foreach (var (service, implementation) in expected)
+        foreach ((Type? service, Type? implementation) in expected)
             ShouldBeRegistered(service, implementation, ServiceLifetime.Singleton);
-    }
-
-    [Fact]
-    public void EntityNotFoundException_IsHandledByItsOwnHandler()
-    {
-        _services.GetRequiredService<IExceptionHandler<EntityNotFoundException>>()
-            .Should().BeOfType<EntityNotFoundExceptionHandler>();
     }
 
     [Fact]
     public void EveryCacheKeyBuilder_IsRegisteredAsScoped()
     {
-        var expected = ClosedInterfaces(ConcreteTypes, typeof(ICacheKeyBuilder<>));
+        List<(Type Service, Type Implementation)> expected = ClosedInterfaces(ConcreteTypes, typeof(ICacheKeyBuilder<>));
 
         expected.Should().NotBeEmpty();
 
-        foreach (var (service, implementation) in expected)
+        foreach ((Type? service, Type? implementation) in expected)
             ShouldBeRegistered(service, implementation, ServiceLifetime.Scoped);
     }
 
     [Fact]
     public void EveryOptionsClass_IsBoundToItsSection()
     {
-        var optionsTypes = ConcreteTypes
+        Type[] optionsTypes = ConcreteTypes
             .Where(t => t.GetCustomAttribute<OptionsAttribute>() is not null)
             .ToArray();
 
         optionsTypes.Should().NotBeEmpty();
 
-        var configuration = _services.GetRequiredService<IConfiguration>();
+        IConfiguration configuration = _services.GetRequiredService<IConfiguration>();
 
-        foreach (var type in optionsTypes)
+        foreach (Type? type in optionsTypes)
         {
-            var section = type.GetCustomAttribute<OptionsAttribute>()!.SectionName;
-            var options = _services.GetRequiredService(typeof(IOptions<>).MakeGenericType(type));
-            var value = options.GetType().GetProperty(nameof(IOptions<object>.Value))!.GetValue(options);
+            string section = type.GetCustomAttribute<OptionsAttribute>()!.SectionName;
+            object options = _services.GetRequiredService(typeof(IOptions<>).MakeGenericType(type));
+            object? value = options.GetType().GetProperty(nameof(IOptions<object>.Value))!.GetValue(options);
 
             // Compared as a bool so that a failure doesn't print configuration values.
-            var matches = JsonSerializer.Serialize(value, type) == JsonSerializer.Serialize(configuration.GetSection(section).Get(type), type);
+            bool matches = JsonSerializer.Serialize(value, type) == JsonSerializer.Serialize(configuration.GetSection(section).Get(type), type);
 
             matches.Should().BeTrue(because: $"{type.Name} must be bound to the '{section}' section");
         }
     }
 
     [Fact]
-    public void EveryPublicDTOMapping_IsApplied()
-    {
-        var typeMaps = _services.GetRequiredService<IMapper>().ConfigurationProvider.Internal().GetAllTypeMaps().ToArray();
-
-        // DTOs without a Mapping(Profile) have a generated mapping instead: GeneratedMappingsTests covers those.
-        var dtos = typeof(Program).Assembly.GetExportedTypes()
-            .Where(t => t.GetInterfaces().Any(i =>
-                i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IViewModel<>) || i.GetGenericTypeDefinition() == typeof(ICreateDTO<>))))
-            .Where(t => t.GetMethod("Mapping", [typeof(Profile)]) is not null)
-            .ToArray();
-
-        dtos.Should().NotBeEmpty();
-
-        foreach (var dto in dtos)
-        {
-            typeMaps.Should().Contain(
-                map => map.SourceType == dto || map.DestinationType == dto,
-                because: $"{dto.Name} declares a mapping");
-        }
-    }
-
-    [Fact]
     public void EveryEntityConfiguration_IsApplied()
     {
-        using var scope = _services.CreateScope();
+        using IServiceScope scope = _services.CreateScope();
 
-        var model = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().GetService<IDesignTimeModel>().Model;
+        IModel model = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().GetService<IDesignTimeModel>().Model;
 
-        var configurations = ConcreteTypes
+        (Type Type, Type Entity)[] configurations = ConcreteTypes
             .SelectMany(type => type.GetInterfaces()
                 .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEntityTypeConfiguration<>))
                 .Select(i => (Type: type, Entity: i.GetGenericArguments()[0])))
@@ -493,18 +457,18 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
         configurations.Should().NotBeEmpty();
 
-        var settingsChecked = 0;
+        int settingsChecked = 0;
 
-        foreach (var (configurationType, entityType) in configurations)
+        foreach ((Type? configurationType, Type? entityType) in configurations)
         {
             // EF can find an entity through a navigation with no configuration at all, so finding it
             // in the model proves nothing. Compare what the configuration sets by itself instead.
-            var configured = ApplyToEmptyModel(configurationType, entityType);
-            var actual = model.FindEntityType(entityType);
+            IEntityType configured = ApplyToEmptyModel(configurationType, entityType);
+            IEntityType? actual = model.FindEntityType(entityType);
 
             actual.Should().NotBeNull(because: $"{entityType.Name} has a configuration");
 
-            foreach (var index in configured.GetIndexes())
+            foreach (IIndex index in configured.GetIndexes())
             {
                 settingsChecked++;
                 actual!.GetIndexes().Select(PropertyNames).Should().Contain(
@@ -512,7 +476,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
                     because: $"{configurationType.Name} declares this index");
             }
 
-            foreach (var property in configured.GetProperties().Where(p => p.GetMaxLength() is not null))
+            foreach (IProperty? property in configured.GetProperties().Where(p => p.GetMaxLength() is not null))
             {
                 settingsChecked++;
                 actual!.FindProperty(property.Name)!.GetMaxLength().Should().Be(
@@ -532,7 +496,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
     private static IEntityType ApplyToEmptyModel(Type configurationType, Type entityType)
     {
-        var builder = new ModelBuilder();
+        ModelBuilder builder = new ModelBuilder();
 
         typeof(ModelBuilder)
             .GetMethods()
@@ -550,28 +514,29 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EveryRequest_HasAFeatureKeyInTheStoredFormat()
     {
-        var registry = _services.GetRequiredService<IFeatureRegistry>();
+        IFeatureRegistry registry = _services.GetRequiredService<IFeatureRegistry>();
 
-        var requests = ConcreteTypes
-            .Where(t => t.IsClass && t.GetInterfaces().Any(i => i is { IsGenericType: true, Name: "IHttpRequest`1" or "IRequest`1" }))
+        // A request answered by an Outcome<...> is a plain record: its route is what makes it a feature.
+        Type[] requests = ConcreteTypes
+            .Where(t => t.IsClass && (t.GetInterfaces().Any(i => i is { IsGenericType: true, Name: "IHttpRequest`1" or "IRequest`1" }) || RouteOf(t) is not null))
             .ToArray();
 
         requests.Should().NotBeEmpty();
         registry.All.Select(f => f.RequestType).Should().BeEquivalentTo(requests);
 
-        foreach (var request in requests)
+        foreach (Type? request in requests)
         {
-            registry.TryGetFeatureKey(request, out var key).Should().BeTrue();
+            registry.TryGetFeatureKey(request, out string? key).Should().BeTrue();
             key.Should().Be(DefaultFeatureKey(request));
         }
     }
 
     private static string DefaultFeatureKey(Type type)
     {
-        var parts = (type.Namespace ?? "").Split('.');
-        var featuresIndex = Array.IndexOf(parts, "Features");
-        var area = featuresIndex >= 0 && featuresIndex < parts.Length - 1 ? parts[featuresIndex + 1] : "App";
-        var name = type.Name.Replace("Command", "").Replace("Query", "");
+        string[] parts = (type.Namespace ?? "").Split('.');
+        int featuresIndex = Array.IndexOf(parts, "Features");
+        string area = featuresIndex >= 0 && featuresIndex < parts.Length - 1 ? parts[featuresIndex + 1] : "App";
+        string name = type.Name.Replace("Command", "").Replace("Query", "");
 
         return $"Features.{area}.{name}";
     }

@@ -1,11 +1,12 @@
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using IConfigurationProvider = AutoMapper.IConfigurationProvider;
 
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
+
+using UserGetByIdOutcome = Outcome<
+    UserViewModel,
+    UserErrors.NotFound>;
 
 [Authorize]
 [Query(
@@ -15,22 +16,26 @@ namespace VerticalSlice.Api.Features.UserManagement.Queries;
 )]
 public sealed record UserGetByIdQuery(
         [FromRoute] ApplicationUserId Id
-    ) : IHttpRequest<UserViewModel>;
+    );
 
-public class UserGetByIdQueryHandler(
-        IApplicationDbContext context,
-        IConfigurationProvider mapperCfg
-    ) : IHttpRequestHandler<UserGetByIdQuery, UserViewModel>
+public sealed class UserGetByIdQueryHandler(
+        IApplicationDbContext context
+    ) : IRequestHandler<UserGetByIdQuery, UserGetByIdOutcome>
 {
-    public async Task<ApiResponse<UserViewModel>> HandleAsync(UserGetByIdQuery request, CancellationToken cancellationToken)
+    public async Task<UserGetByIdOutcome> HandleAsync(UserGetByIdQuery request, CancellationToken cancellationToken)
     {
-        var user = await context.GetQueryable<ApplicationUser>()
+        (UserViewModel user, UserErrors.NotFound? error) = await context
+            .GetQueryable<ApplicationUser>()
             .Where(user => user.Id == request.Id)
-            .ProjectTo<UserViewModel>(mapperCfg)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ProjectToUserViewModel()
+            .FirstOrErrorAsync(
+                predicate: _ => true,
+                onMissing: () => new UserErrors.NotFound(request.Id),
+                cancellationToken: cancellationToken);
 
-        return user is null 
-            ? ApiResult.NotFound<UserViewModel>()
-            : ApiResult.Ok(user);
+        if (error is UserErrors.NotFound)
+            return error;
+
+        return user;
     }
 }

@@ -1,12 +1,18 @@
+using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Events;
 using VerticalSlice.Api.Features.Auth.DTOs;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.Auth.Commands;
+
+using LoginWithEmailOutcome = Outcome<
+    LoginResponseDTO,
+    AuthErrors.InvalidCredentials,
+    AuthErrors.TokenSigningFailed,
+    AuthErrors.SessionNotSaved,
+    RequestErrors.Invalid>;
 
 [AllowAnonymous]
 [PasswordRateLimited]
@@ -17,48 +23,69 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 )]
 public sealed record LoginWithEmailCommand(
         [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDTO
-    ) : IHttpRequest<LoginResponseDTO>;
+    );
 
 public sealed class LoginWithEmailCommandHandler(
         ITokenGeneratorService tokenGeneratorService,
         IRefreshTokenService refreshTokenService,
         IPasswordHasherService passwordHasher,
         IApplicationDbContext dbContext,
-        IMapper mapper,
         IEventPublisher publisher
-    ): IHttpRequestHandler<LoginWithEmailCommand, LoginResponseDTO>
+    ) : IRequestHandler<LoginWithEmailCommand, LoginWithEmailOutcome>
 {
-    public async Task<ApiResponse<LoginResponseDTO>> HandleAsync(LoginWithEmailCommand request, CancellationToken cancellationToken)
+    public async Task<LoginWithEmailOutcome> HandleAsync(
+        LoginWithEmailCommand request, CancellationToken cancellationToken)
     {
-        var user = await dbContext
+        LoginWithEmailPasswordRequestDTO credentials = request.LoginWithEmailPasswordRequestDTO;
+
+        // An unknown email and a wrong password are the same error, so the response never says which accounts exist.
+        (ApplicationUser user, AuthErrors.InvalidCredentials? error) = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstOrDefaultAsync(
-                user => user.Email == request.LoginWithEmailPasswordRequestDTO.Email,
-                cancellationToken);
+            // Its roles, for the response's Role and RoleId.
+            .Include(user => user.Roles)
+                .ThenInclude(userRole => userRole.Role)
+            .FirstOrErrorAsync(
+                predicate: user => user.Email == credentials.Email,
+                onMissing: () => new AuthErrors.InvalidCredentials(),
+                cancellationToken: cancellationToken);
 
-        if (
-            user == null 
-            || !passwordHasher.VerifyPassword(user.PasswordHash, request.LoginWithEmailPasswordRequestDTO.Password))
-        {
-            return ApiResult.Unauthorized<LoginResponseDTO>("Invalid email or password");
-        }
+        if (error is AuthErrors.InvalidCredentials)
+            return error;
 
-        var (authToken, authTokenExpiresAt) = await tokenGeneratorService.GenerateUserToken(user.Id.Value, cancellationToken);
+        if (!passwordHasher.VerifyPassword(user.PasswordHash, credentials.Password))
+            return new AuthErrors.InvalidCredentials();
 
-        var refreshToken = await refreshTokenService.GenerateRefreshTokenAsync(user.Id.Value, cancellationToken);
+        (IssuedAccessToken accessToken, AuthErrors.TokenSigningFailed? signError) = await tokenGeneratorService.GenerateUserTokenAsync(
+            user: user,
+            cancellationToken: cancellationToken);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        if (signError is AuthErrors.TokenSigningFailed)
+            return signError;
 
-        // Push event to load the user permission to cache(faster login)
+        IssuedRefreshToken refreshToken = refreshTokenService.IssueRefreshToken(user);
+
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate => new AuthErrors.SessionNotSaved(Cause: null),
+                // The refresh token's user was deleted since it was read: there's no account to sign in to.
+                PersistenceErrors.ReferenceMissing => new AuthErrors.InvalidCredentials(),
+                PersistenceErrors.Changed => new AuthErrors.SessionNotSaved(Cause: null),
+                PersistenceErrors.SaveFailed saveFailed => new AuthErrors.SessionNotSaved(saveFailed.Cause),
+            };
+
+        // Loads the user's features into the cache, so their first requests are fast.
         await publisher.Publish(new WarmApplicationUserFeaturesEvent(user), cancellationToken);
 
-        return ApiResult.Ok(new LoginResponseDTO
+        return new LoginResponseDTO
         {
-            AccessToken = authToken,
-            AuthTokenExpiry = authTokenExpiresAt,
+            AccessToken = accessToken.Token,
+            AuthTokenExpiry = accessToken.ExpiresAt,
             RefreshToken = refreshToken.Token,
             RefreshTokenExpiry = refreshToken.ExpiresAt,
-            User = mapper.Map<UserViewModel>(user)
-        });
+            User = user.ToUserViewModel()
+        };
     }
 }

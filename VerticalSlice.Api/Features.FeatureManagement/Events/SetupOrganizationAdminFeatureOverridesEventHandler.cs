@@ -4,14 +4,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Events;
 
-public sealed class SetupOrganizationAdminFeatureOverridesEventHandler (
+/// <summary>Gives a new organization's admin an override for every enabled feature.</summary>
+public sealed class SetupOrganizationAdminFeatureOverridesEventHandler(
+        ILogger<SetupOrganizationAdminFeatureOverridesEventHandler> logger,
         IApplicationDbContext dbContext,
         IDateTimeService dateTimeService
     ) : INotificationHandler<SetupOrganizationAdminFeatureOverridesEvent>
 {
     public async Task Handle(SetupOrganizationAdminFeatureOverridesEvent notification, CancellationToken cancellationToken)
     {
-        var featureIDs = await dbContext
+        FeatureId[] featureIds = await dbContext
             .GetQueryable<Feature>()
             .Where(feature =>
                 !feature.IsDeprecated
@@ -19,7 +21,7 @@ public sealed class SetupOrganizationAdminFeatureOverridesEventHandler (
             .Select(feature => feature.Id)
             .ToArrayAsync(cancellationToken);
 
-        var organizationFeatureOverriders = featureIDs
+        FeatureOverride[] organizationFeatureOverrides = featureIds
             .Distinct()
             .Select(featureId => FeatureOverride.Create(
                 featureId: featureId,
@@ -31,8 +33,37 @@ public sealed class SetupOrganizationAdminFeatureOverridesEventHandler (
             )
             .ToArray();
 
-        dbContext.AddRange(organizationFeatureOverriders);
+        dbContext.AddRange(organizationFeatureOverrides);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        // Nobody is waiting on this, so a failure is logged for someone to set the overrides up by hand.
+        if (saveError != null)
+        {
+            Error error = saveError switch
+            {
+                // The event was handled before: the admin has these overrides already.
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                // The organization or its admin was deleted before this ran.
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                PersistenceErrors.Changed changed => changed,
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
+
+            logger.LogError(
+                (error as PersistenceErrors.SaveFailed)?.Cause,
+                "Feature overrides for admin {UserId} of organization {OrganizationId} weren't saved: {ErrorCode}",
+                notification.User.Id.ToString(),
+                notification.Organization.Id.ToString(),
+                error.Code);
+
+            return;
+        }
+
+        logger.LogInformation(
+            "Set up {OverrideCount} feature overrides for admin {UserId} of organization {OrganizationId}",
+            organizationFeatureOverrides.Length,
+            notification.User.Id.ToString(),
+            notification.Organization.Id.ToString());
     }
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
@@ -13,20 +14,20 @@ public class UserGetCurrentQueryTests(
     public async Task GetCurrentUser_AuthenticatedUser_ReturnsProfile()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        
+
         // Act
-        var response = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.GetCurrent);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        
-        var payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        var userProfile = payload!.Data;
+
+        ApiResponse<UserViewModel>? payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
+        UserViewModel userProfile = payload!.Data;
         userProfile.Should().NotBeNull();
         userProfile.Email.Should().Be(userCredentials.Email);
         userProfile.PhoneNumber.Should().NotBeNullOrWhiteSpace();
@@ -37,9 +38,9 @@ public class UserGetCurrentQueryTests(
     public async Task GetCurrentUser_Unauthenticated_ReturnsUnauthorized()
     {
         // Arrange - No authentication header
-        
+
         // Act
-        var response = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.GetCurrent);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -51,11 +52,28 @@ public class UserGetCurrentQueryTests(
         // Arrange
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "invalid-token");
-        
+
         // Act
-        var response = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.GetCurrent);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "UserGetCurrentQuery: A signed-in user deleted since signing in gets a 404 problem with user.not_found")]
+    public async Task GetCurrentUser_DeletedSinceSigningIn_ReturnsNotFoundProblem()
+    {
+        // Arrange: the token stays valid after the account is deleted.
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
+
+        UserViewModel? me = await (await Client.GetAsync(Routes.Users.GetCurrent)).Content.ReadDataAsync<UserViewModel>();
+        (await Client.DeleteAsync(Routes.Users.Delete.Replace("{id}", me!.Id))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Act
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.GetCurrent);
+
+        // Assert
+        await response.ShouldBeUserNotFound();
     }
 }

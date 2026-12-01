@@ -23,7 +23,7 @@ public sealed class UserCacheVersionInMemoryStore(
         if (memoryCache.TryGetValue(key, out VersionCounter? counter) && counter is not null)
             return counter;
 
-        var gate = Locks.GetOrAdd(key, _ => new object());
+        object gate = Locks.GetOrAdd(key, _ => new object());
 
         lock (gate)
         {
@@ -43,15 +43,15 @@ public sealed class UserCacheVersionInMemoryStore(
     
     private void IncrementCounter(string key)
     {
-        var counter = EnsureCounter(key);
+        VersionCounter counter = EnsureCounter(key);
         Interlocked.Increment(ref counter.Value);
     }
 
     public string GetCurrentVersion(ApplicationUserId userId, OrganizationId organizationId, string key = "")
     {
-        var sysVer = EnsureCounter(SystemCacheVersionKey).Value;
-        var orgVer = EnsureCounter(BuildOrgCacheVersionKey(organizationId)).Value;
-        var userVer = EnsureCounter(BuildUserCacheVersionKey(userId)).Value;
+        long sysVer = EnsureCounter(SystemCacheVersionKey).Value;
+        long orgVer = EnsureCounter(BuildOrgCacheVersionKey(organizationId)).Value;
+        long userVer = EnsureCounter(BuildUserCacheVersionKey(userId)).Value;
 
         return $"{key}:sys:{sysVer}.org:{organizationId}:{orgVer}.user:{userId}:{userVer}";
     }

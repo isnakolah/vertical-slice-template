@@ -7,182 +7,164 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using VerticalSlice.Api.Features.Auth;
 using VerticalSlice.Api.Features.Auth.Commands;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Auth.ViewModels;
+using VerticalSlice.Api.Features.FeatureManagement;
 
 namespace VerticalSlice.Api;
 
 /// <summary>The Auth endpoints, sorted by route.</summary>
 internal static class AuthEndpoints
 {
-    public static WebApplication MapAuthEndpoints(this WebApplication app)
+    extension(WebApplication app)
     {
-        // Shared by every endpoint below. ExceptionHandlingFilter is added here so it wraps each
-        // endpoint's own filters, and what they throw becomes a documented response.
-        var endpoints = app.MapGroup("")
-            .WithTags("Auth")
-            .AddEndpointFilter<ExceptionHandlingFilter>();
+        public WebApplication MapAuthEndpoints()
+        {
+            // Shared by every endpoint below. ExceptionHandlingFilter is added here so it wraps each
+            // endpoint's own filters, and what they throw becomes a documented response.
+            RouteGroupBuilder endpoints = app.MapGroup("")
+                .WithTags("Auth")
+                .AddEndpointFilter<ExceptionHandlingFilter>();
 
-        // POST /api/users/auth/login/email, from Routes.Users.LoginWithEmail
-        endpoints.MapPost("/api/users/auth/login/email", static (
-                [FromServices] IRequestPipeline<LoginWithEmailCommand, ApiResponse<LoginResponseDTO>> pipeline,
-                [AsParameters] LoginWithEmailCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("LoginWithEmailCommand")
-            .WithSummary("Authenticates a user via email and password, returning auth and refresh tokens alongside user details.")
-            .WithDescription("Processes a LoginRequestDTO and returns an AuthResponseDTO containing a JWT, refresh token (with expiry), and mapped user information.")
-            .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
-            .AddEndpointFilter<RequestLoggingFilter<LoginWithEmailCommand>>()
-            .AddEndpointFilter<ValidationFilter<LoginWithEmailCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<LoginWithEmailCommand>>()
-            .Produces<ApiResponse<LoginResponseDTO>>(StatusCodes.Status200OK)
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // POST /api/users/auth/login/email, from Routes.Users.LoginWithEmail
+            endpoints.MapPost("/api/users/auth/login/email", static async (
+                    [FromServices] IRequestPipeline<LoginWithEmailCommand, Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] LoginWithEmailCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResult.Ok(value)))
+                .WithName("LoginWithEmailCommand")
+                .WithSummary("Authenticates a user via email and password, returning auth and refresh tokens alongside user details.")
+                .WithDescription("Processes a LoginRequestDTO and returns an AuthResponseDTO containing a JWT, refresh token (with expiry), and mapped user information.")
+                .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
+                .AddEndpointFilter<RequestLoggingFilter<LoginWithEmailCommand>>()
+                .AddEndpointFilter<ValidationFilter<LoginWithEmailCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<LoginWithEmailCommand>>()
+                .Produces<ApiResponse<LoginResponseDTO>>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
-        // POST /api/users/auth/logout, from Routes.Users.Logout
-        endpoints.MapPost("/api/users/auth/logout", static (
-                [FromServices] IRequestPipeline<LogoutCurrentUserCommand, IResult> pipeline,
-                [AsParameters] LogoutCurrentUserCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("LogoutCurrentUserCommand")
-            .WithSummary("Log out the current user")
-            .WithDescription("Revokes all of the current user's refresh tokens. Access tokens already issued keep working until they expire.")
-            .RequireAuthorization()
-            .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
-            .AddEndpointFilter<RequestLoggingFilter<LogoutCurrentUserCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<LogoutCurrentUserCommand>>()
-            .Produces(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // POST /api/users/auth/logout, from Routes.Users.Logout
+            endpoints.MapPost("/api/users/auth/logout", static async (
+                    [FromServices] IRequestPipeline<LogoutCurrentUserCommand, Outcome<Ok, AuthErrors.NoActiveSession, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] LogoutCurrentUserCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                .WithName("LogoutCurrentUserCommand")
+                .WithSummary("Log out the current user")
+                .WithDescription("Revokes all of the current user's refresh tokens. Access tokens already issued keep working until they expire.")
+                .RequireAuthorization()
+                .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
+                .AddEndpointFilter<RequestLoggingFilter<LogoutCurrentUserCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<LogoutCurrentUserCommand>>()
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<Ok, AuthErrors.NoActiveSession, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(FeatureErrors.Disabled));
 
-        // PUT /api/users/auth/refresh, from Routes.Users.RefreshAccessToken
-        endpoints.MapPut("/api/users/auth/refresh", static (
-                [FromServices] IRequestPipeline<RefreshAccessTokenCommand, ApiResponse<LoginResponseDTO>> pipeline,
-                [AsParameters] RefreshAccessTokenCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("RefreshAccessTokenCommand")
-            .WithSummary("Refresh JWT and refresh token")
-            .WithDescription("Redeems a valid refresh token (internal or OAuth provider) to issue a new access token and rotated refresh token.")
-            .RequireAuthorization()
-            .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
-            .AddEndpointFilter<RequestLoggingFilter<RefreshAccessTokenCommand>>()
-            .AddEndpointFilter<ValidationFilter<RefreshAccessTokenCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<RefreshAccessTokenCommand>>()
-            .Produces<ApiResponse<LoginResponseDTO>>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // PUT /api/users/auth/refresh, from Routes.Users.RefreshAccessToken
+            endpoints.MapPut("/api/users/auth/refresh", static async (
+                    [FromServices] IRequestPipeline<RefreshAccessTokenCommand, Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, CurrentUserErrors.NotFound, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] RefreshAccessTokenCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResult.Ok(value)))
+                .WithName("RefreshAccessTokenCommand")
+                .WithSummary("Refresh JWT and refresh token")
+                .WithDescription("Redeems a valid refresh token (internal or OAuth provider) to issue a new access token and rotated refresh token.")
+                .RequireAuthorization()
+                .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
+                .AddEndpointFilter<RequestLoggingFilter<RefreshAccessTokenCommand>>()
+                .AddEndpointFilter<ValidationFilter<RefreshAccessTokenCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<RefreshAccessTokenCommand>>()
+                .Produces<ApiResponse<LoginResponseDTO>>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, CurrentUserErrors.NotFound, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
-        // POST /api/users/login/provider/{provider}, from Routes.Users.LoginWithProvider
-        endpoints.MapPost("/api/users/login/provider/{provider}", static (
-                [FromServices] IRequestPipeline<LoginWithProviderCommand, ApiResponse<LoginResponseDTO>> pipeline,
-                [AsParameters] LoginWithProviderCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("LoginWithProviderCommand")
-            .WithSummary("Authenticate a user via an external provider")
-            .WithDescription("Accepts an OAuthProvider as a route parameter, initiates the external provider login flow, and returns a LoginResponseDTO with authentication tokens on success.")
-            .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
-            .AddEndpointFilter<RequestLoggingFilter<LoginWithProviderCommand>>()
-            .AddEndpointFilter<ValidationFilter<LoginWithProviderCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<LoginWithProviderCommand>>()
-            .Produces<ApiResponse<LoginResponseDTO>>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // POST /api/users/login/provider/{provider}, from Routes.Users.LoginWithProvider
+            endpoints.MapPost("/api/users/login/provider/{provider}", static async (
+                    [FromServices] IRequestPipeline<LoginWithProviderCommand, Outcome<LoginResponseDTO, AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.ProviderProfileIncomplete, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] LoginWithProviderCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResult.Ok(value)))
+                .WithName("LoginWithProviderCommand")
+                .WithSummary("Authenticate a user via an external provider")
+                .WithDescription("Accepts an OAuthProvider as a route parameter, initiates the external provider login flow, and returns a LoginResponseDTO with authentication tokens on success.")
+                .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
+                .AddEndpointFilter<RequestLoggingFilter<LoginWithProviderCommand>>()
+                .AddEndpointFilter<ValidationFilter<LoginWithProviderCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<LoginWithProviderCommand>>()
+                .Produces<ApiResponse<LoginResponseDTO>>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.ProviderProfileIncomplete, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
-        // POST /api/users/permissions, from Routes.Users.CreatePermission
-        endpoints.MapPost("/api/users/permissions", static (
-                [FromServices] IRequestPipeline<PermissionCreateCommand, IResult> pipeline,
-                [AsParameters] PermissionCreateCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("PermissionCreateCommand")
-            .WithSummary("Create a new permission")
-            .WithDescription("Creates a permission with its name, description, optional role assignment, and specified permission types.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<PermissionCreateCommand>>()
-            .AddEndpointFilter<ValidationFilter<PermissionCreateCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<PermissionCreateCommand>>()
-            .Produces<ApiResponse<PermissionViewModel>>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesValidationProblem(StatusCodes.Status409Conflict)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // POST /api/users/permissions, from Routes.Users.CreatePermission
+            endpoints.MapPost("/api/users/permissions", static async (
+                    [FromServices] IRequestPipeline<PermissionCreateCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNameTaken, AuthErrors.RoleNotFound, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] PermissionCreateCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResult.Ok(value)))
+                .WithName("PermissionCreateCommand")
+                .WithSummary("Create a new permission")
+                .WithDescription("Creates a permission with its name, description, optional role assignment, and specified permission types.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<PermissionCreateCommand>>()
+                .AddEndpointFilter<ValidationFilter<PermissionCreateCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<PermissionCreateCommand>>()
+                .Produces<ApiResponse<PermissionViewModel>>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNameTaken, AuthErrors.RoleNotFound, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
-        // PUT /api/users/permissions/{id}, from Routes.Users.UpdatePermission
-        endpoints.MapPut("/api/users/permissions/{id}", static (
-                [FromServices] IRequestPipeline<PermissionUpdateCommand, IResult> pipeline,
-                [AsParameters] PermissionUpdateCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("PermissionUpdateCommand")
-            .WithSummary("Update an existing permission")
-            .WithDescription("Updates a permission’s description and toggles the specified permission type flag.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<PermissionUpdateCommand>>()
-            .AddEndpointFilter<ValidationFilter<PermissionUpdateCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<PermissionUpdateCommand>>()
-            .Produces(StatusCodes.Status200OK)
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // PUT /api/users/permissions/{id}, from Routes.Users.UpdatePermission
+            endpoints.MapPut("/api/users/permissions/{id}", static async (
+                    [FromServices] IRequestPipeline<PermissionUpdateCommand, Outcome<Ok, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] PermissionUpdateCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                .WithName("PermissionUpdateCommand")
+                .WithSummary("Update an existing permission")
+                .WithDescription("Updates a permission’s description and toggles the specified permission type flag.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<PermissionUpdateCommand>>()
+                .AddEndpointFilter<ValidationFilter<PermissionUpdateCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<PermissionUpdateCommand>>()
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<Ok, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
-        // PUT /api/users/permissions/{id}/activate, from Routes.Users.ActivatePermission
-        endpoints.MapPut("/api/users/permissions/{id}/activate", static (
-                [FromServices] IRequestPipeline<PermissionActivateCommand, IResult> pipeline,
-                [AsParameters] PermissionActivateCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("PermissionActivateCommand")
-            .WithSummary("Activate an existing permission")
-            .WithDescription("Activates the permission with the specified ID.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<PermissionActivateCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<PermissionActivateCommand>>()
-            .Produces(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // PUT /api/users/permissions/{id}/activate, from Routes.Users.ActivatePermission
+            endpoints.MapPut("/api/users/permissions/{id}/activate", static async (
+                    [FromServices] IRequestPipeline<PermissionActivateCommand, Outcome<Ok, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] PermissionActivateCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                .WithName("PermissionActivateCommand")
+                .WithSummary("Activate an existing permission")
+                .WithDescription("Activates the permission with the specified ID.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<PermissionActivateCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<PermissionActivateCommand>>()
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<Ok, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(FeatureErrors.Disabled));
 
-        // PUT /api/users/permissions/{id}/deactivate, from Routes.Users.DeactivatePermission
-        endpoints.MapPut("/api/users/permissions/{id}/deactivate", static (
-                [FromServices] IRequestPipeline<PermissionDeactivateCommand, IResult> pipeline,
-                [AsParameters] PermissionDeactivateCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("PermissionDeactivateCommand")
-            .WithSummary("Deactivate an existing permission")
-            .WithDescription("Deactivates the permission with the specified ID.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<PermissionDeactivateCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<PermissionDeactivateCommand>>()
-            .Produces(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // PUT /api/users/permissions/{id}/deactivate, from Routes.Users.DeactivatePermission
+            endpoints.MapPut("/api/users/permissions/{id}/deactivate", static async (
+                    [FromServices] IRequestPipeline<PermissionDeactivateCommand, Outcome<Ok, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] PermissionDeactivateCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                .WithName("PermissionDeactivateCommand")
+                .WithSummary("Deactivate an existing permission")
+                .WithDescription("Deactivates the permission with the specified ID.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<PermissionDeactivateCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<PermissionDeactivateCommand>>()
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<Ok, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(FeatureErrors.Disabled));
 
-        // POST /api/users/role, from Routes.Users.CreateRole
-        endpoints.MapPost("/api/users/role", static (
-                [FromServices] IRequestPipeline<RoleCreateCommand, IResult> pipeline,
-                [AsParameters] RoleCreateCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("RoleCreateCommand")
-            .WithSummary("Create a new role within the current user's organization")
-            .WithDescription("Accepts a RoleCreateDTO containing the role name and description, retrieves the organization from the current user context, and persists a new Role entity.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<RoleCreateCommand>>()
-            .AddEndpointFilter<ValidationFilter<RoleCreateCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<RoleCreateCommand>>()
-            .Produces(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesValidationProblem(StatusCodes.Status409Conflict)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // POST /api/users/role, from Routes.Users.CreateRole
+            endpoints.MapPost("/api/users/role", static async (
+                    [FromServices] IRequestPipeline<RoleCreateCommand, Outcome<Ok, AuthErrors.OrganizationNotFound, AuthErrors.RoleNameTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] RoleCreateCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                .WithName("RoleCreateCommand")
+                .WithSummary("Create a new role within the current user's organization")
+                .WithDescription("Accepts a RoleCreateDTO containing the role name and description, retrieves the organization from the current user context, and persists a new Role entity.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<RoleCreateCommand>>()
+                .AddEndpointFilter<ValidationFilter<RoleCreateCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<RoleCreateCommand>>()
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<Ok, AuthErrors.OrganizationNotFound, AuthErrors.RoleNameTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
-        return app;
+            return app;
+        }
     }
 }

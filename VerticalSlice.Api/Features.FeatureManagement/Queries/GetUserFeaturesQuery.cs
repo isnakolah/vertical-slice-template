@@ -1,3 +1,4 @@
+using VerticalSlice.Api.Features.UserManagement;
 using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
@@ -8,6 +9,10 @@ using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 
+using GetUserFeaturesOutcome = Outcome<
+    IDictionary<string, IEnumerable<FeatureViewModel>>,
+    UserErrors.NotFound>;
+
 // TODO: Only system admin can pull this information
 [Authorize]
 [Query(
@@ -17,19 +22,32 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 )]
 public sealed record GetUserFeaturesQuery(
         [FromRoute] ApplicationUserId UserId
-    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureViewModel>>>;
+    );
 
 public sealed class GetUserFeaturesQueryHandler(
         IDateTimeService dateTimeService,
         IApplicationDbContext dbContext
-    ) : IHttpRequestHandler<GetUserFeaturesQuery, IDictionary<string, IEnumerable<FeatureViewModel>>>
+    ) : IRequestHandler<GetUserFeaturesQuery, GetUserFeaturesOutcome>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> HandleAsync(GetUserFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<GetUserFeaturesOutcome> HandleAsync(
+        GetUserFeaturesQuery request, CancellationToken cancellationToken)
     {
-        var features = await dbContext
+        // Without this, a user who doesn't exist would look like one with no features.
+        (ApplicationUser _, UserErrors.NotFound? error) = await dbContext
+            .GetQueryable<ApplicationUser>()
+            .AsNoTracking()
+            .FirstOrErrorAsync(
+                predicate: user => user.Id == request.UserId,
+                onMissing: () => new UserErrors.NotFound(request.UserId),
+                cancellationToken: cancellationToken);
+
+        if (error is UserErrors.NotFound)
+            return error;
+
+        FeatureViewModel[] features = await dbContext
             .GetQueryable<FeatureOverride>()
             .AsSplitQuery()
-            .Where(featureOverride => 
+            .Where(featureOverride =>
                 featureOverride.UserId == request.UserId
                 && (featureOverride.StartsOnUtc != null && featureOverride.StartsOnUtc <= dateTimeService.UtcNow)
                 && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc >= dateTimeService.UtcNow)
@@ -37,16 +55,7 @@ public sealed class GetUserFeaturesQueryHandler(
             .ProjectToFeatureViewModel()
             .ToArrayAsync(cancellationToken);
 
-        var groupedFeatures = features
-            .Select(feature =>
-            {
-                feature.Group = feature.Name.Split('.').Skip(1).First();
-                return feature;
-            })
-            .GroupBy(feature => feature.Group)
-            .ToDictionary(feature => feature.Key, feature => feature.AsEnumerable());
-
-        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureViewModel>>>(groupedFeatures);
+        return features.GroupByArea();
     }
 }
 
@@ -57,8 +66,9 @@ public sealed class CurrentUserFeaturesKeyBuilder(
 {
     public TimeSpan Ttl => TimeSpan.FromMinutes(5);
 
+    // Keyed by the user asked about, so one user's features are never answered from another's entry.
     public ValueTask<string> BuildAsync(GetUserFeaturesQuery request, CancellationToken cancellationToken)
     {
-        return ValueTask.FromResult(cacheVersions.GetCurrentVersion(currentUser.UserId, currentUser.OrganizationId, "features"));
+        return ValueTask.FromResult(cacheVersions.GetCurrentVersion(request.UserId, currentUser.OrganizationId, "features"));
     }
 }

@@ -1,6 +1,5 @@
 using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.Events;
 
@@ -12,16 +11,31 @@ public sealed class SendEmailConfirmationWhenUserCreatedEventHandler(
 {
     public async Task Handle(UserCreatedEvent notification, CancellationToken cancellationToken)
     {
-        var user = await dbContext
+        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.Email == notification.User.Email, cancellationToken);
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == notification.User.Id,
+                onMissing: () => new UserErrors.NotFound(notification.User.Id),
+                cancellationToken: cancellationToken);
 
-        if (await emailService.SendAsync(
-                toEmail: user.Email, 
-                subject: "Confirm your email",
-                htmlMessage: "Email that asks you to confirm your email"))
+        // Deleted before this ran: nobody to confirm.
+        if (error is UserErrors.NotFound)
         {
-            logger.LogInformation("Email confirmation for user '{Email}' has been sent", notification.User.Email);
+            logger.LogWarning("Email confirmation not sent: user {UserId} no longer exists ({ErrorCode})", error.Id, error.Code);
+            return;
         }
+
+        SendEmailErrors? sendError = await emailService.SendAsync(
+            toEmail: user.Email,
+            subject: "Confirm your email",
+            htmlMessage: "Email that asks you to confirm your email");
+
+        if (sendError != null)
+        {
+            logger.LogEmailNotSent(sendError, purpose: "Email confirmation", userId: user.Id);
+            return;
+        }
+
+        logger.LogInformation("Email confirmation for user {UserId} has been sent", user.Id);
     }
 }

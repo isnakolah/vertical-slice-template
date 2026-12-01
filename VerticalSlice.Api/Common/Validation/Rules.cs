@@ -57,13 +57,13 @@ public sealed class Rules
                 return;
 
             case IReadOnlyList<T> list:
-                for (var i = 0; i < list.Count; i++)
+                for (int i = 0; i < list.Count; i++)
                     rules(new Field<T>(this, list[i], path, label, i));
                 return;
 
             default:
-                var index = 0;
-                foreach (var item in items)
+                int index = 0;
+                foreach (T? item in items)
                     rules(new Field<T>(this, item, path, label, index++));
                 return;
         }
@@ -107,7 +107,7 @@ public sealed class Rules
     /// </summary>
     internal BodyScope Body(string member)
     {
-        var previous = _bodyMember;
+        string? previous = _bodyMember;
         _bodyMember = member;
 
         return new BodyScope(this, previous);
@@ -119,10 +119,10 @@ public sealed class Rules
 
     internal void Fail(string path, int index, string message)
     {
-        var key = KeyOf(path, index);
-        var errors = _errors ??= new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        string key = KeyOf(path, index);
+        Dictionary<string, List<string>> errors = _errors ??= new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
-        if (!errors.TryGetValue(key, out var messages))
+        if (!errors.TryGetValue(key, out List<string>? messages))
             errors[key] = messages = [];
 
         messages.Add(message);
@@ -130,11 +130,11 @@ public sealed class Rules
 
     private string KeyOf(string path, int index)
     {
-        var key = PathNames.Key(path, index, _depth == 0 ? _bodyMember : null);
+        string key = PathNames.Key(path, index, _depth == 0 ? _bodyMember : null);
 
-        for (var i = _depth - 1; i >= 0; i--)
+        for (int i = _depth - 1; i >= 0; i--)
         {
-            var scope = PathNames.Key(_scopes[i].Path, _scopes[i].Index, i == 0 ? _bodyMember : null);
+            string scope = PathNames.Key(_scopes[i].Path, _scopes[i].Index, i == 0 ? _bodyMember : null);
 
             key = scope.Length == 0 ? key : key.Length == 0 ? scope : $"{scope}.{key}";
         }

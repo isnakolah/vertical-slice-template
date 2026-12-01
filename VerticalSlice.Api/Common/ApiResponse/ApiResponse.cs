@@ -65,7 +65,7 @@ public record ApiResponse<T> : IResult<T>
     /// </summary>
     private protected Task WriteProblem(HttpContext httpContext)
     {
-        var problem = FieldErrors is { } fieldErrors
+        ProblemDetails problem = FieldErrors is { } fieldErrors
             ? new HttpValidationProblemDetails(fieldErrors.ByField)
             : new ProblemDetails();
 

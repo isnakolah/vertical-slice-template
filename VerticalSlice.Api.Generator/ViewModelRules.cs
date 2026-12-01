@@ -50,37 +50,37 @@ internal static class ViewModelRules
     public static void Register(IncrementalGeneratorInitializationContext context)
     {
         // The whole compilation: what a request carries depends on the types of its members, at any depth.
-        var findings = context.CompilationProvider.Select(static (compilation, token) =>
+        IncrementalValueProvider<EquatableArray<Finding>> findings = context.CompilationProvider.Select(static (compilation, token) =>
             new EquatableArray<Finding>(Analyze(compilation, token).ToArray()));
 
         context.RegisterSourceOutput(findings, static (spc, all) =>
         {
-            foreach (var finding in all)
+            foreach (Finding finding in all)
                 spc.ReportDiagnostic(finding.ToDiagnostic());
         });
     }
 
     internal static IEnumerable<Finding> Analyze(Compilation compilation, CancellationToken token = default)
     {
-        var marker = compilation.GetTypeByMetadataName(MarkerName);
+        INamedTypeSymbol? marker = compilation.GetTypeByMetadataName(MarkerName);
 
         if (marker is null)
             yield break;
 
-        var request = compilation.GetTypeByMetadataName(RequestName);
-        var entity = compilation.GetTypeByMetadataName(EntityName);
-        var types = SourceTypes(compilation.Assembly.GlobalNamespace).ToArray();
+        INamedTypeSymbol? request = compilation.GetTypeByMetadataName(RequestName);
+        INamedTypeSymbol? entity = compilation.GetTypeByMetadataName(EntityName);
+        INamedTypeSymbol[] types = SourceTypes(compilation.Assembly.GlobalNamespace).ToArray();
 
         bool IsViewModel(ITypeSymbol type) => type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, marker));
         bool IsEntity(ITypeSymbol type) => entity is not null && (SymbolEqualityComparer.Default.Equals(type, entity) || type.AllInterfaces.Contains(entity, SymbolEqualityComparer.Default));
 
         // ELG017
-        foreach (var type in types.Where(t => t.TypeKind is TypeKind.Class or TypeKind.Struct))
+        foreach (INamedTypeSymbol? type in types.Where(t => t.TypeKind is TypeKind.Class or TypeKind.Struct))
         {
             token.ThrowIfCancellationRequested();
 
-            var named = type.Name.EndsWith(Suffix, StringComparison.Ordinal);
-            var marked = IsViewModel(type);
+            bool named = type.Name.EndsWith(Suffix, StringComparison.Ordinal);
+            bool marked = IsViewModel(type);
 
             if (marked && !named)
                 yield return Finding.At(NameAndMarker, type, $"'{type.Name}' implements IViewModel<TEntity> but its name doesn't end in '{Suffix}'. Rename it to '{type.Name}{Suffix}', or remove IViewModel if it isn't read from an entity.");
@@ -90,20 +90,20 @@ internal static class ViewModelRules
 
         // ELG018: everything a request carries, walked from each request's members. What's reached that isn't a
         // view model is a request DTO.
-        var requestDtos = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
-        var pending = new Queue<ITypeSymbol>(types.Where(t => request is not null && t.TypeKind is TypeKind.Class or TypeKind.Struct
+        HashSet<ITypeSymbol> requestDtos = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+        Queue<ITypeSymbol> pending = new Queue<ITypeSymbol>(types.Where(t => request is not null && t.TypeKind is TypeKind.Class or TypeKind.Struct
             && t.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, request))));
 
         while (pending.Count > 0)
         {
-            var carrier = pending.Dequeue();
+            ITypeSymbol carrier = pending.Dequeue();
 
             if (!requestDtos.Add(carrier))
                 continue;
 
-            foreach (var property in Properties(carrier))
+            foreach (IPropertySymbol property in Properties(carrier))
             {
-                foreach (var part in Parts(property.Type))
+                foreach (ITypeSymbol part in Parts(property.Type))
                 {
                     if (IsViewModel(part))
                         yield return Finding.At(ViewModelAsInput, property, $"'{carrier.Name}.{property.Name}' is a {Display(property.Type)}. View models are output only: take a request DTO here instead.");
@@ -114,11 +114,11 @@ internal static class ViewModelRules
         }
 
         // ELG019
-        foreach (var viewModel in types.Where(IsViewModel))
+        foreach (INamedTypeSymbol? viewModel in types.Where(IsViewModel))
         {
-            foreach (var property in Properties(viewModel))
+            foreach (IPropertySymbol property in Properties(viewModel))
             {
-                foreach (var part in Parts(property.Type))
+                foreach (ITypeSymbol part in Parts(property.Type))
                 {
                     if (IsEntity(part))
                         yield return Finding.At(DisallowedMember, property, $"'{viewModel.Name}.{property.Name}' is a {Display(property.Type)}, which is an entity. View model members are values or other view models: map it to a view model.");
@@ -136,18 +136,18 @@ internal static class ViewModelRules
 
     private static IEnumerable<INamedTypeSymbol> SourceTypes(INamespaceSymbol ns)
     {
-        foreach (var member in ns.GetMembers())
+        foreach (INamespaceOrTypeSymbol member in ns.GetMembers())
         {
             if (member is INamespaceSymbol child)
             {
-                foreach (var type in SourceTypes(child))
+                foreach (INamedTypeSymbol type in SourceTypes(child))
                     yield return type;
             }
             else if (member is INamedTypeSymbol type && type.DeclaringSyntaxReferences.Length > 0)
             {
                 yield return type;
 
-                foreach (var nested in type.GetTypeMembers().Where(t => t.DeclaringSyntaxReferences.Length > 0))
+                foreach (INamedTypeSymbol? nested in type.GetTypeMembers().Where(t => t.DeclaringSyntaxReferences.Length > 0))
                     yield return nested;
             }
         }
@@ -170,7 +170,7 @@ internal static class ViewModelRules
             _ => Array.Empty<ITypeSymbol>(),
         };
 
-        foreach (var part in inner.SelectMany(Parts))
+        foreach (ITypeSymbol? part in inner.SelectMany(Parts))
             yield return part;
     }
 
@@ -187,7 +187,7 @@ internal static class ViewModelRules
 
         public static Finding At(DiagnosticDescriptor descriptor, ISymbol symbol, string message)
         {
-            var location = symbol.Locations.FirstOrDefault(l => l.IsInSource) ?? Location.None;
+            Location location = symbol.Locations.FirstOrDefault(l => l.IsInSource) ?? Location.None;
 
             return new Finding(descriptor.Id, message, location.SourceTree?.FilePath ?? "", location.SourceSpan, location.GetLineSpan().Span);
         }

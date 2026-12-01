@@ -3,10 +3,13 @@ using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using IConfigurationProvider = AutoMapper.IConfigurationProvider;
 
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
+
+using UserGetListOutcome = Outcome<
+    PaginatedApiResponse<UserViewModel>,
+    PagingErrors.CursorNotFound>;
 
 public enum UserSortBy {FirstName, LastName, Email, CreatedAt}
 
@@ -29,16 +32,15 @@ public sealed record UserGetListQuery(
 }
 
 public sealed class UserGetListQueryHandler(
-        IApplicationDbContext dbContext,
-        IConfigurationProvider mapperCfg
-    ) : ISortedPaginatedHttpRequestHandler<UserGetListQuery, UserViewModel>
+        IApplicationDbContext dbContext
+    ) : IRequestHandler<UserGetListQuery, UserGetListOutcome>
 {
-    public async Task<PaginatedApiResponse<UserViewModel>> HandleAsync(UserGetListQuery request, CancellationToken cancellationToken)
+    public async Task<UserGetListOutcome> HandleAsync(UserGetListQuery request, CancellationToken cancellationToken)
     {
-        var query = dbContext.GetQueryable<ApplicationUser>()
+        IQueryable<ApplicationUser> query = dbContext.GetQueryable<ApplicationUser>()
             .ConditionalWhere(
                 condition: request.IsActive.HasValue,
-                predicate: user => user.IsActive)
+                predicate: user => user.IsActive == request.IsActive)
             .ConditionalWhere(
                 condition: !string.IsNullOrWhiteSpace(request.SearchTerm),
                 predicate: user =>
@@ -46,7 +48,7 @@ public sealed class UserGetListQueryHandler(
                     || user.LastName.StartsWith(request.SearchTerm!)
                     || user.Email.StartsWith(request.SearchTerm!));
 
-        var page = await (request.SortBy switch
+        (IQueryable<ApplicationUser> page, PagingErrors.CursorNotFound? error) = await (request.SortBy switch
         {
             UserSortBy.FirstName => Page(user => user.FirstName),
             UserSortBy.LastName => Page(user => user.LastName),
@@ -54,16 +56,19 @@ public sealed class UserGetListQueryHandler(
             _ => Page(user => user.CreatedOn),
         });
 
-        var users = await page
-            .ProjectTo<UserViewModel>(mapperCfg)
+        if (error is PagingErrors.CursorNotFound)
+            return error;
+
+        UserViewModel[] users = await page
+            .ProjectToUserViewModel()
             .ToArrayAsync(cancellationToken);
 
-        var pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);
-        var nextId = users.Length == pageSize ? users[^1].Id : string.Empty;
+        int pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);
+        string nextId = users.Length == pageSize ? users[^1].Id : string.Empty;
 
         return ApiResult.Ok(users, request.LastId.GetValueOrDefault(), nextId, pageSize);
 
-        Task<IQueryable<ApplicationUser>> Page<TKey>(Expression<Func<ApplicationUser, TKey>> sortKey) =>
+        Task<Outcome<IQueryable<ApplicationUser>, PagingErrors.CursorNotFound>> Page<TKey>(Expression<Func<ApplicationUser, TKey>> sortKey) =>
             query.PageAsync(sortKey, request.SortDescending, user => user.Id, request.LastId, request.PageSize, cancellationToken);
     }
 }

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
+using VerticalSlice.Api.Tests.Integration.Features.Auth;
 using Xunit.Abstractions;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Commands;
@@ -10,17 +11,19 @@ public class LoginWithEmailCommandTests(
     ITestOutputHelper testOutputHelper
 ) : IntegrationTestBase(factory)
 {
+    private readonly CustomWebApplicationFactory _factory = factory;
+
     [Fact(DisplayName = "LoginWithEmailCommand: Valid credentials return auth response")]
     public async Task LoginWithEmail_ValidCredentials_ReturnsAuthResponse()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
 
         // Create user first
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: userCredentials
         );
@@ -28,7 +31,7 @@ public class LoginWithEmailCommandTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var authResponse = await response.Content
+        ApiResponse<LoginResponseDTO>? authResponse = await response.Content
             .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(options: JsonSerializerOptions.Web);
 
         testOutputHelper.WriteLine(
@@ -55,115 +58,118 @@ public class LoginWithEmailCommandTests(
         authResponse.Data.User.Id.Should().NotBeEmpty();
     }
 
-    [Fact(DisplayName = "LoginWithEmailCommand: Invalid credentials return unauthorized with specific error")]
+    [Fact(DisplayName = "LoginWithEmailCommand: an unknown email returns a 401 problem, auth.invalid_credentials")]
     public async Task LoginWithEmail_InvalidCredentials_ReturnsUnauthorizedWithSpecificError()
     {
         // Arrange
-        var invalidCredentials = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO invalidCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = "nonexistent@example.com",
             Password = "WrongPassword123!"
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: invalidCredentials
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
 
-        var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(options: JsonSerializerOptions.Web);
-        
-        errorResponse.Should().NotBeNull();
-        errorResponse.Success.Should().BeFalse();
-        errorResponse.Message.Should().Be("Invalid email or password");
-        errorResponse.Data.Should().BeNull();
-        errorResponse.Errors.Should().BeEmpty();
-        errorResponse.Timestamp.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        problem.GetProperty("message").GetString().Should().Be("Invalid email or password");
+        problem.GetProperty("detail").GetString().Should().Be("Invalid email or password");
+        problem.TryGetProperty("data", out JsonElement _).Should().BeFalse();
     }
 
-    [Fact(DisplayName = "LoginWithEmailCommand: Wrong password for existing user returns unauthorized")]
+    [Fact(DisplayName = "LoginWithEmailCommand: a wrong password returns the same 401 problem as an unknown email")]
     public async Task LoginWithEmail_WrongPasswordForExistingUser_ReturnsUnauthorizedWithSpecificError()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
-        
-        var wrongPasswordCredentials = new LoginWithEmailPasswordRequestDTO
+
+        LoginWithEmailPasswordRequestDTO wrongPasswordCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = userCredentials.Email,
             Password = "WrongPassword123!"
         };
-        
+
+        LoginWithEmailPasswordRequestDTO unknownEmailCredentials = new LoginWithEmailPasswordRequestDTO
+        {
+            Email = $"unknown-{Guid.NewGuid():N}@example.com",
+            Password = "WrongPassword123!"
+        };
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage wrongPassword = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: wrongPasswordCredentials
         );
-        
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        
-        var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>();
-        
-        errorResponse.Should().NotBeNull();
-        errorResponse!.Success.Should().BeFalse();
-        errorResponse.Message.Should().Be("Invalid email or password");
-        errorResponse.Data.Should().BeNull();
+
+        HttpResponseMessage unknownEmail = await Client.PostAsJsonAsync(
+            requestUri: Routes.Users.LoginWithEmail,
+            value: unknownEmailCredentials
+        );
+
+        // Assert: nothing in the response says whether the account exists.
+        JsonElement wrongPasswordProblem = await wrongPassword.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
+        JsonElement unknownEmailProblem = await unknownEmail.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
+
+        wrongPasswordProblem.GetProperty("message").GetString().Should().Be("Invalid email or password");
+        unknownEmailProblem.GetProperty("message").GetString().Should().Be(wrongPasswordProblem.GetProperty("message").GetString());
+        unknownEmailProblem.GetProperty("detail").GetString().Should().Be(wrongPasswordProblem.GetProperty("detail").GetString());
     }
     
     [Fact(DisplayName = "LoginWithEmailCommand: Empty credentials return bad request with validation errors")]
     public async Task LoginWithEmail_EmptyCredentials_ReturnsBadRequestWithValidationErrors()
     {
         // Arrange
-        var emptyCredentials = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO emptyCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = "",
             Password = ""
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: emptyCredentials
         );
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        
-        var problem = await response.ReadValidationProblemAsync();
+
+        HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
 
         problem.Errors.Should().HaveCount(2);
         problem.Errors["email"].Should().Equal("Email must not be empty.");
         problem.Errors["password"].Should().Equal("Password must not be empty.");
         problem.Extensions["success"]!.ToString().Should().Be("False");
+        problem.Extensions["code"]!.ToString().Should().Be("request.invalid");
     }
 
     [Fact(DisplayName = "LoginWithEmailCommand: Null email returns bad request with validation error")]
     public async Task LoginWithEmail_NullEmail_ReturnsBadRequestWithValidationError()
     {
         // Arrange
-        var credentialsWithNullEmail = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO credentialsWithNullEmail = new LoginWithEmailPasswordRequestDTO
         {
             Email = null!,
             Password = "ValidPassword123!"
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: credentialsWithNullEmail
         );
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        
+
         // A null is caught by the generated check for non-nullable members, before the DTO's own rules.
-        var problem = await response.ReadValidationProblemAsync();
+        HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
 
         problem.Errors.Should().ContainKey("email").WhoseValue.Should().Equal("Email is required.");
     }
@@ -172,22 +178,22 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_EmptyPassword_ReturnsBadRequestWithValidationError()
     {
         // Arrange
-        var credentialsWithEmptyPassword = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO credentialsWithEmptyPassword = new LoginWithEmailPasswordRequestDTO
         {
             Email = "valid@example.com",
             Password = ""
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: credentialsWithEmptyPassword
         );
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        
-        var problem = await response.ReadValidationProblemAsync();
+
+        HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
 
         problem.Errors["password"].Should().Equal("Password must not be empty.");
         problem.Errors.Should().NotContainKey("email");
@@ -204,23 +210,23 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_InvalidEmailFormats_ReturnsBadRequestWithSpecificValidationError(string invalidEmail)
     {
         // Arrange
-        var invalidCredentials = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO invalidCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = invalidEmail,
             Password = "ValidPassword123!"
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: invalidCredentials
         );
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        
+
         // The message never repeats the value: it may be someone's real address, typed into the wrong field.
-        var problem = await response.ReadValidationProblemAsync();
+        HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
 
         problem.Errors["email"].Should().Equal("Email must be a valid email address.");
         problem.Errors.Should().NotContainKey("password");
@@ -230,14 +236,14 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_MultipleValidationErrors_ReturnsAllValidationErrors()
     {
         // Arrange
-        var invalidCredentials = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO invalidCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = "invalid-email-format",
             Password = ""
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: invalidCredentials
         );
@@ -245,7 +251,7 @@ public class LoginWithEmailCommandTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        var problem = await response.ReadValidationProblemAsync();
+        HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
 
         problem.Errors.Should().HaveCount(2);
         problem.Errors["email"].Should().Equal("Email must be a valid email address.");
@@ -256,17 +262,17 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_ValidEmailWithWhitespace_HandlesCorrectly()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
-        
-        var credentialsWithWhitespace = new LoginWithEmailPasswordRequestDTO
+
+        LoginWithEmailPasswordRequestDTO credentialsWithWhitespace = new LoginWithEmailPasswordRequestDTO
         {
             Email = $"  {userCredentials.Email}  ",
             Password = userCredentials.Password
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: credentialsWithWhitespace
         );
@@ -277,10 +283,9 @@ public class LoginWithEmailCommandTests(
         
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            var errorResponse = await response.Content
-                .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(options: JsonSerializerOptions.Web);
-            
-            errorResponse!.Message.Should().Be("Invalid email or password");
+            JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
+
+            problem.GetProperty("message").GetString().Should().Be("Invalid email or password");
         }
     }
 
@@ -288,21 +293,21 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_EmailCaseSensitivity_HandlesCorrectly()
     {
         // This relies on SQL Server's case-insensitive collation, which the in-memory provider doesn't have.
-        if (factory.Services.GetRequiredService<IConfiguration>()["DevDatabase:Provider"] == "inmemory")
+        if (_factory.Services.GetRequiredService<IConfiguration>()["DevDatabase:Provider"] == "inmemory")
             return;
 
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         await Client.CreateSoloUser(userCredentials.Email.ToLowerInvariant(), userCredentials.Password);
-        
-        var upperCaseEmailCredentials = new LoginWithEmailPasswordRequestDTO
+
+        LoginWithEmailPasswordRequestDTO upperCaseEmailCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = userCredentials.Email.ToUpperInvariant(),
             Password = userCredentials.Password
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: upperCaseEmailCredentials
         );

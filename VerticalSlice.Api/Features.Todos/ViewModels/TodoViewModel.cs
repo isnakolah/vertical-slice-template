@@ -2,7 +2,8 @@ using VerticalSlice.Api.Features.Todos.Entities;
 
 namespace VerticalSlice.Api.Features.Todos.ViewModels;
 
-public sealed record TodoViewModel : IViewModel<Todo>
+// Every member maps by name, so there's no Mapping. See TodoViewModel.Mapping.cs.
+public sealed partial record TodoViewModel : IViewModel<Todo>
 {
     public string Id { get; init; } = string.Empty;
     public DateTime CreatedOn { get; init; }
@@ -11,9 +12,4 @@ public sealed record TodoViewModel : IViewModel<Todo>
     public string? Notes { get; init; }
     public bool IsCompleted { get; init; }
     public DateTime? CompletedOn { get; init; }
-
-    public void Mapping(Profile profile)
-    {
-        profile.CreateMap<Todo, TodoViewModel>();
-    }
 }

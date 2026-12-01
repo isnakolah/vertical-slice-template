@@ -6,6 +6,7 @@ namespace VerticalSlice.Api;
 /// </summary>
 /// <remarks>Synchronous: a valid request costs one <see cref="Rules"/> and no task.</remarks>
 [AppliesWhenValidated]
+// No [FailsWith]: RequestErrors.Invalid is in the handler's own Outcome (ET0011), which documents it.
 public sealed class ValidationFilter<TRequest>(
         IDateTimeService clock
     ) : IEndpointFilter
@@ -13,10 +14,10 @@ public sealed class ValidationFilter<TRequest>(
 {
     public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        var errors = Validation.Check(context.Request<TRequest>(), clock.UtcNow);
+        ValidationErrors errors = Validation.Check(context.Request<TRequest>(), clock.UtcNow);
 
         return errors.IsValid
             ? next(context)
-            : ValueTask.FromResult<object?>(ApiResult.ValidationFailed(errors));
+            : ValueTask.FromResult<object?>(new RequestErrors.Invalid(errors).ToProblem());
     }
 }

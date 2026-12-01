@@ -1,5 +1,5 @@
 # Use the official .NET 10 SDK image to build the app.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # The build context is the solution root (see docker-compose.yml).
@@ -17,7 +17,7 @@ COPY VerticalSlice.Api.EndpointWriter/ VerticalSlice.Api.EndpointWriter/
 RUN dotnet publish VerticalSlice.Api/VerticalSlice.Api.csproj -c Release -o /app/publish
 
 # Build runtime image.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 # Install necessary packages for SQL Server connection testing

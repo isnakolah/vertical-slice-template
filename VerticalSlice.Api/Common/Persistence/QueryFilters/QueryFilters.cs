@@ -9,7 +9,7 @@ namespace VerticalSlice.Api;
 /// Each filter is defined in its own file beside this one. They're part of the model, which EF builds once and
 /// caches, so a filter reads the signed-in user from the <see cref="ApplicationDbContext"/> running the query,
 /// never from a value captured when the model was built. Grep for <c>IgnoreQueryFilters</c> to review every
-/// query that reads across tenants or sees deleted rows.
+/// query that reads across tenants or sees deleted rows.k
 /// </remarks>
 public static class QueryFilters
 {

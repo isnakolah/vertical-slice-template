@@ -4,8 +4,18 @@ using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using VerticalSlice.Api.Features.UserManagement.DTOs;
 
 namespace VerticalSlice.Api.Features.Organizations.Commands;
+
+using OrganizationUserCreateOutcome = Outcome<
+    Ok,
+    OrganizationErrors.NotFound,
+    OrganizationErrors.MemberDetailsTaken,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
 
 [Authorize]
 [PasswordRateLimited]
@@ -17,27 +27,26 @@ namespace VerticalSlice.Api.Features.Organizations.Commands;
 public sealed record OrganizationUserCreateCommand(
         [FromRoute] OrganizationId OrganizationId,
         [FromBody] OrganizationUserCreateDTO NewOrganizationUser
-    ) : IHttpRequest;
+    );
 
 public sealed class OrganizationUserCreateCommandHandler(
         IPasswordHasherService passwordHasher,
         IApplicationDbContext dbContext
-    ) : IHttpRequestHandler<OrganizationUserCreateCommand>
+    ) : IRequestHandler<OrganizationUserCreateCommand, OrganizationUserCreateOutcome>
 {
-    public async Task<IResult> HandleAsync(OrganizationUserCreateCommand request, CancellationToken cancellationToken)
+    public async Task<OrganizationUserCreateOutcome> HandleAsync(OrganizationUserCreateCommand request, CancellationToken cancellationToken)
     {
         // The tenant filter hides organizations you're not a member of: the same 404 as one that doesn't exist.
-        var organization = await dbContext
+        (Organization organization, OrganizationErrors.NotFound? error) = await dbContext
             .GetQueryable<Organization>()
-            .FirstOrDefaultAsync(organization => organization.Id == request.OrganizationId, cancellationToken);
+            .FirstOrErrorAsync(existing => existing.Id == request.OrganizationId, () => new OrganizationErrors.NotFound(request.OrganizationId), cancellationToken);
 
-        if (organization is null)
-            throw new EntityNotFoundException(typeof(Organization), request.OrganizationId);
+        if (error is OrganizationErrors.NotFound) return error;
 
-        var clashes = new Rules();
-        var newUser = request.NewOrganizationUser.NewUser;
-        var email = newUser.Email.Value.Trim().ToLower();
-        var phoneNumber = newUser.PhoneNumber.Value.Trim();
+        Rules clashes = new Rules();
+        UserCreateRequestDTO newUser = request.NewOrganizationUser.NewUser;
+        string email = newUser.Email.Value.Trim().ToLower();
+        string phoneNumber = newUser.PhoneNumber.Value.Trim();
 
         var userTaken = await dbContext
             .GetQueryable<ApplicationUser>()
@@ -48,8 +57,8 @@ public sealed class OrganizationUserCreateCommandHandler(
         if (userTaken.Any(existing => existing.Email)) clashes.Add("NewUser.Email", "Email is already in use.");
         if (userTaken.Any(existing => existing.PhoneNumber)) clashes.Add("NewUser.PhoneNumber", "Phone number is already in use.");
 
-        var organizationEmail = request.NewOrganizationUser.OrganizationEmail.Trim().ToLower();
-        var organizationPhone = request.NewOrganizationUser.OrganizationPhone;
+        string organizationEmail = request.NewOrganizationUser.OrganizationEmail.Trim().ToLower();
+        string organizationPhone = request.NewOrganizationUser.OrganizationPhone;
 
         var memberTaken = await dbContext
             .GetQueryable<OrganizationUser>()
@@ -60,9 +69,10 @@ public sealed class OrganizationUserCreateCommandHandler(
         if (memberTaken.Any(existing => existing.Email)) clashes.Add(nameof(OrganizationUserCreateDTO.OrganizationEmail), "Organization email is already in use.");
         if (memberTaken.Any(existing => existing.Phone)) clashes.Add(nameof(OrganizationUserCreateDTO.OrganizationPhone), "Organization phone is already in use.");
 
-        if (!clashes.IsValid) return ApiResult.Conflict<object>(clashes.Errors);
+        if (!clashes.IsValid)
+            return new OrganizationErrors.MemberDetailsTaken(clashes.Errors);
 
-        var user = ApplicationUser.Create(
+        ApplicationUser user = ApplicationUser.Create(
             firstName: request.NewOrganizationUser.NewUser.FirstName.Trim(),
             lastName: request.NewOrganizationUser.NewUser.LastName.Trim(),
             email: request.NewOrganizationUser.NewUser.Email.Value.Trim(),
@@ -70,7 +80,7 @@ public sealed class OrganizationUserCreateCommandHandler(
             passwordHash: passwordHasher.HashPassword(request.NewOrganizationUser.NewUser.Password.Value.Trim())
         );
 
-        var newOrganizationUser = OrganizationUser.Create(
+        OrganizationUser newOrganizationUser = OrganizationUser.Create(
             user: user,
             organization: organization,
             organizationEmail: request.NewOrganizationUser.OrganizationEmail,
@@ -79,7 +89,17 @@ public sealed class OrganizationUserCreateCommandHandler(
 
         dbContext.Add(newOrganizationUser);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        if (saveError != null)
+            return saveError switch
+            {
+                // Another request took one of these details between the checks above and this insert: the same 409.
+                PersistenceErrors.Duplicate duplicate => new OrganizationErrors.MemberDetailsTaken(duplicate.FieldErrors),
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                PersistenceErrors.Changed changed => changed,
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
 
         return TypedResults.Ok();
     }

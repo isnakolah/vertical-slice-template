@@ -1,4 +1,5 @@
 using System.Net;
+using VerticalSlice.Api.Features.Auth.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Queries;
 
@@ -10,19 +11,19 @@ public class PermissionTypesQueryTests(
     public async Task GetPermissionTypes_AuthenticatedUser_ReturnsPermissionTypes()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        
+
         // Act
-        var response = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.PermissionTypes);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        
-        var permissionTypes = await response.Content.ReadAsStringAsync();
+
+        string permissionTypes = await response.Content.ReadAsStringAsync();
         permissionTypes.Should().NotBeNullOrEmpty();
     }
     
@@ -30,9 +31,9 @@ public class PermissionTypesQueryTests(
     public async Task GetPermissionTypes_Unauthenticated_ReturnsUnauthorized()
     {
         // Arrange - No authentication
-        
+
         // Act
-        var response = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.PermissionTypes);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -42,19 +43,19 @@ public class PermissionTypesQueryTests(
     public async Task GetPermissionTypes_ValidRequest_ContainsExpectedTypes()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        
+
         // Act
-        var response = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.PermissionTypes);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        
-        var permissionTypes = await response.Content.ReadAsStringAsync();
+
+        string permissionTypes = await response.Content.ReadAsStringAsync();
         permissionTypes.Should().NotBeNullOrEmpty();
         
         // Verify response contains common permission types

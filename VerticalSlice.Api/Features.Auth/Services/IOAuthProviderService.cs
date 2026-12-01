@@ -1,35 +1,31 @@
 using VerticalSlice.Api.Features.Auth.Services.Models;
+using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api.Features.Auth.Services;
 
 /// <summary>
-/// Service contract for OAuth authentication operations.
-/// Provides methods to handle OAuth code exchange, profile retrieval, and token refresh
-/// for external authentication providers.
+/// One OAuth provider's API: exchanging an authorization code, reading the profile, and refreshing tokens. Each call
+/// returns its value or why it failed: the provider refused what was sent (<see cref="AuthErrors.ProviderRejected"/>, a
+/// 401) or couldn't be used (<see cref="AuthErrors.ProviderUnavailable"/>, a 500). Get one from
+/// <see cref="IOAuthProviderServiceFactory"/>, which first checks that the provider is supported and configured.
 /// </summary>
-public interface IoAuthProviderService
+public interface IOAuthProviderService
 {
-    /// <summary>
-    /// Exchanges an OAuth authorization code for access and refresh tokens from the specified provider.
-    /// </summary>
-    /// <param name="provider">The OAuth provider (Google, Facebook, etc.)</param>
-    /// <param name="codeDTO">The authorization code and related parameters from the OAuth flow</param>
-    /// <returns>A task containing the token exchange result with success/error information and provider tokens</returns>
-    Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDTO);
+    /// <summary>The provider this service calls.</summary>
+    OAuthProvider Provider { get; }
+
+    /// <summary>Exchanges an authorization code from the provider's consent screen for the provider's tokens.</summary>
+    Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> ExchangeCodeAsync(
+        OAuthCodeDTO code, CancellationToken cancellationToken);
+
+    /// <summary>Reads the signed-in person's profile with the provider's access token.</summary>
+    Task<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> GetProfileAsync(
+        string accessToken, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Retrieves user profile information from the specified provider using an access token.
+    /// Gets new tokens with the provider's refresh token. A provider that can't refresh answers
+    /// <see cref="AuthErrors.ProviderRejected"/>: the client has to sign in with it again.
     /// </summary>
-    /// <param name="provider">The OAuth provider (Google, Facebook, etc.)</param>
-    /// <param name="accessToken">The access token obtained from the provider</param>
-    /// <returns>A task containing the profile result with success/error information and user data</returns>
-    Task<OAuthProfileResult> GetProfileAsync(string accessToken);
-
-    /// <summary>
-    /// Refreshes an access token using the provider's refresh token.
-    /// </summary>
-    /// <param name="provider">The OAuth provider (Google, Facebook, etc.)</param>
-    /// <param name="refreshToken">The refresh token obtained from the provider</param>
-    /// <returns>A task containing the refresh result with success/error information and new tokens</returns>
-    Task<OAuthTokenResult> RefreshProviderTokenAsync(string refreshToken);
+    Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(
+        string refreshToken, CancellationToken cancellationToken);
 }

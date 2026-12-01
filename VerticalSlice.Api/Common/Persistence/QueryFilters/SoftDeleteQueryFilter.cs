@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace VerticalSlice.Api;
 
@@ -11,22 +12,25 @@ internal static class SoftDeleteQueryFilter
 {
     private const string IsDeleted = "IsDeleted";
 
-    /// <summary>Adds the filter to every entity with a <c>bool IsDeleted</c>. Owned and derived types share their owner's or root's.</summary>
-    public static void ApplySoftDeleteFilter(this ModelBuilder modelBuilder)
+    extension(ModelBuilder modelBuilder)
     {
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes().ToArray())
+        /// <summary>Adds the filter to every entity with a <c>bool IsDeleted</c>. Owned and derived types share their owner's or root's.</summary>
+        public void ApplySoftDeleteFilter()
         {
-            if (entityType.IsOwned()
-                || entityType.BaseType is not null
-                || !typeof(IBaseEntity).IsAssignableFrom(entityType.ClrType)
-                || entityType.ClrType.GetProperty(IsDeleted)?.PropertyType != typeof(bool))
-                continue;
+            foreach (IMutableEntityType? entityType in modelBuilder.Model.GetEntityTypes().ToArray())
+            {
+                if (entityType.IsOwned()
+                    || entityType.BaseType is not null
+                    || !typeof(IBaseEntity).IsAssignableFrom(entityType.ClrType)
+                    || entityType.ClrType.GetProperty(IsDeleted)?.PropertyType != typeof(bool))
+                    continue;
 
-            // entity => !EF.Property<bool>(entity, "IsDeleted")
-            var entity = Expression.Parameter(entityType.ClrType, "entity");
-            var isDeleted = Expression.Call(typeof(EF), nameof(EF.Property), [typeof(bool)], entity, Expression.Constant(IsDeleted));
+                // entity => !EF.Property<bool>(entity, "IsDeleted")
+                ParameterExpression entity = Expression.Parameter(entityType.ClrType, "entity");
+                MethodCallExpression isDeleted = Expression.Call(typeof(EF), nameof(EF.Property), [typeof(bool)], entity, Expression.Constant(IsDeleted));
 
-            modelBuilder.Entity(entityType.ClrType).HasQueryFilter(QueryFilters.SoftDelete, Expression.Lambda(Expression.Not(isDeleted), entity));
+                modelBuilder.Entity(entityType.ClrType).HasQueryFilter(QueryFilters.SoftDelete, Expression.Lambda(Expression.Not(isDeleted), entity));
+            }
         }
     }
 }

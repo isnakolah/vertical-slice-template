@@ -1,8 +1,14 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Auth.Commands;
+
+using PermissionActivateOutcome = Outcome<
+    Ok,
+    AuthErrors.PermissionNotFound,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.SaveFailed>;
 
 [Authorize]
 [UpdateCommand(
@@ -12,27 +18,39 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 )]
 public sealed record PermissionActivateCommand(
         [FromRoute] PermissionId Id
-    ) : IHttpRequest;
-    
+    );
+
 public sealed class PermissionActivateCommandHandler(
         IApplicationDbContext dbContext
-    ) : IHttpRequestHandler<PermissionActivateCommand>
+    ) : IRequestHandler<PermissionActivateCommand, PermissionActivateOutcome>
 {
-    public async Task<IResult> HandleAsync(PermissionActivateCommand request, CancellationToken cancellationToken)
+    public async Task<PermissionActivateOutcome> HandleAsync(
+        PermissionActivateCommand request, CancellationToken cancellationToken)
     {
-        var permission = await dbContext
+        (Permission permission, AuthErrors.PermissionNotFound? error) = await dbContext
             .GetQueryable<Permission>()
-            .FirstOrDefaultAsync(permission => permission.Id == request.Id, cancellationToken);
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == request.Id,
+                onMissing: () => new AuthErrors.PermissionNotFound(request.Id),
+                cancellationToken: cancellationToken);
 
-        if (permission is null) return TypedResults.NotFound();
+        if (error is AuthErrors.PermissionNotFound)
+            return error;
 
         permission.Activate();
 
-        dbContext.Update(permission);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Permissions have no concurrency token, so a change since the read means it was deleted.
+                PersistenceErrors.Changed => new AuthErrors.PermissionNotFound(request.Id),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
 
         return TypedResults.Ok();
     }
 }
-

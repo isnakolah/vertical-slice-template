@@ -1,10 +1,16 @@
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using VerticalSlice.Api.Features.UserManagement.Enums;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Auth.Commands;
+
+using PermissionUpdateOutcome = Outcome<
+    Ok,
+    AuthErrors.PermissionNotFound,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
 
 [Authorize]
 [UpdateCommand(
@@ -13,46 +19,41 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Updates a permission’s description and toggles the specified permission type flag."
 )]
 public sealed record PermissionUpdateCommand(
-        [FromRoute] PermissionId Id, 
+        [FromRoute] PermissionId Id,
         [FromBody] PermissionUpdateRequestDTO PermissionUpdateRequestDTO
-    ) : IHttpRequest;
+    );
 
 public sealed class PermissionUpdateCommandHandler(
         IApplicationDbContext dbContext
-    ) : IHttpRequestHandler<PermissionUpdateCommand>
+    ) : IRequestHandler<PermissionUpdateCommand, PermissionUpdateOutcome>
 {
-    public async Task<IResult> HandleAsync(PermissionUpdateCommand request, CancellationToken cancellationToken)
+    public async Task<PermissionUpdateOutcome> HandleAsync(
+        PermissionUpdateCommand request, CancellationToken cancellationToken)
     {
-        var permission = await dbContext
+        (Permission permission, AuthErrors.PermissionNotFound? error) = await dbContext
             .GetQueryable<Permission>()
-            .FirstOrDefaultAsync(
-                predicate: permission => permission.Id == request.Id.Value,
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == request.Id,
+                onMissing: () => new AuthErrors.PermissionNotFound(request.Id),
                 cancellationToken: cancellationToken);
 
-        if (permission is null)
-        {
-            return ApiResult.NotFound<object>("Permission not found.");
-        }
+        if (error is AuthErrors.PermissionNotFound)
+            return error;
 
-        if (!string.IsNullOrWhiteSpace(request.PermissionUpdateRequestDTO.Description))
-        {
-            permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description);
+        // The request's rules require a description and check each toggle's type. Toggles aren't stored yet.
+        permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description);
 
-            var toggles = request.PermissionUpdateRequestDTO.PermissionTypeToggles;
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-            if (toggles != null && toggles.Count != 0)
+        if (saveError != null)
+            return saveError switch
             {
-                foreach (var keyValuePair in toggles!)
-                {
-                    if (Enum.TryParse<PermissionType>(keyValuePair.Key, true, out var permType))
-                    {
-                        // permission.TogglePermissionType(permType, keyValuePair.Value);
-                    }
-                }
-            }
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Permissions have no concurrency token, so a change since the read means it was deleted.
+                PersistenceErrors.Changed => new AuthErrors.PermissionNotFound(request.Id),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
 
         return TypedResults.Ok();
     }

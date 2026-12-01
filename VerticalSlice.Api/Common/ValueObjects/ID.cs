@@ -44,9 +44,9 @@ public readonly record struct Id(int Value) : IStronglyTypedId
     {
         if (string.IsNullOrWhiteSpace(hash))
             return default;
-            
-        var decoded = Hashids.Decode(hash);
-        var value = decoded.FirstOrDefault();
+
+        int[] decoded = Hashids.Decode(hash);
+        int value = decoded.FirstOrDefault();
 
         return value > 0
             ? new Id(value)
@@ -62,7 +62,7 @@ public readonly record struct Id(int Value) : IStronglyTypedId
 
     private static IHashids CreateHashids()
     {
-        var salt = Environment.GetEnvironmentVariable(HashidsSaltEnvironmentVariableName);
+        string? salt = Environment.GetEnvironmentVariable(HashidsSaltEnvironmentVariableName);
 
         if (string.IsNullOrWhiteSpace(salt))
         {
@@ -82,7 +82,7 @@ public class IdJsonConverter : JsonConverter<Id>
         if (reader.TokenType != JsonTokenType.String)
             throw new JsonException($"Unexpected token parsing ID. Expected String, got {reader.TokenType}.");
 
-        var value = reader.GetString() ?? string.Empty;
+        string value = reader.GetString() ?? string.Empty;
 
         return value;
     }

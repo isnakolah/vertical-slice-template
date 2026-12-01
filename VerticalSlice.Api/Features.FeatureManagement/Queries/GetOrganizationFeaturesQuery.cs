@@ -1,10 +1,16 @@
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
+using VerticalSlice.Api.Features.Organizations;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
+using VerticalSlice.Api.Features.UserManagement.Entities;
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
+
+using GetOrganizationFeaturesOutcome = Outcome<
+    IDictionary<string, IEnumerable<FeatureViewModel>>,
+    OrganizationErrors.NotFound>;
 
 // TODO: Only system admin can pull this information
 [Authorize]
@@ -15,42 +21,43 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 )]
 public sealed record GetOrganizationFeaturesQuery(
         [FromRoute] OrganizationId OrganizationId
-    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureViewModel>>>;
+    );
 
 public sealed class GetOrganizationFeaturesQueryHandler(
         IApplicationDbContext dbContext,
         IDateTimeService dateTimeService
-    ) : IHttpRequestHandler<GetOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureViewModel>>>
+    ) : IRequestHandler<GetOrganizationFeaturesQuery, GetOrganizationFeaturesOutcome>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> HandleAsync(GetOrganizationFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<GetOrganizationFeaturesOutcome> HandleAsync(
+        GetOrganizationFeaturesQuery request, CancellationToken cancellationToken)
     {
-        var adminUserId = await dbContext
+        // The organization's overrides are kept on its first member, its admin. No member means no organization:
+        // without this check it would look like one with no features.
+        (ApplicationUser admin, OrganizationErrors.NotFound? error) = await dbContext
             .GetQueryable<OrganizationUser>()
-            .Where(orgUser => orgUser.OrganizationId == request.OrganizationId)
-            .OrderBy(orgUser => orgUser.CreatedOn)
-            .Select(orgUser => orgUser.User.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+            .AsNoTracking()
+            .Where(organizationUser => organizationUser.OrganizationId == request.OrganizationId)
+            .OrderBy(organizationUser => organizationUser.CreatedOn)
+            .Select(organizationUser => organizationUser.User)
+            .FirstOrErrorAsync(
+                predicate: _ => true,
+                onMissing: () => new OrganizationErrors.NotFound(request.OrganizationId),
+                cancellationToken: cancellationToken);
 
-        var features = await dbContext
+        if (error is OrganizationErrors.NotFound)
+            return error;
+
+        FeatureViewModel[] features = await dbContext
             .GetQueryable<FeatureOverride>()
             .AsSplitQuery()
             .Where(featureOverride =>
-                featureOverride.UserId == adminUserId
+                featureOverride.UserId == admin.Id
                 && (featureOverride.StartsOnUtc != null && featureOverride.StartsOnUtc <= dateTimeService.UtcNow)
                 && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc >= dateTimeService.UtcNow)
             )
             .ProjectToFeatureViewModel()
             .ToArrayAsync(cancellationToken);
 
-        var groupedFeatures = features
-            .Select(feature =>
-            {
-                feature.Group = feature.Name.Split('.').Skip(1).First();
-                return feature;
-            })
-            .GroupBy(feature => feature.Group)
-            .ToDictionary(feature => feature.Key, feature => feature.AsEnumerable());
-
-        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureViewModel>>>(groupedFeatures);
+        return features.GroupByArea();
     }
 }

@@ -1,5 +1,10 @@
 namespace VerticalSlice.Api;
 
+/// <summary>
+/// The last net: a fault no adapter turned into a value (a bug, an outage nothing anticipated) is answered by its
+/// exception handler, ending at <see cref="ServerErrors.Unexpected"/>, so even a fault has the problem shape.
+/// </summary>
+[ErrorAdapter]
 public sealed class ExceptionHandlingFilter(
         IServiceProvider serviceProvider
     ) : IEndpointFilter
@@ -17,9 +22,9 @@ public sealed class ExceptionHandlingFilter(
         }
         catch (Exception ex)
         {
-            var handlerType = typeof(IExceptionHandler<>).MakeGenericType(ex.GetType());
+            Type handlerType = typeof(IExceptionHandler<>).MakeGenericType(ex.GetType());
 
-            var handler = serviceProvider.GetService(handlerType) as dynamic 
+            dynamic? handler = serviceProvider.GetService(handlerType) as dynamic 
                           ?? serviceProvider.GetService(typeof(IExceptionHandler<>).MakeGenericType(typeof(Exception)));
 
             return await handler?.HandleAsync((dynamic) ex)!;

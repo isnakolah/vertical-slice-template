@@ -116,7 +116,7 @@ public sealed record Organization : IAuditableEntity<OrganizationId>, IHasDomain
     
     public void AddAdminUser(ApplicationUser user, string organizationEmail, string organizationPhone)
     {
-        var orgUser = OrganizationUser.Create(
+        OrganizationUser orgUser = OrganizationUser.Create(
             user: user,
             organization: this, 
             organizationEmail: organizationEmail.Trim(), 

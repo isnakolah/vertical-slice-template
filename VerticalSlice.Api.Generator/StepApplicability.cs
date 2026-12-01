@@ -27,7 +27,7 @@ namespace VerticalSlice.Api.Generator
 
             // Closed interfaces that some concrete, registrable class in this project implements,
             // such as ICacheKeyBuilder<TodoGetByIdQuery>.
-            foreach (var type in AllTypes(compilation.Assembly.GlobalNamespace))
+            foreach (INamedTypeSymbol type in AllTypes(compilation.Assembly.GlobalNamespace))
             {
                 if (type is { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false, IsGenericType: false })
                     _implemented.UnionWith(type.AllInterfaces);
@@ -53,22 +53,22 @@ namespace VerticalSlice.Api.Generator
         /// </summary>
         public bool AppliesTo(INamedTypeSymbol openStep, params ITypeSymbol[] typeArguments)
         {
-            var parameters = openStep.TypeParameters;
+            ImmutableArray<ITypeParameterSymbol> parameters = openStep.TypeParameters;
 
             if (parameters.Length != typeArguments.Length)
                 return false;
 
             ITypeSymbol Substitute(ITypeSymbol type) => SubstituteTypeParameters(type, parameters, typeArguments);
 
-            for (var i = 0; i < parameters.Length; i++)
+            for (int i = 0; i < parameters.Length; i++)
             {
                 if (!SatisfiesConstraints(parameters[i], typeArguments[i], Substitute))
                     return false;
             }
 
-            foreach (var attribute in openStep.GetAttributes())
+            foreach (AttributeData attribute in openStep.GetAttributes())
             {
-                var name = attribute.AttributeClass?.ToDisplayString();
+                string? name = attribute.AttributeClass?.ToDisplayString();
 
                 if (name == AppliesWhenValidatedAttribute && !Validated.IsValidated(typeArguments[0]))
                     return false;
@@ -79,7 +79,7 @@ namespace VerticalSlice.Api.Generator
                 if (attribute.ConstructorArguments.FirstOrDefault().Value is not INamedTypeSymbol { IsGenericType: true } required)
                     return false;
 
-                var closed = required.OriginalDefinition.Construct(typeArguments[0]);
+                INamedTypeSymbol closed = required.OriginalDefinition.Construct(typeArguments[0]);
 
                 if (!_implemented.Contains(closed))
                     return false;
@@ -95,16 +95,56 @@ namespace VerticalSlice.Api.Generator
         /// </summary>
         private bool SatisfiesConstraints(ITypeParameterSymbol parameter, ITypeSymbol argument, Func<ITypeSymbol, ITypeSymbol> substitute)
         {
-            // TODO(human): return false when argument breaks any of parameter's constraints.
+            if (parameter.HasReferenceTypeConstraint && !argument.IsReferenceType)
+                return false;
+
+            // `struct` excludes Nullable<T>, as C# does.
+            if (parameter.HasValueTypeConstraint
+                && (!argument.IsValueType || argument.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T))
+                return false;
+
+            if (parameter.HasUnmanagedTypeConstraint && !argument.IsUnmanagedType)
+                return false;
+
+            if (parameter.HasConstructorConstraint && !HasPublicParameterlessConstructor(argument))
+                return false;
+
+            // The argument must be the constraint type, derive from it or implement it. A user-defined
+            // `implicit operator` (every strongly typed ID has some) doesn't satisfy a constraint.
+            foreach (ITypeSymbol constraint in parameter.ConstraintTypes)
+            {
+                if (!IsOrDerivesFrom(argument, substitute(constraint)))
+                    return false;
+            }
+
             return true;
         }
+
+        private static bool IsOrDerivesFrom(ITypeSymbol type, ITypeSymbol target)
+        {
+            if (target.SpecialType == SpecialType.System_Object)
+                return true;
+
+            for (ITypeSymbol? current = type; current is not null; current = current.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(current, target))
+                    return true;
+            }
+
+            return type.AllInterfaces.Any(implemented => SymbolEqualityComparer.Default.Equals(implemented, target));
+        }
+
+        private static bool HasPublicParameterlessConstructor(ITypeSymbol type) =>
+            type.IsValueType
+            || (type is INamedTypeSymbol { IsAbstract: false } named
+                && named.InstanceConstructors.Any(constructor => constructor.Parameters.IsEmpty && constructor.DeclaredAccessibility == Accessibility.Public));
 
         private static ITypeSymbol SubstituteTypeParameters(ITypeSymbol type, ImmutableArray<ITypeParameterSymbol> parameters, ITypeSymbol[] arguments)
         {
             switch (type)
             {
                 case ITypeParameterSymbol typeParameter:
-                    for (var i = 0; i < parameters.Length; i++)
+                    for (int i = 0; i < parameters.Length; i++)
                     {
                         if (SymbolEqualityComparer.Default.Equals(parameters[i], typeParameter))
                             return arguments[i];
@@ -116,7 +156,7 @@ namespace VerticalSlice.Api.Generator
                     return array; // Array constraints aren't allowed in C#, so there's nothing to substitute.
 
                 case INamedTypeSymbol { IsGenericType: true } named:
-                    var substituted = named.TypeArguments
+                    ITypeSymbol[] substituted = named.TypeArguments
                         .Select(argument => SubstituteTypeParameters(argument, parameters, arguments))
                         .ToArray();
                     return named.OriginalDefinition.Construct(substituted);
@@ -128,15 +168,15 @@ namespace VerticalSlice.Api.Generator
 
         internal static IEnumerable<INamedTypeSymbol> AllTypes(INamespaceSymbol ns)
         {
-            foreach (var type in ns.GetTypeMembers())
+            foreach (INamedTypeSymbol type in ns.GetTypeMembers())
             {
-                foreach (var nested in WithNested(type))
+                foreach (INamedTypeSymbol nested in WithNested(type))
                     yield return nested;
             }
 
-            foreach (var child in ns.GetNamespaceMembers())
+            foreach (INamespaceSymbol child in ns.GetNamespaceMembers())
             {
-                foreach (var type in AllTypes(child))
+                foreach (INamedTypeSymbol type in AllTypes(child))
                     yield return type;
             }
         }
@@ -145,7 +185,7 @@ namespace VerticalSlice.Api.Generator
         {
             yield return type;
 
-            foreach (var nested in type.GetTypeMembers().SelectMany(WithNested))
+            foreach (INamedTypeSymbol? nested in type.GetTypeMembers().SelectMany(WithNested))
                 yield return nested;
         }
     }

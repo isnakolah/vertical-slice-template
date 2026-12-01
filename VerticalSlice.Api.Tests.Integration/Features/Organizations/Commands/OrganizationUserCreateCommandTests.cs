@@ -1,4 +1,6 @@
 using System.Net;
+using VerticalSlice.Api.Features.Auth.DTOs;
+using VerticalSlice.Api.Features.UserManagement.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.Organizations.Commands;
 
@@ -10,13 +12,13 @@ public class OrganizationUserCreateCommandTests(
     public async Task OrganizationUserCreate_ValidRequest_Succeeds()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
+        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-        
-        var newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
+
+        UserCreateRequestDTO newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
         var organizationUserCreateRequest = new
         {
             UserCreateRequestDTO = new
@@ -30,9 +32,9 @@ public class OrganizationUserCreateCommandTests(
             OrganizationId = Guid.NewGuid(), // Mock organization ID
             RoleId = Guid.NewGuid() // Mock role ID
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Organizations.CreateUser.Replace("{organizationId}", FakeData.UnknownId), // Assuming this is the route
             organizationUserCreateRequest
         );
@@ -50,13 +52,13 @@ public class OrganizationUserCreateCommandTests(
     public async Task OrganizationUserCreate_InvalidOrganizationId_ReturnsBadRequest()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
+        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-        
-        var newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
+
+        UserCreateRequestDTO newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
         var invalidRequest = new
         {
             UserCreateRequestDTO = new
@@ -70,9 +72,9 @@ public class OrganizationUserCreateCommandTests(
             OrganizationId = Guid.Empty, // Invalid organization ID
             RoleId = Guid.NewGuid()
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Organizations.CreateUser.Replace("{organizationId}", FakeData.UnknownId),
             invalidRequest
         );
@@ -88,7 +90,7 @@ public class OrganizationUserCreateCommandTests(
     public async Task OrganizationUserCreate_Unauthenticated_ReturnsUnauthorized()
     {
         // Arrange - No authentication
-        var newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
+        UserCreateRequestDTO newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
         var organizationUserCreateRequest = new
         {
             UserCreateRequestDTO = new
@@ -102,9 +104,9 @@ public class OrganizationUserCreateCommandTests(
             OrganizationId = Guid.NewGuid(),
             RoleId = Guid.NewGuid()
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Organizations.CreateUser.Replace("{organizationId}", FakeData.UnknownId),
             organizationUserCreateRequest
         );

@@ -1,10 +1,17 @@
 using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.Todos.Entities;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Features.Todos.Commands;
+
+using TodoUpdateOutcome = Outcome<
+    TodoViewModel,
+    TodoErrors.NotFound,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
 
 [Authorize]
 [UpdateCommand(
@@ -15,7 +22,7 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
 public sealed record TodoUpdateCommand(
         [FromRoute] TodoId Id,
         [FromBody] TodoCreateDTO Todo
-    ) : IHttpRequest<TodoViewModel>, IValidatable
+    ) : IValidatable
 {
     // The body's rules come from TodoCreateDTO.
     public void Validate(Rules rules)
@@ -25,23 +32,31 @@ public sealed record TodoUpdateCommand(
 }
 
 public sealed class TodoUpdateCommandHandler(
-        IApplicationDbContext dbContext,
-        IMapper mapper
-    ) : IHttpRequestHandler<TodoUpdateCommand, TodoViewModel>
+        IApplicationDbContext dbContext
+    ) : IRequestHandler<TodoUpdateCommand, TodoUpdateOutcome>
 {
-    public async Task<ApiResponse<TodoViewModel>> HandleAsync(TodoUpdateCommand request, CancellationToken cancellationToken)
+    public async Task<TodoUpdateOutcome> HandleAsync(TodoUpdateCommand request, CancellationToken cancellationToken)
     {
-        var todo = await dbContext
+        (Todo todo, TodoErrors.NotFound? error) = await dbContext
             .GetQueryable<Todo>()
-            .FirstOrDefaultAsync(todo => todo.Id == request.Id, cancellationToken);
+            .FirstOrErrorAsync(existing => existing.Id == request.Id, () => new TodoErrors.NotFound(request.Id), cancellationToken);
 
-        if (todo is null)
-            return ApiResult.NotFound<TodoViewModel>("Todo not found");
+        if (error is TodoErrors.NotFound) return error;
 
         todo.Update(request.Todo.Title, request.Todo.Notes);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        return ApiResult.Ok(mapper.Map<TodoViewModel>(todo));
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Todos have no concurrency token, so a change since the read means the todo was deleted.
+                PersistenceErrors.Changed => new TodoErrors.NotFound(request.Id),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
+
+        return todo.ToTodoViewModel();
     }
 }

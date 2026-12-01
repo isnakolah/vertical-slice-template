@@ -21,8 +21,10 @@ public static class ApiResult
 
 
     [SuppressMessage("StrongIds", "SGID100:Use strongly-typed IDs")]
+    // TQuery names the route to the new resource: its endpoint is named after the request type. It's any request,
+    // because a get-by-ID query may declare IHttpRequest<T> or be a plain record whose handler returns an Outcome.
     public static CreatedAtRoute<ApiResponse<TResponse>> CreatedAt<TQuery, TResponse>(Id id, TResponse data, string routeParameter = "id")
-        where TQuery : IHttpRequest<TResponse>
+        where TQuery : class
         where TResponse : class
     {
         return TypedResults.CreatedAtRoute(

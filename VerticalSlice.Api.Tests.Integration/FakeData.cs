@@ -35,48 +35,51 @@ public static class FakeData
             Password = Password(f.Internet, 8, 16)
         });
     
-    private static string Password(this Internet internet, int minLength, int maxLength) {
-        var r = internet.Random;
+    extension(Internet internet)
+    {
+        private string Password(int minLength, int maxLength) {
+            Randomizer r = internet.Random;
 
-        // Ensure we have all required character types for validation
-        var lowercase = r.Char('a', 'z').ToString();
-        var uppercase = r.Char('A', 'Z').ToString();
-        var number    = r.Char('0', '9').ToString();
-        var symbol    = r.ArrayElement(['!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '-', '_', '+', '=']).ToString();
-        
-        // Generate additional characters to meet minimum length
-        var remainingLength = Math.Max(0, minLength - 4);
-        var additionalChars = "";
-        
-        for (var i = 0; i < remainingLength; i++)
-        {
-            var charType = r.Number(0, 3);
-            additionalChars += charType switch
+            // Ensure we have all required character types for validation
+            string lowercase = r.Char('a', 'z').ToString();
+            string uppercase = r.Char('A', 'Z').ToString();
+            string number    = r.Char('0', '9').ToString();
+            string symbol    = r.ArrayElement(['!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '-', '_', '+', '=']).ToString();
+
+            // Generate additional characters to meet minimum length
+            int remainingLength = Math.Max(0, minLength - 4);
+            string additionalChars = "";
+            
+            for (int i = 0; i < remainingLength; i++)
             {
-                0 => r.Char('a', 'z'),
-                1 => r.Char('A', 'Z'),
-                2 => r.Char('0', '9'),
-                _ => r.ArrayElement(['!', '@', '#', '$', '%', '^', '&', '*'])
-            };
-        }
-        
-        // Add random extra padding if maxLength > minLength
-        var extraLength = r.Number(0, maxLength - minLength);
-        for (var i = 0; i < extraLength; i++)
-        {
-            var charType = r.Number(0, 3);
-            additionalChars += charType switch
+                int charType = r.Number(0, 3);
+                additionalChars += charType switch
+                {
+                    0 => r.Char('a', 'z'),
+                    1 => r.Char('A', 'Z'),
+                    2 => r.Char('0', '9'),
+                    _ => r.ArrayElement(['!', '@', '#', '$', '%', '^', '&', '*'])
+                };
+            }
+
+            // Add random extra padding if maxLength > minLength
+            int extraLength = r.Number(0, maxLength - minLength);
+            for (int i = 0; i < extraLength; i++)
             {
-                0 => r.Char('a', 'z'),
-                1 => r.Char('A', 'Z'), 
-                2 => r.Char('0', '9'),
-                _ => r.ArrayElement(['!', '@', '#', '$', '%', '^', '&', '*'])
-            };
+                int charType = r.Number(0, 3);
+                additionalChars += charType switch
+                {
+                    0 => r.Char('a', 'z'),
+                    1 => r.Char('A', 'Z'), 
+                    2 => r.Char('0', '9'),
+                    _ => r.ArrayElement(['!', '@', '#', '$', '%', '^', '&', '*'])
+                };
+            }
+
+            char[] allChars = (lowercase + uppercase + number + symbol + additionalChars).ToArray();
+            char[] shuffledChars = r.Shuffle(allChars).ToArray();
+
+            return new string(shuffledChars);
         }
-
-        var allChars = (lowercase + uppercase + number + symbol + additionalChars).ToArray();
-        var shuffledChars = r.Shuffle(allChars).ToArray();
-
-        return new string(shuffledChars);
     }
 }

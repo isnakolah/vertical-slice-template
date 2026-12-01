@@ -1,8 +1,14 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
+
+using UserDeleteOutcome = Outcome<
+    Ok,
+    UserErrors.NotFound,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.SaveFailed>;
 
 [Authorize]
 [DeleteCommand(
@@ -12,27 +18,41 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 )]
 public sealed record UserDeleteCommand(
         [FromRoute] ApplicationUserId Id
-    ) : IHttpRequest;
+    );
 
 public sealed class UserDeleteCommandHandler(
         IApplicationDbContext dbContext
-    ) : IHttpRequestHandler<UserDeleteCommand>
+    ) : IRequestHandler<UserDeleteCommand, UserDeleteOutcome>
 {
-    public async Task<IResult> HandleAsync(UserDeleteCommand request, CancellationToken cancellationToken)
+    public async Task<UserDeleteOutcome> HandleAsync(UserDeleteCommand request, CancellationToken cancellationToken)
     {
-        var user = await dbContext
+        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstOrDefaultAsync(user => user.Id == request.Id, cancellationToken);
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == request.Id,
+                onMissing: () => new UserErrors.NotFound(request.Id),
+                cancellationToken: cancellationToken);
 
-        if (user is null)
-            throw new EntityNotFoundException(typeof(ApplicationUser), request.Id);
+        if (error is UserErrors.NotFound)
+            return error;
 
+        // Frees the address for a new account: the unique index on Email covers deleted users too.
         user.Update(email: $"{user.Email}+deleted");
 
         dbContext.Delete(user);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        return ApiResult.Ok();
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Deleted by someone else in between: gone either way, but say so rather than claim the delete.
+                PersistenceErrors.Changed => new UserErrors.NotFound(request.Id),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
+
+        return TypedResults.Ok();
     }
 }

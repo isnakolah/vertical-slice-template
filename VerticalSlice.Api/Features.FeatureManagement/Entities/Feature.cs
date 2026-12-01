@@ -62,5 +62,7 @@ public sealed record Feature : IAuditableEntity<FeatureId>
     public void Enable() => IsEnabled = true;
     public void Disable() => IsEnabled = false;
 
+    /// <summary>Switches the feature on or off for everyone, before overrides apply.</summary>
+    public void SetEnabled(bool isEnabled) => IsEnabled = isEnabled;
 }
 

@@ -27,9 +27,9 @@ internal sealed class TypeNames(CSharpCompilation compilation, IEnumerable<Synta
     /// <summary>Splits <c>A.B.Type.Member</c> into its namespace, <c>A.B</c>, and the rest, <c>Type.Member</c>.</summary>
     public (string Namespace, string TypePath)? Split(string dottedPath)
     {
-        var segments = dottedPath.Split('.');
-        var current = compilation.GlobalNamespace;
-        var consumed = 0;
+        string[] segments = dottedPath.Split('.');
+        INamespaceSymbol current = compilation.GlobalNamespace;
+        int consumed = 0;
 
         while (consumed < segments.Length - 1
                && current.GetNamespaceMembers().FirstOrDefault(ns => ns.Name == segments[consumed]) is { } next)
@@ -50,13 +50,13 @@ internal sealed class TypeNames(CSharpCompilation compilation, IEnumerable<Synta
     /// </summary>
     public bool ResolvesTo(string ns, string name, int arity, IEnumerable<string> usings)
     {
-        foreach (var enclosing in EnclosingNamespaces)
+        foreach (string enclosing in EnclosingNamespaces)
         {
             if (HasType(enclosing, name, arity))
                 return enclosing == ns;
         }
 
-        var matches = usings
+        string[] matches = usings
             .Concat(GlobalUsings)
             .Distinct(StringComparer.Ordinal)
             .Where(imported => HasType(imported, name, arity))
@@ -75,12 +75,12 @@ internal sealed class TypeNames(CSharpCompilation compilation, IEnumerable<Synta
 
     private INamespaceSymbol? Namespace(string dotted)
     {
-        if (_namespaces.TryGetValue(dotted, out var cached))
+        if (_namespaces.TryGetValue(dotted, out INamespaceSymbol? cached))
             return cached;
 
         INamespaceSymbol? current = compilation.GlobalNamespace;
 
-        foreach (var segment in dotted.Split('.', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string segment in dotted.Split('.', StringSplitOptions.RemoveEmptyEntries))
             current = current?.GetNamespaceMembers().FirstOrDefault(ns => ns.Name == segment);
 
         return _namespaces[dotted] = current;

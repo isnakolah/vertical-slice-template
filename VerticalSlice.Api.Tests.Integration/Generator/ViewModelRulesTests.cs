@@ -99,12 +99,12 @@ public class ViewModelRulesTests
 
     private static IReadOnlyList<ViewModelRules.Finding> Findings(string source)
     {
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+        IEnumerable<PortableExecutableReference> references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Where(path => Path.GetFileName(path) is "System.Runtime.dll" or "System.Private.CoreLib.dll" or "netstandard.dll" or "System.Collections.dll")
             .Select(path => MetadataReference.CreateFromFile(path));
 
-        var code = $$"""
+        string code = $$"""
             {{Framework}}
             namespace App
             {
@@ -115,7 +115,7 @@ public class ViewModelRulesTests
             }
             """;
 
-        var compilation = CSharpCompilation.Create("ViewModelRulesTests", [CSharpSyntaxTree.ParseText(code, path: "/src/App.cs")], references,
+        CSharpCompilation compilation = CSharpCompilation.Create("ViewModelRulesTests", [CSharpSyntaxTree.ParseText(code, path: "/src/App.cs")], references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty("the test source must compile");

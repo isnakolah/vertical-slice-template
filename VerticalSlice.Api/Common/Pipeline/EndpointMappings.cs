@@ -13,14 +13,17 @@ namespace VerticalSlice.Api;
 /// <summary>Maps every request type marked with a route attribute to its endpoint.</summary>
 public static class GeneratedEndpointMappings
 {
-    public static WebApplication MapEndpoints(this WebApplication app)
+    extension(WebApplication app)
     {
-        app.MapAuthEndpoints();
-        app.MapFeatureManagementEndpoints();
-        app.MapOrganizationsEndpoints();
-        app.MapTodosEndpoints();
-        app.MapUserManagementEndpoints();
+        public WebApplication MapEndpoints()
+        {
+            app.MapAuthEndpoints();
+            app.MapFeatureManagementEndpoints();
+            app.MapOrganizationsEndpoints();
+            app.MapTodosEndpoints();
+            app.MapUserManagementEndpoints();
 
-        return app;
+            return app;
+        }
     }
 }

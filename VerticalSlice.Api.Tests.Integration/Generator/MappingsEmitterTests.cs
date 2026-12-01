@@ -40,7 +40,7 @@ public class MappingsEmitterTests
     [Fact]
     public void Members_MapByName_AndEnumsBecomeStrings()
     {
-        var source = MappingOf("OrderDTO", """
+        string source = MappingOf("OrderDTO", """
             public enum Status { Open, Closed }
             public sealed class Order : IBaseEntity { public int Id { get; init; } public Status Status { get; init; } public string? Note { get; init; } }
             public sealed partial record OrderDTO : IViewModel<Order> { public int Id { get; init; } public string Status { get; init; } = ""; public string? Note { get; init; } }
@@ -56,7 +56,7 @@ public class MappingsEmitterTests
     [Fact]
     public void Members_Flatten_ThroughNavigations()
     {
-        var source = MappingOf("OrderDTO", """
+        string source = MappingOf("OrderDTO", """
             public sealed class Customer : IBaseEntity { public string Name { get; init; } = ""; }
             public sealed class Order : IBaseEntity { public Customer Customer { get; init; } = null!; }
             public sealed partial record OrderDTO : IViewModel<Order> { public string CustomerName { get; init; } = ""; }
@@ -68,7 +68,7 @@ public class MappingsEmitterTests
     [Fact]
     public void StrongIds_BecomeStrings_AndNullableOnesStayNull()
     {
-        var source = MappingOf("OrderDTO", """
+        string source = MappingOf("OrderDTO", """
             [StrongId] public readonly partial record struct OrderId;
             public sealed class Order : IBaseEntity { public OrderId Id { get; init; } public OrderId? ParentId { get; init; } }
             public sealed partial record OrderDTO : IViewModel<Order> { public string Id { get; init; } = ""; public string? ParentId { get; init; } }
@@ -81,7 +81,7 @@ public class MappingsEmitterTests
     [Fact]
     public void Rules_ReplaceConvention_ForTheMembersTheyAssign()
     {
-        var source = MappingOf("OrderDTO", """
+        string source = MappingOf("OrderDTO", """
             public sealed class Order : IBaseEntity { public int Id { get; init; } public string Name { get; init; } = ""; }
             public sealed partial record OrderDTO : IViewModel<Order>
             {
@@ -100,7 +100,7 @@ public class MappingsEmitterTests
     [Fact]
     public void NestedCollections_AreInlinedInSql_AndCallFromInMemory()
     {
-        var source = MappingOf("OrderDTO", """
+        string source = MappingOf("OrderDTO", """
             public sealed class Line : IBaseEntity { public string Sku { get; init; } = ""; }
             public sealed class Order : IBaseEntity { public ICollection<Line> Lines { get; init; } = []; }
             public sealed partial record LineDTO : IViewModel<Line>
@@ -111,7 +111,7 @@ public class MappingsEmitterTests
             public sealed partial record OrderDTO : IViewModel<Order> { public LineDTO[] Lines { get; init; } = []; }
             """);
 
-        var (projection, inMemory) = Split(source);
+        (string? projection, string? inMemory) = Split(source);
 
         projection.Should().Contain("Lines = from.Lines.Select(line => new LineDTO")
             .And.Contain("Code = line.Sku,", "the nested DTO's rule reads from the element, not from its own 'from'");
@@ -121,7 +121,7 @@ public class MappingsEmitterTests
     [Fact]
     public void ToDTOCalls_InRules_AreInlinedInSql_AndKeptInMemory()
     {
-        var source = MappingOf("OrderDTO", """
+        string source = MappingOf("OrderDTO", """
             public sealed class Line : IBaseEntity { public string Sku { get; init; } = ""; public bool IsFirst { get; init; } }
             public sealed class Order : IBaseEntity { public ICollection<Line> Lines { get; init; } = []; }
             public sealed partial record LineDTO : IViewModel<Line> { public string Sku { get; init; } = ""; }
@@ -132,7 +132,7 @@ public class MappingsEmitterTests
             }
             """);
 
-        var (projection, inMemory) = Split(source);
+        (string? projection, string? inMemory) = Split(source);
 
         projection.Should().Contain("First = from.Lines.Where(l => l.IsFirst).Select(l => new LineDTO")
             .And.Contain("Sku = l.Sku,");
@@ -142,7 +142,7 @@ public class MappingsEmitterTests
     [Fact]
     public void MapIgnore_LeavesTheMemberOut()
     {
-        var source = MappingOf("OrderDTO", """
+        string source = MappingOf("OrderDTO", """
             public sealed class Order : IBaseEntity { public int Id { get; init; } }
             public sealed partial record OrderDTO : IViewModel<Order> { public int Id { get; init; } [MapIgnore] public string Group { get; set; } = ""; }
             """);
@@ -153,7 +153,7 @@ public class MappingsEmitterTests
     [Fact]
     public void Registry_ListsEveryMappedDTO()
     {
-        var (files, errors) = Emit("""
+        (IReadOnlyList<WrittenFile>? files, IReadOnlyList<string>? errors) = Emit("""
             public sealed class Order : IBaseEntity { public int Id { get; init; } }
             public sealed partial record OrderDTO : IViewModel<Order> { public int Id { get; init; } }
             public sealed partial record OrderSummaryDTO : IViewModel<Order> { public int Id { get; init; } }
@@ -161,19 +161,6 @@ public class MappingsEmitterTests
 
         errors.Should().BeEmpty();
         files[^1].Source.Should().Contain("global::OrderDTO.Projection").And.Contain("global::OrderSummaryDTO.Projection");
-    }
-
-    [Fact]
-    public void DTOsStillOnAutoMapper_AreLeftAlone()
-    {
-        var (files, errors) = Emit("""
-            public sealed class Profile { }
-            public sealed class Order : IBaseEntity { public int Id { get; init; } }
-            public sealed record OrderDTO : IViewModel<Order> { public string Missing { get; init; } = ""; public void Mapping(Profile profile) { } }
-            """);
-
-        errors.Should().BeEmpty();
-        files.Should().ContainSingle("only the registry is written");
     }
 
     // ---- What fails the build ------------------------------------------------------------------------
@@ -289,7 +276,7 @@ public class MappingsEmitterTests
     [Fact]
     public void HandWrittenFrom_IsLeftOut_AndTheRestIsStillGenerated()
     {
-        var source = MappingOf("OrderViewModel", """
+        string source = MappingOf("OrderViewModel", """
             public sealed class Order : IBaseEntity { public int Id { get; init; } }
             public sealed partial record OrderViewModel : IViewModel<Order>
             {
@@ -306,7 +293,7 @@ public class MappingsEmitterTests
     [Fact]
     public void HandWrittenProjection_IsLeftOut_AndInlinedWhereItsNested()
     {
-        var (files, errors) = Emit("""
+        (IReadOnlyList<WrittenFile>? files, IReadOnlyList<string>? errors) = Emit("""
             public sealed class Line : IBaseEntity { public string Sku { get; init; } = ""; }
             public sealed class Order : IBaseEntity { public ICollection<Line> Lines { get; init; } = []; }
             public sealed partial record LineViewModel : IViewModel<Line>
@@ -360,7 +347,7 @@ public class MappingsEmitterTests
 
     private static string MappingOf(string dto, string source)
     {
-        var (files, errors) = Emit(source);
+        (IReadOnlyList<WrittenFile>? files, IReadOnlyList<string>? errors) = Emit(source);
 
         errors.Should().BeEmpty();
 
@@ -371,22 +358,22 @@ public class MappingsEmitterTests
 
     private static (IReadOnlyList<WrittenFile> Files, IReadOnlyList<string> Errors) Emit(string source)
     {
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+        IEnumerable<PortableExecutableReference> references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Where(path => Path.GetFileName(path) is "System.Runtime.dll" or "System.Private.CoreLib.dll" or "netstandard.dll" or "System.Linq.dll" or "System.Collections.dll")
             .Select(path => MetadataReference.CreateFromFile(path));
 
-        var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
-        var trees = new[]
+        CSharpParseOptions parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
+        SyntaxTree[] trees = new[]
         {
             CSharpSyntaxTree.ParseText(Framework, parseOptions, "/src/Framework.cs"),
             CSharpSyntaxTree.ParseText(Usings + source, parseOptions, "/src/DTOs.cs"),
         };
 
         // Not checked for errors: To<DTO>() calls only resolve once the mapping files exist, as in the real build.
-        var compilation = CSharpCompilation.Create("MappingsEmitterTests", trees, references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        var emitter = new MappingsEmitter(compilation, trees);
-        var files = emitter.Emit("/src/GeneratedMappings.cs");
+        CSharpCompilation compilation = CSharpCompilation.Create("MappingsEmitterTests", trees, references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        MappingsEmitter emitter = new MappingsEmitter(compilation, trees);
+        IReadOnlyList<WrittenFile> files = emitter.Emit("/src/GeneratedMappings.cs");
 
         return (files, emitter.Errors);
     }
@@ -394,7 +381,7 @@ public class MappingsEmitterTests
     // The SQL projection and the in-memory From, which treat nested DTOs differently.
     private static (string Projection, string InMemory) Split(string source)
     {
-        var from = source.IndexOf("public static", source.IndexOf("Projection =", StringComparison.Ordinal), StringComparison.Ordinal);
+        int from = source.IndexOf("public static", source.IndexOf("Projection =", StringComparison.Ordinal), StringComparison.Ordinal);
 
         return (source[..from], source[from..]);
     }

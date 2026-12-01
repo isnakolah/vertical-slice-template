@@ -1,0 +1,24 @@
+root = true
+
+[*.cs]
+# `Error` clashes with a VB keyword. This codebase is C# only, and `Error` is the clearest name for the concept.
+dotnet_diagnostic.CA1716.severity = none
+
+# The CA1859 analyzer crashes on C# 15 union declarations (AD0001, IndexOutOfRangeException).
+# Re-enable it once the analyzer supports unions.
+dotnet_diagnostic.CA1859.severity = none
+
+# Explicit types everywhere, not `var`, outcome deconstructions included: the declared type is part of what the code
+# says. IDEs flag `var`; `dotnet format style --diagnostics IDE0008` replaces it.
+csharp_style_var_for_built_in_types = false
+csharp_style_var_when_type_is_apparent = false
+csharp_style_var_elsewhere = false
+dotnet_diagnostic.IDE0008.severity = warning
+
+# Keep type checks that name the error, even where a null check would do: `if (findError is TodoErrors.NotFound)
+# return findError;` says which error is handled, and analyzer rule ET0006 already proves the type covers every error
+# the variable can hold. These inspections would turn it into `!= null` and hide the type.
+csharp_style_prefer_null_check_over_type_check = false
+dotnet_diagnostic.IDE0150.severity = none
+resharper_convert_type_check_to_null_check_highlighting = none
+resharper_convert_type_check_pattern_to_null_check_highlighting = none

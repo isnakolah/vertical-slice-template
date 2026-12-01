@@ -15,11 +15,11 @@ internal static partial class PathNames
     /// <param name="bodyMember">A request's <c>[FromBody]</c> member: left out of the key when it comes first, since it's the JSON body itself.</param>
     public static string Key(string expression, int index, string? bodyMember = null)
     {
-        var segments = Segments(expression);
-        var builder = new StringBuilder();
-        var skip = bodyMember is not null && segments.Length > 0 && segments[0] == bodyMember ? 1 : 0;
+        string[] segments = Segments(expression);
+        StringBuilder builder = new StringBuilder();
+        int skip = bodyMember is not null && segments.Length > 0 && segments[0] == bodyMember ? 1 : 0;
 
-        foreach (var segment in segments.AsSpan(skip))
+        foreach (string? segment in segments.AsSpan(skip))
         {
             if (builder.Length > 0)
                 builder.Append('.');
@@ -36,7 +36,7 @@ internal static partial class PathNames
     /// <summary>"FirstName" gives "First name"; an item of Tags gives "Tags item 3".</summary>
     public static string Label(string? label, string expression, int index)
     {
-        var name = label ?? Humanize(LastSegment(expression), startOfSentence: true);
+        string name = label ?? Humanize(LastSegment(expression), startOfSentence: true);
 
         return index >= 0 ? $"{name} item {(index + 1).ToString(CultureInfo.InvariantCulture)}" : name;
     }
@@ -47,8 +47,8 @@ internal static partial class PathNames
     /// </summary>
     public static string Describe<T>(string expression, T value)
     {
-        var trimmed = expression.Replace("this.", "", StringComparison.Ordinal);
-        var isName = SimpleName().IsMatch(trimmed) || trimmed.StartsWith("rules.", StringComparison.Ordinal);
+        string trimmed = expression.Replace("this.", "", StringComparison.Ordinal);
+        bool isName = SimpleName().IsMatch(trimmed) || trimmed.StartsWith("rules.", StringComparison.Ordinal);
 
         if (isName)
             return Humanize(LastSegment(trimmed), startOfSentence: false);
@@ -75,17 +75,17 @@ internal static partial class PathNames
 
     private static string Humanize(string identifier, bool startOfSentence)
     {
-        var words = Words().Matches(identifier);
+        MatchCollection words = Words().Matches(identifier);
 
         if (words.Count == 0)
             return identifier;
 
-        var builder = new StringBuilder();
+        StringBuilder builder = new StringBuilder();
 
-        for (var i = 0; i < words.Count; i++)
+        for (int i = 0; i < words.Count; i++)
         {
-            var word = words[i].Value;
-            var isAcronym = word.Length > 1 && word.All(char.IsUpper);
+            string word = words[i].Value;
+            bool isAcronym = word.Length > 1 && word.All(char.IsUpper);
 
             if (i > 0)
                 builder.Append(' ');

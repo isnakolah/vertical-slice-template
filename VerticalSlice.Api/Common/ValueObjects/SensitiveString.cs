@@ -41,7 +41,7 @@ public class SensitiveStringJsonConverter : JsonConverter<SensitiveString>
         if (reader.TokenType != JsonTokenType.String)
             throw new JsonException($"Unexpected token parsing SensitiveString. Expected String, got {reader.TokenType}.");
 
-        var value = reader.GetString() ?? string.Empty;
+        string value = reader.GetString() ?? string.Empty;
 
         return value;
     }

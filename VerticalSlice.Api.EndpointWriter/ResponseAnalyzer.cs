@@ -2,6 +2,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
+using Microsoft.CodeAnalysis.Text;
 
 namespace VerticalSlice.Api.Generator;
 
@@ -39,11 +40,14 @@ internal sealed class ResponseAnalyzer
     private readonly INamedTypeSymbol? _customResult;
     private readonly INamedTypeSymbol? _request;
     private readonly Dictionary<ITypeSymbol, IMethodSymbol> _requestHandlers = new(SymbolEqualityComparer.Default);
+    private readonly Dictionary<ITypeSymbol, INamedTypeSymbol> _handlerOutcomes = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<ITypeSymbol, IMethodSymbol> _exceptionHandlers = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<int, string> _statusConstants;
     private readonly Func<TypeFacts, bool> _hasRules;
     private readonly INamedTypeSymbol? _validationProblem;
     private readonly INamedTypeSymbol? _pipeline;
+    private readonly INamedTypeSymbol? _apiResponse;
+    private readonly INamedTypeSymbol? _httpResult;
     private readonly HashSet<ISymbol> _following = new(SymbolEqualityComparer.Default);
     private readonly List<string> _errors = [];
 
@@ -54,26 +58,34 @@ internal sealed class ResponseAnalyzer
         _hasRules = hasRules;
         _validationProblem = compilation.GetTypeByMetadataName(WellKnownNames.HttpValidationProblemDetails);
         _pipeline = compilation.GetTypeByMetadataName(WellKnownNames.RequestPipeline2);
+        _apiResponse = compilation.GetTypeByMetadataName(WellKnownNames.ApiResponse1);
+        _httpResult = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Http.IResult");
 
         _customResult = compilation.GetTypeByMetadataName(WellKnownNames.CustomResult1);
         _request = compilation.GetTypeByMetadataName(WellKnownNames.Request);
         _statusConstants = ReadStatusConstants(compilation);
 
-        var requestHandler = compilation.GetTypeByMetadataName(WellKnownNames.RequestHandler2);
-        var exceptionHandler = compilation.GetTypeByMetadataName(WellKnownNames.ExceptionHandler);
+        INamedTypeSymbol? requestHandler = compilation.GetTypeByMetadataName(WellKnownNames.RequestHandler2);
+        INamedTypeSymbol? exceptionHandler = compilation.GetTypeByMetadataName(WellKnownNames.ExceptionHandler);
 
         // Ordinal, as the generated registrations are. When two handlers cover one exception the
         // last registered wins in DI, so the last one here is the one that really responds.
-        var concreteTypes = AllTypes(compilation.Assembly.GlobalNamespace)
+        IOrderedEnumerable<INamedTypeSymbol> concreteTypes = AllTypes(compilation.Assembly.GlobalNamespace)
             .Where(type => type is { TypeKind: TypeKind.Class, IsAbstract: false })
             .OrderBy(type => type.ToDisplayString(), StringComparer.Ordinal);
 
-        foreach (var type in concreteTypes)
+        foreach (INamedTypeSymbol? type in concreteTypes)
         {
-            foreach (var implemented in type.AllInterfaces)
+            foreach (INamedTypeSymbol implemented in type.AllInterfaces)
             {
                 if (SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, requestHandler))
+                {
                     AddHandler(_requestHandlers, type, implemented, "HandleAsync", implemented);
+
+                    // A plain request's handler declares its Outcome<...>: the single source of truth for it.
+                    if (implemented.TypeArguments[1] is INamedTypeSymbol outcome && ErrorTypes.IsOutcome(outcome))
+                        _handlerOutcomes[implemented.TypeArguments[0]] = outcome;
+                }
                 else if (SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, exceptionHandler))
                     AddHandler(_exceptionHandlers, type, implemented, "HandleAsync", implemented.TypeArguments[0]);
             }
@@ -85,13 +97,13 @@ internal sealed class ResponseAnalyzer
 
     public ProducedResponse[] Analyze(TypeFacts request)
     {
-        var declared = request.Implementing(WellKnownNames.Request).FirstOrDefault()?.FirstArgument;
+        string? declared = request.Implementing(WellKnownNames.Request).FirstOrDefault()?.FirstArgument ?? OutcomeOf(request)?.Type;
 
         if (declared is null)
             return [];
 
-        var responses = new List<Found>();
-        var symbol = _compilation.GetTypeByMetadataName(request.ClrFullName);
+        List<Found> responses = new List<Found>();
+        INamedTypeSymbol? symbol = _compilation.GetTypeByMetadataName(request.ClrFullName);
 
         if (symbol is null || HandlerOf(symbol) is not { } handler)
         {
@@ -99,13 +111,25 @@ internal sealed class ResponseAnalyzer
             return [];
         }
 
-        // These types report their own success metadata to ASP.NET, so stating it again would only duplicate it.
-        // Their failures still need documenting, such as a 409 thrown as a ConflictException.
-        var reportsOwnSuccess = declared.StartsWith(HttpResultsPrefix, StringComparison.Ordinal);
+        if (ErrorTypes.IsOutcomeDisplay(declared))
+        {
+            // The declared type says it all, so the handler's code isn't read. Each error's problem response is added
+            // at startup by ProducesErrors<TOutcome>(), from the same Error -> status mapping that writes it.
+            if (OutcomeSuccessOf(OutcomeSymbolOf(symbol), request) is not { } success)
+                return [];
 
-        responses.AddRange(OfMethod(handler).Where(found => !reportsOwnSuccess || found.Status >= 400));
+            responses.AddRange(success);
+        }
+        else
+        {
+            // These types report their own success metadata to ASP.NET, so stating it again would only duplicate it.
+            // Their failures still need documenting.
+            bool reportsOwnSuccess = declared.StartsWith(HttpResultsPrefix, StringComparison.Ordinal);
 
-        var ownCount = responses.Count;
+            responses.AddRange(OfMethod(handler).Where(found => !reportsOwnSuccess || found.Status >= 400));
+        }
+
+        int ownCount = responses.Count;
 
         responses.AddRange(SharedResponses(request, responses));
 
@@ -127,25 +151,59 @@ internal sealed class ResponseAnalyzer
             .ToArray();
     }
 
+    /// <summary>
+    /// The success response of a request whose handler declares an <c>Outcome&lt;T, ...&gt;</c>, by what <c>T</c> is:
+    /// <list type="bullet">
+    /// <item>an ASP.NET result, such as <c>CreatedAtRoute&lt;ApiResponse&lt;T&gt;&gt;</c> or <c>Ok</c>: nothing to add,
+    /// because the endpoint's <c>Results&lt;T, ProblemHttpResult&gt;</c> reports its metadata to ASP.NET;</item>
+    /// <item>one of the app's results, such as <c>PaginatedApiResponse&lt;T&gt;</c>: a 200 with that body;</item>
+    /// <item>any other class: a 200 with <c>ApiResponse&lt;T&gt;</c>, the envelope the endpoint wraps it in.</item>
+    /// </list>
+    /// Null, with an error reported, for a value the endpoint can't send.
+    /// </summary>
+    private IEnumerable<Found>? OutcomeSuccessOf(INamedTypeSymbol? outcome, TypeFacts facts)
+    {
+        if (!ErrorTypes.IsOutcome(outcome) || _apiResponse is null || outcome!.TypeArguments[0] is not { IsReferenceType: true } value)
+        {
+            AddError(facts.Location.ToLocation(), $"the success value of '{facts.Name}''s Outcome must be a class, to be sent as ApiResponse<T>");
+            return null;
+        }
+
+        if (IsCustomResult(value))
+            return [new Found(200, value)];
+
+        if (IsHttpResult(value))
+            return [];
+
+        return [new Found(200, _apiResponse.Construct(value))];
+    }
+
+    private bool IsHttpResult(ITypeSymbol type) =>
+        _httpResult is not null && type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, _httpResult));
+
     // Responses from the endpoint filters around the handler, read from the same exception handlers
     // that write them. A request's own 401 already covers [Authorize], which has no body to add.
     private IEnumerable<Found> SharedResponses(TypeFacts request, List<Found> ownResponses)
     {
-        if (_hasRules(request))
+        // An outcome lists RequestErrors.Invalid (ET0011), so ProducesErrors documents its 400 with the code.
+        if (_hasRules(request) && OutcomeOf(request) is null)
             yield return new Found(400, _validationProblem, IsProblem: true);
 
         if (request.RequiresAuthorization && ownResponses.All(found => found.Status != 401))
             yield return new Found(401, null);
 
-        foreach (var found in OfExceptionHandler("System.Exception"))
-            yield return found;
+        // Any endpoint can fault, and GeneralExceptionHandler answers with ServerErrors.Unexpected. An Outcome's
+        // ProducesErrors documents that 500 together with the outcome's own (PersistenceErrors.SaveFailed), so it's
+        // only added here for an endpoint without one.
+        if (OutcomeOf(request) is null)
+            yield return new Found(500, _compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.ProblemDetails"), IsProblem: true);
     }
 
     private IEnumerable<Found> OfExceptionHandler(string exceptionName)
     {
-        var exception = _compilation.GetTypeByMetadataName(exceptionName);
+        INamedTypeSymbol? exception = _compilation.GetTypeByMetadataName(exceptionName);
 
-        if (exception is not null && _exceptionHandlers.TryGetValue(exception, out var handler))
+        if (exception is not null && _exceptionHandlers.TryGetValue(exception, out IMethodSymbol? handler))
             return OfMethod(handler);
 
         AddError(Location.None, $"no exception handler found for '{exceptionName}', so its response can't be documented");
@@ -154,7 +212,7 @@ internal sealed class ResponseAnalyzer
 
     private IEnumerable<Found> OfMethod(IMethodSymbol method)
     {
-        var definition = method.OriginalDefinition;
+        IMethodSymbol definition = method.OriginalDefinition;
 
         if (!_following.Add(definition))
             return [];
@@ -175,18 +233,18 @@ internal sealed class ResponseAnalyzer
 
     private IEnumerable<Found> OfDeclaration(MethodDeclarationSyntax declaration)
     {
-        var model = _compilation.GetSemanticModel(declaration.SyntaxTree);
+        SemanticModel model = _compilation.GetSemanticModel(declaration.SyntaxTree);
 
         if (declaration.ExpressionBody is { } arrow)
-            foreach (var found in Classify(arrow.Expression, model))
+            foreach (Found found in Classify(arrow.Expression, model))
                 yield return found;
 
         // A lambda's returns and throws belong to the lambda, and may never reach the response.
-        var nodes = declaration.DescendantNodes(node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax));
+        IEnumerable<SyntaxNode> nodes = declaration.DescendantNodes(node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax));
 
-        foreach (var node in nodes)
+        foreach (SyntaxNode node in nodes)
         {
-            var results = node switch
+            IEnumerable<Found> results = node switch
             {
                 ReturnStatementSyntax { Expression: { } returned } => Classify(returned, model),
                 ThrowStatementSyntax { Expression: { } thrown } => OfThrow(thrown, model),
@@ -194,7 +252,7 @@ internal sealed class ResponseAnalyzer
                 _ => [],
             };
 
-            foreach (var found in results)
+            foreach (Found found in results)
                 yield return found;
         }
     }
@@ -203,13 +261,13 @@ internal sealed class ResponseAnalyzer
     // A throw caught in the same method doesn't reach that filter, so it isn't a response.
     private IEnumerable<Found> OfThrow(ExpressionSyntax thrown, SemanticModel model)
     {
-        var isCaughtLocally = thrown.Ancestors()
+        bool isCaughtLocally = thrown.Ancestors()
             .OfType<TryStatementSyntax>()
             .Any(attempt => attempt.Catches.Count > 0 && attempt.Block.Span.Contains(thrown.Span));
 
         return !isCaughtLocally
                && model.GetTypeInfo(thrown).Type is { } type
-               && _exceptionHandlers.TryGetValue(type, out var handler)
+               && _exceptionHandlers.TryGetValue(type, out IMethodSymbol? handler)
             ? OfMethod(handler)
             : [];
     }
@@ -270,14 +328,14 @@ internal sealed class ResponseAnalyzer
         if (method.IsAbstract || method.OriginalDefinition.DeclaringSyntaxReferences.Length == 0)
             return OfStaticType(invocation, model);
 
-        var responses = OfMethod(method);
+        IEnumerable<Found> responses = OfMethod(method);
 
         if (!method.IsGenericMethod)
             return responses;
 
         // The body of ApiResult.NotFound<T> says ApiResponse<T>; the call says which T. A call that
         // didn't bind says nothing, but it's being returned, so the enclosing method's type does.
-        var closed = Unwrapped(method.ReturnType);
+        ITypeSymbol closed = Unwrapped(method.ReturnType);
 
         if (!IsClosed(closed) && model.GetEnclosingSymbol(invocation.SpanStart) is IMethodSymbol enclosing)
             closed = Unwrapped(enclosing.ReturnType);
@@ -291,14 +349,14 @@ internal sealed class ResponseAnalyzer
     // ID can fail to bind. Roslyn still offers the overloads: one that fits the arguments will do.
     private static IMethodSymbol? MethodOf(InvocationExpressionSyntax invocation, SemanticModel model)
     {
-        var info = model.GetSymbolInfo(invocation);
+        SymbolInfo info = model.GetSymbolInfo(invocation);
 
         if (info.Symbol is IMethodSymbol bound)
             return bound;
 
-        var count = invocation.ArgumentList.Arguments.Count;
+        int count = invocation.ArgumentList.Arguments.Count;
 
-        var fitting = info.CandidateSymbols
+        IMethodSymbol[] fitting = info.CandidateSymbols
             .OfType<IMethodSymbol>()
             .Where(method => method.Parameters.Length >= count && method.Parameters.Count(parameter => !parameter.IsOptional) <= count)
             .ToArray();
@@ -311,7 +369,7 @@ internal sealed class ResponseAnalyzer
         if (method.Name == "Problem")
             return OfProblem(invocation, model);
 
-        if (!FrameworkResultStatuses.TryGetValue(method.Name, out var status))
+        if (!FrameworkResultStatuses.TryGetValue(method.Name, out int status))
         {
             AddError(invocation.GetLocation(), $"'{method.ContainingType.Name}.{method.Name}' isn't a result the endpoint writer can document");
             return [];
@@ -323,10 +381,10 @@ internal sealed class ResponseAnalyzer
     // Results.Problem takes its status from a ProblemDetails or a statusCode argument, or defaults to 500.
     private IEnumerable<Found> OfProblem(InvocationExpressionSyntax invocation, SemanticModel model)
     {
-        var body = _compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.ProblemDetails");
-        var arguments = model.GetOperation(invocation) is IInvocationOperation operation ? operation.Arguments : [];
+        INamedTypeSymbol? body = _compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.ProblemDetails");
+        System.Collections.Immutable.ImmutableArray<IArgumentOperation> arguments = model.GetOperation(invocation) is IInvocationOperation operation ? operation.Arguments : [];
 
-        var status = arguments.FirstOrDefault(argument => argument.Parameter?.Name == "statusCode")?.Value
+        IOperation? status = arguments.FirstOrDefault(argument => argument.Parameter?.Name == "statusCode")?.Value
                      ?? arguments.Select(argument => argument.Value)
                          .OfType<IObjectCreationOperation>()
                          .SelectMany(creation => creation.Initializer?.Initializers ?? [])
@@ -334,14 +392,14 @@ internal sealed class ResponseAnalyzer
                          .FirstOrDefault(assignment => assignment.Target is IPropertyReferenceOperation { Property.Name: "Status" })?.Value;
 
         // Both are int?, so a constant arrives wrapped in a conversion.
-        var unwrapped = status is IConversionOperation conversion ? conversion.Operand : status;
+        IOperation? unwrapped = status is IConversionOperation conversion ? conversion.Operand : status;
 
         return [new Found(unwrapped?.ConstantValue is { HasValue: true, Value: int code } ? code : 500, body, IsProblem: true)];
     }
 
     private IEnumerable<Found> OfSend(InvocationExpressionSyntax invocation, SemanticModel model)
     {
-        var sent = model.GetTypeInfo(invocation.ArgumentList.Arguments[0].Expression).Type;
+        ITypeSymbol? sent = model.GetTypeInfo(invocation.ArgumentList.Arguments[0].Expression).Type;
 
         return sent is not null && HandlerOf(sent) is { } handler
             ? OfMethod(handler)
@@ -352,21 +410,44 @@ internal sealed class ResponseAnalyzer
     // declares, so a handler for the same request with another response type never runs.
     private IMethodSymbol? HandlerOf(ITypeSymbol request)
     {
-        var declared = request.AllInterfaces.FirstOrDefault(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, _request));
-        var handler = _compilation.GetTypeByMetadataName(WellKnownNames.RequestHandler2);
+        ITypeSymbol? response = DeclaredResponseOf(request) ?? _handlerOutcomes.GetValueOrDefault(request);
+        INamedTypeSymbol? handler = _compilation.GetTypeByMetadataName(WellKnownNames.RequestHandler2);
 
-        if (declared is null || handler is null)
+        if (response is null || handler is null)
             return null;
 
-        return _requestHandlers.GetValueOrDefault(handler.Construct(request, declared.TypeArguments[0]));
+        return _requestHandlers.GetValueOrDefault(handler.Construct(request, response));
     }
+
+    /// <summary>
+    /// The <c>Outcome&lt;...&gt;</c> a request's handler declares, as fully qualified source text, and whether its
+    /// success value is already a result to send as it is; null when the request declares its own response with
+    /// <c>IRequest&lt;TResponse&gt;</c>.
+    /// </summary>
+    public HandlerOutcome? OutcomeOf(TypeFacts request)
+    {
+        INamedTypeSymbol? symbol = _compilation.GetTypeByMetadataName(request.ClrFullName);
+
+        if (symbol is null || DeclaredResponseOf(symbol) is not null || _handlerOutcomes.GetValueOrDefault(symbol) is not { } outcome)
+            return null;
+
+        bool successIsResult = outcome.TypeArguments.Length > 0 && IsHttpResult(outcome.TypeArguments[0]);
+
+        return new HandlerOutcome(outcome.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), successIsResult);
+    }
+
+    private ITypeSymbol? DeclaredResponseOf(ITypeSymbol request) =>
+        request.AllInterfaces.FirstOrDefault(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, _request))?.TypeArguments[0];
+
+    private INamedTypeSymbol? OutcomeSymbolOf(ITypeSymbol request) =>
+        (DeclaredResponseOf(request) ?? _handlerOutcomes.GetValueOrDefault(request)) as INamedTypeSymbol;
 
     private IEnumerable<Found> OfCreation(BaseObjectCreationExpressionSyntax creation, SemanticModel model)
     {
         if (model.GetOperation(creation) is not IObjectCreationOperation { Type: { } type } operation || !IsCustomResult(type))
             return OfStaticType(creation, model);
 
-        var statusCode = operation.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "statusCode");
+        IArgumentOperation? statusCode = operation.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "statusCode");
 
         if (statusCode is null)
             return [new Found(200, type)];
@@ -374,7 +455,7 @@ internal sealed class ResponseAnalyzer
         // ApiResponse writes a failure as ProblemDetails, with field errors when it's given some.
         if (statusCode.Value.ConstantValue is { HasValue: true, Value: int failure and >= 400 })
         {
-            var hasFieldErrors = operation.Initializer?.Initializers
+            bool hasFieldErrors = operation.Initializer?.Initializers
                 .OfType<ISimpleAssignmentOperation>()
                 .Any(assignment => assignment.Target is IPropertyReferenceOperation { Property.Name: "FieldErrors" }) == true;
 
@@ -390,7 +471,7 @@ internal sealed class ResponseAnalyzer
 
     private IEnumerable<Found> OfStaticType(ExpressionSyntax expression, SemanticModel model)
     {
-        var type = model.GetTypeInfo(expression).Type is { } found ? Unwrapped(found) : null;
+        ITypeSymbol? type = model.GetTypeInfo(expression).Type is { } found ? Unwrapped(found) : null;
 
         if (type is not null && IsCustomResult(type))
             return [new Found(200, type)];
@@ -406,7 +487,7 @@ internal sealed class ResponseAnalyzer
             || local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not VariableDeclaratorSyntax { Initializer.Value: { } initializer } declarator)
             return null;
 
-        var isReassigned = declarator.Ancestors().OfType<MemberDeclarationSyntax>().First()
+        bool isReassigned = declarator.Ancestors().OfType<MemberDeclarationSyntax>().First()
             .DescendantNodes()
             .OfType<AssignmentExpressionSyntax>()
             .Any(assignment => SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(assignment.Left).Symbol, local));
@@ -430,11 +511,11 @@ internal sealed class ResponseAnalyzer
     };
 
     private string StatusConstantFor(int status) =>
-        _statusConstants.TryGetValue(status, out var name) ? $"StatusCodes.{name}" : status.ToString();
+        _statusConstants.TryGetValue(status, out string? name) ? $"StatusCodes.{name}" : status.ToString();
 
     private static Dictionary<int, string> ReadStatusConstants(CSharpCompilation compilation)
     {
-        var constants = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Http.StatusCodes")?.GetMembers().OfType<IFieldSymbol>() ?? [];
+        IEnumerable<IFieldSymbol> constants = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Http.StatusCodes")?.GetMembers().OfType<IFieldSymbol>() ?? [];
 
         return constants
             .Where(field => field.ConstantValue is int)
@@ -444,7 +525,7 @@ internal sealed class ResponseAnalyzer
 
     private static void AddHandler(Dictionary<ITypeSymbol, IMethodSymbol> handlers, INamedTypeSymbol type, INamedTypeSymbol implemented, string methodName, ITypeSymbol key)
     {
-        var member = implemented.GetMembers(methodName).FirstOrDefault();
+        ISymbol? member = implemented.GetMembers(methodName).FirstOrDefault();
 
         if (member is not null && type.FindImplementationForInterfaceMember(member) is IMethodSymbol method)
             handlers[key] = method;
@@ -452,10 +533,10 @@ internal sealed class ResponseAnalyzer
 
     private static IEnumerable<INamedTypeSymbol> AllTypes(INamespaceSymbol ns)
     {
-        foreach (var type in ns.GetTypeMembers().SelectMany(WithNested))
+        foreach (INamedTypeSymbol? type in ns.GetTypeMembers().SelectMany(WithNested))
             yield return type;
 
-        foreach (var child in ns.GetNamespaceMembers().SelectMany(AllTypes))
+        foreach (INamedTypeSymbol? child in ns.GetNamespaceMembers().SelectMany(AllTypes))
             yield return child;
     }
 
@@ -464,8 +545,8 @@ internal sealed class ResponseAnalyzer
 
     private void AddError(Location location, string message)
     {
-        var span = location.GetLineSpan();
-        var start = span.StartLinePosition;
+        FileLinePositionSpan span = location.GetLineSpan();
+        LinePosition start = span.StartLinePosition;
 
         _errors.Add(location == Location.None
             ? $"error ELG005: {message}"
@@ -474,3 +555,10 @@ internal sealed class ResponseAnalyzer
 
     private readonly record struct Found(int Status, ITypeSymbol? Body, bool IsProblem = false);
 }
+
+/// <summary>
+/// The outcome a request's handler declares, as source text. <paramref name="SuccessIsResult"/> is true when its success
+/// value is already an <c>IResult</c> (<c>CreatedAtRoute&lt;...&gt;</c>, <c>PaginatedApiResponse&lt;T&gt;</c>, <c>Ok</c>)
+/// and is sent as it is; otherwise the endpoint wraps it in <c>ApiResponse&lt;T&gt;</c>.
+/// </summary>
+public sealed record HandlerOutcome(string Type, bool SuccessIsResult);

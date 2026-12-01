@@ -12,19 +12,19 @@ public class UserCreationToLoginJourney(
     public async Task CompleteUserJourney_ShouldSucceed_WhenValidCredentials()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+
         // Act 1: Create user
-        var createToken = await Client.CreateSoloUser(
+        string createToken = await Client.CreateSoloUser(
             email: userCredentials.Email,
             password: userCredentials.Password
         );
         
         // Assert 1: User creation should return a valid token
         createToken.Should().NotBeNullOrWhiteSpace();
-        
+
         // Act 2: Login with same credentials
-        var loginToken = await Client.LoginAsync(
+        string loginToken = await Client.LoginAsync(
             email: userCredentials.Email,
             password: userCredentials.Password
         );
@@ -41,26 +41,26 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_LoginShouldFail_WhenIncorrectPassword()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var wrongPassword = "WrongPassword123!";
-        
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string wrongPassword = "WrongPassword123!";
+
         // Act 1: Create user successfully
-        var createToken = await Client.CreateSoloUser(
+        string createToken = await Client.CreateSoloUser(
             email: userCredentials.Email,
             password: userCredentials.Password
         );
         
         // Assert 1: User creation succeeded
         createToken.Should().NotBeNullOrWhiteSpace();
-        
+
         // Act 2: Attempt login with wrong password
-        var loginRequest = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO loginRequest = new LoginWithEmailPasswordRequestDTO
         {
             Email = userCredentials.Email,
             Password = wrongPassword
         };
-        
-        var response = await Client.PostAsJsonAsync(
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: loginRequest
         );
@@ -73,17 +73,17 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_LoginShouldFail_WhenEmailDoesNotExist()
     {
         // Arrange
-        var nonExistentEmail = "nonexistent@example.com";
-        var password = "Password123!";
-        
+        string nonExistentEmail = "nonexistent@example.com";
+        string password = "Password123!";
+
         // Act: Attempt login with non-existent email
-        var loginRequest = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO loginRequest = new LoginWithEmailPasswordRequestDTO
         {
             Email = nonExistentEmail,
             Password = password
         };
-        
-        var response = await Client.PostAsJsonAsync(
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: loginRequest
         );
@@ -96,17 +96,17 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_MultipleUsers_ShouldLoginIndependently()
     {
         // Arrange
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        
+        LoginWithEmailPasswordRequestDTO user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        LoginWithEmailPasswordRequestDTO user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+
         // Act 1: Create first user
-        var user1CreateToken = await Client.CreateSoloUser(
+        string user1CreateToken = await Client.CreateSoloUser(
             email: user1Credentials.Email,
             password: user1Credentials.Password
         );
-        
+
         // Act 2: Create second user
-        var user2CreateToken = await Client.CreateSoloUser(
+        string user2CreateToken = await Client.CreateSoloUser(
             email: user2Credentials.Email,
             password: user2Credentials.Password
         );
@@ -114,14 +114,14 @@ public class UserCreationToLoginJourney(
         // Assert: Both users created successfully
         user1CreateToken.Should().NotBeNullOrWhiteSpace();
         user2CreateToken.Should().NotBeNullOrWhiteSpace();
-        
+
         // Act 3: Both users login with their own credentials
-        var user1LoginToken = await Client.LoginAsync(
+        string user1LoginToken = await Client.LoginAsync(
             email: user1Credentials.Email,
             password: user1Credentials.Password
         );
-        
-        var user2LoginToken = await Client.LoginAsync(
+
+        string user2LoginToken = await Client.LoginAsync(
             email: user2Credentials.Email,
             password: user2Credentials.Password
         );
@@ -129,9 +129,9 @@ public class UserCreationToLoginJourney(
         // Assert: Both users can login successfully
         user1LoginToken.Should().NotBeNullOrWhiteSpace();
         user2LoginToken.Should().NotBeNullOrWhiteSpace();
-        
+
         // Assert: All tokens are different (each user gets unique tokens)
-        var tokens = new[] { user1CreateToken, user2CreateToken, user1LoginToken, user2LoginToken };
+        string[] tokens = new[] { user1CreateToken, user2CreateToken, user1LoginToken, user2LoginToken };
         tokens.Should().OnlyHaveUniqueItems();
     }
     
@@ -139,20 +139,20 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_DuplicateEmail_ShouldFail()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var fakeUserData = FakeData.FakeUserCreateRequestDTO.Generate();
-        
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        UserCreateRequestDTO fakeUserData = FakeData.FakeUserCreateRequestDTO.Generate();
+
         // Act 1: Create first user successfully
-        var firstToken = await Client.CreateSoloUser(
+        string firstToken = await Client.CreateSoloUser(
             email: userCredentials.Email,
             password: userCredentials.Password
         );
         
         // Assert 1: First user creation succeeded
         firstToken.Should().NotBeNullOrWhiteSpace();
-        
+
         // Act 2: Attempt to create another user with same email
-        var duplicateUserDTO = new UserCreateRequestDTO
+        UserCreateRequestDTO duplicateUserDTO = new UserCreateRequestDTO
         {
             FirstName = fakeUserData.FirstName,
             LastName = fakeUserData.LastName,
@@ -160,14 +160,14 @@ public class UserCreationToLoginJourney(
             Password = "DifferentPassword123!",
             PhoneNumber = fakeUserData.PhoneNumber
         };
-        
-        var response = await Client.PostCreateUser(duplicateUserDTO);
+
+        HttpResponseMessage response = await Client.PostCreateUser(duplicateUserDTO);
         
         // Assert 2: Duplicate user creation conflicts with the existing account
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        
+
         // Act 3: Original user should still be able to login
-        var loginToken = await Client.LoginAsync(
+        string loginToken = await Client.LoginAsync(
             email: userCredentials.Email,
             password: userCredentials.Password
         );
@@ -184,14 +184,14 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_LoginShouldFail_WhenInvalidEmailFormat(string invalidEmail)
     {
         // Arrange
-        var loginRequest = new LoginWithEmailPasswordRequestDTO
+        LoginWithEmailPasswordRequestDTO loginRequest = new LoginWithEmailPasswordRequestDTO
         {
             Email = invalidEmail,
             Password = "Password123!"
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             requestUri: Routes.Users.LoginWithEmail,
             value: loginRequest
         );

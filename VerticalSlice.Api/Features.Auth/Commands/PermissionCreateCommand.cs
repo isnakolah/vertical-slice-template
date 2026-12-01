@@ -1,11 +1,19 @@
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using VerticalSlice.Api.Features.UserManagement.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 using VerticalSlice.Api.Features.Auth.ViewModels;
 namespace VerticalSlice.Api.Features.Auth.Commands;
+
+using PermissionCreateOutcome = Outcome<
+    PermissionViewModel,
+    AuthErrors.PermissionNameTaken,
+    AuthErrors.RoleNotFound,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
 
 [Authorize]
 [CreateCommand(
@@ -15,63 +23,69 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 )]
 public sealed record PermissionCreateCommand(
         [FromBody] PermissionCreateRequestDTO NewPermission
-    ) : IHttpRequest;
+    );
 
 public sealed class PermissionCreateCommandHandler(
-        IApplicationDbContext dbContext,
-        IMapper mapper
-    ) : IHttpRequestHandler<PermissionCreateCommand>
+        IApplicationDbContext dbContext
+    ) : IRequestHandler<PermissionCreateCommand, PermissionCreateOutcome>
 {
-    public async Task<IResult> HandleAsync(PermissionCreateCommand request, CancellationToken cancellationToken)
+    public async Task<PermissionCreateOutcome> HandleAsync(
+        PermissionCreateCommand request, CancellationToken cancellationToken)
     {
-        var name = request.NewPermission.Name.Trim().ToLowerInvariant();
-        var nameTaken = await dbContext
+        string name = request.NewPermission.Name.Trim().ToLowerInvariant();
+        bool nameTaken = await dbContext
             .GetQueryable<Permission>()
             .AnyAsync(permission => permission.Name.ToLower().Trim() == name, cancellationToken);
 
         if (nameTaken)
-        {
-            return ApiResult.Conflict<object>(ValidationErrors.For("name", "A permission with this name already exists."));
-        }
+            return new AuthErrors.PermissionNameTaken(NameTaken());
 
-        var newPermission = Permission.Create(
+        Permission newPermission = Permission.Create(
             name: request.NewPermission.Name,
             description: request.NewPermission.Description);
 
-        if (request.NewPermission.RoleId.HasValue)
+        if (request.NewPermission.RoleId is RoleId roleId)
         {
-            var role = await dbContext
+            (Role role, AuthErrors.RoleNotFound? roleError) = await dbContext
                 .GetQueryable<Role>()
-                .FirstOrDefaultAsync(
-                    role => role.Id.Value == request.NewPermission.RoleId.Value,
-                    cancellationToken);
+                .FirstOrErrorAsync(
+                    predicate: existing => existing.Id == roleId,
+                    onMissing: () => new AuthErrors.RoleNotFound(roleId),
+                    cancellationToken: cancellationToken);
 
-            if (role is null)
-            {
-                return ApiResult.BadRequest($"Role with ID {request.NewPermission.RoleId.Value} not found");
-            }
+            if (roleError is AuthErrors.RoleNotFound)
+                return roleError;
 
             newPermission.AddRole(role);
         }
 
-        if (request.NewPermission.PermissionTypes.Length != 0)
-        {
-            foreach (var typeString in request.NewPermission.PermissionTypes)
-            {
-                if (!Enum.TryParse<PermissionType>(typeString, true, out var permissionType))
-                {
-                    return ApiResult.BadRequest($"Invalid permission type: {typeString}");
-                }
-                // newPermission.AddPermissionType(permissionType);
-            }
-        }
+        // Permission types are checked by the request's rules; they aren't stored yet.
 
         dbContext.Add(newPermission);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        var permissionDTO = mapper.Map<PermissionViewModel>(newPermission);
+        if (saveError != null)
+            return saveError switch
+            {
+                // Another request took the name between the check above and this insert: the same 409.
+                PersistenceErrors.Duplicate => new AuthErrors.PermissionNameTaken(NameTaken()),
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                PersistenceErrors.Changed changed => changed,
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
 
-        return TypedResults.Ok(ApiResult.Ok(permissionDTO));
+        return newPermission.ToPermissionViewModel() with
+        {
+            RoleId = request.NewPermission.RoleId is RoleId assignedRoleId ? (string)assignedRoleId : string.Empty,
+        };
+    }
+
+    private static ValidationErrors NameTaken()
+    {
+        Rules clash = new Rules();
+        clash.Add(nameof(PermissionCreateRequestDTO.Name), "A permission with this name already exists.");
+
+        return clash.Errors;
     }
 }

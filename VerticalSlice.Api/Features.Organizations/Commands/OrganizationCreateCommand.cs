@@ -8,6 +8,15 @@ using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.Organizations.ViewModels;
 namespace VerticalSlice.Api.Features.Organizations.Commands;
 
+using OrganizationCreateOutcome = Outcome<
+    CreatedAtRoute<OrganizationViewModel>,
+    OrganizationErrors.DetailsTaken,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
+    PersistenceErrors.SaveFailed,
+    CurrentUserErrors.NotFound,
+    RequestErrors.Invalid>;
+
 [Authorize]
 [CreateCommand(
     route: Routes.Organizations.Create,
@@ -16,28 +25,29 @@ namespace VerticalSlice.Api.Features.Organizations.Commands;
 )]
 public sealed record OrganizationCreateCommand(
         [FromBody] OrganizationCreateRequestDTO NewOrganizationRequestDTO
-    ) : IHttpRequest;
+    );
 
 public sealed class OrganizationCreateCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUser
-    ) : IHttpRequestHandler<OrganizationCreateCommand>
+    ) : IRequestHandler<OrganizationCreateCommand, OrganizationCreateOutcome>
 {
-    public async Task<IResult> HandleAsync(OrganizationCreateCommand request, CancellationToken cancellationToken)
+    public async Task<OrganizationCreateOutcome> HandleAsync(OrganizationCreateCommand request, CancellationToken cancellationToken)
     {
-        var newOrganizationRequest = request.NewOrganizationRequestDTO;
-        var slug = newOrganizationRequest.Slug.Trim().ToLower();
-        var contactEmail = newOrganizationRequest.ContactEmail?.Trim().ToLower();
-        var contactPhone = newOrganizationRequest.ContactPhone?.Trim();
+        OrganizationCreateRequestDTO newOrganizationRequest = request.NewOrganizationRequestDTO;
+        string slug = newOrganizationRequest.Slug.Trim().ToLower();
+        string? contactEmail = newOrganizationRequest.ContactEmail?.Trim().ToLower();
+        string? contactPhone = newOrganizationRequest.ContactPhone?.Trim();
 
         // One query for all three, and a 409 naming each one taken. Slugs and contact details are unique across
         // every organization, not just yours, so this one query reads across tenants.
         var taken = await dbContext
             .GetQueryable<Organization>()
             .IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(existing => existing.Slug == slug
-                               || (contactEmail != null && existing.ContactEmail == contactEmail)
-                               || (contactPhone != null && existing.ContactPhone == contactPhone))
+            .Where(existing =>
+                existing.Slug == slug
+               || (contactEmail != null && existing.ContactEmail == contactEmail)
+               || (contactPhone != null && existing.ContactPhone == contactPhone))
             .Select(existing => new
             {
                 Slug = existing.Slug == slug,
@@ -46,17 +56,17 @@ public sealed class OrganizationCreateCommandHandler(
             })
             .ToListAsync(cancellationToken);
 
-        var clashes = new Rules();
+        Rules clashes = new Rules();
         if (taken.Any(existing => existing.Slug)) 
             clashes.Add(nameof(OrganizationCreateRequestDTO.Slug), "Slug is already in use.");
         if (taken.Any(existing => existing.ContactEmail))
             clashes.Add(nameof(OrganizationCreateRequestDTO.ContactEmail), "Contact email is already in use.");
         if (taken.Any(existing => existing.ContactPhone))
             clashes.Add(nameof(OrganizationCreateRequestDTO.ContactPhone), "Contact phone is already in use.");
-        if (!clashes.IsValid) 
-            return ApiResult.Conflict<object>(clashes.Errors);
+        if (!clashes.IsValid)
+            return new OrganizationErrors.DetailsTaken(clashes.Errors);
 
-        var newOrganization = Organization.Create(
+        Organization newOrganization = Organization.Create(
             name: request.NewOrganizationRequestDTO.Name,
             slug: request.NewOrganizationRequestDTO.Slug,
             description: request.NewOrganizationRequestDTO.Description,
@@ -66,7 +76,7 @@ public sealed class OrganizationCreateCommandHandler(
             contactPhone: request.NewOrganizationRequestDTO.ContactPhone
         );
 
-        foreach (var address in request.NewOrganizationRequestDTO.Addresses)
+        foreach (AddressCreateDTO address in request.NewOrganizationRequestDTO.Addresses)
         {
             newOrganization.AddAddress(
                 Address.Create(
@@ -81,9 +91,15 @@ public sealed class OrganizationCreateCommandHandler(
             );
         }
 
-        var creator = await dbContext
+        (ApplicationUser creator, CurrentUserErrors.NotFound? creatorError) = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.Id == currentUser.UserId, cancellationToken);
+            .FirstOrErrorAsync(
+                predicate: user => user.Id == currentUser.UserId,
+                onMissing: () => new CurrentUserErrors.NotFound(currentUser.UserId.ToString()),
+                cancellationToken: cancellationToken);
+
+        if (creatorError is CurrentUserErrors.NotFound)
+            return creatorError;
 
         // Without this, nobody could see the organization they had just created.
         newOrganization.AddAdminUser(
@@ -93,7 +109,17 @@ public sealed class OrganizationCreateCommandHandler(
 
         dbContext.Add(newOrganization);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        if (saveError != null)
+            return saveError switch
+            {
+                // Another request took a slug or contact detail between the check above and this insert: the same 409.
+                PersistenceErrors.Duplicate duplicate => new OrganizationErrors.DetailsTaken(duplicate.FieldErrors),
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                PersistenceErrors.Changed changed => changed,
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
 
         return TypedResults.CreatedAtRoute(
             routeName: nameof(GetOrganizationByIdQuery),

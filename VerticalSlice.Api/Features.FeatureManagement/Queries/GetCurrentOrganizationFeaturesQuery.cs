@@ -1,6 +1,11 @@
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
+using VerticalSlice.Api.Features.Organizations;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
+
+using GetCurrentOrganizationFeaturesOutcome = Outcome<
+    IDictionary<string, IEnumerable<FeatureViewModel>>,
+    OrganizationErrors.NotFound>;
 
 [Authorize]
 [Query(
@@ -8,15 +13,23 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
     summary: "Retrieves all feature flags for the current organization.",
     description: "Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context."
 )]
-public sealed record GetCurrentOrganizationFeaturesQuery : IHttpRequest<IDictionary<string, IEnumerable<FeatureViewModel>>>;
+public sealed record GetCurrentOrganizationFeaturesQuery;
 
 public sealed class GetCurrentOrganizationFeaturesQueryHandler(
         ICurrentUserService currentUserService,
-        IRequestPipeline<GetOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> organizationFeatures
-    ) : IHttpRequestHandler<GetCurrentOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureViewModel>>>
+        IRequestPipeline<GetOrganizationFeaturesQuery, GetOrganizationFeaturesQueryOutcome> organizationFeatures
+    ) : IRequestHandler<GetCurrentOrganizationFeaturesQuery, GetCurrentOrganizationFeaturesOutcome>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> HandleAsync(GetCurrentOrganizationFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<GetCurrentOrganizationFeaturesOutcome> HandleAsync(
+        GetCurrentOrganizationFeaturesQuery request, CancellationToken cancellationToken)
     {
-        return await organizationFeatures.SendAsync(new GetOrganizationFeaturesQuery(currentUserService.OrganizationId), cancellationToken);
+        (IDictionary<string, IEnumerable<FeatureViewModel>> features, OrganizationErrors.NotFound? error) = await organizationFeatures
+            .SendAsync(new GetOrganizationFeaturesQuery(currentUserService.OrganizationId), cancellationToken);
+
+        // The token names an organization that no longer exists or has no members left.
+        if (error is OrganizationErrors.NotFound)
+            return error;
+
+        return features;
     }
 }

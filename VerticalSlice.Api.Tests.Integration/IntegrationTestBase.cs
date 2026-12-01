@@ -9,9 +9,12 @@ public abstract class IntegrationTestBase(
 
 public static class HttpClientExtensions
 {
-    public static void SetBearerToken(this HttpClient client, string token)
+    extension(HttpClient client)
     {
-        client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        public void SetBearerToken(string token)
+        {
+            client.DefaultRequestHeaders.Authorization = 
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        }
     }
 }

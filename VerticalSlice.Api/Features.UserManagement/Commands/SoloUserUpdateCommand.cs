@@ -7,6 +7,14 @@ using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
+using SoloUserUpdateOutcome = Outcome<
+    ApiResponse<UserViewModel>,
+    UserErrors.NotFound,
+    UserErrors.DetailsTaken,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
+
 [Authorize]
 [UpdateCommand(
     route: Routes.Users.Update,
@@ -16,31 +24,35 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 public sealed record SoloUserUpdateCommand(
         [FromRoute] ApplicationUserId Id,
         [FromBody] UserUpdateRequestDTO UserUpdateRequest
-    ) : IHttpRequest<UserViewModel>, IValidatable
+    ) : IValidatable
 {
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }
 
 public sealed class SoloUserUpdateCommandHandler(
         IApplicationDbContext dbContext,
-        IMapper mapper,
         IEventPublisher publisher
-    ) : IHttpRequestHandler<SoloUserUpdateCommand, UserViewModel>
+    ) : IRequestHandler<SoloUserUpdateCommand, SoloUserUpdateOutcome>
 {
-    public async Task<ApiResponse<UserViewModel>> HandleAsync(SoloUserUpdateCommand request, CancellationToken cancellationToken)
+    // The success value is the whole ApiResponse, not just the view model, so the no-change answer keeps its own message.
+    public async Task<SoloUserUpdateOutcome> HandleAsync(SoloUserUpdateCommand request, CancellationToken cancellationToken)
     {
-        var user = await dbContext
+        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstOrDefaultAsync(user => user.Id == request.Id, cancellationToken);
+            // Its roles, for the response's Role and RoleId.
+            .Include(user => user.Roles)
+                .ThenInclude(userRole => userRole.Role)
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == request.Id,
+                onMissing: () => new UserErrors.NotFound(request.Id),
+                cancellationToken: cancellationToken);
 
-        if (user is null)
-        {
-            return ApiResult.NotFound<UserViewModel>("User not found.");
-        }
+        if (error is UserErrors.NotFound)
+            return error;
 
         // Taken by someone else: the user's own email and phone number are theirs to keep.
-        var email = request.UserUpdateRequest.Email.Trim().ToLower();
-        var phoneNumber = request.UserUpdateRequest.PhoneNumber.Trim();
+        string email = request.UserUpdateRequest.Email.Trim().ToLower();
+        string phoneNumber = request.UserUpdateRequest.PhoneNumber.Trim();
 
         var taken = await dbContext
             .GetQueryable<ApplicationUser>()
@@ -48,32 +60,43 @@ public sealed class SoloUserUpdateCommandHandler(
             .Select(other => new { Email = other.Email.ToLower() == email, PhoneNumber = other.PhoneNumber == phoneNumber })
             .ToListAsync(cancellationToken);
 
-        var clashes = new Rules();
-        if (taken.Any(other => other.Email)) clashes.Add(nameof(UserUpdateRequestDTO.Email), "Email is already in use.");
-        if (taken.Any(other => other.PhoneNumber)) clashes.Add(nameof(UserUpdateRequestDTO.PhoneNumber), "Phone number is already in use.");
-        if (!clashes.IsValid) return ApiResult.Conflict<UserViewModel>(clashes.Errors);
+        Rules clashes = new Rules();
+        if (taken.Any(other => other.Email))
+            clashes.Add(nameof(UserUpdateRequestDTO.Email), "Email is already in use.");
+        if (taken.Any(other => other.PhoneNumber))
+            clashes.Add(nameof(UserUpdateRequestDTO.PhoneNumber), "Phone number is already in use.");
+        if (!clashes.IsValid)
+            return new UserErrors.DetailsTaken(clashes.Errors);
 
         if (PropertiesAreStillTheSame(request, user))
-        {
-            return ApiResult.Ok(mapper.Map<UserViewModel>(user), "User profile is already up to date");
-        }
+            return ApiResult.Ok(user.ToUserViewModel(), "User profile is already up to date");
 
         user.Update(
             firstName: request.UserUpdateRequest.FirstName.Trim(),
             lastName: request.UserUpdateRequest.LastName.Trim(),
-            email: request.UserUpdateRequest.Email.Trim().ToLower(),
-            phoneNumber: request.UserUpdateRequest.PhoneNumber.Trim()
+            email: email,
+            phoneNumber: phoneNumber
         );
 
         dbContext.Update(user);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        if (saveError != null)
+            return saveError switch
+            {
+                // Another request took the email between the check above and this save: the same 409.
+                PersistenceErrors.Duplicate duplicate => new UserErrors.DetailsTaken(duplicate.FieldErrors),
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Users have no concurrency token, so a change since the read means the user was deleted.
+                PersistenceErrors.Changed => new UserErrors.NotFound(request.Id),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
 
         await publisher.Publish(new InvalidateUserCacheEvent(user.Id), cancellationToken);
 
-        return ApiResult.Ok(mapper.Map<UserViewModel>(user));
+        return ApiResult.Ok(user.ToUserViewModel());
     }
-
     private static bool PropertiesAreStillTheSame(SoloUserUpdateCommand request, ApplicationUser user)
     {
         return 

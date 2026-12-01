@@ -10,7 +10,7 @@ internal sealed class FeatureRegistry : IFeatureRegistry
 
     public bool TryGetFeatureKey(Type requestType, out string key)
     {
-        if (_map.TryGetValue(requestType, out var info))
+        if (_map.TryGetValue(requestType, out FeatureInfo? info))
         {
             key = info.Key;
 

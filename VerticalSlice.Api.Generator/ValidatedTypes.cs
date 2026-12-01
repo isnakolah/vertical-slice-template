@@ -10,7 +10,8 @@ namespace VerticalSlice.Api.Generator
     /// <param name="IsNested">Its type, or for a collection its item type, has rules of its own to run.</param>
     /// <param name="IsCollection">The rules run for each item, reported as <c>name[2]</c>.</param>
     /// <param name="IsBody">A request's <c>[FromBody]</c> member: it's the JSON body itself, so it adds nothing to error keys.</param>
-    internal sealed record MemberCheck(string Name, bool IsNullChecked, bool IsNested, bool IsCollection, bool IsBody);
+    // ItemType: a collection's item type, fully qualified, for the generated loop's explicitly typed variable.
+    internal sealed record MemberCheck(string Name, bool IsNullChecked, bool IsNested, bool IsCollection, bool IsBody, string? ItemType = null);
 
     /// <summary>
     /// Decides which types have rules: those that are <c>IValidatable</c>, or hold a settable member that is,
@@ -49,14 +50,14 @@ namespace VerticalSlice.Api.Generator
             if (_validatable is null || !IsCandidate(type))
                 return false;
 
-            if (_known.TryGetValue(type, out var known))
+            if (_known.TryGetValue(type, out bool known))
                 return known;
 
             // A type that refers back to itself: the cycle alone adds no rules.
             if (!_visiting.Add(type))
                 return false;
 
-            var result = IsSelfValidating(type)
+            bool result = IsSelfValidating(type)
                          || Members((INamedTypeSymbol)type).Any(member => Unwrap(member.Type).Item is { } item && IsValidated(item));
 
             _visiting.Remove(type);
@@ -71,16 +72,17 @@ namespace VerticalSlice.Api.Generator
         /// <summary>What the generated validator of <paramref name="type"/> checks, in declaration order.</summary>
         public IReadOnlyList<MemberCheck> Checks(INamedTypeSymbol type)
         {
-            var checks = new List<MemberCheck>();
+            List<MemberCheck> checks = new List<MemberCheck>();
 
-            foreach (var member in Members(type))
+            foreach (IPropertySymbol member in Members(type))
             {
-                var (item, isCollection) = Unwrap(member.Type);
-                var isNullChecked = member.Type.IsReferenceType && member.NullableAnnotation == NullableAnnotation.NotAnnotated;
-                var isNested = item is not null && IsValidated(item);
+                (ITypeSymbol? item, bool isCollection) = Unwrap(member.Type);
+                bool isNullChecked = member.Type.IsReferenceType && member.NullableAnnotation == NullableAnnotation.NotAnnotated;
+                bool isNested = item is not null && IsValidated(item);
 
                 if (isNullChecked || isNested)
-                    checks.Add(new MemberCheck(member.Name, isNullChecked, isNested, isCollection && isNested, HasAttribute(member, FromBody)));
+                    checks.Add(new MemberCheck(member.Name, isNullChecked, isNested, isCollection && isNested, HasAttribute(member, FromBody),
+                        isCollection && isNested ? item!.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) : null));
             }
 
             return checks;
@@ -95,11 +97,11 @@ namespace VerticalSlice.Api.Generator
         // Settable public properties, inherited ones included: what binding or JSON fills in.
         private static IEnumerable<IPropertySymbol> Members(INamedTypeSymbol type)
         {
-            var seen = new HashSet<string>();
+            HashSet<string> seen = new HashSet<string>();
 
-            for (var current = type; current is not null && current.SpecialType != SpecialType.System_Object; current = current.BaseType)
+            for (INamedTypeSymbol? current = type; current is not null && current.SpecialType != SpecialType.System_Object; current = current.BaseType)
             {
-                foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
+                foreach (IPropertySymbol property in current.GetMembers().OfType<IPropertySymbol>())
                 {
                     if (property is { IsStatic: false, IsIndexer: false, DeclaredAccessibility: Accessibility.Public, GetMethod.DeclaredAccessibility: Accessibility.Public, SetMethod: not null }
                         && !SkippedAttributes.Any(attribute => HasAttribute(property, attribute))
@@ -121,7 +123,7 @@ namespace VerticalSlice.Api.Generator
             if (type.SpecialType == SpecialType.System_String)
                 return (type, false);
 
-            var enumerable = type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Collections_Generic_IEnumerable_T } self
+            INamedTypeSymbol? enumerable = type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Collections_Generic_IEnumerable_T } self
                 ? self
                 : type.AllInterfaces.FirstOrDefault(i => i.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T);
 
@@ -142,7 +144,7 @@ namespace VerticalSlice.Api.Generator
 
         private static bool IsReferenceable(INamedTypeSymbol type)
         {
-            for (var current = type; current is not null; current = current.ContainingType)
+            for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
             {
                 if (current.IsFileLocal || current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
                     return false;

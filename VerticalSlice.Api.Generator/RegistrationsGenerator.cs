@@ -17,7 +17,12 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var types = context.SyntaxProvider
+        // Outcome<T, ...>/Errors<...> for every arity. Post-initialization output is part of the compilation the
+        // rest of this generator reads, so the pipeline model resolves the outcomes requests declare.
+        context.RegisterPostInitializationOutput(static output =>
+            output.AddSource(OutcomeArities.HintName, OutcomeArities.Render()));
+
+        IncrementalValueProvider<EquatableArray<TypeFacts>> types = context.SyntaxProvider
             .CreateSyntaxProvider(
                 predicate: static (node, _) =>
                     node is TypeDeclarationSyntax declaration and not InterfaceDeclarationSyntax
@@ -33,7 +38,7 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
             {
                 // Partial types appear once per declaration. Ordinal order keeps the output the
                 // same on every machine, whatever order the compiler receives the files in.
-                var distinct = all
+                TypeFacts[] distinct = all
                     .GroupBy(facts => facts.ClrFullName)
                     .Select(group => group.First())
                     .OrderBy(facts => facts.ClrFullName, StringComparer.Ordinal)
@@ -44,7 +49,7 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(types, static (spc, all) =>
         {
-            var facts = all.ToArray();
+            TypeFacts[] facts = all.ToArray();
 
             Diagnostics.Report(spc, facts);
 
@@ -53,7 +58,7 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
         });
 
         // Lookups by name return null after a rename, and generation then quietly skips that type.
-        var missingWellKnownTypes = context.CompilationProvider.Select(static (compilation, _) =>
+        IncrementalValueProvider<EquatableArray<string>> missingWellKnownTypes = context.CompilationProvider.Select(static (compilation, _) =>
             new EquatableArray<string>(WellKnownNames.ProjectTypes
                 .Distinct()
                 .Where(name => compilation.GetTypeByMetadataName(name) is null)
@@ -64,17 +69,18 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
         // Built from the whole compilation: which steps apply depends on generic constraints and on
         // which closed interfaces the project implements. The model is equatable, so emitting only
         // reruns when a pipeline, step or event handler actually changes.
-        var pipelines = context.CompilationProvider.Select(static (compilation, token) => PipelineModel.Build(compilation, token));
+        IncrementalValueProvider<PipelineModel> pipelines = context.CompilationProvider.Select(static (compilation, token) => PipelineModel.Build(compilation, token));
 
         context.RegisterSourceOutput(pipelines, static (spc, model) =>
         {
             Diagnostics.Report(spc, model);
 
             spc.AddSource("Pipelines.g.cs", PipelinesEmitter.Emit(model));
+            spc.AddSource("Outcomes.g.cs", PipelinesEmitter.EmitOutcomeAliases(model));
         });
 
         // From the compilation too: whether a type has rules depends on the types of its members, at any depth.
-        var validators = context.CompilationProvider.Select(static (compilation, token) => ValidatorModel.Build(compilation, token));
+        IncrementalValueProvider<EquatableArray<ValidatorFacts>> validators = context.CompilationProvider.Select(static (compilation, token) => ValidatorModel.Build(compilation, token));
 
         context.RegisterSourceOutput(validators, static (spc, model) => spc.AddSource("Validators.g.cs", ValidatorsEmitter.Emit(model)));
 

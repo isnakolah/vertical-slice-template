@@ -24,12 +24,12 @@ public sealed record Permission : IAuditableEntity<PermissionId>
     public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public bool IsActive { get; private set; }
-    public ICollection<RolePermission> RolePermissions { get; private set; } = null!;
+    public ICollection<RolePermission> RolePermissions { get; private set; } = [];
     public ICollection<PermissionFeatureSettings> FeatureSettings { get; private set; } = [];
 
     public static Permission Create(string name, string description)
     {
-        var permission = new Permission
+        Permission permission = new Permission
         {
             Name = name,
             Description = description

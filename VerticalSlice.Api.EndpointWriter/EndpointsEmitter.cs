@@ -28,20 +28,21 @@ internal static class EndpointsEmitter
         source.AsSpan(0, Math.Min(source.Length, 200)).Contains(Marker.AsSpan(), StringComparison.Ordinal);
 
     /// <summary>Returns one file per feature, followed by the file that maps them all.</summary>
-    public static IReadOnlyList<EmittedFile> Emit(TypeFacts[] types, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf, TypeNames names)
+    /// <param name="outcomeOf">The <c>Outcome&lt;...&gt;</c> a request's handler declares, or null when the request declares its own response.</param>
+    public static IReadOnlyList<EmittedFile> Emit(TypeFacts[] types, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, HandlerOutcome?> outcomeOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf, Func<TypeFacts, IReadOnlyList<string>> filterErrorsOf, TypeNames names)
     {
-        var features = types
+        IGrouping<string, TypeFacts>[] features = types
             .Where(t => t is { Route: not null, IsExported: true })
             .GroupBy(FeatureOf)
             .OrderBy(feature => feature.Key, StringComparer.Ordinal)
             .ToArray();
 
-        var files = features
+        List<EmittedFile> files = features
             .Select(feature => new EmittedFile(
                 Feature: feature.Key,
                 FeatureDirectory: feature.Select(FeatureDirectoryOf).FirstOrDefault(directory => directory is not null),
                 FileName: $"{feature.Key}Endpoints.cs",
-                Source: EmitFeature(feature.Key, feature, responsesOf, routeConstantOf, filtersOf, names)))
+                Source: EmitFeature(feature.Key, feature, responsesOf, outcomeOf, routeConstantOf, filtersOf, filterErrorsOf, names)))
             .ToList();
 
         files.Add(new EmittedFile(null, null, MappingsFileName, EmitMappings(features.Select(feature => feature.Key))));
@@ -51,23 +52,26 @@ internal static class EndpointsEmitter
 
     private static string EmitMappings(IEnumerable<string> features)
     {
-        var source = new StringBuilder();
+        StringBuilder source = new StringBuilder();
 
         AppendHeader(source, BaseUsings);
         source.AppendLine("""
             /// <summary>Maps every request type marked with a route attribute to its endpoint.</summary>
             public static class GeneratedEndpointMappings
             {
-                public static WebApplication MapEndpoints(this WebApplication app)
+                extension(WebApplication app)
                 {
+                    public WebApplication MapEndpoints()
+                    {
             """);
 
-        foreach (var feature in features)
-            source.AppendLine($"        app.Map{feature}Endpoints();");
+        foreach (string feature in features)
+            source.AppendLine($"            app.Map{feature}Endpoints();");
 
         source.AppendLine("""
 
-                    return app;
+                        return app;
+                    }
                 }
             }
             """);
@@ -75,30 +79,30 @@ internal static class EndpointsEmitter
         return source.ToString();
     }
 
-    private static string EmitFeature(string feature, IEnumerable<TypeFacts> requests, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf, TypeNames names)
+    private static string EmitFeature(string feature, IEnumerable<TypeFacts> requests, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, HandlerOutcome?> outcomeOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf, Func<TypeFacts, IReadOnlyList<string>> filterErrorsOf, TypeNames names)
     {
-        var body = new StringBuilder();
+        StringBuilder body = new StringBuilder();
 
         body.AppendLine($$"""
             /// <summary>The {{feature}} endpoints, sorted by route.</summary>
             internal static class {{feature}}Endpoints
             {
-                public static WebApplication Map{{feature}}Endpoints(this WebApplication app)
+                public WebApplication Map{{feature}}Endpoints()
                 {
                     // Shared by every endpoint below. ExceptionHandlingFilter is added here so it wraps each
                     // endpoint's own filters, and what they throw becomes a documented response.
-                    var endpoints = app.MapGroup("")
+                    RouteGroupBuilder endpoints = app.MapGroup("")
                         .WithTags({{Literal(feature)}})
                         .AddEndpointFilter<ExceptionHandlingFilter>();
 
             """);
 
-        var ordered = requests
+        IOrderedEnumerable<TypeFacts> ordered = requests
             .OrderBy(request => request.Route!.Template, StringComparer.Ordinal)
             .ThenBy(request => Array.IndexOf(VerbOrder, request.Route!.Verb));
 
-        foreach (var request in ordered)
-            EmitEndpoint(body, request, responsesOf(request), routeConstantOf(request), filtersOf(request));
+        foreach (TypeFacts? request in ordered)
+            EmitEndpoint(body, request, responsesOf(request), outcomeOf(request), routeConstantOf(request), filtersOf(request), filterErrorsOf(request));
 
         body.AppendLine("""
                     return app;
@@ -106,8 +110,8 @@ internal static class EndpointsEmitter
             }
             """);
 
-        var (shortened, usings) = Shorten(body.ToString(), names);
-        var source = new StringBuilder();
+        (string? shortened, IReadOnlyCollection<string>? usings) = Shorten(InExtensionBlock(body.ToString(), "WebApplication app"), names);
+        StringBuilder source = new StringBuilder();
 
         AppendHeader(source, usings);
         source.Append(shortened);
@@ -115,27 +119,58 @@ internal static class EndpointsEmitter
         return source.ToString();
     }
 
-    private static void EmitEndpoint(StringBuilder source, TypeFacts type, ProducedResponse[] responses, string? routeConstant, IReadOnlyList<string> filters)
+    // Moves a static class's members into a C# 14 extension block on the receiver, one level deeper:
+    // `class C { members }` becomes `class C { extension(receiver) { members } }`.
+    private static string InExtensionBlock(string staticClass, string receiver)
     {
-        var route = type.Route!;
+        string[] lines = staticClass.TrimEnd('\n').Split('\n');
+        int open = Array.IndexOf(lines, "{");
+        int close = Array.LastIndexOf(lines, "}");
+        StringBuilder result = new StringBuilder();
+
+        foreach (string line in lines[..(open + 1)])
+            result.Append(line).Append('\n');
+
+        result.Append("    extension(").Append(receiver).Append(")\n    {\n");
+
+        foreach (string line in lines[(open + 1)..close])
+            result.Append(line.Length == 0 ? "" : "    " + line).Append('\n');
+
+        result.Append("    }\n}\n");
+
+        return result.ToString();
+    }
+
+    private static void EmitEndpoint(StringBuilder source, TypeFacts type, ProducedResponse[] responses, HandlerOutcome? outcome, string? routeConstant, IReadOnlyList<string> filters, IReadOnlyList<string> filterErrors)
+    {
+        RouteFacts route = type.Route!;
 
         // Only reads stop when the client disconnects: stopping a command midway could leave partial data.
-        var isRead = route.Verb == "Get";
-        var token = isRead ? "cancellationToken" : "global::System.Threading.CancellationToken.None";
+        bool isRead = route.Verb == "Get";
+        string token = isRead ? "cancellationToken" : "global::System.Threading.CancellationToken.None";
 
-        var declaredResponse = type.Implementing(WellKnownNames.Request).First().FirstArgument;
+        // An outcome comes from the handler's declaration. On success its value is sent as it is when it's already a
+        // result (CreatedAtRoute<...>, PaginatedApiResponse<T>, ...) and as ApiResponse<T> otherwise; on failure, as
+        // its error's problem details. It's written out in full, so the error list can be read here too.
+        string? declaredResponse = outcome?.Type ?? type.Implementing(WellKnownNames.Request).FirstOrDefault()?.FirstArgument;
+
+        // No handler declares what it returns: ResponseAnalyzer has already reported it, so the build fails there.
+        if (declaredResponse is null)
+            return;
 
         // The route is written as a literal, not the Routes constant it comes from: Rider's Endpoints window
         // only discovers literal routes. It's re-read from the constant on every build, so they can't drift.
         source.AppendLine($"        // {route.Verb.ToUpperInvariant()} {route.Template}{(routeConstant is null ? "" : $", from {routeConstant}")}");
-        source.AppendLine($"        endpoints.Map{route.Verb}({Literal(route.Template)}, static (");
+        source.AppendLine($"        endpoints.Map{route.Verb}({Literal(route.Template)}, static {(outcome is null ? "" : "async ")}(");
         source.AppendLine($"                [FromServices] global::VerticalSlice.Api.IRequestPipeline<{type.Display}, {declaredResponse}> pipeline,");
         source.AppendLine($"                [AsParameters] {type.Display} request{(isRead ? "," : ") =>")}");
 
         if (isRead)
             source.AppendLine("                global::System.Threading.CancellationToken cancellationToken) =>");
 
-        source.AppendLine($"                pipeline.SendAsync(request, {token}))");
+        source.AppendLine(outcome is null
+            ? $"                pipeline.SendAsync(request, {token}))"
+            : $"                (await pipeline.SendAsync(request, {token})).ToHttpResult(static value => {(outcome.SuccessIsResult ? "value" : "global::VerticalSlice.Api.ApiResult.Ok(value)")}))");
 
         // What it is, who may call it, what wraps it, and what it returns.
         source.AppendLine($"            .WithName({Literal(type.Name)})");
@@ -148,12 +183,12 @@ internal static class EndpointsEmitter
         if (type.IsPasswordRateLimited)
             source.AppendLine("            .RequireRateLimiting(global::VerticalSlice.Api.PasswordRateLimitedAttribute.PolicyName)");
 
-        foreach (var filter in filters)
+        foreach (string filter in filters)
             source.AppendLine($"            .AddEndpointFilter<{filter}>()");
 
-        foreach (var response in responses)
+        foreach (ProducedResponse response in responses)
         {
-            var produces = response switch
+            string produces = response switch
             {
                 { IsProblem: true, BodyType: $"global::{WellKnownNames.HttpValidationProblemDetails}" } => "ProducesValidationProblem",
                 { IsProblem: true } => "ProducesProblem",
@@ -163,6 +198,11 @@ internal static class EndpointsEmitter
 
             source.AppendLine($"            .{produces}({response.StatusConstant})");
         }
+
+        // Each error's status, description and code, read at startup from the outcome's error list and the errors
+        // its filters declare with [FailsWith].
+        if (outcome is not null)
+            source.AppendLine($"            .ProducesErrors<{outcome.Type}>({string.Join(", ", filterErrors.Select(error => $"typeof({error})"))})");
 
         // Ends the statement on the last call rather than a line of its own.
         source.Length -= Environment.NewLine.Length;
@@ -181,7 +221,7 @@ internal static class EndpointsEmitter
 
             """);
 
-        foreach (var ns in usings.OrderBy(ns => ns, StringComparer.Ordinal))
+        foreach (string? ns in usings.OrderBy(ns => ns, StringComparer.Ordinal))
             source.AppendLine($"using {ns};");
 
         source.AppendLine();
@@ -198,7 +238,7 @@ internal static class EndpointsEmitter
     /// </summary>
     private static (string Source, IReadOnlyCollection<string> Usings) Shorten(string source, TypeNames names)
     {
-        var found = QualifiedName.Matches(source)
+        (Match Match, string Namespace, string TypePath)[] found = QualifiedName.Matches(source)
             .Select(match => (Match: match, Parts: names.Split(match.Groups["path"].Value)))
             .Where(item => item.Parts is not null)
             .Select(item => (item.Match, Namespace: item.Parts!.Value.Namespace, TypePath: item.Parts.Value.TypePath))
@@ -206,14 +246,14 @@ internal static class EndpointsEmitter
 
         // Checked against every namespace that could be imported, so adding the ones actually needed
         // can't make a name that was judged unambiguous ambiguous.
-        var candidates = found.Select(item => item.Namespace).Concat(BaseUsings).Distinct(StringComparer.Ordinal).ToArray();
-        var usings = new SortedSet<string>(BaseUsings, StringComparer.Ordinal);
-        var result = new StringBuilder(source);
+        string[] candidates = found.Select(item => item.Namespace).Concat(BaseUsings).Distinct(StringComparer.Ordinal).ToArray();
+        SortedSet<string> usings = new SortedSet<string>(BaseUsings, StringComparer.Ordinal);
+        StringBuilder result = new StringBuilder(source);
 
-        foreach (var (match, ns, typePath) in found.Reverse())
+        foreach ((Match? match, string? ns, string? typePath) in found.Reverse())
         {
-            var typeName = typePath.Split('.')[0];
-            var arity = typePath.Contains('.') ? 0 : ArityAt(source, match.Index + match.Length);
+            string typeName = typePath.Split('.')[0];
+            int arity = typePath.Contains('.') ? 0 : ArityAt(source, match.Index + match.Length);
 
             if (!names.ResolvesTo(ns, typeName, arity, candidates))
                 continue;
@@ -233,9 +273,9 @@ internal static class EndpointsEmitter
         if (index >= source.Length || source[index] != '<')
             return 0;
 
-        var (depth, arity) = (0, 1);
+        (int depth, int arity) = (0, 1);
 
-        for (var i = index; i < source.Length; i++)
+        for (int i = index; i < source.Length; i++)
         {
             switch (source[i])
             {
@@ -252,7 +292,7 @@ internal static class EndpointsEmitter
     // follow the folder (say, VerticalSlice.Api.Queries.SomeQuery) can't simply be corrected.
     private static string FeatureOf(TypeFacts type)
     {
-        var directory = FeatureDirectoryOf(type);
+        string? directory = FeatureDirectoryOf(type);
 
         return directory is not null ? Path.GetFileName(directory)[FeaturesFolderPrefix.Length..] : NamespaceFeatureOf(type);
     }
@@ -260,8 +300,8 @@ internal static class EndpointsEmitter
     // The innermost Features.* folder holding the request, as a full path.
     private static string? FeatureDirectoryOf(TypeFacts type)
     {
-        var segments = type.Location.FilePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var index = Array.FindLastIndex(segments, segment => segment.StartsWith(FeaturesFolderPrefix, StringComparison.Ordinal));
+        string[] segments = type.Location.FilePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        int index = Array.FindLastIndex(segments, segment => segment.StartsWith(FeaturesFolderPrefix, StringComparison.Ordinal));
 
         return index < 0 ? null : string.Join(Path.DirectorySeparatorChar, segments[..(index + 1)]);
     }
@@ -269,7 +309,7 @@ internal static class EndpointsEmitter
     // The second-to-last namespace segment: VerticalSlice.Api.Features.Auth.Commands gives "Auth".
     private static string NamespaceFeatureOf(TypeFacts type)
     {
-        var parts = type.Namespace.Split('.');
+        string[] parts = type.Namespace.Split('.');
 
         return parts.Length >= 2 ? parts[^2] : type.Namespace;
     }

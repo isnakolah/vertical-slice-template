@@ -2,6 +2,7 @@ using System.Reflection;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.Organizations.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace VerticalSlice.Api;
 
@@ -31,21 +32,24 @@ internal static class TenantQueryFilter
     private static readonly MethodInfo ScopeToOrganizationMethod =
         typeof(TenantQueryFilter).GetMethod(nameof(ScopeToOrganization), BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    public static void ApplyTenantFilter(this ModelBuilder modelBuilder, ApplicationDbContext context)
+    extension(ModelBuilder modelBuilder)
     {
-        // Membership rows are checked as deleted explicitly, not left to their soft-delete filter: a query that
-        // turns soft delete off, such as PageAsync looking up its cursor, mustn't count a deleted membership.
-        modelBuilder.Entity<Organization>().HasQueryFilter(QueryFilters.Tenant, organization =>
-            context.Set<OrganizationUser>().Any(member =>
-                member.OrganizationId == organization.Id
-                && member.UserId == context.TenantUserId
-                && member.Status == OrganizationUserStatus.Active
-                && !member.IsDeleted));
-
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes().ToArray())
+        public void ApplyTenantFilter(ApplicationDbContext context)
         {
-            if (entityType.BaseType is null && !entityType.IsOwned() && typeof(IOrganizationOwned).IsAssignableFrom(entityType.ClrType))
-                ScopeToOrganizationMethod.MakeGenericMethod(entityType.ClrType).Invoke(null, [modelBuilder, context]);
+            // Membership rows are checked as deleted explicitly, not left to their soft-delete filter: a query that
+            // turns soft delete off, such as PageAsync looking up its cursor, mustn't count a deleted membership.
+            modelBuilder.Entity<Organization>().HasQueryFilter(QueryFilters.Tenant, organization =>
+                context.Set<OrganizationUser>().Any(member =>
+                    member.OrganizationId == organization.Id
+                    && member.UserId == context.TenantUserId
+                    && member.Status == OrganizationUserStatus.Active
+                    && !member.IsDeleted));
+
+            foreach (IMutableEntityType? entityType in modelBuilder.Model.GetEntityTypes().ToArray())
+            {
+                if (entityType.BaseType is null && !entityType.IsOwned() && typeof(IOrganizationOwned).IsAssignableFrom(entityType.ClrType))
+                    ScopeToOrganizationMethod.MakeGenericMethod(entityType.ClrType).Invoke(null, [modelBuilder, context]);
+            }
         }
     }
 

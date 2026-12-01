@@ -51,11 +51,18 @@ public sealed record Todo : IAuditableEntity<TodoId>, IOrganizationOwned
         Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
     }
 
-    public void Complete(DateTime completedOn)
+    /// <summary>
+    /// Marks the todo completed. Completing it again is refused rather than moving <see cref="CompletedOn"/>
+    /// forward, so the completion time stays the first one and a client that sends it twice is told so.
+    /// </summary>
+    public Outcome<Todo, TodoErrors.AlreadyCompleted> Complete(DateTime completedOn)
     {
-        // TODO(human): decide what completing an already-completed todo means.
-        // As written, a second PUT /complete silently moves CompletedOn forward.
+        if (CompletedOn is { } completedAt)
+            return new TodoErrors.AlreadyCompleted(Id, completedAt);
+
         IsCompleted = true;
         CompletedOn = completedOn;
+
+        return this;
     }
 }

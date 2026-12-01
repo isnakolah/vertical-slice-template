@@ -9,37 +9,40 @@ namespace VerticalSlice.Api;
 
 public static class AuthConfigurationExtensions
 {
-    public static IServiceCollection AddAuthConfiguration(this IServiceCollection services, IConfiguration configuration)
+    extension(IServiceCollection services)
     {
-        RegisterHttpClients(services);
-        
-        services.AddSingleton<IPasswordHasherService, PasswordHasher>();
-        services.AddScoped<ITokenGeneratorService, TokenGenerator>();
-        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        public IServiceCollection AddAuthConfiguration(IConfiguration configuration)
+        {
+            RegisterHttpClients(services);
+            
+            services.AddSingleton<IPasswordHasherService, PasswordHasher>();
+            services.AddScoped<ITokenGeneratorService, TokenGenerator>();
+            services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
-        // Register OAuth services
-        services.AddKeyedScoped<IoAuthProviderService, FacebookOAuthService>(OAuthProvider.Facebook);
-        services.AddKeyedScoped<IoAuthProviderService, GoogleOAuthService>(OAuthProvider.Google);
-        services.AddKeyedScoped<IoAuthProviderService, TwitterOAuthService>(OAuthProvider.Twitter);
-        services.AddKeyedScoped<IoAuthProviderService, InstagramOAuthService>(OAuthProvider.Instagram);
-        services.AddKeyedScoped<IoAuthProviderService, LinkedInOAuthService>(OAuthProvider.LinkedIn);
-        services.AddSingleton<IFeatureRegistry, FeatureRegistry>();
-        services.AddScoped<IFeatureEvaluator, FeatureEvaluator>();
-        
-        services.AddScoped<IoAuthProviderServiceFactory, OAuthProviderServiceFactory>();
+            // Register OAuth services
+            services.AddKeyedScoped<IOAuthProviderService, FacebookOAuthService>(OAuthProvider.Facebook);
+            services.AddKeyedScoped<IOAuthProviderService, GoogleOAuthService>(OAuthProvider.Google);
+            services.AddKeyedScoped<IOAuthProviderService, TwitterOAuthService>(OAuthProvider.Twitter);
+            services.AddKeyedScoped<IOAuthProviderService, InstagramOAuthService>(OAuthProvider.Instagram);
+            services.AddKeyedScoped<IOAuthProviderService, LinkedInOAuthService>(OAuthProvider.LinkedIn);
+            services.AddSingleton<IFeatureRegistry, FeatureRegistry>();
+            services.AddScoped<IFeatureEvaluator, FeatureEvaluator>();
+            
+            services.AddScoped<IOAuthProviderServiceFactory, OAuthProviderServiceFactory>();
 
-        AddAuthentication(services, configuration);
+            AddAuthentication(services, configuration);
 
-        services.AddAuthorization();
+            services.AddAuthorization();
 
-        return services;
+            return services;
+        }
     }
 
     private static void AddAuthentication(IServiceCollection services, IConfiguration configuration)
     {
-        var jwtSecret = GetRequiredConfigurationValue(configuration, "JwtSettings:Secret");
-        var jwtIssuer = GetRequiredConfigurationValue(configuration, "JwtSettings:Issuer");
-        var jwtAudience = GetRequiredConfigurationValue(configuration, "JwtSettings:Audience");
+        string jwtSecret = GetRequiredConfigurationValue(configuration, "JwtSettings:Secret");
+        string jwtIssuer = GetRequiredConfigurationValue(configuration, "JwtSettings:Issuer");
+        string jwtAudience = GetRequiredConfigurationValue(configuration, "JwtSettings:Audience");
 
         services
             .AddAuthentication(options =>
@@ -66,6 +69,7 @@ public static class AuthConfigurationExtensions
             });
     }
 
+    // Throws at startup, not on a request's path: the app refuses to start without its JWT settings.
     private static string GetRequiredConfigurationValue(IConfiguration configuration, string key)
     {
         return !string.IsNullOrWhiteSpace(configuration[key])
@@ -76,12 +80,12 @@ public static class AuthConfigurationExtensions
 
     private static void RegisterHttpClients(IServiceCollection services)
     {
-        // Register OAuth HttpClients dynamically using enum names
-        foreach (var provider in Enum.GetValues<OAuthProvider>())
+        // One named client per provider, "{Provider}OAuth", which each provider's service creates.
+        foreach (OAuthProvider provider in Enum.GetValues<OAuthProvider>())
         {
             if (provider == OAuthProvider.Unknown) continue;
-    
-            var clientName = $"{provider}OAuth";
+
+            string clientName = $"{provider}OAuth";
 
             services.AddHttpClient(clientName, client =>
             {

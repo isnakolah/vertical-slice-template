@@ -1,277 +1,129 @@
-using System.Text.Json;
+using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.Auth.Services.Models;
 using VerticalSlice.Api.Features.UserManagement.Enums;
-using VerticalSlice.Api.Features.UserManagement.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Auth.Services;
 
-/// <summary>
-/// Facebook OAuth service implementation for handling authentication with Facebook.
-/// </summary>
+/// <summary>Facebook sign-in over the Graph API. Failures come back as errors from <see cref="OAuthHttpAdapter"/>.</summary>
 public sealed class FacebookOAuthService(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
-        ILogger<FacebookOAuthService> logger,
-        IApplicationDbContext context
-    ) : IoAuthProviderService
+        ILogger<FacebookOAuthService> logger
+    ) : IOAuthProviderService
 {
-    private readonly HttpClient _httpClient = httpClientFactory.CreateClient(nameof(Provider));
+    private const string TokenUrl = "https://graph.facebook.com/v18.0/oauth/access_token";
+    private const string RefreshUrl = "https://graph.facebook.com/oauth/access_token";
+    private const string ProfileUrl = "https://graph.facebook.com/me?fields=id,name,email,first_name,last_name,picture";
 
-    private static OAuthProvider Provider => OAuthProvider.Facebook;
+    private readonly HttpClient _httpClient = httpClientFactory.CreateClient($"{OAuthProvider.Facebook}OAuth");
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDTO)
+    public OAuthProvider Provider => OAuthProvider.Facebook;
+
+    public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> ExchangeCodeAsync(
+        OAuthCodeDTO code, CancellationToken cancellationToken)
     {
-        try
-        {
-            var clientId = configuration["OAuth:Facebook:ClientId"];
-            var clientSecret = configuration["OAuth:Facebook:ClientSecret"];
+        OAuthClientCredentials? credentials = OAuthClientCredentials.From(configuration, Provider);
 
-            if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
-            {
-                logger.LogError("Facebook OAuth configuration is missing");
-                return OAuthTokenResult.CreateFailure("OAuth configuration is missing");
-            }
+        if (credentials is null)
+            return OAuthHttpAdapter.NotConfigured(Provider, logger);
 
-            var tokenUrl = $"https://graph.facebook.com/v18.0/oauth/access_token" +
-                          $"?client_id={Uri.EscapeDataString(clientId)}" +
-                          $"&redirect_uri={Uri.EscapeDataString(codeDTO.RedirectUri)}" +
-                          $"&client_secret={Uri.EscapeDataString(clientSecret)}" +
-                          $"&code={Uri.EscapeDataString(codeDTO.Code)}";
+        string url = TokenUrl
+                     + $"?client_id={Uri.EscapeDataString(credentials.ClientId)}"
+                     + $"&redirect_uri={Uri.EscapeDataString(code.RedirectUri)}"
+                     + $"&client_secret={Uri.EscapeDataString(credentials.ClientSecret)}"
+                     + $"&code={Uri.EscapeDataString(code.Code)}";
 
-            var tokenResponse = await _httpClient.GetAsync(tokenUrl);
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
 
-            if (!tokenResponse.IsSuccessStatusCode)
-            {
-                var errorContent = await tokenResponse.Content.ReadAsStringAsync();
-
-                logger.LogWarning("Facebook token exchange failed: {StatusCode} - {Error}", tokenResponse.StatusCode, errorContent);
-                return OAuthTokenResult.CreateFailure($"Token exchange failed: {tokenResponse.StatusCode}");
-            }
-
-            var tokenResponseContent = await tokenResponse.Content.ReadAsStringAsync();
-            var tokenData = JsonSerializer.Deserialize<FacebookTokenResponse>(tokenResponseContent);
-
-            if (tokenData?.AccessToken == null)
-            {
-                logger.LogWarning("Facebook token response missing access_token");
-                return OAuthTokenResult.CreateFailure("Invalid token response");
-            }
-
-            var expiresIn = tokenData.ExpiresIn ?? 3600;
-            var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
-
-            return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.AccessToken,
-                providerRefreshToken: null, // Facebook doesn't provide refresh tokens by default
-                accessTokenExpiry: expiry,
-                scope: null,
-                tokenType: tokenData.TokenType ?? "Bearer"
-            );
-        }
-        catch (HttpRequestException ex)
-        {
-            logger.LogError(ex, "HTTP error during Facebook token exchange");
-
-            return OAuthTokenResult.CreateFailure("Network error during token exchange");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Unexpected error during Facebook token exchange");
-
-            return OAuthTokenResult.CreateFailure("An unexpected error occurred");
-        }
+        // Facebook issues no refresh token by default.
+        return await _httpClient.RequestTokensAsync(
+            request: request,
+            provider: Provider,
+            logger: logger,
+            refreshTokenIfNoneIssued: null,
+            cancellationToken: cancellationToken);
     }
 
-    public async Task<OAuthProfileResult> GetProfileAsync(string accessToken)
+    public async Task<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> GetProfileAsync(
+        string accessToken, CancellationToken cancellationToken)
     {
-        try
-        {
-            var profileUrl = $"https://graph.facebook.com/me?fields=id,name,email,first_name,last_name,picture&access_token={Uri.EscapeDataString(accessToken)}";
-            
-            var response = await _httpClient.GetAsync(profileUrl);
+        using HttpRequestMessage request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"{ProfileUrl}&access_token={Uri.EscapeDataString(accessToken)}");
 
-            if (!response.IsSuccessStatusCode)
+        (FacebookUserProfile profile, OAuthProviderErrors? error) = await _httpClient.SendToProviderAsync<FacebookUserProfile>(
+            request: request,
+            provider: Provider,
+            logger: logger,
+            cancellationToken: cancellationToken);
+
+        if (error != null)
+            return error switch
             {
-                var errorContent = await response.Content.ReadAsStringAsync();
+                AuthErrors.ProviderRejected rejected => rejected,
+                AuthErrors.ProviderUnavailable unavailable => unavailable,
+            };
 
-                logger.LogWarning("Facebook profile request failed: {StatusCode} - {Error}", response.StatusCode, errorContent);
-                return OAuthProfileResult.CreateFailure($"Profile request failed: {response.StatusCode}");
-            }
+        if (string.IsNullOrEmpty(profile.Id))
+            return OAuthHttpAdapter.Malformed(Provider, logger, "Facebook's profile has no id.");
 
-            var profile = await response.Content.ReadFromJsonAsync<FacebookUserProfile>();
-
-            if (profile?.Id == null)
-            {
-                logger.LogWarning("Facebook profile response missing user id");
-                return OAuthProfileResult.CreateFailure("Invalid profile response");
-            }
-
-            return OAuthProfileResult.CreateSuccess(
-                providerUserId: profile.Id,
-                email: profile.Email,
-                name: profile.Name,
-                firstName: profile.FirstName,
-                lastName: profile.LastName,
-                pictureUrl: profile.Picture?.Data?.Url,
-                locale: null, // Facebook doesn't provide locale in basic fields
-                emailVerified: null // Facebook doesn't provide email verification status in basic fields
-            );
-        }
-        catch (HttpRequestException ex)
-        {
-            logger.LogError(ex, "HTTP error during Facebook profile retrieval");
-            return OAuthProfileResult.CreateFailure("Network error during profile retrieval");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Unexpected error during Facebook profile retrieval");
-            return OAuthProfileResult.CreateFailure("An unexpected error occurred");
-        }
+        return new OAuthUserInfo(
+            ProviderUserId: profile.Id,
+            Email: profile.Email,
+            Name: profile.Name,
+            FirstName: profile.FirstName,
+            LastName: profile.LastName,
+            PictureUrl: profile.Picture?.Data?.Url);
     }
 
-    public async Task<OAuthTokenResult> RefreshProviderTokenAsync(string refreshToken)
+    /// <summary>
+    /// Facebook has no refresh tokens: a long-lived access token is exchanged for a new one (fb_exchange_token), and
+    /// the new access token stands in as the refresh token for next time.
+    /// </summary>
+    public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(
+        string refreshToken, CancellationToken cancellationToken)
     {
-        try
-        {
-            var clientId = configuration["OAuth:Facebook:ClientId"];
-            var clientSecret = configuration["OAuth:Facebook:ClientSecret"];
+        OAuthClientCredentials? credentials = OAuthClientCredentials.From(configuration, Provider);
 
-            if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
+        if (credentials is null)
+            return OAuthHttpAdapter.NotConfigured(Provider, logger);
+
+        string url = RefreshUrl
+                     + "?grant_type=fb_exchange_token"
+                     + $"&client_id={Uri.EscapeDataString(credentials.ClientId)}"
+                     + $"&client_secret={Uri.EscapeDataString(credentials.ClientSecret)}"
+                     + $"&fb_exchange_token={Uri.EscapeDataString(refreshToken)}";
+
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
+
+        (OAuthTokens tokens, OAuthProviderErrors? error) = await _httpClient.RequestTokensAsync(
+            request: request,
+            provider: Provider,
+            logger: logger,
+            refreshTokenIfNoneIssued: null,
+            cancellationToken: cancellationToken);
+
+        if (error != null)
+            return error switch
             {
-                logger.LogError("Facebook OAuth configuration is missing");
-                return OAuthTokenResult.CreateFailure("OAuth configuration is missing");
-            }
+                AuthErrors.ProviderRejected rejected => rejected,
+                AuthErrors.ProviderUnavailable unavailable => unavailable,
+            };
 
-            // Facebook uses a different approach for token refresh - extend the existing token
-            var refreshUrl = $"https://graph.facebook.com/oauth/access_token" +
-                           $"?grant_type=fb_exchange_token" +
-                           $"&client_id={Uri.EscapeDataString(clientId)}" +
-                           $"&client_secret={Uri.EscapeDataString(clientSecret)}" +
-                           $"&fb_exchange_token={Uri.EscapeDataString(refreshToken)}";
-
-            var refreshResponse = await _httpClient.GetAsync(refreshUrl);
-
-            if (!refreshResponse.IsSuccessStatusCode)
-            {
-                var errorContent = await refreshResponse.Content.ReadAsStringAsync();
-                logger.LogWarning("Facebook token refresh failed: {StatusCode} - {Error}", refreshResponse.StatusCode, errorContent);
-                return OAuthTokenResult.CreateFailure($"Token refresh failed: {refreshResponse.StatusCode}");
-            }
-
-            var refreshResponseContent = await refreshResponse.Content.ReadAsStringAsync();
-            var tokenData = JsonSerializer.Deserialize<FacebookTokenResponse>(refreshResponseContent);
-
-            if (tokenData?.AccessToken == null)
-            {
-                logger.LogWarning("Facebook refresh response missing access_token");
-                return OAuthTokenResult.CreateFailure("Invalid refresh response");
-            }
-
-            var expiresIn = tokenData.ExpiresIn ?? 3600;
-            var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
-
-            return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.AccessToken,
-                accessTokenExpiry: expiry,
-                providerRefreshToken: tokenData.AccessToken,// Facebook uses the new access token as refresh token
-                scope: null,
-                tokenType: tokenData.TokenType ?? "Bearer"
-            );
-        }
-        catch (HttpRequestException ex)
-        {
-            logger.LogError(ex, "HTTP error during Facebook token refresh");
-
-            return OAuthTokenResult.CreateFailure("Network error during token refresh");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Unexpected error during Facebook token refresh");
-
-            return OAuthTokenResult.CreateFailure("An unexpected error occurred");
-        }
+        return tokens with { RefreshToken = tokens.AccessToken };
     }
 
-    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserId userId, OAuthTokenResult tokenResult)
-    {
-        try
-        {
-            var existingOAuthRefreshToken = await context
-                .GetQueryable<ApplicationUserOAuthRefreshToken>()
-                .FirstOrDefaultAsync(oauthRefreshToken => 
-                    oauthRefreshToken.UserId == userId && 
-                    oauthRefreshToken.Provider == Provider && 
-                    !oauthRefreshToken.IsDeleted);
+    private sealed record FacebookUserProfile(
+        [property: JsonPropertyName("id")] string? Id,
+        [property: JsonPropertyName("email")] string? Email,
+        [property: JsonPropertyName("name")] string? Name,
+        [property: JsonPropertyName("first_name")] string? FirstName,
+        [property: JsonPropertyName("last_name")] string? LastName,
+        [property: JsonPropertyName("picture")] FacebookPicture? Picture);
 
-            var currentUser = await context
-                .GetQueryable<ApplicationUser>()
-                .FirstAsync(user => user.Id == userId && !user.IsActive);
+    private sealed record FacebookPicture(
+        [property: JsonPropertyName("data")] FacebookPictureData? Data);
 
-            if (existingOAuthRefreshToken is not null)
-            {
-                var updatedOAuthRefreshToken = ApplicationUserOAuthRefreshToken.Create(
-                    user: currentUser,
-                    provider: OAuthProvider.Facebook,
-                    refreshTokenHash: tokenResult.ProviderRefreshToken ?? tokenResult.ProviderAccessToken!,
-                    expiresAt: tokenResult.ProviderAccessTokenExpiry ?? DateTime.UtcNow.AddHours(1),
-                    scope: tokenResult.Scope
-                );
-
-                existingOAuthRefreshToken.Replace(updatedOAuthRefreshToken);
-
-                context.Add(updatedOAuthRefreshToken);
-
-                context.Update(existingOAuthRefreshToken);
-
-                await context.SaveChangesAsync();
-
-                return updatedOAuthRefreshToken;
-            }
-
-
-            var newOAuthRefreshToken = ApplicationUserOAuthRefreshToken.Create(
-                user: currentUser,
-                provider: OAuthProvider.Google,
-                refreshTokenHash: tokenResult.ProviderRefreshToken ?? tokenResult.ProviderAccessToken!, // Facebook uses access token as refresh token
-                expiresAt: tokenResult.ProviderAccessTokenExpiry ?? DateTime.UtcNow.AddHours(1), 
-                scope: tokenResult.Scope
-            );
-
-            context.Add(newOAuthRefreshToken);
-
-            await context.SaveChangesAsync();
-
-            return newOAuthRefreshToken;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error updating/creating Facebook OAuth token for user {UserId}", userId);
-            return null;
-        }
-    }
-
-    // Internal DTOs for Facebook API responses
-    private record FacebookTokenResponse(
-        string? AccessToken,
-        string? TokenType,
-        int? ExpiresIn
-    );
-
-    private record FacebookUserProfile(
-        string? Id,
-        string? Email,
-        string? Name,
-        string? FirstName,
-        string? LastName,
-        FacebookPicture? Picture
-    );
-
-    private record FacebookPicture(
-        FacebookPictureData? Data
-    );
-
-    private record FacebookPictureData(
-        string? Url
-    );
+    private sealed record FacebookPictureData(
+        [property: JsonPropertyName("url")] string? Url);
 }

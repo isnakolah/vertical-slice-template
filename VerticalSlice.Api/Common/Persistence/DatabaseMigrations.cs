@@ -9,17 +9,20 @@ public static class DatabaseMigrations
 {
     private const string BaselineMigrationId = "20261116133757_Baseline";
 
-    public static async Task MigrateDatabaseAsync(this ApplicationDbContext db)
+    extension(ApplicationDbContext db)
     {
-        // The in-memory provider, used for local development and tests, has no migrations.
-        if (!db.Database.IsRelational())
+        public async Task MigrateDatabaseAsync()
         {
-            await db.Database.EnsureCreatedAsync();
-            return;
-        }
+            // The in-memory provider, used for local development and tests, has no migrations.
+            if (!db.Database.IsRelational())
+            {
+                await db.Database.EnsureCreatedAsync();
+                return;
+            }
 
-        await MarkBaselineAppliedOnExistingDatabaseAsync(db);
-        await db.Database.MigrateAsync();
+            await MarkBaselineAppliedOnExistingDatabaseAsync(db);
+            await db.Database.MigrateAsync();
+        }
     }
 
     /// <summary>
@@ -28,8 +31,8 @@ public static class DatabaseMigrations
     /// </summary>
     private static async Task MarkBaselineAppliedOnExistingDatabaseAsync(ApplicationDbContext db)
     {
-        var creator = db.GetService<IRelationalDatabaseCreator>();
-        var history = db.GetService<IHistoryRepository>();
+        IRelationalDatabaseCreator creator = db.GetService<IRelationalDatabaseCreator>();
+        IHistoryRepository history = db.GetService<IHistoryRepository>();
 
         if (!await creator.ExistsAsync() || await history.ExistsAsync() || !await creator.HasTablesAsync())
         {

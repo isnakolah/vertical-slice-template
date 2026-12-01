@@ -8,7 +8,8 @@ using Microsoft.CodeAnalysis;
 namespace VerticalSlice.Api.Generator;
 
 /// <summary>One request's generated pipeline: its handler wrapped in the steps that apply to it, outermost first.</summary>
-internal sealed record PipelineFacts(string ClassName, string Request, string Response, string Handler, EquatableArray<string> Steps);
+/// <param name="RequestName">The request's simple name, for its <c>{Request}Outcome</c> alias.</param>
+internal sealed record PipelineFacts(string ClassName, string Request, string Response, string Handler, EquatableArray<string> Steps, string RequestName = "");
 
 /// <summary>A domain event and every handler of it.</summary>
 internal sealed record EventFacts(string Event, EquatableArray<string> Handlers);
@@ -40,62 +41,73 @@ internal sealed record PipelineModel(
 
     public static PipelineModel Build(Compilation compilation, CancellationToken cancellationToken)
     {
-        var request = compilation.GetTypeByMetadataName(RequestName);
-        var requestHandler = compilation.GetTypeByMetadataName(RequestHandlerName);
-        var notificationHandler = compilation.GetTypeByMetadataName(NotificationHandlerName);
+        INamedTypeSymbol? request = compilation.GetTypeByMetadataName(RequestName);
+        INamedTypeSymbol? requestHandler = compilation.GetTypeByMetadataName(RequestHandlerName);
+        INamedTypeSymbol? notificationHandler = compilation.GetTypeByMetadataName(NotificationHandlerName);
 
         if (request is null || requestHandler is null || notificationHandler is null)
             return new PipelineModel(default, default, default, default, default);
 
-        var applicability = new StepApplicability(compilation);
-        var invalid = new List<ConfiguredStepFacts>();
-        var steps = Validated(applicability.ReadConfigured(StepApplicability.PipelineStepsAttribute), 2, compilation.GetTypeByMetadataName(PipelineStepName), invalid);
+        StepApplicability applicability = new StepApplicability(compilation);
+        List<ConfiguredStepFacts> invalid = new List<ConfiguredStepFacts>();
+        INamedTypeSymbol[] steps = Validated(applicability.ReadConfigured(StepApplicability.PipelineStepsAttribute), 2, compilation.GetTypeByMetadataName(PipelineStepName), invalid);
         Validated(applicability.ReadConfigured(StepApplicability.EndpointFiltersAttribute), 1, compilation.GetTypeByMetadataName(EndpointFilterName), invalid);
 
         // Ordinal, so the output is the same on every machine.
-        var types = StepApplicability.AllTypes(compilation.Assembly.GlobalNamespace)
+        INamedTypeSymbol[] types = StepApplicability.AllTypes(compilation.Assembly.GlobalNamespace)
             .Where(type => type is { IsAbstract: false, IsStatic: false, IsGenericType: false, TypeKind: TypeKind.Class or TypeKind.Struct })
             .Where(IsReferenceable)
             .OrderBy(type => type.ToDisplayString(Format), StringComparer.Ordinal)
             .ToArray();
 
-        var handlersByRequest = new Dictionary<ITypeSymbol, List<INamedTypeSymbol>>(SymbolEqualityComparer.Default);
-        var handlersByEvent = new Dictionary<ITypeSymbol, List<INamedTypeSymbol>>(SymbolEqualityComparer.Default);
+        Dictionary<ITypeSymbol, List<(INamedTypeSymbol Handler, ITypeSymbol Response)>> handlersByRequest = new Dictionary<ITypeSymbol, List<(INamedTypeSymbol Handler, ITypeSymbol Response)>>(SymbolEqualityComparer.Default);
+        Dictionary<ITypeSymbol, List<INamedTypeSymbol>> handlersByEvent = new Dictionary<ITypeSymbol, List<INamedTypeSymbol>>(SymbolEqualityComparer.Default);
 
-        foreach (var type in types)
+        foreach (INamedTypeSymbol? type in types)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            foreach (var implemented in type.AllInterfaces)
+            foreach (INamedTypeSymbol implemented in type.AllInterfaces)
             {
                 if (SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, requestHandler))
-                    Add(handlersByRequest, implemented.TypeArguments[0], type);
+                    Add(handlersByRequest, implemented.TypeArguments[0], (type, implemented.TypeArguments[1]));
                 else if (SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, notificationHandler))
                     Add(handlersByEvent, implemented.TypeArguments[0], type);
             }
         }
 
-        var requests = types
-            .Select(type => (Type: type, Declared: type.AllInterfaces.FirstOrDefault(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, request))))
-            .Where(item => item.Declared is not null)
+        // A request either declares its response (IRequest<TResponse>), or is a plain record whose one handler
+        // declares an Outcome<...>: the handler is then the single source of truth. A routed type has to be one or
+        // the other, or its endpoint has no pipeline to call.
+        (INamedTypeSymbol Type, ITypeSymbol? Declared)[] requests = types
+            .Select(type => (Type: type, Declared: type.AllInterfaces.FirstOrDefault(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, request))?.TypeArguments[0]))
+            .Where(item => item.Declared is not null
+                           || TypeFactsExtractor.HasRoute(item.Type)
+                           || (handlersByRequest.TryGetValue(item.Type, out List<(INamedTypeSymbol Handler, ITypeSymbol Response)>? answered) && answered.Any(h => ErrorTypes.IsOutcome(h.Response))))
             .ToArray();
 
-        var takenNames = new HashSet<string>(StringComparer.Ordinal);
-        var pipelines = new List<PipelineFacts>();
-        var handlerCounts = new List<HandlerCountFacts>();
+        HashSet<string> takenNames = new HashSet<string>(StringComparer.Ordinal);
+        List<PipelineFacts> pipelines = new List<PipelineFacts>();
+        List<HandlerCountFacts> handlerCounts = new List<HandlerCountFacts>();
 
-        foreach (var (type, declared) in requests)
+        foreach ((INamedTypeSymbol? type, ITypeSymbol? declared) in requests)
         {
-            var response = declared!.TypeArguments[0];
-            var handlers = handlersByRequest.TryGetValue(type, out var found) ? found : [];
+            List<(INamedTypeSymbol Handler, ITypeSymbol Response)> all = handlersByRequest.TryGetValue(type, out List<(INamedTypeSymbol Handler, ITypeSymbol Response)>? found) ? found : [];
 
-            if (handlers.Count != 1)
+            // Declared: only handlers answering with that response count. Plain: only handlers answering with an Outcome.
+            (INamedTypeSymbol Handler, ITypeSymbol Response)[] handlers = all
+                .Where(h => declared is not null ? SymbolEqualityComparer.Default.Equals(h.Response, declared) : ErrorTypes.IsOutcome(h.Response))
+                .ToArray();
+
+            if (handlers.Length != 1)
             {
-                handlerCounts.Add(new HandlerCountFacts(type.ToDisplayString(), handlers.Count, LocationFacts.From(type.Locations.FirstOrDefault() ?? Location.None)));
+                handlerCounts.Add(new HandlerCountFacts(type.ToDisplayString(), handlers.Length, LocationFacts.From(type.Locations.FirstOrDefault() ?? Location.None)));
                 continue;
             }
 
-            var closedSteps = steps
+            ITypeSymbol response = declared ?? handlers[0].Response;
+
+            string[] closedSteps = steps
                 .Where(step => applicability.AppliesTo(step, type, response))
                 .Select(step => step.Construct(type, response).ToDisplayString(Format))
                 .ToArray();
@@ -104,11 +116,12 @@ internal sealed record PipelineModel(
                 UniqueName(type, takenNames),
                 type.ToDisplayString(Format),
                 response.ToDisplayString(Format),
-                handlers[0].ToDisplayString(Format),
-                new EquatableArray<string>(closedSteps)));
+                handlers[0].Handler.ToDisplayString(Format),
+                new EquatableArray<string>(closedSteps),
+                type.Name));
         }
 
-        var events = handlersByEvent
+        EventFacts[] events = handlersByEvent
             .Select(pair => new EventFacts(
                 pair.Key.ToDisplayString(Format),
                 new EquatableArray<string>(pair.Value.Select(handler => handler.ToDisplayString(Format)).ToArray())))
@@ -125,11 +138,11 @@ internal sealed record PipelineModel(
 
     private static INamedTypeSymbol[] Validated(IEnumerable<INamedTypeSymbol> configured, int arity, INamedTypeSymbol? required, List<ConfiguredStepFacts> invalid)
     {
-        var valid = new List<INamedTypeSymbol>();
+        List<INamedTypeSymbol> valid = new List<INamedTypeSymbol>();
 
-        foreach (var step in configured)
+        foreach (INamedTypeSymbol step in configured)
         {
-            var implementsRequired = required is not null && step.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, required));
+            bool implementsRequired = required is not null && step.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, required));
 
             if (step.TypeParameters.Length != arity || step.IsAbstract || !implementsRequired || !IsReferenceable(step))
                 invalid.Add(new ConfiguredStepFacts(step.ToDisplayString(), $"must be an accessible, non-abstract open generic with {arity} type parameter(s) that implements {required?.ToDisplayString() ?? "the required interface"}"));
@@ -140,9 +153,9 @@ internal sealed record PipelineModel(
         return valid.ToArray();
     }
 
-    private static void Add(Dictionary<ITypeSymbol, List<INamedTypeSymbol>> map, ITypeSymbol key, INamedTypeSymbol value)
+    private static void Add<T>(Dictionary<ITypeSymbol, List<T>> map, ITypeSymbol key, T value)
     {
-        if (!map.TryGetValue(key, out var list))
+        if (!map.TryGetValue(key, out List<T>? list))
             map[key] = list = [];
 
         list.Add(value);
@@ -150,7 +163,7 @@ internal sealed record PipelineModel(
 
     private static bool IsReferenceable(INamedTypeSymbol type)
     {
-        for (var current = type; current is not null; current = current.ContainingType)
+        for (INamedTypeSymbol? current = type; current is not null; current = current.ContainingType)
         {
             if (current.IsFileLocal || current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
                 return false;
@@ -162,7 +175,7 @@ internal sealed record PipelineModel(
     // TodoCompleteCommandPipeline, unless two requests share a name, then the namespace disambiguates.
     private static string UniqueName(INamedTypeSymbol request, HashSet<string> taken)
     {
-        var name = $"{request.Name}Pipeline";
+        string name = $"{request.Name}Pipeline";
 
         if (taken.Add(name))
             return name;
@@ -176,9 +189,33 @@ internal sealed record PipelineModel(
 
 internal static class PipelinesEmitter
 {
+    /// <summary>
+    /// <c>global using {Request}Outcome = Outcome&lt;...&gt;;</c> for each request answered by an outcome, for callers
+    /// that don't want to spell the error list: the endpoint, in-process senders, tests. The list itself is written once,
+    /// in the handler's declaration, which therefore can't use its own alias. A request name used twice gets no alias.
+    /// </summary>
+    public static string EmitOutcomeAliases(PipelineModel model)
+    {
+        StringBuilder source = new StringBuilder();
+        source.Append("// <auto-generated/>\n");
+        source.Append("// One alias per request answered by an Outcome<...>, named after the request. The error list is declared once, on its handler.\n");
+
+        IOrderedEnumerable<PipelineFacts> outcomes = model.Pipelines
+            .Where(pipeline => ErrorTypes.IsOutcomeDisplay(pipeline.Response))
+            .GroupBy(pipeline => pipeline.RequestName, StringComparer.Ordinal)
+            .Where(group => group.Count() == 1)
+            .Select(group => group.Single())
+            .OrderBy(pipeline => pipeline.RequestName, StringComparer.Ordinal);
+
+        foreach (PipelineFacts? pipeline in outcomes)
+            source.Append($"global using {pipeline.RequestName}Outcome = {pipeline.Response};\n");
+
+        return source.ToString();
+    }
+
     public static string Emit(PipelineModel model)
     {
-        var source = new StringBuilder();
+        StringBuilder source = new StringBuilder();
 
         source.AppendLine("""
             // <auto-generated/>
@@ -192,7 +229,7 @@ internal static class PipelinesEmitter
             {
             """);
 
-        foreach (var pipeline in model.Pipelines)
+        foreach (PipelineFacts pipeline in model.Pipelines)
             EmitPipeline(source, pipeline);
 
         EmitEventPublisher(source, model.Events.ToArray());
@@ -204,31 +241,34 @@ internal static class PipelinesEmitter
             {
                 internal static class GeneratedPipelineRegistrations
                 {
-                    /// <summary>Request pipelines and handlers, pipeline steps, event handlers and the event publisher.</summary>
-                    public static IServiceCollection AddGeneratedPipelines(this IServiceCollection services)
+                    extension(IServiceCollection services)
                     {
+                        /// <summary>Request pipelines and handlers, pipeline steps, event handlers and the event publisher.</summary>
+                        public IServiceCollection AddGeneratedPipelines()
+                        {
             """);
 
-        foreach (var pipeline in model.Pipelines)
+        foreach (PipelineFacts pipeline in model.Pipelines)
         {
-            source.AppendLine($"            services.TryAddTransient<{pipeline.Handler}>();");
-            source.AppendLine($"            services.TryAddTransient<global::VerticalSlice.Api.IRequestPipeline<{pipeline.Request}, {pipeline.Response}>, global::VerticalSlice.Api.Generated.{pipeline.ClassName}>();");
+            source.AppendLine($"                services.TryAddTransient<{pipeline.Handler}>();");
+            source.AppendLine($"                services.TryAddTransient<global::VerticalSlice.Api.IRequestPipeline<{pipeline.Request}, {pipeline.Response}>, global::VerticalSlice.Api.Generated.{pipeline.ClassName}>();");
         }
 
-        foreach (var step in model.OpenSteps)
-            source.AppendLine($"            services.TryAdd(ServiceDescriptor.Transient(typeof({step}), typeof({step})));");
+        foreach (string step in model.OpenSteps)
+            source.AppendLine($"                services.TryAdd(ServiceDescriptor.Transient(typeof({step}), typeof({step})));");
 
         // Every handler of an event runs, so these are added, not tried.
-        foreach (var @event in model.Events)
+        foreach (EventFacts @event in model.Events)
         {
-            foreach (var handler in @event.Handlers)
-                source.AppendLine($"            services.AddTransient<global::VerticalSlice.Api.INotificationHandler<{@event.Event}>, {handler}>();");
+            foreach (string handler in @event.Handlers)
+                source.AppendLine($"                services.AddTransient<global::VerticalSlice.Api.INotificationHandler<{@event.Event}>, {handler}>();");
         }
 
         source.AppendLine("""
-                        services.TryAddSingleton<global::VerticalSlice.Api.IEventPublisher, global::VerticalSlice.Api.Generated.GeneratedEventPublisher>();
+                            services.TryAddSingleton<global::VerticalSlice.Api.IEventPublisher, global::VerticalSlice.Api.Generated.GeneratedEventPublisher>();
 
-                        return services;
+                            return services;
+                        }
                     }
                 }
             }
@@ -239,8 +279,8 @@ internal static class PipelinesEmitter
 
     private static void EmitPipeline(StringBuilder source, PipelineFacts pipeline)
     {
-        var steps = pipeline.Steps.ToArray();
-        var parameters = new[] { $"{pipeline.Handler} handler" }
+        string[] steps = pipeline.Steps.ToArray();
+        IEnumerable<string> parameters = new[] { $"{pipeline.Handler} handler" }
             .Concat(steps.Select((step, i) => $"{step} step{i}"));
 
         source.AppendLine($"    internal sealed class {pipeline.ClassName}({string.Join(", ", parameters)})");
@@ -274,18 +314,18 @@ internal static class PipelinesEmitter
                     {
                         _ = global::System.Threading.Tasks.Task.Run(async () =>
                         {
-                            await using var scope = scopeFactory.CreateAsyncScope();
+                            await using global::Microsoft.Extensions.DependencyInjection.AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
 
                             try
                             {
                                 // The request may finish first, so its token isn't passed on.
-                                var token = global::System.Threading.CancellationToken.None;
+                                global::System.Threading.CancellationToken token = global::System.Threading.CancellationToken.None;
 
                                 switch (notification)
                                 {
             """);
 
-        foreach (var @event in events)
+        foreach (EventFacts @event in events)
         {
             source.AppendLine($"                        case {@event.Event} e:");
             source.AppendLine($"                            await global::System.Threading.Tasks.Task.WhenAll(global::System.Linq.Enumerable.Select(scope.ServiceProvider.GetServices<global::VerticalSlice.Api.INotificationHandler<{@event.Event}>>(), handler => handler.Handle(e, token)));");

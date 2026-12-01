@@ -7,135 +7,135 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using VerticalSlice.Api.Features.FeatureManagement;
 using VerticalSlice.Api.Features.FeatureManagement.Commands;
 using VerticalSlice.Api.Features.FeatureManagement.Queries;
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
+using VerticalSlice.Api.Features.Organizations;
+using VerticalSlice.Api.Features.UserManagement;
 
 namespace VerticalSlice.Api;
 
 /// <summary>The FeatureManagement endpoints, sorted by route.</summary>
 internal static class FeatureManagementEndpoints
 {
-    public static WebApplication MapFeatureManagementEndpoints(this WebApplication app)
+    extension(WebApplication app)
     {
-        // Shared by every endpoint below. ExceptionHandlingFilter is added here so it wraps each
-        // endpoint's own filters, and what they throw becomes a documented response.
-        var endpoints = app.MapGroup("")
-            .WithTags("FeatureManagement")
-            .AddEndpointFilter<ExceptionHandlingFilter>();
+        public WebApplication MapFeatureManagementEndpoints()
+        {
+            // Shared by every endpoint below. ExceptionHandlingFilter is added here so it wraps each
+            // endpoint's own filters, and what they throw becomes a documented response.
+            RouteGroupBuilder endpoints = app.MapGroup("")
+                .WithTags("FeatureManagement")
+                .AddEndpointFilter<ExceptionHandlingFilter>();
 
-        // GET api/features/me, from Routes.Features.GetCurrentUser
-        endpoints.MapGet("api/features/me", static (
-                [FromServices] IRequestPipeline<GetCurrentUserFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> pipeline,
-                [AsParameters] GetCurrentUserFeaturesQuery request,
-                CancellationToken cancellationToken) =>
-                pipeline.SendAsync(request, cancellationToken))
-            .WithName("GetCurrentUserFeaturesQuery")
-            .WithSummary("Get current user's active features.")
-            .WithDescription("Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<GetCurrentUserFeaturesQuery>>()
-            .AddEndpointFilter<FeatureGateFilter<GetCurrentUserFeaturesQuery>>()
-            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // GET api/features/me, from Routes.Features.GetCurrentUser
+            endpoints.MapGet("api/features/me", static async (
+                    [FromServices] IRequestPipeline<GetCurrentUserFeaturesQuery, Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, CurrentUserErrors.NotFound>> pipeline,
+                    [AsParameters] GetCurrentUserFeaturesQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResult.Ok(value)))
+                .WithName("GetCurrentUserFeaturesQuery")
+                .WithSummary("Get current user's active features.")
+                .WithDescription("Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<GetCurrentUserFeaturesQuery>>()
+                .AddEndpointFilter<FeatureGateFilter<GetCurrentUserFeaturesQuery>>()
+                .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, CurrentUserErrors.NotFound>>(typeof(FeatureErrors.Disabled));
 
-        // GET api/features/organization/me, from Routes.Features.GetCurrentOrganization
-        endpoints.MapGet("api/features/organization/me", static (
-                [FromServices] IRequestPipeline<GetCurrentOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> pipeline,
-                [AsParameters] GetCurrentOrganizationFeaturesQuery request,
-                CancellationToken cancellationToken) =>
-                pipeline.SendAsync(request, cancellationToken))
-            .WithName("GetCurrentOrganizationFeaturesQuery")
-            .WithSummary("Retrieves all feature flags for the current organization.")
-            .WithDescription("Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<GetCurrentOrganizationFeaturesQuery>>()
-            .AddEndpointFilter<FeatureGateFilter<GetCurrentOrganizationFeaturesQuery>>()
-            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // GET api/features/organization/me, from Routes.Features.GetCurrentOrganization
+            endpoints.MapGet("api/features/organization/me", static async (
+                    [FromServices] IRequestPipeline<GetCurrentOrganizationFeaturesQuery, Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>> pipeline,
+                    [AsParameters] GetCurrentOrganizationFeaturesQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResult.Ok(value)))
+                .WithName("GetCurrentOrganizationFeaturesQuery")
+                .WithSummary("Retrieves all feature flags for the current organization.")
+                .WithDescription("Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<GetCurrentOrganizationFeaturesQuery>>()
+                .AddEndpointFilter<FeatureGateFilter<GetCurrentOrganizationFeaturesQuery>>()
+                .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(FeatureErrors.Disabled));
 
-        // GET api/features/organization/{organizationId}, from Routes.Features.GetOrganization
-        endpoints.MapGet("api/features/organization/{organizationId}", static (
-                [FromServices] IRequestPipeline<GetOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> pipeline,
-                [AsParameters] GetOrganizationFeaturesQuery request,
-                CancellationToken cancellationToken) =>
-                pipeline.SendAsync(request, cancellationToken))
-            .WithName("GetOrganizationFeaturesQuery")
-            .WithSummary("Retrieve an organization's active feature set for the current user.")
-            .WithDescription("Fetches all currently active and enabled feature overrides associated with the specified organization and logged-in user. The results are grouped by feature category for easier consumption by clients.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<GetOrganizationFeaturesQuery>>()
-            .AddEndpointFilter<FeatureGateFilter<GetOrganizationFeaturesQuery>>()
-            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // GET api/features/organization/{organizationId}, from Routes.Features.GetOrganization
+            endpoints.MapGet("api/features/organization/{organizationId}", static async (
+                    [FromServices] IRequestPipeline<GetOrganizationFeaturesQuery, Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>> pipeline,
+                    [AsParameters] GetOrganizationFeaturesQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResult.Ok(value)))
+                .WithName("GetOrganizationFeaturesQuery")
+                .WithSummary("Retrieve an organization's active feature set for the current user.")
+                .WithDescription("Fetches all currently active and enabled feature overrides associated with the specified organization and logged-in user. The results are grouped by feature category for easier consumption by clients.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<GetOrganizationFeaturesQuery>>()
+                .AddEndpointFilter<FeatureGateFilter<GetOrganizationFeaturesQuery>>()
+                .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(FeatureErrors.Disabled));
 
-        // GET api/features/user/{userId}, from Routes.Features.GetUser
-        endpoints.MapGet("api/features/user/{userId}", static (
-                [FromServices] IRequestPipeline<GetUserFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> pipeline,
-                [AsParameters] GetUserFeaturesQuery request,
-                CancellationToken cancellationToken) =>
-                pipeline.SendAsync(request, cancellationToken))
-            .WithName("GetUserFeaturesQuery")
-            .WithSummary("Get user's with id active features.")
-            .WithDescription("Returns enabled, in-date feature overrides for the user's id, grouped by feature name.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<GetUserFeaturesQuery>>()
-            .AddEndpointFilter<FeatureGateFilter<GetUserFeaturesQuery>>()
-            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // GET api/features/user/{userId}, from Routes.Features.GetUser
+            endpoints.MapGet("api/features/user/{userId}", static async (
+                    [FromServices] IRequestPipeline<GetUserFeaturesQuery, Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>> pipeline,
+                    [AsParameters] GetUserFeaturesQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResult.Ok(value)))
+                .WithName("GetUserFeaturesQuery")
+                .WithSummary("Get user's with id active features.")
+                .WithDescription("Returns enabled, in-date feature overrides for the user's id, grouped by feature name.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<GetUserFeaturesQuery>>()
+                .AddEndpointFilter<FeatureGateFilter<GetUserFeaturesQuery>>()
+                .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(FeatureErrors.Disabled));
 
-        // PUT api/features/{featureId}/kill-switch/toggle, from Routes.Features.ToggleKillSwitch
-        endpoints.MapPut("api/features/{featureId}/kill-switch/toggle", static (
-                [FromServices] IRequestPipeline<FeatureKillSwitchCommand, IResult> pipeline,
-                [AsParameters] FeatureKillSwitchCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("FeatureKillSwitchCommand")
-            .WithSummary("Globally toggles a feature's enabled state.")
-            .WithDescription("Enables or disables a feature across the entire system. Optionally propagates the new state to all overrides when ForceOverridesState is true.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<FeatureKillSwitchCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<FeatureKillSwitchCommand>>()
-            .Produces<string>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // PUT api/features/{featureId}/kill-switch/toggle, from Routes.Features.ToggleKillSwitch
+            endpoints.MapPut("api/features/{featureId}/kill-switch/toggle", static async (
+                    [FromServices] IRequestPipeline<FeatureKillSwitchCommand, Outcome<Ok<string>, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] FeatureKillSwitchCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                .WithName("FeatureKillSwitchCommand")
+                .WithSummary("Globally toggles a feature's enabled state.")
+                .WithDescription("Enables or disables a feature across the entire system. Optionally propagates the new state to all overrides when ForceOverridesState is true.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<FeatureKillSwitchCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<FeatureKillSwitchCommand>>()
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<Ok<string>, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(FeatureErrors.Disabled));
 
-        // PUT api/features/{featureId}/organization/{organizationId}/toggle, from Routes.Features.ToggleOrganization
-        endpoints.MapPut("api/features/{featureId}/organization/{organizationId}/toggle", static (
-                [FromServices] IRequestPipeline<ToggleOrganizationFeatureCommand, IResult> pipeline,
-                [AsParameters] ToggleOrganizationFeatureCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("ToggleOrganizationFeatureCommand")
-            .WithSummary("Toggles a feature for a specific organization.")
-            .WithDescription("Sets the organization's override state for the feature to enabled or disabled. Does not affect user-level overrides or the system default.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<ToggleOrganizationFeatureCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<ToggleOrganizationFeatureCommand>>()
-            .Produces<string>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // PUT api/features/{featureId}/organization/{organizationId}/toggle, from Routes.Features.ToggleOrganization
+            endpoints.MapPut("api/features/{featureId}/organization/{organizationId}/toggle", static async (
+                    [FromServices] IRequestPipeline<ToggleOrganizationFeatureCommand, Outcome<Ok<string>, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] ToggleOrganizationFeatureCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                .WithName("ToggleOrganizationFeatureCommand")
+                .WithSummary("Toggles a feature for a specific organization.")
+                .WithDescription("Sets the organization's override state for the feature to enabled or disabled. Does not affect user-level overrides or the system default.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<ToggleOrganizationFeatureCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<ToggleOrganizationFeatureCommand>>()
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<Ok<string>, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(FeatureErrors.Disabled));
 
-        // PUT api/features/{featureId}/user/{userId}/toggle, from Routes.Features.ToggleUser
-        endpoints.MapPut("api/features/{featureId}/user/{userId}/toggle", static (
-                [FromServices] IRequestPipeline<ToggleUserFeatureCommand, IResult> pipeline,
-                [AsParameters] ToggleUserFeatureCommand request) =>
-                pipeline.SendAsync(request, CancellationToken.None))
-            .WithName("ToggleUserFeatureCommand")
-            .WithSummary("Toggles a feature for a specific user.")
-            .WithDescription("Sets the user's override state for the feature to enabled or disabled. Does not affect organization-level overrides or the system default.")
-            .RequireAuthorization()
-            .AddEndpointFilter<RequestLoggingFilter<ToggleUserFeatureCommand>>()
-            .AddEndpointFilter<FeatureGateFilter<ToggleUserFeatureCommand>>()
-            .Produces<string>(StatusCodes.Status200OK)
-            .Produces(StatusCodes.Status401Unauthorized)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            // PUT api/features/{featureId}/user/{userId}/toggle, from Routes.Features.ToggleUser
+            endpoints.MapPut("api/features/{featureId}/user/{userId}/toggle", static async (
+                    [FromServices] IRequestPipeline<ToggleUserFeatureCommand, Outcome<Ok<string>, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] ToggleUserFeatureCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                .WithName("ToggleUserFeatureCommand")
+                .WithSummary("Toggles a feature for a specific user.")
+                .WithDescription("Sets the user's override state for the feature to enabled or disabled. Does not affect organization-level overrides or the system default.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<ToggleUserFeatureCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<ToggleUserFeatureCommand>>()
+                .Produces(StatusCodes.Status401Unauthorized)
+                .ProducesErrors<Outcome<Ok<string>, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(FeatureErrors.Disabled));
 
-        return app;
+            return app;
+        }
     }
 }

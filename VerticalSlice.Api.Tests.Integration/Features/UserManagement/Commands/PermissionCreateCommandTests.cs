@@ -1,4 +1,7 @@
 using System.Net;
+using System.Text.Json;
+using VerticalSlice.Api.Tests.Integration.Features.Auth;
+using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Commands;
@@ -11,77 +14,123 @@ public class PermissionCreateCommandTests(
     public async Task PermissionCreate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        
-        var permissionCreateRequest = new PermissionCreateRequestDTO
+
+        PermissionCreateRequestDTO permissionCreateRequest = new PermissionCreateRequestDTO
         {
             Name = $"TestPermission_{Guid.NewGuid():N}",
             Description = "Test permission for testing purposes",
             RoleId = null,
             PermissionTypes = new[] { "RoleBased", "FeatureLock" }
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Users.CreatePermission,
             permissionCreateRequest
         );
         
         // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.OK, HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("success").GetBoolean().Should().BeTrue();
+        body.GetProperty("data").GetProperty("name").GetString().Should().Be(permissionCreateRequest.Name);
     }
     
     [Fact(DisplayName = "PermissionCreateCommand: Invalid data returns bad request")]
     public async Task PermissionCreate_InvalidData_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        
-        var invalidPermissionRequest = new PermissionCreateRequestDTO
+
+        PermissionCreateRequestDTO invalidPermissionRequest = new PermissionCreateRequestDTO
         {
             Name = "", // Invalid - empty name
             Description = "",
             RoleId = null,
             PermissionTypes = Array.Empty<string>() // Invalid - no permission types
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Users.CreatePermission,
             invalidPermissionRequest
         );
         
         // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
+        await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "request.invalid");
     }
     
     [Fact(DisplayName = "PermissionCreateCommand: Unauthenticated request returns unauthorized")]
     public async Task PermissionCreate_Unauthenticated_ReturnsUnauthorized()
     {
         // Arrange - No authentication
-        var permissionCreateRequest = new PermissionCreateRequestDTO
+        PermissionCreateRequestDTO permissionCreateRequest = new PermissionCreateRequestDTO
         {
             Name = "TestPermission",
             Description = "Test permission",
             RoleId = null,
             PermissionTypes = new[] { "RoleBased" }
         };
-        
+
         // Act
-        var response = await Client.PostAsJsonAsync(
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Users.CreatePermission,
             permissionCreateRequest
         );
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact(DisplayName = "PermissionCreateCommand: a name in use, in any case, returns a 409 problem naming the name")]
+    public async Task PermissionCreate_NameTaken_ReturnsConflictProblem()
+    {
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
+
+        string name = $"TestPermission_{Guid.NewGuid():N}";
+        PermissionCreateRequestDTO first = new PermissionCreateRequestDTO
+        {
+            Name = name,
+            Description = "First",
+            RoleId = null,
+            PermissionTypes = ["RoleBased"]
+        };
+
+        (await Client.PostAsJsonAsync(Routes.Users.CreatePermission, first)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync(Routes.Users.CreatePermission, first with { Name = $"  {name.ToUpperInvariant()} " });
+
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Conflict, "auth.permission_name_taken");
+        problem.GetProperty("errors").GetProperty("name")[0].GetString().Should().Be("A permission with this name already exists.");
+    }
+
+    [Fact(DisplayName = "PermissionCreateCommand: an unknown role returns a 400 problem, auth.role_not_found, naming roleId")]
+    public async Task PermissionCreate_UnknownRole_ReturnsBadRequestProblem()
+    {
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
+            Routes.Users.CreatePermission,
+            new
+            {
+                Name = $"TestPermission_{Guid.NewGuid():N}",
+                Description = "With a role that doesn't exist",
+                RoleId = FakeData.UnknownId,
+                PermissionTypes = new[] { "RoleBased" }
+            });
+
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.role_not_found");
+        problem.GetProperty("errors").GetProperty("roleId")[0].GetString().Should().Be("Role not found.");
     }
 }

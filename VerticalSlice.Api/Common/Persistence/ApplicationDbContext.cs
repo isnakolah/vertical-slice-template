@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace VerticalSlice.Api;
 
@@ -50,7 +51,7 @@ public sealed class ApplicationDbContext(
 
     public void AddRange<T>(IEnumerable<T> entities) where T : IBaseEntity
     {
-        foreach (var entity in entities)
+        foreach (T entity in entities)
         {
             base.Add(entity);
         }
@@ -68,25 +69,25 @@ public sealed class ApplicationDbContext(
 
     public new async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        foreach (var entry in ChangeTracker.Entries<IBaseEntity>())
+        foreach (EntityEntry<IBaseEntity> entry in ChangeTracker.Entries<IBaseEntity>())
         {
-            var changeUserId = GetCurrentUserIdSafely();
+            ApplicationUserId? changeUserId = GetCurrentUserIdSafely();
 
             switch (entry.State)
             {
                 case EntityState.Added:
                     SetEntityProperty(entry.Entity, "CreatedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "CreatedByID", changeUserId);
+                    SetEntityProperty(entry.Entity, "CreatedById", changeUserId);
                     break;
                 case EntityState.Deleted:
                     SetEntityProperty(entry.Entity, "DeletedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "DeletedByID", changeUserId);
+                    SetEntityProperty(entry.Entity, "DeletedById", changeUserId);
                     SetEntityProperty(entry.Entity, "IsDeleted", true);
                     entry.State = EntityState.Modified;
                     break;
                 case EntityState.Modified:
                     SetEntityProperty(entry.Entity, "LastUpdatedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "LastUpdatedByID", changeUserId);
+                    SetEntityProperty(entry.Entity, "LastUpdatedById", changeUserId);
                     break;
             }
         }
@@ -95,21 +96,21 @@ public sealed class ApplicationDbContext(
 
         #region Publish Domain Events
 
-        var domainEventEntities = ChangeTracker
+        List<IHasDomainEvent> domainEventEntities = ChangeTracker
             .Entries<IHasDomainEvent>()
             .Select(e => e.Entity)
             .ToList();
 
-        var notifications = domainEventEntities
+        List<INotification> notifications = domainEventEntities
             .SelectMany(e => e.Events)
             .ToList();
 
-        foreach (var entity in domainEventEntities)
+        foreach (IHasDomainEvent entity in domainEventEntities)
         {
             entity.ClearDomainEvents();
         }
 
-        foreach (var notification in notifications)
+        foreach (INotification notification in notifications)
         {
             await publisher.Publish(notification, cancellationToken);
         }
@@ -128,9 +129,9 @@ public sealed class ApplicationDbContext(
 
         base.OnModelCreating(modelBuilder);
 
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        foreach (IMutableEntityType entityType in modelBuilder.Model.GetEntityTypes())
         {
-            foreach (var property in entityType.ClrType.GetProperties())
+            foreach (PropertyInfo property in entityType.ClrType.GetProperties())
             {
                 if (property.PropertyType.IsEnum)
                 {
@@ -167,7 +168,7 @@ public sealed class ApplicationDbContext(
 
     private static void SetEntityProperty<T>(T entity, string propertyName, object? value) where T : class
     {
-        var propertyInfo = entity.GetType().GetProperty(propertyName);
+        PropertyInfo? propertyInfo = entity.GetType().GetProperty(propertyName);
         if (propertyInfo != null && propertyInfo.CanWrite)
         {
             propertyInfo.SetValue(entity, value);
@@ -184,28 +185,28 @@ file sealed class StrongIdConvention : IEntityTypeAddedConvention
         IConventionEntityTypeBuilder entityTypeBuilder,
         IConventionContext<IConventionEntityTypeBuilder> context)
     {
-        var entityType = entityTypeBuilder.Metadata;
+        IConventionEntityType entityType = entityTypeBuilder.Metadata;
         
-        foreach (var clrProp in entityType.ClrType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        foreach (PropertyInfo clrProp in entityType.ClrType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            var (isStrongId, strongIdType, isNullable) = TryGetStrongIdType(clrProp.PropertyType);
+            (bool isStrongId, Type? strongIdType, bool isNullable) = TryGetStrongIdType(clrProp.PropertyType);
             
             if (!isStrongId || strongIdType == null)
                 continue;
 
-            var propertyBuilder = entityTypeBuilder.Property(clrProp);
+            IConventionPropertyBuilder? propertyBuilder = entityTypeBuilder.Property(clrProp);
             if (propertyBuilder is null) continue;
 
             // Create the appropriate converter based on nullability
             ValueConverter converter;
             if (isNullable)
             {
-                var converterType = typeof(NullableStrongIdValueConverter<>).MakeGenericType(strongIdType);
+                Type converterType = typeof(NullableStrongIdValueConverter<>).MakeGenericType(strongIdType);
                 converter = (ValueConverter)Activator.CreateInstance(converterType)!;
             }
             else
             {
-                var converterType = typeof(StrongIdValueConverter<>).MakeGenericType(strongIdType);
+                Type converterType = typeof(StrongIdValueConverter<>).MakeGenericType(strongIdType);
                 converter = (ValueConverter)Activator.CreateInstance(converterType)!;
             }
             
@@ -226,7 +227,7 @@ file sealed class StrongIdConvention : IEntityTypeAddedConvention
     private static (bool isStrongId, Type? strongIdType, bool isNullable) TryGetStrongIdType(Type propertyType)
     {
         // Check if it's a nullable type
-        var underlyingType = Nullable.GetUnderlyingType(propertyType);
+        Type? underlyingType = Nullable.GetUnderlyingType(propertyType);
         if (underlyingType != null)
         {
             // It's nullable - check if the underlying type is a strongly typed ID
@@ -259,9 +260,9 @@ file static class StrongIdFactory<TStrongId>
 
     private static Func<int, TStrongId> Build()
     {
-        var value = Expression.Parameter(typeof(int));
-        var id = Expression.New(typeof(Id).GetConstructor([typeof(int)])!, value);
-        var strongId = Expression.New(typeof(TStrongId).GetConstructor([typeof(Id)])!, id);
+        ParameterExpression value = Expression.Parameter(typeof(int));
+        NewExpression id = Expression.New(typeof(Id).GetConstructor([typeof(int)])!, value);
+        NewExpression strongId = Expression.New(typeof(TStrongId).GetConstructor([typeof(Id)])!, id);
 
         return Expression.Lambda<Func<int, TStrongId>>(strongId, value).Compile();
     }

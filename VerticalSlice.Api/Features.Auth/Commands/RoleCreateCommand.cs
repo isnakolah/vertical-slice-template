@@ -6,6 +6,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
+using RoleCreateOutcome = Outcome<
+    Ok,
+    AuthErrors.OrganizationNotFound,
+    AuthErrors.RoleNameTaken,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
+
 [Authorize]
 [CreateCommand(
     route: Routes.Users.CreateRole,
@@ -14,42 +23,62 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 )]
 public sealed record RoleCreateCommand(
         [FromBody] RoleCreateDTO RoleCreateDTO
-    ) : IHttpRequest;
- 
+    );
+
 public sealed class RoleCreateCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUserService
-    ) : IHttpRequestHandler<RoleCreateCommand>
+    ) : IRequestHandler<RoleCreateCommand, RoleCreateOutcome>
 {
-    public async Task<IResult> HandleAsync(RoleCreateCommand request, CancellationToken cancellationToken)
+    public async Task<RoleCreateOutcome> HandleAsync(
+        RoleCreateCommand request, CancellationToken cancellationToken)
     {
-        var organization = await dbContext.GetQueryable<Organization>()
-            .FirstOrDefaultAsync(org => org.Id == currentUserService.OrganizationId, cancellationToken);
-        
-        if (organization is null)
-        {
-            return ApiResult.BadRequest($"Organization with ID {currentUserService.OrganizationId} not found");
-        }
+        // The tenant filter hides organizations the caller isn't an active member of.
+        (Organization organization, AuthErrors.OrganizationNotFound? error) = await dbContext
+            .GetQueryable<Organization>()
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == currentUserService.OrganizationId,
+                onMissing: () => new AuthErrors.OrganizationNotFound(currentUserService.OrganizationId),
+                cancellationToken: cancellationToken);
 
-        var name = request.RoleCreateDTO.Name.ToLower();
-        var nameTaken = await dbContext
+        if (error is AuthErrors.OrganizationNotFound)
+            return error;
+
+        string name = request.RoleCreateDTO.Name.ToLower();
+        bool nameTaken = await dbContext
             .GetQueryable<Role>()
             .AnyAsync(role => role.Organization.Id == organization.Id && role.Name.ToLower() == name, cancellationToken);
 
         if (nameTaken)
-        {
-            return ApiResult.Conflict<object>(ValidationErrors.For("name", "Your organization already has a role with this name."));
-        }
+            return new AuthErrors.RoleNameTaken(NameTaken());
 
-        var newRole = Role.Create(
+        Role newRole = Role.Create(
             name: request.RoleCreateDTO.Name,
             description: request.RoleCreateDTO.Description,
             organization: organization);
 
         dbContext.Add(newRole);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        return ApiResult.Ok();
+        if (saveError != null)
+            return saveError switch
+            {
+                // Another request took the name between the check above and this insert: the same 409.
+                PersistenceErrors.Duplicate => new AuthErrors.RoleNameTaken(NameTaken()),
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                PersistenceErrors.Changed changed => changed,
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
+
+        return TypedResults.Ok();
+    }
+
+    private static ValidationErrors NameTaken()
+    {
+        Rules clash = new Rules();
+        clash.Add(nameof(RoleCreateDTO.Name), "Your organization already has a role with this name.");
+
+        return clash.Errors;
     }
 }

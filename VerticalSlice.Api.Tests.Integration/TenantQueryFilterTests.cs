@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.Todos.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace VerticalSlice.Api.Tests.Integration;
 
@@ -15,8 +16,8 @@ public partial class TenantQueryFilterTests
     [Fact(DisplayName = "Tenant filter: each context's user is sent as a parameter of one shared query")]
     public void Tenant_UserIsAParameterOfOneSharedQuery()
     {
-        var user1 = TestDbContexts.SqlServer(TestUser.SignedIn(1)).GetQueryable<Todo>().ToQueryString();
-        var user2 = TestDbContexts.SqlServer(TestUser.SignedIn(2)).GetQueryable<Todo>().ToQueryString();
+        string user1 = TestDbContexts.SqlServer(TestUser.SignedIn(1)).GetQueryable<Todo>().ToQueryString();
+        string user2 = TestDbContexts.SqlServer(TestUser.SignedIn(2)).GetQueryable<Todo>().ToQueryString();
 
         TenantUserIdOf(user1).Should().Be("1");
         TenantUserIdOf(user2).Should().Be("2");
@@ -26,7 +27,7 @@ public partial class TenantQueryFilterTests
     [Fact(DisplayName = "Tenant filter: a todo is visible only through an active, undeleted membership of its organization")]
     public void Tenant_ScopesOrganizationOwnedRows()
     {
-        var sql = TestDbContexts.SqlServer().GetQueryable<Todo>().ToQueryString();
+        string sql = TestDbContexts.SqlServer().GetQueryable<Todo>().ToQueryString();
 
         sql.Should().Contain("FROM [OrganizationUser]")
             .And.Contain("[OrganizationId] = [t].[OrganizationId]")
@@ -37,7 +38,7 @@ public partial class TenantQueryFilterTests
     [Fact(DisplayName = "Tenant filter: organizations are limited to those the user is an active member of")]
     public void Tenant_ScopesOrganizations()
     {
-        var sql = TestDbContexts.SqlServer().GetQueryable<Organization>().ToQueryString();
+        string sql = TestDbContexts.SqlServer().GetQueryable<Organization>().ToQueryString();
 
         sql.Should().Contain("FROM [OrganizationUser]").And.Contain("[UserId] = @ef_filter__TenantUserId");
     }
@@ -45,7 +46,7 @@ public partial class TenantQueryFilterTests
     [Fact(DisplayName = "Tenant filter: with nobody signed in, a scoped query throws and says how to opt out")]
     public void Tenant_NoUser_Throws()
     {
-        var query = () => TestDbContexts.SqlServer(TestUser.Nobody).GetQueryable<Todo>().ToQueryString();
+        Func<string> query = () => TestDbContexts.SqlServer(TestUser.Nobody).GetQueryable<Todo>().ToQueryString();
 
         query.Should().Throw<InvalidOperationException>()
             .WithMessage("*no user is signed in*IgnoreQueryFilters([QueryFilters.Tenant])*");
@@ -54,7 +55,7 @@ public partial class TenantQueryFilterTests
     [Fact(DisplayName = "Tenant filter: turning it off by name needs no user and keeps soft delete")]
     public void Tenant_IgnoredByName_KeepsSoftDelete()
     {
-        var sql = TestDbContexts.SqlServer(TestUser.Nobody).GetQueryable<Todo>().IgnoreQueryFilters([QueryFilters.Tenant]).ToQueryString();
+        string sql = TestDbContexts.SqlServer(TestUser.Nobody).GetQueryable<Todo>().IgnoreQueryFilters([QueryFilters.Tenant]).ToQueryString();
 
         sql.Should().NotContain("[OrganizationUser]").And.Contain("[t].[IsDeleted] = CAST(0 AS bit)");
     }
@@ -62,7 +63,7 @@ public partial class TenantQueryFilterTests
     [Fact(DisplayName = "Soft delete filter: turning it off by name keeps tenant scoping, and deleted memberships still don't count")]
     public void SoftDelete_IgnoredByName_KeepsTenant()
     {
-        var sql = TestDbContexts.SqlServer().GetQueryable<Todo>().IgnoreQueryFilters([QueryFilters.SoftDelete]).ToQueryString();
+        string sql = TestDbContexts.SqlServer().GetQueryable<Todo>().IgnoreQueryFilters([QueryFilters.SoftDelete]).ToQueryString();
 
         // Turning soft delete off drops it from the membership subquery too, which is why the tenant filter checks
         // a membership's IsDeleted itself.
@@ -74,30 +75,30 @@ public partial class TenantQueryFilterTests
     [Fact(DisplayName = "Tenant filter: every organization-owned entity has it")]
     public void Tenant_CoversEveryOrganizationOwnedEntity()
     {
-        using var context = TestDbContexts.SqlServer();
+        using ApplicationDbContext context = TestDbContexts.SqlServer();
 
-        var owned = context.Model.GetEntityTypes()
+        IEntityType[] owned = context.Model.GetEntityTypes()
             .Where(type => type.BaseType is null && typeof(IOrganizationOwned).IsAssignableFrom(type.ClrType))
             .ToArray();
 
         owned.Should().NotBeEmpty();
 
-        foreach (var type in owned.Append(context.Model.FindEntityType(typeof(Organization))!))
+        foreach (IEntityType? type in owned.Append(context.Model.FindEntityType(typeof(Organization))!))
             type.FindDeclaredQueryFilter(QueryFilters.Tenant).Should().NotBeNull(because: $"{type.ClrType.Name} must be scoped to its organization");
     }
 
     [Fact(DisplayName = "Soft delete filter: every entity with IsDeleted has it, under its name")]
     public void SoftDelete_CoversEveryDeletableEntity()
     {
-        using var context = TestDbContexts.SqlServer();
+        using ApplicationDbContext context = TestDbContexts.SqlServer();
 
-        var deletable = context.Model.GetEntityTypes()
+        IEntityType[] deletable = context.Model.GetEntityTypes()
             .Where(type => type.BaseType is null && !type.IsOwned() && type.ClrType.GetProperty("IsDeleted")?.PropertyType == typeof(bool))
             .ToArray();
 
         deletable.Should().NotBeEmpty();
 
-        foreach (var type in deletable)
+        foreach (IEntityType? type in deletable)
             type.FindDeclaredQueryFilter(QueryFilters.SoftDelete).Should().NotBeNull(because: $"{type.ClrType.Name} must hide deleted rows");
     }
 

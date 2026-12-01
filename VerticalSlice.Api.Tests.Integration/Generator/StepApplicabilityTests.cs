@@ -31,7 +31,7 @@ public class StepApplicabilityTests
     [Fact]
     public void UnconstrainedStep_AppliesToEveryRequest()
     {
-        var (applicability, step, request, response, _) = Compile(
+        (StepApplicability? applicability, INamedTypeSymbol? step, INamedTypeSymbol? request, ITypeSymbol? response, Compilation _) = Compile(
             "public sealed class Step<TRequest, TResponse> { }",
             "public sealed record Request : IRequest<string>;");
 
@@ -51,7 +51,7 @@ public class StepApplicabilityTests
     public void ConstraintOnAnotherTypeParameter_IsCheckedAgainstThatParametersArgument()
     {
         // TRequest : IRequest<TResponse> only holds when the response is the one the request declares.
-        var (applicability, step, request, _, compilation) = Compile(
+        (StepApplicability? applicability, INamedTypeSymbol? step, INamedTypeSymbol? request, ITypeSymbol _, Compilation? compilation) = Compile(
             "public sealed class Step<TRequest, TResponse> where TRequest : IRequest<TResponse> { }",
             "public sealed record Request : IRequest<string>;");
 
@@ -110,7 +110,7 @@ public class StepApplicabilityTests
     [Fact]
     public void ConfiguredSteps_AreReadInTheOrderListed()
     {
-        var compilation = CompilationOf("""
+        CSharpCompilation compilation = CompilationOf("""
             [assembly: VerticalSlice.Api.PipelineSteps(typeof(VerticalSlice.Api.Second<,>), typeof(VerticalSlice.Api.First<,>))]
             namespace VerticalSlice.Api
             {
@@ -127,14 +127,14 @@ public class StepApplicabilityTests
 
     private static bool Applies(string step, string request)
     {
-        var (applicability, stepSymbol, requestSymbol, response, _) = Compile(step, request);
+        (StepApplicability? applicability, INamedTypeSymbol? stepSymbol, INamedTypeSymbol? requestSymbol, ITypeSymbol? response, Compilation _) = Compile(step, request);
 
         return applicability.AppliesTo(stepSymbol, requestSymbol, response);
     }
 
     private static (StepApplicability Applicability, INamedTypeSymbol Step, INamedTypeSymbol Request, ITypeSymbol Response, Compilation Compilation) Compile(string step, string request)
     {
-        var compilation = CompilationOf($$"""
+        CSharpCompilation compilation = CompilationOf($$"""
             namespace VerticalSlice.Api
             {
                 {{step}}
@@ -142,27 +142,27 @@ public class StepApplicabilityTests
             }
             """);
 
-        var stepSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Api.Step`2")!;
-        var requestSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Api.Request")!;
-        var response = requestSymbol.AllInterfaces.Single(i => i.Name == "IRequest").TypeArguments[0];
+        INamedTypeSymbol stepSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Api.Step`2")!;
+        INamedTypeSymbol requestSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Api.Request")!;
+        ITypeSymbol response = requestSymbol.AllInterfaces.Single(i => i.Name == "IRequest").TypeArguments[0];
 
         return (new StepApplicability(compilation), stepSymbol, requestSymbol, response, compilation);
     }
 
     private static CSharpCompilation CompilationOf(string source)
     {
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+        IEnumerable<PortableExecutableReference> references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Where(path => Path.GetFileName(path) is "System.Runtime.dll" or "System.Private.CoreLib.dll" or "netstandard.dll")
             .Select(path => MetadataReference.CreateFromFile(path));
 
-        var compilation = CSharpCompilation.Create(
+        CSharpCompilation compilation = CSharpCompilation.Create(
             "StepApplicabilityTests",
             [CSharpSyntaxTree.ParseText(Framework), CSharpSyntaxTree.ParseText(source)],
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-        var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+        Diagnostic[] errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
         errors.Should().BeEmpty(because: "the test source must compile for its symbols to mean anything");
 
         return compilation;

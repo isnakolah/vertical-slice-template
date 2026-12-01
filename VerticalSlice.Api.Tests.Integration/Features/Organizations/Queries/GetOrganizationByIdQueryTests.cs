@@ -1,4 +1,5 @@
 using System.Net;
+using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Organizations.DTOs;
 
 using VerticalSlice.Api.Features.Organizations.ViewModels;
@@ -12,16 +13,16 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_ValidId_ReturnsOrganization()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var mockOrganizationId = await Client.CreateOrganization();
+        string mockOrganizationId = await Client.CreateOrganization();
 
         // Act
-        var response = await Client.GetAsync(
+        HttpResponseMessage response = await Client.GetAsync(
             Routes.Organizations.GetById.Replace("{id}", mockOrganizationId.ToString()) // Assuming this is the route
         );
 
@@ -36,19 +37,19 @@ public class GetOrganizationByIdQueryTests(
     [Fact(DisplayName = "GetOrganizationByIdQuery: A member reads the organization with its addresses")]
     public async Task GetOrganizationById_Member_ReadsOrganizationWithAddresses()
     {
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var organizationId = await Client.CreateOrganization();
+        string organizationId = await Client.CreateOrganization();
 
-        var response = await Client.GetAsync(Routes.Organizations.GetById.Replace("{id}", organizationId));
+        HttpResponseMessage response = await Client.GetAsync(Routes.Organizations.GetById.Replace("{id}", organizationId));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var organization = await response.Content.ReadDataAsync<OrganizationViewModel>();
+        OrganizationViewModel? organization = await response.Content.ReadDataAsync<OrganizationViewModel>();
 
         organization.Should().NotBeNull();
         organization!.Id.Should().Be(organizationId);
@@ -70,16 +71,16 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_NonExistentId_ReturnsNotFound()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var nonExistentOrganizationId = FakeData.UnknownId;
+        string nonExistentOrganizationId = FakeData.UnknownId;
 
         // Act
-        var response = await Client.GetAsync(
+        HttpResponseMessage response = await Client.GetAsync(
             Routes.Organizations.GetById.Replace("{id}", nonExistentOrganizationId.ToString())
         );
 
@@ -91,16 +92,16 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_InvalidGuid_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        var invalidGuid = "invalid-guid-format";
+        string invalidGuid = "invalid-guid-format";
 
         // Act
-        var response = await Client.GetAsync(
+        HttpResponseMessage response = await Client.GetAsync(
             Routes.Organizations.GetById.Replace("{id}", invalidGuid.ToString())
         );
 
@@ -112,10 +113,10 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_Unauthenticated_ReturnsUnauthorized()
     {
         // Arrange - No authentication
-        var organizationId = FakeData.UnknownId;
+        string organizationId = FakeData.UnknownId;
 
         // Act
-        var response = await Client.GetAsync(
+        HttpResponseMessage response = await Client.GetAsync(
             Routes.Organizations.GetById.Replace("{id}", organizationId.ToString())
         );
 
@@ -127,22 +128,22 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_CrossOrganizationAccess_ReturnsForbidden()
     {
         // Arrange
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        LoginWithEmailPasswordRequestDTO user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        LoginWithEmailPasswordRequestDTO user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
 
-        var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
-        var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
+        string user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
+        string user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
 
-        var otherOrganizationId = await Client.CreateOrganization();
+        string otherOrganizationId = await Client.CreateOrganization();
 
         // Act as user1 trying to access another organization
         Client.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
 
-        var response = await Client.GetAsync(
+        HttpResponseMessage response = await Client.GetAsync(
             Routes.Organizations.GetById.Replace("{id}", otherOrganizationId.ToString())
         );
 

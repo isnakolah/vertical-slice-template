@@ -1,6 +1,6 @@
 # VerticalSlice
 
-A `dotnet new` template for a .NET 10 vertical-slice Web API, extracted from a production codebase with the product domain removed. A **Todos** slice stands in as the placeholder for your first feature.
+A `dotnet new` template for a .NET 11 vertical-slice Web API, extracted from a production codebase with the product domain removed. A **Todos** slice stands in as the placeholder for your first feature.
 
 ## Use the template
 
@@ -20,7 +20,7 @@ To update the installed template after changing it: `dotnet new install ~/dev/ve
 | Project | Purpose |
 |---|---|
 | `VerticalSlice.Api` | The API. Features live in `Features.*` folders; shared plumbing in `Common/`. |
-| `VerticalSlice.Api.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and validators for `IValidatable` requests and DTOs, registrations for handlers, AutoMapper maps (for view models not yet on generated mappings), EF configurations, options, cache key builders and the feature-flag manifest; strongly typed IDs; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer), and `ELG016`: DTO is written in capitals in every name (`LoginResponseDTO`, `UserCreateRequestDTO`, `userDTO`); `ELG017`–`ELG019`: view models end in `ViewModel` and implement `IViewModel<TEntity>`, requests never take one, and they hold only values or other view models. |
+| `VerticalSlice.Api.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and validators for `IValidatable` requests and DTOs, registrations for handlers, EF configurations, options, cache key builders and the feature-flag manifest; strongly typed IDs; the `Outcome<...>`/`Errors<...>` unions and the analyzer rules `ET0001`–`ET0012` for errors as values; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer), and `ELG016`: DTO is written in capitals in every name (`LoginResponseDTO`, `UserCreateRequestDTO`, `userDTO`); `ELG017`–`ELG019`: view models end in `ViewModel` and implement `IViewModel<TEntity>`, requests never take one, and they hold only values or other view models. |
 | `VerticalSlice.Api.EndpointWriter` | Runs before compile and writes each feature's minimal API mappings to `Features.<Feature>/<Feature>Endpoints.cs`, plus `Common/Pipeline/EndpointMappings.cs`. Also writes `<Name>ViewModel.Mapping.cs` beside each partial view model in a feature's `ViewModels/` folder (nested under it in the IDE): a SQL `Projection`, an in-memory `From`, and `ProjectTo<Name>ViewModel()` / `To<Name>ViewModel()` extensions. Write `Projection` or `From` in the view model to map it by hand, and that member is left out; with every mapping listed in `Common/Mappings/GeneratedMappings.cs`. A member with no source fails the build (`ELG009`–`ELG015`; rules are described on `Common/Mappings/Mapping.cs`). All committed, don't edit. |
 | `VerticalSlice.Api.Tests.Integration` | xUnit + `WebApplicationFactory` tests against the in-memory provider. |
 
@@ -31,7 +31,7 @@ Platform features included:
 - **FeatureManagement**: a flag for every request, with user and organization overrides and a kill switch.
 - **Caching**: versioned cache keys with invalidation events.
 
-Pipeline (source-generated, no mediator library): logging/timing, validation ([guide](VerticalSlice.Api/Common/Validation/README.md)) and feature-gate endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; failures as ProblemDetails (RFC 9457); Serilog → Seq; Swagger/OpenAPI with strongly typed IDs as strings.
+Pipeline (source-generated, no mediator library): logging/timing, validation ([guide](VerticalSlice.Api/Common/Validation/README.md)) and feature-gate endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; errors as values, checked for exhaustiveness at compile time ([guide](VerticalSlice.Api/Common/Errors/README.md), on `PUT /api/todos/{id}/complete` so far); failures as ProblemDetails (RFC 9457); Serilog → Seq; Swagger/OpenAPI with strongly typed IDs as strings.
 
 ## Run it
 
@@ -105,7 +105,6 @@ By default the API runs as a Release build with the in-memory database, so the n
 ## Known follow-ups
 
 Carried over from the source project, left as-is:
-- AutoMapper 14 has published advisories. The fixed versions (15+) need a license key for commercial use.
 - FluentAssertions 8 also needs a license for commercial use.
 - Some namespaces don't match folders (Auth entities and DTOs live in `...UserManagement.*`). Changing them changes feature flag keys.
 - Redis is in docker-compose and `.env` but isn't wired up. The distributed cache is in-memory.

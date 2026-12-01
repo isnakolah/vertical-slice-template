@@ -23,13 +23,13 @@ internal static class NamingRules
 
     public static void Register(IncrementalGeneratorInitializationContext context)
     {
-        var misspelled = context.SyntaxProvider
+        IncrementalValuesProvider<Misspelling> misspelled = context.SyntaxProvider
             .CreateSyntaxProvider(
                 predicate: static (node, _) => DeclaredName(node) is { } name && Misspells(name.ValueText),
                 transform: static (ctx, _) =>
                 {
-                    var name = DeclaredName(ctx.Node)!.Value;
-                    var location = name.GetLocation();
+                    SyntaxToken name = DeclaredName(ctx.Node)!.Value;
+                    Location location = name.GetLocation();
 
                     return new Misspelling(name.ValueText, location.SourceTree?.FilePath ?? "", location.SourceSpan, location.GetLineSpan().Span);
                 });
@@ -47,9 +47,9 @@ internal static class NamingRules
 
     internal static string Corrected(string name)
     {
-        var chars = name.ToCharArray();
+        char[] chars = name.ToCharArray();
 
-        for (var index = NextMisspelling(name, 0); index >= 0; index = NextMisspelling(name, index + 3))
+        for (int index = NextMisspelling(name, 0); index >= 0; index = NextMisspelling(name, index + 3))
         {
             chars[index + 1] = 'T';
             chars[index + 2] = 'O';
@@ -60,9 +60,9 @@ internal static class NamingRules
 
     private static int NextMisspelling(string name, int from)
     {
-        for (var index = name.IndexOf("Dto", from, StringComparison.Ordinal); index >= 0; index = name.IndexOf("Dto", index + 1, StringComparison.Ordinal))
+        for (int index = name.IndexOf("Dto", from, StringComparison.Ordinal); index >= 0; index = name.IndexOf("Dto", index + 1, StringComparison.Ordinal))
         {
-            var next = index + 3;
+            int next = index + 3;
 
             // "Dtos" is the plural; 's' followed by more lower case is another word, such as "Dtostring".
             if (next < name.Length && name[next] == 's')

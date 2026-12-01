@@ -1,332 +1,278 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Enums;
-using Xunit.Abstractions;
+using VerticalSlice.Api.Tests.Integration.Features.Auth;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Commands;
 
 /// <summary>
-/// Integration tests for LoginWithProviderCommand endpoint.
-/// Tests the actual API endpoint against real OAuth provider environments.
+/// POST /api/users/login/provider/{provider}. Google stands in for every provider: its HTTP API is answered by a stub,
+/// so each way the provider can answer is tested without a real account. Each provider's own parsing is tested in
+/// <see cref="OAuthProviderServiceTests"/>.
 /// </summary>
 [Collection("Integration Tests")]
 public class LoginWithProviderCommandTests(
-        CustomWebApplicationFactory factory,
-        ITestOutputHelper testOutputHelper
+        CustomWebApplicationFactory factory
     ) : IntegrationTestBase(factory)
 {
-    private readonly IConfiguration _configuration = factory.Services.GetRequiredService<IConfiguration>();
+    private const string GoogleTokenUrl = "https://oauth2.googleapis.com/token";
 
-    [Theory(DisplayName = "LoginWithProviderCommand: Should authenticate successfully with valid OAuth authorization code")]
+    private readonly CustomWebApplicationFactory _factory = factory;
+
+    // The route binds the enum by its exact name: "google" doesn't bind, "Google" does.
+    private static string Login(OAuthProvider provider) =>
+        Routes.Users.LoginWithProvider.Replace("{provider}", provider.ToString());
+
+    private static LoginWithProviderRequestDTO ValidRequest => new LoginWithProviderRequestDTO
+    {
+        Code = "auth-code-from-consent-screen",
+        RedirectUri = "http://localhost:3000/auth/google/callback",
+        State = "state"
+    };
+
+    [Fact(DisplayName = "LoginWithProviderCommand: a first sign-in creates the account and returns tokens; a second signs in to the same account")]
+    public async Task FirstAndSecondSignIn_ReturnTokensForOneAccount()
+    {
+        string email = $"provider-{Guid.NewGuid():N}@example.com";
+        StubProviderHandler google = GoogleAnswering(GoogleProfile(email, "Ada", "Lovelace"));
+        HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
+
+        HttpResponseMessage first = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+        HttpResponseMessage second = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        first.StatusCode.Should().Be(HttpStatusCode.OK, because: await first.Content.ReadAsStringAsync());
+        second.StatusCode.Should().Be(HttpStatusCode.OK, because: await second.Content.ReadAsStringAsync());
+
+        LoginResponseDTO? firstSession = await first.Content.ReadDataAsync<LoginResponseDTO>();
+        LoginResponseDTO? secondSession = await second.Content.ReadDataAsync<LoginResponseDTO>();
+
+        firstSession!.AccessToken.Should().NotBeNullOrWhiteSpace();
+        firstSession.RefreshToken.Should().NotBeNullOrWhiteSpace();
+        firstSession.User.Email.Should().Be(email);
+        firstSession.User.FirstName.Should().Be("Ada");
+        firstSession.User.IsActive.Should().BeTrue();
+        secondSession!.User.Id.Should().Be(firstSession.User.Id, because: "a returning user signs in to their account, not a new one");
+    }
+
+    [Fact(DisplayName = "LoginWithProviderCommand: the token request carries the code and the app's credentials, and the profile request the provider's token")]
+    public async Task SignIn_SendsCodeAndCredentials()
+    {
+        StubProviderHandler google = GoogleAnswering(GoogleProfile($"provider-{Guid.NewGuid():N}@example.com", "Ada", "Lovelace"));
+        HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
+
+        (await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        int tokenRequest = google.Requests.FindIndex(request => request.RequestUri!.ToString() == GoogleTokenUrl);
+        google.Bodies[tokenRequest].Should().Contain("code=auth-code-from-consent-screen").And.Contain("client_id=test-client-id");
+
+        HttpRequestMessage profileRequest = google.Requests.First(request => request.RequestUri!.ToString() != GoogleTokenUrl);
+        profileRequest.Headers.Authorization!.Parameter.Should().Be("google-access-token");
+    }
+
+    [Fact(DisplayName = "LoginWithProviderCommand: the provider refusing the code returns a 401 problem, auth.provider_rejected, without its answer")]
+    public async Task ProviderRefusesCode_ReturnsUnauthorizedProblem()
+    {
+        StubProviderHandler google = new StubProviderHandler(_ => StubProviderHandler.Json(
+            HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"Bad Request secret-detail"}"""));
+        HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.provider_rejected");
+        problem.GetProperty("message").GetString().Should().Be("Failed to authenticate with the external provider.");
+        problem.ToString().Should().NotContain("invalid_grant").And.NotContain("secret-detail");
+    }
+
+    [Fact(DisplayName = "LoginWithProviderCommand: the provider refusing its own access token for the profile returns auth.provider_rejected")]
+    public async Task ProviderRefusesProfile_ReturnsUnauthorizedProblem()
+    {
+        StubProviderHandler google = new StubProviderHandler(request => request.RequestUri!.ToString() == GoogleTokenUrl
+            ? StubProviderHandler.Json(HttpStatusCode.OK, GoogleTokens)
+            : StubProviderHandler.Json(HttpStatusCode.Unauthorized, """{"error":"invalid_token"}"""));
+        HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.provider_rejected");
+    }
+
+    [Theory(DisplayName = "LoginWithProviderCommand: a provider outage or an answer it can't read returns a 500 problem, auth.provider_unavailable")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, """{"error":"backend down"}""")]
+    [InlineData(HttpStatusCode.TooManyRequests, """{"error":"slow down"}""")]
+    [InlineData(HttpStatusCode.OK, "<html>not json</html>")]
+    [InlineData(HttpStatusCode.OK, """{"token_type":"Bearer"}""")]
+    public async Task ProviderUnavailable_ReturnsServerErrorProblem(HttpStatusCode status, string body)
+    {
+        StubProviderHandler google = new StubProviderHandler(_ => StubProviderHandler.Json(status, body));
+        HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.InternalServerError, "auth.provider_unavailable");
+        problem.GetProperty("message").GetString().Should().Be("The sign-in provider couldn't be reached. Try again later.");
+        problem.ToString().Should().NotContain("backend down").And.NotContain("not json");
+    }
+
+    [Fact(DisplayName = "LoginWithProviderCommand: the provider unreachable returns a 500 problem, auth.provider_unavailable")]
+    public async Task ProviderUnreachable_ReturnsServerErrorProblem()
+    {
+        StubProviderHandler google = new StubProviderHandler(_ => throw new HttpRequestException("No such host is known."));
+        HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.InternalServerError, "auth.provider_unavailable");
+        problem.ToString().Should().NotContain("No such host");
+    }
+
+    [Fact(DisplayName = "LoginWithProviderCommand: a profile without an email returns a 400 problem, auth.provider_profile_incomplete")]
+    public async Task ProfileWithoutEmail_ReturnsBadRequestProblem()
+    {
+        StubProviderHandler google = GoogleAnswering("""{"id":"google-user-1","given_name":"Ada","family_name":"Lovelace"}""");
+        HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.provider_profile_incomplete");
+        problem.GetProperty("message").GetString().Should().Be("Provider profile did not return a valid email address.");
+    }
+
+    [Fact(DisplayName = "LoginWithProviderCommand: a new account's profile without a last name returns auth.provider_profile_incomplete")]
+    public async Task NewAccountWithoutName_ReturnsBadRequestProblem()
+    {
+        StubProviderHandler google = GoogleAnswering(GoogleProfile($"provider-{Guid.NewGuid():N}@example.com", "Ada", lastName: null));
+        HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.provider_profile_incomplete");
+    }
+
+    [Fact(DisplayName = "LoginWithProviderCommand: an account that isn't active returns a 401 problem, auth.account_inactive")]
+    public async Task InactiveAccount_ReturnsUnauthorizedProblem()
+    {
+        string email = $"deactivated-{Guid.NewGuid():N}@example.com";
+        StubProviderHandler google = GoogleAnswering(GoogleProfile(email, "Ada", "Lovelace"));
+        WebApplicationFactory<Program> app = _factory.WithProvider(OAuthProvider.Google, google);
+        HttpClient client = app.CreateClient();
+        (await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await Deactivate(app, email);
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.account_inactive");
+        problem.GetProperty("message").GetString().Should().Be("Invalid provider or user information");
+    }
+
+    [Fact(DisplayName = "LoginWithProviderCommand: a deleted account's email returns auth.account_inactive, not a second account")]
+    public async Task DeletedAccount_ReturnsUnauthorizedProblem()
+    {
+        string email = $"deleted-{Guid.NewGuid():N}@example.com";
+        StubProviderHandler google = GoogleAnswering(GoogleProfile(email, "Ada", "Lovelace"));
+        WebApplicationFactory<Program> app = _factory.WithProvider(OAuthProvider.Google, google);
+        HttpClient client = app.CreateClient();
+        (await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await SoftDelete(app, email);
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
+
+        await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.account_inactive");
+    }
+
+    [Theory(DisplayName = "LoginWithProviderCommand: a provider without a client ID and secret returns a 400 problem, auth.provider_not_supported, naming provider")]
     [InlineData(OAuthProvider.Google)]
     [InlineData(OAuthProvider.Facebook)]
     [InlineData(OAuthProvider.Twitter)]
     [InlineData(OAuthProvider.Instagram)]
     [InlineData(OAuthProvider.LinkedIn)]
-    public async Task LoginWithProviderCommand_ValidAuthCode_ReturnsSuccessfulAuthentication(OAuthProvider provider)
+    public async Task UnconfiguredProvider_ReturnsBadRequestProblem(OAuthProvider provider)
     {
-        // Skip test if provider is not configured with real credentials
-        if (!IsProviderConfigured(provider))
-        {
-            testOutputHelper.WriteLine($"⏭️  Skipping {provider} - not configured with real credentials");
-            return;
-        }
+        // The test settings configure no provider, so none is called.
+        HttpResponseMessage response = await Client.PostAsJsonAsync(Login(provider), ValidRequest);
 
-        // Arrange
-        testOutputHelper.WriteLine($"🚀 Testing LoginWithProviderCommand for {provider}");
-        
-        var authCode = GetTestAuthCode(provider);
-        var redirectUri = GetTestRedirectUri(provider);
-        
-        var loginRequest = new LoginWithProviderRequestDTO
-        {
-            Code = authCode,
-            RedirectUri = redirectUri,
-            Scope = GetTestScopes(provider),
-            Permissions = GetTestPermissions(provider),
-            CodeVerifier = provider == OAuthProvider.Twitter ? GenerateCodeVerifier() : null,
-            State = $"test_state_{provider}_{DateTime.UtcNow.Ticks}"
-        };
-
-        var endpoint = Routes.Users.LoginWithProvider.Replace("{provider}", provider.ToString().ToLower());
-        
-        testOutputHelper.WriteLine($"📤 POST {endpoint}");
-        testOutputHelper.WriteLine($"📋 Request: {JsonSerializer.Serialize(loginRequest, new JsonSerializerOptions { WriteIndented = true })}");
-
-        // Act
-        var response = await Client.PostAsJsonAsync(endpoint, loginRequest);
-
-        // Assert
-        var responseContent = await response.Content.ReadAsStringAsync();
-        testOutputHelper.WriteLine($"📥 Status: {response.StatusCode}");
-        testOutputHelper.WriteLine($"📄 Response: {responseContent}");
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK, 
-            $"LoginWithProviderCommand should return 200 OK for {provider}. Response: {responseContent}");
-
-        var apiResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(JsonSerializerOptions.Web);
-
-        // Validate command response structure
-        apiResponse.Should().NotBeNull("Command response should not be null");
-        apiResponse.Success.Should().BeTrue("Command should indicate success");
-        apiResponse.Message.Should().NotBeNullOrWhiteSpace("Success message should be present");
-        apiResponse.Errors.Should().BeEmpty("Command should not return errors on success");
-        apiResponse.Timestamp.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
-
-        var authData = apiResponse.Data;
-        authData.Should().NotBeNull("Authentication data should be returned");
-        authData.AccessToken.Should().NotBeNullOrWhiteSpace("Access token should be generated");
-        authData.RefreshToken.Should().NotBeNullOrWhiteSpace("Refresh token should be generated");
-        authData.AuthTokenExpiry.Should().BeAfter(DateTime.UtcNow, "Access token should not be expired");
-        authData.RefreshTokenExpiry.Should().BeAfter(DateTime.UtcNow, "Refresh token should not be expired");
-        authData.RefreshTokenExpiry.Should().BeAfter(authData.AuthTokenExpiry, "Refresh token should last longer than access token");
-
-        var user = authData.User;
-        user.Should().NotBeNull("User information should be included");
-        user.Email.Should().NotBeNullOrWhiteSpace("User email should be present");
-        user.FirstName.Should().NotBeNullOrWhiteSpace("User first name should be present");
-        user.LastName.Should().NotBeNullOrWhiteSpace("User last name should be present");
-        user.IsActive.Should().BeTrue("User should be active");
-        user.Id.Should().NotBeNull("User ID should be assigned");
-
-        testOutputHelper.WriteLine($"✅ LoginWithProviderCommand test passed for {provider}");
-        testOutputHelper.WriteLine($"👤 User: {user.FirstName} {user.LastName} ({user.Email})");
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.provider_not_supported");
+        problem.GetProperty("errors").GetProperty("provider")[0].GetString().Should().Be("Invalid OAuth provider.");
     }
 
-    [Theory(DisplayName = "LoginWithProviderCommand: Should return unauthorized with invalid authorization code")]
-    [InlineData(OAuthProvider.Google)]
-    [InlineData(OAuthProvider.Facebook)]
-    [InlineData(OAuthProvider.Twitter)]
-    [InlineData(OAuthProvider.Instagram)]
-    [InlineData(OAuthProvider.LinkedIn)]
-    public async Task LoginWithProviderCommand_InvalidAuthCode_ReturnsUnauthorized(OAuthProvider provider)
+    [Fact(DisplayName = "LoginWithProviderCommand: the Unknown provider returns a 400 problem, auth.provider_not_supported")]
+    public async Task UnknownProvider_ReturnsBadRequestProblem()
     {
-        // Skip test if provider is not configured
-        if (!IsProviderConfigured(provider))
-        {
-            testOutputHelper.WriteLine($"⏭️  Skipping {provider} - not configured");
-            return;
-        }
+        HttpResponseMessage response = await Client.PostAsJsonAsync(Login(OAuthProvider.Unknown), ValidRequest);
 
-        // Arrange
-        var loginRequest = new LoginWithProviderRequestDTO
-        {
-            Code = "invalid_authorization_code_12345",
-            RedirectUri = GetTestRedirectUri(provider),
-            Scope = GetTestScopes(provider),
-            Permissions = GetTestPermissions(provider),
-            State = $"test_invalid_{provider}"
-        };
-
-        var endpoint = Routes.Users.LoginWithProvider.Replace("{provider}", provider.ToString().ToLower());
-        
-        testOutputHelper.WriteLine($"🚫 Testing invalid auth code for {provider}");
-
-        // Act
-        var response = await Client.PostAsJsonAsync(endpoint, loginRequest);
-
-        // Assert
-        var responseContent = await response.Content.ReadAsStringAsync();
-        testOutputHelper.WriteLine($"📥 Status: {response.StatusCode}");
-
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, 
-            $"LoginWithProviderCommand should return 401 for invalid auth code");
-
-        var apiResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(JsonSerializerOptions.Web);
-
-        apiResponse.Should().NotBeNull();
-        apiResponse.Success.Should().BeFalse();
-        apiResponse.Data.Should().BeNull();
-        apiResponse.Errors.Should().NotBeEmpty();
-        
-        testOutputHelper.WriteLine($"✅ Invalid auth code test passed for {provider}");
+        await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.provider_not_supported");
     }
 
-    [Theory(DisplayName = "LoginWithProviderCommand: Should return bad request with empty authorization code")]
-    [InlineData(OAuthProvider.Google)]
-    [InlineData(OAuthProvider.Facebook)]
-    [InlineData(OAuthProvider.Twitter)]
-    [InlineData(OAuthProvider.Instagram)]
-    [InlineData(OAuthProvider.LinkedIn)]
-    public async Task LoginWithProviderCommand_EmptyAuthCode_ReturnsBadRequest(OAuthProvider provider)
+    [Fact(DisplayName = "LoginWithProviderCommand: an empty authorization code returns a 400 problem, request.invalid")]
+    public async Task EmptyAuthCode_ReturnsBadRequest()
     {
-        // Skip test if provider is not configured
-        if (!IsProviderConfigured(provider))
-        {
-            testOutputHelper.WriteLine($"⏭️  Skipping {provider} - not configured");
-            return;
-        }
+        HttpResponseMessage response = await Client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest with { Code = "" });
 
-        // Arrange
-        var loginRequest = new LoginWithProviderRequestDTO
-        {
-            Code = "", // Empty code should trigger validation error
-            RedirectUri = GetTestRedirectUri(provider),
-            State = $"test_empty_code_{provider}"
-        };
+        HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
 
-        var endpoint = Routes.Users.LoginWithProvider.Replace("{provider}", provider.ToString().ToLower());
-        
-        testOutputHelper.WriteLine($"❌ Testing empty auth code for {provider}");
-
-        // Act
-        var response = await Client.PostAsJsonAsync(endpoint, loginRequest);
-
-        // Assert
-        var responseContent = await response.Content.ReadAsStringAsync();
-        testOutputHelper.WriteLine($"📥 Status: {response.StatusCode}");
-
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest,
-            $"LoginWithProviderCommand should return 400 for empty auth code");
-
-        var apiResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(JsonSerializerOptions.Web);
-
-        apiResponse.Should().NotBeNull();
-        apiResponse.Success.Should().BeFalse();
-        apiResponse.Data.Should().BeNull();
-        apiResponse.Errors.Should().NotBeEmpty();
-
-        testOutputHelper.WriteLine($"✅ Empty auth code test passed for {provider}");
-    }
-
-    [Theory(DisplayName = "LoginWithProviderCommand: Should return bad request with invalid redirect URI")]
-    [InlineData(OAuthProvider.Google)]
-    [InlineData(OAuthProvider.Facebook)]
-    [InlineData(OAuthProvider.Twitter)]
-    [InlineData(OAuthProvider.Instagram)]
-    [InlineData(OAuthProvider.LinkedIn)]
-    public async Task LoginWithProviderCommand_InvalidRedirectUri_ReturnsBadRequest(OAuthProvider provider)
-    {
-        // Skip test if provider is not configured
-        if (!IsProviderConfigured(provider))
-        {
-            testOutputHelper.WriteLine($"⏭️  Skipping {provider} - not configured");
-            return;
-        }
-
-        // Arrange
-        var loginRequest = new LoginWithProviderRequestDTO
-        {
-            Code = "dummy_code_12345",
-            RedirectUri = "not-a-valid-uri", // Invalid URI format
-            State = $"test_invalid_uri_{provider}"
-        };
-
-        var endpoint = Routes.Users.LoginWithProvider.Replace("{provider}", provider.ToString().ToLower());
-        
-        testOutputHelper.WriteLine($"❌ Testing invalid redirect URI for {provider}");
-
-        // Act
-        var response = await Client.PostAsJsonAsync(endpoint, loginRequest);
-
-        // Assert
-        var responseContent = await response.Content.ReadAsStringAsync();
-        testOutputHelper.WriteLine($"📥 Status: {response.StatusCode}");
-
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest,
-            $"LoginWithProviderCommand should return 400 for invalid redirect URI");
-
-        testOutputHelper.WriteLine($"✅ Invalid redirect URI test passed for {provider}");
-    }
-
-    [Fact(DisplayName = "LoginWithProviderCommand: Should return bad request for unsupported provider")]
-    public async Task LoginWithProviderCommand_UnsupportedProvider_ReturnsBadRequest()
-    {
-        // Arrange
-        var loginRequest = new LoginWithProviderRequestDTO
-        {
-            Code = "dummy_code_12345",
-            RedirectUri = "http://localhost:3000/callback",
-            State = "test_unsupported_provider"
-        };
-
-        var endpoint = "/api/users/login/provider/unsupportedprovider";
-        
-        testOutputHelper.WriteLine($"🚫 Testing unsupported provider");
-
-        // Act
-        var response = await Client.PostAsJsonAsync(endpoint, loginRequest);
-
-        // Assert
-        var responseContent = await response.Content.ReadAsStringAsync();
-        testOutputHelper.WriteLine($"📥 Status: {response.StatusCode}");
-
-        // The route can't bind the provider, so this is rejected before any handler runs and has no body.
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-        testOutputHelper.WriteLine($"✅ Unsupported provider test passed");
+        problem.Extensions["code"]!.ToString().Should().Be("request.invalid");
+        problem.Errors.Should().ContainKey("code");
     }
 
-    private bool IsProviderConfigured(OAuthProvider provider)
+    [Fact(DisplayName = "LoginWithProviderCommand: a redirect URI that isn't a URL returns a 400 problem, request.invalid")]
+    public async Task InvalidRedirectUri_ReturnsBadRequest()
     {
-        var clientId = _configuration[$"OAuth:{provider}:ClientId"];
-        var clientSecret = _configuration[$"OAuth:{provider}:ClientSecret"];
-        
-        return !string.IsNullOrWhiteSpace(clientId) && 
-               !clientId.Contains("YOUR_") && 
-               !string.IsNullOrWhiteSpace(clientSecret) && 
-               !clientSecret.Contains("YOUR_");
+        HttpResponseMessage response = await Client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest with { RedirectUri = "not-a-valid-uri" });
+
+        HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        problem.Errors.Should().ContainKey("redirectUri");
     }
 
-    private string GetTestRedirectUri(OAuthProvider provider)
+    [Fact(DisplayName = "LoginWithProviderCommand: a provider name the route can't read returns 400")]
+    public async Task UnreadableProvider_ReturnsBadRequest()
     {
-        return _configuration[$"OAuth:{provider}:TestRedirectUri"] ?? 
-               $"http://localhost:3000/auth/{provider.ToString().ToLower()}/callback";
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/users/login/provider/unsupportedprovider", ValidRequest);
+
+        // Rejected while binding the route, before any handler runs.
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    private string? GetTestScopes(OAuthProvider provider)
-    {
-        var scopes = _configuration.GetSection($"OAuth:{provider}:TestScopes").Get<string[]>();
-        return scopes != null ? string.Join(" ", scopes) : null;
-    }
+    private const string GoogleTokens =
+        """{"access_token":"google-access-token","token_type":"Bearer","expires_in":3599,"refresh_token":"google-refresh-token","scope":"openid email profile"}""";
 
-    private string[]? GetTestPermissions(OAuthProvider provider)
-    {
-        return _configuration.GetSection($"OAuth:{provider}:TestPermissions").Get<string[]>();
-    }
-
-    private string GenerateCodeVerifier()
-    {
-        const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
-        var random = new Random();
-        return new string(Enumerable.Repeat(chars, 128)
-            .Select(s => s[random.Next(s.Length)]).ToArray());
-    }
-
-    /// <summary>
-    /// Gets a test authorization code for the specified provider.
-    /// In a real test environment, replace this with actual OAuth provider integration.
-    /// You can either:
-    /// 1. Use pre-generated test codes from provider test consoles
-    /// 2. Implement automated OAuth flows
-    /// 3. Use provider-specific test endpoints
-    /// </summary>
-    private string GetTestAuthCode(OAuthProvider provider)
-    {
-        // Check for pre-configured test tokens first
-        var testToken = _configuration[$"TestTokens:{provider}:AuthCode"];
-        if (!string.IsNullOrWhiteSpace(testToken))
+    private static string GoogleProfile(string email, string firstName, string? lastName) =>
+        JsonSerializer.Serialize(new Dictionary<string, object?>
         {
-            testOutputHelper.WriteLine($"✅ Using pre-configured test token for {provider}");
-            return testToken;
-        }
+            ["id"] = $"google-{Guid.NewGuid():N}",
+            ["email"] = email,
+            ["verified_email"] = true,
+            ["name"] = $"{firstName} {lastName}".Trim(),
+            ["given_name"] = firstName,
+            ["family_name"] = lastName,
+        });
 
-        // Generate realistic test codes for demonstration
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var random = new Random().Next(100000, 999999);
-        
-        return provider switch
-        {
-            OAuthProvider.Google => $"4/{Guid.NewGuid():N}",
-            OAuthProvider.Facebook => $"AQD{Guid.NewGuid():N}#{timestamp}",
-            OAuthProvider.Twitter => $"tw_{Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{timestamp}_{random}"))}",
-            OAuthProvider.Instagram => $"ig_{timestamp}_{random}",
-            OAuthProvider.LinkedIn => $"li_{Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{timestamp}_{random}"))}",
-            _ => $"{provider}_test_code_{timestamp}_{random}"
-        };
+    // Answers the token request with tokens, and any other (the profile) with the profile.
+    private static StubProviderHandler GoogleAnswering(string profile) =>
+        new StubProviderHandler(request => request.RequestUri!.ToString() == GoogleTokenUrl
+            ? StubProviderHandler.Json(HttpStatusCode.OK, GoogleTokens)
+            : StubProviderHandler.Json(HttpStatusCode.OK, profile));
+
+    private static async Task Deactivate(WebApplicationFactory<Program> app, string email)
+    {
+        using IServiceScope scope = app.Services.CreateScope();
+        DbContext dbContext = (DbContext)scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        ApplicationUser user = await dbContext.Set<ApplicationUser>().SingleAsync(existing => existing.Email == email);
+        user.Deactivate();
+        await dbContext.SaveChangesAsync();
+    }
+
+    private static async Task SoftDelete(WebApplicationFactory<Program> app, string email)
+    {
+        using IServiceScope scope = app.Services.CreateScope();
+        DbContext dbContext = (DbContext)scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        ApplicationUser user = await dbContext.Set<ApplicationUser>().SingleAsync(existing => existing.Email == email);
+        dbContext.Entry(user).Property(nameof(ApplicationUser.IsDeleted)).CurrentValue = true;
+        await dbContext.SaveChangesAsync();
     }
 }

@@ -1,6 +1,5 @@
 using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.Events;
 
@@ -12,12 +11,31 @@ public sealed class SendEmailWhenUserActivatedEvent(
 {
     public async Task Handle(UserActivatedEvent notification, CancellationToken cancellationToken)
     {
-        var user = await dbContext
+        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstAsync(user => user.Id == notification.User.Id, cancellationToken);
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == notification.User.Id,
+                onMissing: () => new UserErrors.NotFound(notification.User.Id),
+                cancellationToken: cancellationToken);
 
-        await emailService.SendAsync(user.Email, "Your account has been activated", "Your account has been activated.");
+        // Deleted before this ran: nobody to tell.
+        if (error is UserErrors.NotFound)
+        {
+            logger.LogWarning("Activation email not sent: user {UserId} no longer exists ({ErrorCode})", error.Id, error.Code);
+            return;
+        }
 
-        logger.LogInformation("User {UserId} has been activated", notification.User.Id);
+        SendEmailErrors? sendError = await emailService.SendAsync(
+            toEmail: user.Email,
+            subject: "Your account has been activated",
+            htmlMessage: "Your account has been activated.");
+
+        if (sendError != null)
+        {
+            logger.LogEmailNotSent(sendError, purpose: "Activation email", userId: user.Id);
+            return;
+        }
+
+        logger.LogInformation("User {UserId} has been activated", user.Id);
     }
 }

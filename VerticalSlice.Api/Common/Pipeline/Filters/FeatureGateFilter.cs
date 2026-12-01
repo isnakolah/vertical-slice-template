@@ -1,7 +1,10 @@
+using VerticalSlice.Api.Features.FeatureManagement;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 
 namespace VerticalSlice.Api;
 
+/// <summary>Answers <see cref="FeatureErrors.Disabled"/> for a request whose feature is switched off for the caller.</summary>
+[FailsWith(typeof(FeatureErrors.Disabled))]
 public sealed class FeatureGateFilter<TRequest>(
         IFeatureRegistry registry,
         IFeatureEvaluator evaluator,
@@ -12,19 +15,19 @@ public sealed class FeatureGateFilter<TRequest>(
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         // TODO: Check if user is SuperAdmin
-        if (!registry.TryGetFeatureKey(typeof(TRequest), out var key))
-            throw new InvalidOperationException($"Feature key not found for request type {typeof(TRequest).FullName}");
+        // The registry is built from every routed request at startup, so a request without a key is a bug in it.
+        if (!registry.TryGetFeatureKey(typeof(TRequest), out string? key))
+            throw new System.Diagnostics.UnreachableException($"Feature key not found for request type {typeof(TRequest).FullName}");
 
-        var featureIsEnabled = await evaluator
+        bool featureIsEnabled = await evaluator
             .IsEnabledAsync(
                 key,
-                currentUser.OrganizationId, 
-                currentUser.UserId, 
+                currentUser.OrganizationId,
+                currentUser.UserId,
                 context.HttpContext.RequestAborted);
 
-        if (!featureIsEnabled) 
-            throw new UnauthorizedAccessException($"Feature '{key}' is not enabled for the current user or organization.");
-
-        return await next(context);
+        return featureIsEnabled
+            ? await next(context)
+            : new FeatureErrors.Disabled(key).ToProblem();
     }
 }

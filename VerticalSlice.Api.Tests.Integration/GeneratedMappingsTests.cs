@@ -20,14 +20,14 @@ public class GeneratedMappingsTests
     [MemberData(nameof(Mappings))]
     public void Projection_translates_to_SQL(string dto)
     {
-        var mapping = GeneratedMappings.All.Single(m => m.Destination.Name == dto);
-        using var context = SqlServerContext();
+        GeneratedMapping mapping = GeneratedMappings.All.Single(m => m.Destination.Name == dto);
+        using ApplicationDbContext context = SqlServerContext();
 
         // Owned types, such as Address, can't be queried on their own: their owner's projection covers them.
         if (context.Model.FindEntityType(mapping.Source) is not { } entityType || entityType.IsOwned())
             return;
 
-        var translate = () => QueryOf(context, mapping).ToQueryString();
+        Func<string> translate = () => QueryOf(context, mapping).ToQueryString();
 
         translate.Should().NotThrow("EF has to translate the whole projection, nested DTOs included");
     }
@@ -35,13 +35,12 @@ public class GeneratedMappingsTests
     [Fact]
     public void Every_generated_DTO_is_listed()
     {
-        var mapped = GeneratedMappings.All.Select(mapping => mapping.Destination).ToHashSet();
+        HashSet<Type> mapped = GeneratedMappings.All.Select(mapping => mapping.Destination).ToHashSet();
 
-        // A read DTO with no Mapping(Profile) left is no longer on AutoMapper, so the writer must have mapped it.
-        var expected = typeof(IViewModel<>).Assembly.GetTypes()
+        // Every view model is mapped by the writer: there's no other mapper left.
+        IEnumerable<Type> expected = typeof(IViewModel<>).Assembly.GetTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false })
-            .Where(type => type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IViewModel<>)))
-            .Where(type => type.GetMethod("Mapping", [typeof(AutoMapper.Profile)]) is null);
+            .Where(type => type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IViewModel<>)));
 
         expected.Should().BeSubsetOf(mapped);
     }
@@ -49,9 +48,9 @@ public class GeneratedMappingsTests
     [Fact]
     public void Organization_projection_reads_its_addresses_in_the_same_query()
     {
-        using var context = SqlServerContext();
+        using ApplicationDbContext context = SqlServerContext();
 
-        var sql = context.Set<Organization>().ProjectToOrganizationViewModel().ToQueryString();
+        string sql = context.Set<Organization>().ProjectToOrganizationViewModel().ToQueryString();
 
         sql.Should().Contain("[OrganizationAddresses]").And.Contain("[State]");
     }
@@ -59,12 +58,12 @@ public class GeneratedMappingsTests
     [Fact]
     public void Organization_maps_the_same_in_SQL_and_in_memory()
     {
-        var organization = Organization.Create(name: "Acme", slug: "acme", description: "Makes things");
+        Organization organization = Organization.Create(name: "Acme", slug: "acme", description: "Makes things");
         organization.AddAddress(Address.Create(type: "Office", city: "Springfield", state: "Oregon", postalCode: "97477", country: "US", isPrimary: true, street: "1 Main Street"));
 
         // LINQ to objects runs the same expression EF translates.
-        var projected = new[] { organization }.AsQueryable().ProjectToOrganizationViewModel().Single();
-        var inMemory = organization.ToOrganizationViewModel();
+        OrganizationViewModel projected = new[] { organization }.AsQueryable().ProjectToOrganizationViewModel().Single();
+        OrganizationViewModel inMemory = organization.ToOrganizationViewModel();
 
         inMemory.Should().BeEquivalentTo(projected);
         inMemory.Status.Should().Be("Active");
@@ -85,11 +84,11 @@ public class GeneratedMappingsTests
 
     private static IQueryable QueryOf(DbContext context, GeneratedMapping mapping)
     {
-        var set = (IQueryable)typeof(DbContext).GetMethod(nameof(DbContext.Set), Type.EmptyTypes)!
+        IQueryable set = (IQueryable)typeof(DbContext).GetMethod(nameof(DbContext.Set), Type.EmptyTypes)!
             .MakeGenericMethod(mapping.Source)
             .Invoke(context, null)!;
 
-        var select = Expression.Call(typeof(Queryable), nameof(Queryable.Select), [mapping.Source, mapping.Destination], set.Expression, Expression.Quote(mapping.Projection));
+        MethodCallExpression select = Expression.Call(typeof(Queryable), nameof(Queryable.Select), [mapping.Source, mapping.Destination], set.Expression, Expression.Quote(mapping.Projection));
 
         return set.Provider.CreateQuery(select);
     }

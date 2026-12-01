@@ -10,7 +10,7 @@ public static class Validation
     /// <param name="utcNow">The time rules compare against. Defaults to now: pass a fixed time in tests.</param>
     public static ValidationErrors Check<T>(T value, DateTime? utcNow = null) where T : class
     {
-        var rules = new Rules(utcNow);
+        Rules rules = new Rules(utcNow);
 
         Run(value, rules);
 

@@ -1,6 +1,11 @@
+using VerticalSlice.Api.Features.UserManagement;
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
+
+using GetCurrentUserFeaturesOutcome = Outcome<
+    IDictionary<string, IEnumerable<FeatureViewModel>>,
+    CurrentUserErrors.NotFound>;
 
 [Authorize]
 [Query(
@@ -8,15 +13,23 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
     summary: "Get current user's active features.",
     description: "Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name."
 )]
-public sealed record GetCurrentUserFeaturesQuery : IHttpRequest<IDictionary<string, IEnumerable<FeatureViewModel>>>;
+public sealed record GetCurrentUserFeaturesQuery;
 
 public sealed class GetCurrentUserFeaturesQueryHandler(
         ICurrentUserService currentUserService,
-        IRequestPipeline<GetUserFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> userFeatures
-    ) : IHttpRequestHandler<GetCurrentUserFeaturesQuery, IDictionary<string, IEnumerable<FeatureViewModel>>>
+        IRequestPipeline<GetUserFeaturesQuery, GetUserFeaturesQueryOutcome> userFeatures
+    ) : IRequestHandler<GetCurrentUserFeaturesQuery, GetCurrentUserFeaturesOutcome>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> HandleAsync(GetCurrentUserFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<GetCurrentUserFeaturesOutcome> HandleAsync(
+        GetCurrentUserFeaturesQuery request, CancellationToken cancellationToken)
     {
-        return await userFeatures.SendAsync(new GetUserFeaturesQuery(currentUserService.UserId), cancellationToken);
+        (IDictionary<string, IEnumerable<FeatureViewModel>> features, UserErrors.NotFound? error) = await userFeatures
+            .SendAsync(new GetUserFeaturesQuery(currentUserService.UserId), cancellationToken);
+
+        // The token is still valid, but its user was deleted since signing in.
+        if (error is UserErrors.NotFound)
+            return new CurrentUserErrors.NotFound(currentUserService.UserId.ToString());
+
+        return features;
     }
 }

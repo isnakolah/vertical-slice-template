@@ -64,22 +64,22 @@ internal static class Diagnostics
 
     public static void ReportMissingWellKnownTypes(SourceProductionContext context, EquatableArray<string> missing)
     {
-        foreach (var name in missing)
+        foreach (string name in missing)
             context.ReportDiagnostic(Diagnostic.Create(MissingWellKnownType, Location.None, name));
     }
 
     public static void Report(SourceProductionContext context, PipelineModel model)
     {
-        foreach (var problem in model.HandlerCounts)
+        foreach (HandlerCountFacts problem in model.HandlerCounts)
             context.ReportDiagnostic(Diagnostic.Create(HandlerCount, problem.Location.ToLocation(), problem.Request, problem.Count));
 
-        foreach (var step in model.InvalidSteps)
+        foreach (ConfiguredStepFacts step in model.InvalidSteps)
             context.ReportDiagnostic(Diagnostic.Create(InvalidStep, Location.None, step.Step, step.Reason));
     }
 
     public static void Report(SourceProductionContext context, TypeFacts[] types)
     {
-        foreach (var type in types)
+        foreach (TypeFacts type in types)
         {
             if (type.Route is null && NeedsRoute(type))
                 Add(context, MissingRoute, type);
@@ -90,7 +90,7 @@ internal static class Diagnostics
             if (CannotBeRegistered(type))
                 Add(context, CannotRegister, type);
 
-            foreach (var reason in UnsupportedReasons(type))
+            foreach (string reason in UnsupportedReasons(type))
                 context.ReportDiagnostic(Diagnostic.Create(Unsupported, type.Location.ToLocation(), type.ClrFullName, reason));
         }
     }
@@ -110,9 +110,9 @@ internal static class Diagnostics
         if (!type.IsConcrete)
             return false;
 
-        var isEntityConfiguration = type.Implementing(WellKnownNames.EntityConfiguration).Any() && type.HasParameterlessConstructor;
+        bool isEntityConfiguration = type.Implementing(WellKnownNames.EntityConfiguration).Any() && type.HasParameterlessConstructor;
 
-        var scannedWhateverItsAccessibility = isEntityConfiguration
+        bool scannedWhateverItsAccessibility = isEntityConfiguration
             || type.OptionsSection is not null
             || type.IsAutoMapperProfile
             || type.Implementing(
@@ -123,7 +123,7 @@ internal static class Diagnostics
         if (scannedWhateverItsAccessibility && !type.IsReferenceable)
             return true;
 
-        var scannedWhenOpenGeneric = type.Implementing(
+        bool scannedWhenOpenGeneric = type.Implementing(
             WellKnownNames.NotificationHandler, WellKnownNames.ExceptionHandler, WellKnownNames.CacheKeyBuilder,
             WellKnownNames.Request, WellKnownNames.HttpRequest1).Any();
 
@@ -135,8 +135,8 @@ internal static class Diagnostics
 
     private static IEnumerable<string> UnsupportedReasons(TypeFacts type)
     {
-        if (type.Route is not null && !type.Implementing(WellKnownNames.Request).Any())
-            yield return "has a route attribute but isn't an IRequest<TResponse>, so no pipeline exists for its endpoint to call.";
+        // A routed type that isn't an IRequest<TResponse> must have one handler answering with an Outcome<...>.
+        // That needs every handler in view, so PipelineModel checks it and reports ELG006.
 
         if (type.Route is { Template: "" })
             yield return "has a route attribute, but its route couldn't be read from a constructor argument named 'route'.";
@@ -144,7 +144,7 @@ internal static class Diagnostics
         if (type.HasAutoMapAttribute || type.Implementing(WellKnownNames.AutoMapperHelpers).Any())
             yield return "relies on AutoMapper's assembly scan, which is no longer used. Register it by hand, or teach the generator about it.";
 
-        var handlesBroadType = !type.IsOpenGeneric && type.IsConcrete && type
+        bool handlesBroadType = !type.IsOpenGeneric && type.IsConcrete && type
             .Implementing(WellKnownNames.NotificationHandler)
             .Any(handler => !handler.FirstArgumentIsSealed);
 

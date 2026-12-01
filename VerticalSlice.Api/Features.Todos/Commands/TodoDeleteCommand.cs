@@ -1,8 +1,14 @@
 using VerticalSlice.Api.Features.Todos.Entities;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Todos.Commands;
+
+using TodoDeleteOutcome = Outcome<
+    Ok,
+    TodoErrors.NotFound,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.SaveFailed>;
 
 [Authorize]
 [DeleteCommand(
@@ -12,25 +18,34 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
 )]
 public sealed record TodoDeleteCommand(
         [FromRoute] TodoId Id
-    ) : IHttpRequest;
+    );
 
 public sealed class TodoDeleteCommandHandler(
         IApplicationDbContext dbContext
-    ) : IHttpRequestHandler<TodoDeleteCommand>
+    ) : IRequestHandler<TodoDeleteCommand, TodoDeleteOutcome>
 {
-    public async Task<IResult> HandleAsync(TodoDeleteCommand request, CancellationToken cancellationToken)
+    public async Task<TodoDeleteOutcome> HandleAsync(TodoDeleteCommand request, CancellationToken cancellationToken)
     {
-        var todo = await dbContext
+        (Todo todo, TodoErrors.NotFound? error) = await dbContext
             .GetQueryable<Todo>()
-            .FirstOrDefaultAsync(todo => todo.Id == request.Id, cancellationToken);
+            .FirstOrErrorAsync(existing => existing.Id == request.Id, () => new TodoErrors.NotFound(request.Id), cancellationToken);
 
-        if (todo is null)
-            return ApiResult.NotFound();
+        if (error is TodoErrors.NotFound) return error;
 
         dbContext.Delete(todo);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        return ApiResult.Ok();
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Deleted by someone else in between: gone either way, but say so rather than claim the delete.
+                PersistenceErrors.Changed => new TodoErrors.NotFound(request.Id),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
+
+        return TypedResults.Ok();
     }
 }

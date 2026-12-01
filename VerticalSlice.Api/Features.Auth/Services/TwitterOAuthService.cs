@@ -1,200 +1,103 @@
-using System.Text.Json;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.Auth.Services.Models;
 using VerticalSlice.Api.Features.UserManagement.Enums;
-using VerticalSlice.Api.Features.UserManagement.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.Auth.Services;
 
 /// <summary>
-/// Twitter OAuth service implementation for handling authentication with Twitter.
+/// Twitter (X) sign-in over its OAuth 2.0 API, with PKCE. Twitter never shares an email, so a sign-in with it answers
+/// that the profile is incomplete. Failures come back as errors from <see cref="OAuthHttpAdapter"/>.
 /// </summary>
 public sealed class TwitterOAuthService(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
-        ILogger<TwitterOAuthService> logger,
-        IApplicationDbContext context
-    ) : IoAuthProviderService
+        ILogger<TwitterOAuthService> logger
+    ) : IOAuthProviderService
 {
-    private readonly HttpClient _httpClient = httpClientFactory.CreateClient(nameof(Provider));
+    private const string TokenUrl = "https://api.twitter.com/2/oauth2/token";
+    private const string ProfileUrl = "https://api.twitter.com/2/users/me?user.fields=profile_image_url";
+
+    private readonly HttpClient _httpClient = httpClientFactory.CreateClient($"{OAuthProvider.Twitter}OAuth");
 
     public OAuthProvider Provider => OAuthProvider.Twitter;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDTO)
+    public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> ExchangeCodeAsync(
+        OAuthCodeDTO code, CancellationToken cancellationToken)
     {
-        try
+        OAuthClientCredentials? credentials = OAuthClientCredentials.From(configuration, Provider);
+
+        if (credentials is null)
+            return OAuthHttpAdapter.NotConfigured(Provider, logger);
+
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, TokenUrl);
+        request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            var clientId = configuration["OAuth:Twitter:ClientId"];
-            var clientSecret = configuration["OAuth:Twitter:ClientSecret"];
+            ["grant_type"] = "authorization_code",
+            ["code"] = code.Code,
+            ["redirect_uri"] = code.RedirectUri,
+            ["client_id"] = credentials.ClientId,
+            ["code_verifier"] = code.CodeVerifier ?? string.Empty
+        });
 
-            if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
-            {
-                logger.LogError("Twitter OAuth configuration is missing");
-                return OAuthTokenResult.CreateFailure("OAuth configuration is missing");
-            }
+        // A confidential client authenticates with Basic auth. Set on the request, not the shared client.
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Basic",
+            Convert.ToBase64String(Encoding.UTF8.GetBytes($"{credentials.ClientId}:{credentials.ClientSecret}")));
 
-            var tokenRequestParams = new Dictionary<string, string>
+        return await _httpClient.RequestTokensAsync(
+            request: request,
+            provider: Provider,
+            logger: logger,
+            refreshTokenIfNoneIssued: null,
+            cancellationToken: cancellationToken);
+    }
+
+    public async Task<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> GetProfileAsync(
+        string accessToken, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, ProfileUrl);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        (TwitterUserResponse response, OAuthProviderErrors? error) = await _httpClient.SendToProviderAsync<TwitterUserResponse>(
+            request: request,
+            provider: Provider,
+            logger: logger,
+            cancellationToken: cancellationToken);
+
+        if (error != null)
+            return error switch
             {
-                ["grant_type"] = "authorization_code",
-                ["code"] = codeDTO.Code,
-                ["redirect_uri"] = codeDTO.RedirectUri,
-                ["client_id"] = clientId,
-                ["code_verifier"] = codeDTO.CodeVerifier ?? string.Empty
+                AuthErrors.ProviderRejected rejected => rejected,
+                AuthErrors.ProviderUnavailable unavailable => unavailable,
             };
 
-            var authHeader = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
-            _httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", authHeader);
+        if (response.Data is not { Id: { Length: > 0 } id } user)
+            return OAuthHttpAdapter.Malformed(Provider, logger, "Twitter's profile has no id.");
 
-            var tokenContent = new FormUrlEncodedContent(tokenRequestParams);
-            var tokenResponse = await _httpClient.PostAsync("https://api.twitter.com/2/oauth2/token", tokenContent);
-
-            if (!tokenResponse.IsSuccessStatusCode)
-            {
-                var errorContent = await tokenResponse.Content.ReadAsStringAsync();
-                logger.LogWarning("Twitter token exchange failed: {StatusCode} - {Error}", tokenResponse.StatusCode, errorContent);
-                return OAuthTokenResult.CreateFailure($"Token exchange failed: {tokenResponse.StatusCode}");
-            }
-
-            var tokenResponseContent = await tokenResponse.Content.ReadAsStringAsync();
-            var tokenData = JsonSerializer.Deserialize<TwitterTokenResponse>(tokenResponseContent);
-
-            if (tokenData?.AccessToken == null)
-            {
-                logger.LogWarning("Twitter token response missing access_token");
-                return OAuthTokenResult.CreateFailure("Invalid token response");
-            }
-
-            var expiresIn = tokenData.ExpiresIn ?? 3600;
-            var expiry = DateTime.UtcNow.AddSeconds(expiresIn);
-
-            return OAuthTokenResult.CreateSuccess(
-                accessToken: tokenData.AccessToken,
-                providerRefreshToken: null, // Twitter doesn't provide refresh tokens
-                accessTokenExpiry: expiry,
-                scope: tokenData.Scope,
-                tokenType: tokenData.TokenType ?? "Bearer"
-            );
-        }
-        catch (HttpRequestException ex)
-        {
-            logger.LogError(ex, "HTTP error during Twitter token exchange");
-            return OAuthTokenResult.CreateFailure("Network error during token exchange");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Unexpected error during Twitter token exchange");
-            return OAuthTokenResult.CreateFailure("An unexpected error occurred");
-        }
+        return new OAuthUserInfo(
+            ProviderUserId: id,
+            Name: user.Name,
+            PictureUrl: user.ProfileImageUrl);
     }
 
-    public async Task<OAuthProfileResult> GetProfileAsync(string accessToken)
+    /// <summary>Not supported here: the client signs in with Twitter again.</summary>
+    public Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(
+        string refreshToken, CancellationToken cancellationToken)
     {
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.twitter.com/2/me");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        logger.LogWarning("{Provider} tokens can't be refreshed", Provider);
 
-            var response = await _httpClient.SendAsync(request);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                var errorContent = await response.Content.ReadAsStringAsync();
-                logger.LogWarning("Twitter profile request failed: {StatusCode} - {Error}", response.StatusCode, errorContent);
-                return OAuthProfileResult.CreateFailure($"Profile request failed: {response.StatusCode}");
-            }
-
-            var profileContent = await response.Content.ReadAsStringAsync();
-            var profileData = JsonSerializer.Deserialize<TwitterUserProfile>(profileContent);
-
-            if (profileData?.Id == null)
-            {
-                logger.LogWarning("Twitter profile response missing user id");
-                return OAuthProfileResult.CreateFailure("Invalid profile response");
-            }
-
-            return OAuthProfileResult.CreateSuccess(
-                providerUserId: profileData.Id,
-                name: profileData.Name,
-                pictureUrl: profileData.ProfileImageUrl,
-                locale: null // Twitter doesn't provide locale information
-            );
-        }
-        catch (HttpRequestException ex)
-        {
-            logger.LogError(ex, "HTTP error during Twitter profile retrieval");
-            return OAuthProfileResult.CreateFailure("Network error during profile retrieval");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Unexpected error during Twitter profile retrieval");
-            return OAuthProfileResult.CreateFailure("An unexpected error occurred");
-        }
+        return Task.FromResult<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>>(
+            new AuthErrors.ProviderRejected(Provider));
     }
 
-    public Task<OAuthTokenResult> RefreshProviderTokenAsync(string refreshToken)
-    {
-        logger.LogWarning("Twitter doesn't support token refresh");
-        
-        return Task.FromResult(OAuthTokenResult.CreateFailure("Twitter doesn't support token refresh"));
-    }
+    // Twitter's v2 API wraps the user in "data".
+    private sealed record TwitterUserResponse(
+        [property: JsonPropertyName("data")] TwitterUser? Data);
 
-    public async Task<ApplicationUserOAuthRefreshToken?> UpdateOrCreateTokenAsync(ApplicationUserId userId, OAuthTokenResult tokenResult)
-    {
-        try
-        {
-            var existingToken = await context.GetQueryable<ApplicationUserOAuthRefreshToken>()
-                .FirstOrDefaultAsync(t => t.UserId == userId && t.Provider == Provider && !t.IsDeleted);
-
-            var currentUser = await context.GetQueryable<ApplicationUser>()
-                .FirstAsync(user => user.Id == userId && user.IsActive);
-
-            var refreshTokenHash = tokenResult.ProviderRefreshToken ?? string.Empty;
-            var expiresAt = tokenResult.ProviderAccessTokenExpiry ?? DateTime.UtcNow.AddHours(1);
-
-            if (existingToken != null)
-            {
-                var updatedToken = ApplicationUserOAuthRefreshToken.Create(
-                    user: currentUser,
-                    provider: OAuthProvider.Twitter,
-                    refreshTokenHash: refreshTokenHash,
-                    expiresAt: expiresAt,
-                    scope: tokenResult.Scope);
-
-                existingToken.Replace(updatedToken);
-                context.Update(existingToken);
-                await context.SaveChangesAsync();
-                return existingToken;
-            }
-
-            var newToken = ApplicationUserOAuthRefreshToken.Create(
-                user: currentUser,
-                provider: OAuthProvider.Twitter,
-                refreshTokenHash: refreshTokenHash,
-                expiresAt: expiresAt,
-                scope: tokenResult.Scope);
-
-            context.Add(newToken);
-            await context.SaveChangesAsync();
-            return newToken;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error updating/creating Twitter OAuth token for user {UserId}", userId);
-            return null;
-        }
-    }
-
-    // Internal DTOs for Twitter API responses
-    private record TwitterTokenResponse(
-        string? AccessToken,
-        string? TokenType,
-        int? ExpiresIn,
-        string? Scope
-    );
-
-    private record TwitterUserProfile(
-        string? Id,
-        string? Name,
-        string? ProfileImageUrl
-    );
+    private sealed record TwitterUser(
+        [property: JsonPropertyName("id")] string? Id,
+        [property: JsonPropertyName("name")] string? Name,
+        [property: JsonPropertyName("profile_image_url")] string? ProfileImageUrl);
 }

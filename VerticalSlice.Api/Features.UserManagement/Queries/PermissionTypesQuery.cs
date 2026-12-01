@@ -2,20 +2,25 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
+using PermissionTypesOutcome = Outcome<
+    IEnumerable<string>,
+    ServerErrors.Unexpected>;
+
 [Authorize]
 [Query(
     route: Routes.Users.PermissionTypes,
     summary: "Get all permission types",
     description: "Retrieves a list of all permission type names defined in the PermissionType enum."
 )]
-public sealed record PermissionTypesQuery 
-    : IHttpRequest<IEnumerable<string>>;
-    
-public sealed class PermissionTypesQueryHandler 
-    : IHttpRequestHandler<PermissionTypesQuery, IEnumerable<string>>
+public sealed record PermissionTypesQuery;
+
+// Reading an enum's names can't fail, but an Outcome needs at least one error: ServerErrors.Unexpected is the one
+// every endpoint can already answer with, so listing it changes nothing on the wire or in the OpenAPI document.
+public sealed class PermissionTypesQueryHandler
+    : IRequestHandler<PermissionTypesQuery, PermissionTypesOutcome>
 {
-    public Task<ApiResponse<IEnumerable<string>>> HandleAsync(PermissionTypesQuery request, CancellationToken cancellationToken)
+    public Task<PermissionTypesOutcome> HandleAsync(PermissionTypesQuery request, CancellationToken cancellationToken)
     {
-        return Task.FromResult(ApiResult.Ok(Enum.GetNames<PermissionType>().AsEnumerable()));
+        return Task.FromResult<PermissionTypesOutcome>(Enum.GetNames<PermissionType>().AsEnumerable());
     }
 }

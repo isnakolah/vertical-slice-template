@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace VerticalSlice.Api.Generator;
 
@@ -62,7 +63,7 @@ internal sealed class MappingsEmitter
 
         Collect();
 
-        var files = _viewModels.Values
+        List<WrittenFile> files = _viewModels.Values
             .OrderBy(viewModel => viewModel.Type.ToDisplayString(), StringComparer.Ordinal)
             .Select(viewModel => new WrittenFile(PathBeside(viewModel), EmitViewModel(viewModel)))
             .ToList();
@@ -76,19 +77,18 @@ internal sealed class MappingsEmitter
 
     private void Collect()
     {
-        foreach (var tree in _trees)
+        foreach (SyntaxTree tree in _trees)
         {
-            var model = _compilation.GetSemanticModel(tree);
+            SemanticModel model = _compilation.GetSemanticModel(tree);
 
-            foreach (var declaration in tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>())
+            foreach (TypeDeclarationSyntax declaration in tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>())
             {
                 if (declaration is InterfaceDeclarationSyntax || model.GetDeclaredSymbol(declaration) is not { } type)
                     continue;
 
-                var marker = type.Interfaces.FirstOrDefault(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, _marker));
+                INamedTypeSymbol? marker = type.Interfaces.FirstOrDefault(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, _marker));
 
-                // Still on AutoMapper.
-                if (marker is null || type.GetMembers(RulesMember).OfType<IMethodSymbol>().Any())
+                if (marker is null)
                     continue;
 
                 if (!declaration.Modifiers.Any(SyntaxKind.PartialKeyword))
@@ -103,16 +103,16 @@ internal sealed class MappingsEmitter
                     continue;
                 }
 
-                var entity = (INamedTypeSymbol)marker.TypeArguments[0];
-                var rules = ReadRules(type, entity);
-                var projection = ReadHandWrittenProjection(type);
-                var hasFrom = type.GetMembers("From").OfType<IMethodSymbol>()
+                INamedTypeSymbol entity = (INamedTypeSymbol)marker.TypeArguments[0];
+                Rules? rules = ReadRules(type, entity);
+                HandWritten? projection = ReadHandWrittenProjection(type);
+                bool hasFrom = type.GetMembers("From").OfType<IMethodSymbol>()
                     .Any(m => m.IsStatic && m.Parameters.Length == 1 && SymbolEqualityComparer.Default.Equals(m.Parameters[0].Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), entity));
 
                 if (rules is not null && projection is not null && hasFrom)
                     Error(rules.Location, "ELG010", $"'{type.Name}' writes both Projection and From by hand, so its Mapping rules aren't used. Remove Mapping, or one of the hand-written members.");
 
-                var viewModel = new ViewModel(type, entity, declaration, model, rules, projection, hasFrom);
+                ViewModel viewModel = new ViewModel(type, entity, declaration, model, rules, projection, hasFrom);
 
                 _viewModels[type] = viewModel;
                 _viewModelsByMethod[$"To{type.Name}"] = viewModel;
@@ -124,27 +124,27 @@ internal sealed class MappingsEmitter
     // this one can inline it: EF can't call Projection from inside another projection.
     private HandWritten? ReadHandWrittenProjection(INamedTypeSymbol type)
     {
-        var member = type.GetMembers("Projection").FirstOrDefault(m => m.IsStatic && m is IFieldSymbol or IPropertySymbol);
+        ISymbol? member = type.GetMembers("Projection").FirstOrDefault(m => m.IsStatic && m is IFieldSymbol or IPropertySymbol);
 
         if (member?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not { } syntax)
             return null;
 
-        var value = syntax switch
+        ExpressionSyntax? value = syntax switch
         {
             VariableDeclaratorSyntax field => field.Initializer?.Value,
             PropertyDeclarationSyntax property => property.ExpressionBody?.Expression ?? property.Initializer?.Value,
             _ => null,
         };
 
-        var (parameter, body) = value switch
+        (ParameterSyntax? parameter, ExpressionSyntax? body) = value switch
         {
             SimpleLambdaExpressionSyntax { ExpressionBody: { } expression } lambda => (lambda.Parameter, expression),
             ParenthesizedLambdaExpressionSyntax { ParameterList.Parameters.Count: 1, ExpressionBody: { } expression } lambda => (lambda.ParameterList.Parameters[0], expression),
             _ => (null, null),
         };
 
-        var model = _compilation.GetSemanticModel(syntax.SyntaxTree);
-        var location = member.Locations.FirstOrDefault() ?? Microsoft.CodeAnalysis.Location.None;
+        SemanticModel model = _compilation.GetSemanticModel(syntax.SyntaxTree);
+        Location location = member.Locations.FirstOrDefault() ?? Microsoft.CodeAnalysis.Location.None;
 
         return parameter is null
             ? new HandWritten(null, "", null, model, location)
@@ -153,14 +153,14 @@ internal sealed class MappingsEmitter
 
     private Rules? ReadRules(INamedTypeSymbol type, INamedTypeSymbol entity)
     {
-        var property = type.GetMembers(RulesMember).OfType<IPropertySymbol>()
+        IPropertySymbol? property = type.GetMembers(RulesMember).OfType<IPropertySymbol>()
             .FirstOrDefault(p => SymbolEqualityComparer.Default.Equals(p.Type.OriginalDefinition, _mapping));
 
         if (property?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not PropertyDeclarationSyntax syntax)
             return null;
 
-        var location = syntax.Identifier.GetLocation();
-        var arguments = ((INamedTypeSymbol)property.Type).TypeArguments;
+        Location location = syntax.Identifier.GetLocation();
+        System.Collections.Immutable.ImmutableArray<ITypeSymbol> arguments = ((INamedTypeSymbol)property.Type).TypeArguments;
 
         if (!SymbolEqualityComparer.Default.Equals(arguments[0], entity) || !SymbolEqualityComparer.Default.Equals(arguments[1], type))
         {
@@ -168,10 +168,10 @@ internal sealed class MappingsEmitter
             return null;
         }
 
-        var body = syntax.ExpressionBody?.Expression
+        ExpressionSyntax? body = syntax.ExpressionBody?.Expression
                    ?? syntax.AccessorList?.Accessors.SingleOrDefault(a => a.IsKind(SyntaxKind.GetAccessorDeclaration))?.ExpressionBody?.Expression;
 
-        var (parameter, initializer) = body switch
+        (ParameterSyntax? parameter, BaseObjectCreationExpressionSyntax? initializer) = body switch
         {
             SimpleLambdaExpressionSyntax { ExpressionBody: BaseObjectCreationExpressionSyntax creation } lambda => (lambda.Parameter, creation),
             ParenthesizedLambdaExpressionSyntax { ParameterList.Parameters.Count: 1, ExpressionBody: BaseObjectCreationExpressionSyntax creation } lambda => (lambda.ParameterList.Parameters[0], creation),
@@ -184,10 +184,10 @@ internal sealed class MappingsEmitter
             return null;
         }
 
-        var model = _compilation.GetSemanticModel(syntax.SyntaxTree);
-        var assignments = new Dictionary<string, ExpressionSyntax>(StringComparer.Ordinal);
+        SemanticModel model = _compilation.GetSemanticModel(syntax.SyntaxTree);
+        Dictionary<string, ExpressionSyntax> assignments = new Dictionary<string, ExpressionSyntax>(StringComparer.Ordinal);
 
-        foreach (var expression in init.Expressions)
+        foreach (ExpressionSyntax expression in init.Expressions)
         {
             if (expression is not AssignmentExpressionSyntax { Left: IdentifierNameSyntax member } assignment)
             {
@@ -196,13 +196,13 @@ internal sealed class MappingsEmitter
             }
 
             // EF can't translate ?. inside an expression tree.
-            foreach (var conditional in assignment.Right.DescendantNodesAndSelf().OfType<ConditionalAccessExpressionSyntax>())
+            foreach (ConditionalAccessExpressionSyntax conditional in assignment.Right.DescendantNodesAndSelf().OfType<ConditionalAccessExpressionSyntax>())
                 Error(conditional.GetLocation(), "ELG010", $"'?.' in the rule for '{type.Name}.{member.Identifier.Text}' can't be translated to SQL. Use '.Where(...).Select(x => x.ToSomeViewModel()).FirstOrDefault()' or a '== null ? null :' check.");
 
             assignments[member.Identifier.Text] = assignment.Right;
         }
 
-        var identifiers = init.DescendantTokens().Where(t => t.IsKind(SyntaxKind.IdentifierToken)).Select(t => t.Text).ToHashSet(StringComparer.Ordinal);
+        HashSet<string> identifiers = init.DescendantTokens().Where(t => t.IsKind(SyntaxKind.IdentifierToken)).Select(t => t.Text).ToHashSet(StringComparer.Ordinal);
 
         return new Rules(parameter.Identifier.Text, model.GetDeclaredSymbol(parameter), model, assignments, identifiers, location);
     }
@@ -211,15 +211,15 @@ internal sealed class MappingsEmitter
 
     private string EmitViewModel(ViewModel viewModel)
     {
-        var parameter = viewModel.Rules?.Parameter ?? DefaultParameter;
-        var entity = Short(viewModel, viewModel.Entity);
-        var self = Short(viewModel, viewModel.Type);
+        string parameter = viewModel.Rules?.Parameter ?? DefaultParameter;
+        string entity = Short(viewModel, viewModel.Entity);
+        string self = Short(viewModel, viewModel.Type);
 
-        var projection = viewModel.Projection is null ? Initializer(viewModel, parameter, Mode.Projection, indent: 8, [viewModel.Type], ReservedNames()) : null;
+        string? projection = viewModel.Projection is null ? Initializer(viewModel, parameter, Mode.Projection, indent: 8, [viewModel.Type], ReservedNames()) : null;
         // A hand-written Projection is the mapping: From compiles it rather than mapping by convention, so the two agree.
-        var inMemory = viewModel.HasFrom || viewModel.Projection is not null ? null : Members(viewModel, parameter, Mode.InMemory, indent: 8, [viewModel.Type], ReservedNames());
+        string? inMemory = viewModel.HasFrom || viewModel.Projection is not null ? null : Members(viewModel, parameter, Mode.InMemory, indent: 8, [viewModel.Type], ReservedNames());
 
-        var source = new StringBuilder();
+        StringBuilder source = new StringBuilder();
 
         source.AppendLine($"""
             {Marker} from {Path.GetFileName(viewModel.Declaration.SyntaxTree.FilePath)}
@@ -229,14 +229,14 @@ internal sealed class MappingsEmitter
 
             """);
 
-        foreach (var directive in ((CompilationUnitSyntax)viewModel.Declaration.SyntaxTree.GetRoot()).Usings)
+        foreach (UsingDirectiveSyntax directive in ((CompilationUnitSyntax)viewModel.Declaration.SyntaxTree.GetRoot()).Usings)
             source.AppendLine(directive.ToString());
 
         if (!viewModel.Type.ContainingNamespace.IsGlobalNamespace)
             source.AppendLine($"\nnamespace {viewModel.Type.ContainingNamespace.ToDisplayString()};");
 
         // Only the members the view model doesn't write itself.
-        var members = new List<string>();
+        List<string> members = new List<string>();
 
         if (projection is not null)
             members.Add($$"""
@@ -288,7 +288,7 @@ internal sealed class MappingsEmitter
 
     private string EmitRegistry()
     {
-        var source = new StringBuilder();
+        StringBuilder source = new StringBuilder();
 
         source.AppendLine($$"""
             {{Marker}} before each build. Don't edit this file: it lists
@@ -303,10 +303,10 @@ internal sealed class MappingsEmitter
                 [
             """);
 
-        foreach (var viewModel in _viewModels.Values.OrderBy(d => d.Type.ToDisplayString(), StringComparer.Ordinal))
+        foreach (ViewModel? viewModel in _viewModels.Values.OrderBy(d => d.Type.ToDisplayString(), StringComparer.Ordinal))
         {
-            var entity = viewModel.Entity.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            var self = viewModel.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            string entity = viewModel.Entity.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            string self = viewModel.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             source.AppendLine($"        new(typeof({entity}), typeof({self}), {self}.Projection, source => {self}.From(({entity})source)),");
         }
 
@@ -323,7 +323,7 @@ internal sealed class MappingsEmitter
     /// <summary><c>new ViewModel { ... }</c> reading from <paramref name="source"/>, for inlining into a projection.</summary>
     private string Initializer(ViewModel viewModel, string source, Mode mode, int indent, List<INamedTypeSymbol> path, HashSet<string> reserved)
     {
-        var pad = new string(' ', indent);
+        string pad = new string(' ', indent);
 
         return $"new {Short(viewModel, viewModel.Type)}\n{pad}{{\n{Members(viewModel, source, mode, indent + 4, path, reserved)}\n{pad}}}";
     }
@@ -331,10 +331,10 @@ internal sealed class MappingsEmitter
     /// <summary>One <c>Member = value,</c> line per mapped member.</summary>
     private string Members(ViewModel viewModel, string source, Mode mode, int indent, List<INamedTypeSymbol> path, HashSet<string> reserved)
     {
-        var pad = new string(' ', indent);
-        var lines = new List<string>();
+        string pad = new string(' ', indent);
+        List<string> lines = new List<string>();
 
-        foreach (var member in Targets(viewModel))
+        foreach (IPropertySymbol member in Targets(viewModel))
         {
             // Inlined into another view model's projection, which can only reach setters the type shares.
             if (path.Count > 1 && member.SetMethod!.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected or Accessibility.ProtectedAndInternal)
@@ -343,7 +343,7 @@ internal sealed class MappingsEmitter
                 continue;
             }
 
-            var value = viewModel.Rules?.Assignments.TryGetValue(member.Name, out var rule) == true
+            string? value = viewModel.Rules?.Assignments.TryGetValue(member.Name, out ExpressionSyntax? rule) == true
                 ? Rule(viewModel, rule, source, mode, indent, path, reserved)
                 : ByConvention(viewModel, member, source, mode, indent, path, reserved);
 
@@ -362,7 +362,7 @@ internal sealed class MappingsEmitter
 
     private string? ByConvention(ViewModel viewModel, IPropertySymbol member, string source, Mode mode, int indent, List<INamedTypeSymbol> path, HashSet<string> reserved)
     {
-        var found = Resolve(viewModel.Entity, member.Name, source);
+        (string Expression, ITypeSymbol? Type, string? Error)? found = Resolve(viewModel.Entity, member.Name, source);
 
         if (found is null)
         {
@@ -387,7 +387,7 @@ internal sealed class MappingsEmitter
         if (FindProperty(type, name) is { } direct)
             return ($"{receiver}.{name}", direct.Type, null);
 
-        foreach (var navigation in Readable(type).Where(p => name.Length > p.Name.Length && name.StartsWith(p.Name, StringComparison.Ordinal) && char.IsUpper(name[p.Name.Length])))
+        foreach (IPropertySymbol? navigation in Readable(type).Where(p => name.Length > p.Name.Length && name.StartsWith(p.Name, StringComparison.Ordinal) && char.IsUpper(name[p.Name.Length])))
         {
             if (navigation.Type.SpecialType != SpecialType.None || navigation.Type.TypeKind is not (TypeKind.Class or TypeKind.Struct))
                 continue;
@@ -412,36 +412,36 @@ internal sealed class MappingsEmitter
             return null;
         }
 
-        var mayBeNull = from.NullableAnnotation == NullableAnnotation.Annotated && from.IsReferenceType;
-        var allowsNull = to.NullableAnnotation == NullableAnnotation.Annotated || IsNullableValue(to);
+        bool mayBeNull = from.NullableAnnotation == NullableAnnotation.Annotated && from.IsReferenceType;
+        bool allowsNull = to.NullableAnnotation == NullableAnnotation.Annotated || IsNullableValue(to);
 
         // Nested view model: read from its entity.
-        if (TryGetViewModel(to, out var nested) && SymbolEqualityComparer.Default.Equals(Plain(from), nested.Entity))
+        if (TryGetViewModel(to, out ViewModel? nested) && SymbolEqualityComparer.Default.Equals(Plain(from), nested.Entity))
         {
             if (mayBeNull && !allowsNull)
                 return Fail("ELG012", $"{from.Name} may be null, but {to.Name} isn't nullable. Make the member nullable.");
 
-            var value = Nested(nested, expression, mode, indent, path, reserved);
+            string value = Nested(nested, expression, mode, indent, path, reserved);
 
             return mayBeNull ? $"{expression} == null ? null : {value}" : value;
         }
 
         // Collection of nested view models.
         if (ElementOf(to) is { } toElement && ElementOf(from) is { } fromElement
-            && TryGetViewModel(toElement, out var element) && SymbolEqualityComparer.Default.Equals(Plain(fromElement), element.Entity))
+            && TryGetViewModel(toElement, out ViewModel? element) && SymbolEqualityComparer.Default.Equals(Plain(fromElement), element.Entity))
         {
-            var terminal = to is IArrayTypeSymbol ? "ToArray" : AcceptsList(to) ? "ToList" : null;
+            string? terminal = to is IArrayTypeSymbol ? "ToArray" : AcceptsList(to) ? "ToList" : null;
 
             if (terminal is null)
                 return Fail("ELG011", $"a collection of {element.Type.Name} must be an array, List<T>, IEnumerable<T>, IReadOnlyList<T>, IReadOnlyCollection<T>, ICollection<T> or IList<T>.");
 
-            var item = Unique(Camel(element.Entity.Name), reserved);
-            var value = Nested(element, item, mode, indent, path, reserved);
+            string item = Unique(Camel(element.Entity.Name), reserved);
+            string value = Nested(element, item, mode, indent, path, reserved);
 
             return $"{expression}.Select({item} => {value}).{terminal}()";
         }
 
-        var conversion = _compilation.ClassifyConversion(from, to);
+        Conversion conversion = _compilation.ClassifyConversion(from, to);
 
         if (conversion is { Exists: true, IsImplicit: true })
         {
@@ -459,15 +459,15 @@ internal sealed class MappingsEmitter
 
         if (IsNullableValue(from))
         {
-            var underlying = ((INamedTypeSymbol)from).TypeArguments[0];
+            ITypeSymbol underlying = ((INamedTypeSymbol)from).TypeArguments[0];
 
             if (!allowsNull)
                 return Fail("ELG012", $"{viewModel.Entity.Name}'s value may be null ({underlying.Name}?), but the member isn't nullable. Make the member nullable, or add a rule to Mapping.");
 
-            var target = to.IsReferenceType ? to.WithNullableAnnotation(NullableAnnotation.NotAnnotated) : ((INamedTypeSymbol)to).TypeArguments[0];
+            ITypeSymbol target = to.IsReferenceType ? to.WithNullableAnnotation(NullableAnnotation.NotAnnotated) : ((INamedTypeSymbol)to).TypeArguments[0];
             // Not .Value: EF reads that as a column of the non-nullable type before the null check runs, which
             // throws on NULL. GetValueOrDefault() reads as COALESCE, and the check then picks null.
-            var inner = Convert(viewModel, member, $"{expression}.GetValueOrDefault()", underlying, target, mode, indent, path, reserved);
+            string? inner = Convert(viewModel, member, $"{expression}.GetValueOrDefault()", underlying, target, mode, indent, path, reserved);
 
             // A reference type takes null as is; a value type needs the conditional typed as T?.
             return inner is null ? null
@@ -486,7 +486,7 @@ internal sealed class MappingsEmitter
 
         if (path.Contains(nested.Type, SymbolEqualityComparer.Default))
         {
-            var cycle = string.Join(" → ", path.Append(nested.Type).Select(t => t.Name));
+            string cycle = string.Join(" → ", path.Append(nested.Type).Select(t => t.Name));
             Error(nested.Declaration.Identifier.GetLocation(), "ELG013", $"nested view models form a cycle ({cycle}). Break it with [MapIgnore] or a smaller view model.");
             return "default!";
         }
@@ -499,7 +499,7 @@ internal sealed class MappingsEmitter
                 return "default!";
             }
 
-            var rewritten = new RuleRewriter(this, handWritten.Model, handWritten.ParameterSymbol, handWritten.Parameter, Simple(source), mode, indent, [.. path, nested.Type], reserved).Visit(handWritten.Body);
+            SyntaxNode rewritten = new RuleRewriter(this, handWritten.Model, handWritten.ParameterSymbol, handWritten.Parameter, Simple(source), mode, indent, [.. path, nested.Type], reserved).Visit(handWritten.Body);
 
             return Reindent(rewritten.ToString().Trim(), indent - 4);
         }
@@ -511,8 +511,8 @@ internal sealed class MappingsEmitter
     // expression and To<ViewModel>() calls are inlined; in memory it's copied as written.
     private string Rule(ViewModel viewModel, ExpressionSyntax rule, string source, Mode mode, int indent, List<INamedTypeSymbol> path, HashSet<string> reserved)
     {
-        var rules = viewModel.Rules!;
-        var rewritten = new RuleRewriter(this, rules.Model, rules.ParameterSymbol, rules.Parameter, source, mode, indent, path, reserved).Visit(rule);
+        Rules rules = viewModel.Rules!;
+        SyntaxNode rewritten = new RuleRewriter(this, rules.Model, rules.ParameterSymbol, rules.Parameter, source, mode, indent, path, reserved).Visit(rule);
 
         return Reindent(rewritten.ToString().Trim(), indent);
     }
@@ -534,10 +534,10 @@ internal sealed class MappingsEmitter
         {
             if (mode == Mode.Projection
                 && node is { Expression: MemberAccessExpressionSyntax access, ArgumentList.Arguments.Count: 0 }
-                && emitter._viewModelsByMethod.TryGetValue(access.Name.Identifier.Text, out var nested))
+                && emitter._viewModelsByMethod.TryGetValue(access.Name.Identifier.Text, out ViewModel? nested))
             {
-                var receiver = Visit(access.Expression)!.ToString().Trim();
-                var inlined = emitter.Nested(nested, receiver, mode, indent, path, reserved);
+                string receiver = Visit(access.Expression)!.ToString().Trim();
+                string inlined = emitter.Nested(nested, receiver, mode, indent, path, reserved);
 
                 return SyntaxFactory.ParseExpression(inlined).WithTriviaFrom(node);
             }
@@ -553,9 +553,9 @@ internal sealed class MappingsEmitter
 
     private static string Unique(string name, HashSet<string> reserved)
     {
-        var candidate = name;
+        string candidate = name;
 
-        for (var i = 2; !reserved.Add(candidate); i++)
+        for (int i = 2; !reserved.Add(candidate); i++)
             candidate = $"{name}{i}";
 
         return candidate;
@@ -566,9 +566,9 @@ internal sealed class MappingsEmitter
 
     private static IEnumerable<IPropertySymbol> Readable(ITypeSymbol type)
     {
-        for (var current = type; current is not null; current = current.BaseType)
+        for (ITypeSymbol? current = type; current is not null; current = current.BaseType)
         {
-            foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
+            foreach (IPropertySymbol property in current.GetMembers().OfType<IPropertySymbol>())
             {
                 if (!property.IsStatic && !property.IsIndexer && property.GetMethod is not null && property.DeclaredAccessibility == Accessibility.Public)
                     yield return property;
@@ -584,7 +584,7 @@ internal sealed class MappingsEmitter
         if (type.SpecialType == SpecialType.System_String)
             return null;
 
-        var enumerable = _compilation.GetSpecialType(SpecialType.System_Collections_Generic_IEnumerable_T);
+        INamedTypeSymbol enumerable = _compilation.GetSpecialType(SpecialType.System_Collections_Generic_IEnumerable_T);
 
         return (type is INamedTypeSymbol named && SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, enumerable) ? named : null)?.TypeArguments[0]
                ?? type.AllInterfaces.FirstOrDefault(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, enumerable))?.TypeArguments[0];
@@ -637,20 +637,20 @@ internal sealed class MappingsEmitter
 
     private static string Reindent(string text, int indent)
     {
-        var lines = text.Replace("\r\n", "\n").Split('\n');
+        string[] lines = text.Replace("\r\n", "\n").Split('\n');
 
         if (lines.Length == 1)
             return text;
 
-        var common = lines.Skip(1).Where(l => l.Trim().Length > 0).Select(l => l.Length - l.TrimStart().Length).DefaultIfEmpty(0).Min();
-        var pad = new string(' ', indent + 4);
+        int common = lines.Skip(1).Where(l => l.Trim().Length > 0).Select(l => l.Length - l.TrimStart().Length).DefaultIfEmpty(0).Min();
+        string pad = new string(' ', indent + 4);
 
         return string.Join("\n", lines.Take(1).Concat(lines.Skip(1).Select(l => l.Trim().Length == 0 ? "" : pad + l[common..])));
     }
 
     private string PathBeside(ViewModel viewModel)
     {
-        var path = viewModel.Declaration.SyntaxTree.FilePath;
+        string path = viewModel.Declaration.SyntaxTree.FilePath;
 
         return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, $"{System.IO.Path.GetFileNameWithoutExtension(path)}.Mapping.cs");
     }
@@ -659,9 +659,9 @@ internal sealed class MappingsEmitter
 
     private void Error(Location location, string code, string message)
     {
-        var span = location.GetLineSpan();
-        var start = span.StartLinePosition;
-        var line = location == Microsoft.CodeAnalysis.Location.None
+        FileLinePositionSpan span = location.GetLineSpan();
+        LinePosition start = span.StartLinePosition;
+        string line = location == Microsoft.CodeAnalysis.Location.None
             ? $"error {code}: {message}"
             : $"{span.Path}({start.Line + 1},{start.Character + 1}): error {code}: {message}";
 

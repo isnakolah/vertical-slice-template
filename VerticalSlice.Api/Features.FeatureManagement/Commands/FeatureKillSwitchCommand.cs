@@ -1,9 +1,18 @@
 using VerticalSlice.Api.Features.Caching.Events;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Commands;
+
+using FeatureKillSwitchOutcome = Outcome<
+    Ok<string>,
+    FeatureErrors.NotFound,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
+    PersistenceErrors.SaveFailed>;
 
 [Authorize]
 [UpdateCommand(
@@ -15,59 +24,59 @@ public sealed record FeatureKillSwitchCommand(
         [FromRoute] FeatureId FeatureId,
         [FromQuery] bool TargetState,
         [FromQuery] bool ForceOverridesState = false
-    ) : IHttpRequest;
-    
+    );
+
 public sealed class FeatureKillSwitchCommandHandler(
         IApplicationDbContext dbContext,
-        ICurrentUserService currentUserService,
-        IDateTimeService dateTimeService, 
         IEventPublisher publisher
-    ) : IHttpRequestHandler<FeatureKillSwitchCommand>
+    ) : IRequestHandler<FeatureKillSwitchCommand, FeatureKillSwitchOutcome>
 {
-    public async Task<IResult> HandleAsync(FeatureKillSwitchCommand request, CancellationToken cancellationToken)
+    public async Task<FeatureKillSwitchOutcome> HandleAsync(
+        FeatureKillSwitchCommand request, CancellationToken cancellationToken)
     {
-        var feature = await dbContext
+        (Feature feature, FeatureErrors.NotFound? error) = await dbContext
             .GetQueryable<Feature>()
-            .FirstOrDefaultAsync(feature => feature.Id == request.FeatureId, cancellationToken);
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == request.FeatureId,
+                onMissing: () => new FeatureErrors.NotFound(request.FeatureId),
+                cancellationToken: cancellationToken);
 
-        if (feature is null)
-        {
-            throw new EntityNotFoundException(typeof(Feature), request.FeatureId);
-        }
+        if (error is FeatureErrors.NotFound)
+            return error;
 
         if (feature.IsEnabled == request.TargetState)
-        {
-            return Results.Ok($"No change: feature already {(feature.IsEnabled ? "enabled" : "disabled")}.");
-        }
+            return TypedResults.Ok($"No change: feature already {(feature.IsEnabled ? "enabled" : "disabled")}.");
 
-        if (request.TargetState)
-        {
-            feature.Enable();
-        }
-        else
-        {
-            feature.Disable();
-        }
+        feature.SetEnabled(request.TargetState);
 
         if (request.ForceOverridesState)
         {
-            await dbContext
+            // Loaded and saved with the feature, so the switch and its overrides change together or not at all.
+            FeatureOverride[] overrides = await dbContext
                 .GetQueryable<FeatureOverride>()
-                .Where(featOverride => 
-                    featOverride.FeatureId == request.FeatureId 
-                    && featOverride.IsEnabled != request.TargetState)
-                .ExecuteUpdateAsync(
-                    propertyCalls => propertyCalls
-                        .SetProperty(featureOverride => featureOverride.IsEnabled, _ => request.TargetState)
-                        .SetProperty(featureOverride => featureOverride.LastUpdatedOn, _ => dateTimeService.UtcNow)
-                        .SetProperty(featureOverride => featureOverride.LastUpdatedById, _ => currentUserService.UserId),
-                    cancellationToken);
+                .Where(featureOverride =>
+                    featureOverride.FeatureId == request.FeatureId
+                    && featureOverride.IsEnabled != request.TargetState)
+                .ToArrayAsync(cancellationToken);
+
+            foreach (FeatureOverride featureOverride in overrides)
+                featureOverride.SetEnabled(request.TargetState);
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate duplicate => duplicate,
+                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+                // Overrides carry a row version: one was changed by another request since it was read.
+                PersistenceErrors.Changed changed => changed,
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
 
         await publisher.Publish(new InvalidateSystemWideCacheEvent(), cancellationToken);
 
-        return Results.Ok($"Feature has been {(request.TargetState ? "enabled" : "disabled")}{(request.ForceOverridesState ? " everywhere" : string.Empty)}.");
+        return TypedResults.Ok($"Feature has been {(request.TargetState ? "enabled" : "disabled")}{(request.ForceOverridesState ? " everywhere" : string.Empty)}.");
     }
 }

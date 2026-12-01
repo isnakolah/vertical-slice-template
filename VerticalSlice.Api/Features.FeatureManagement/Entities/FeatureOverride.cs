@@ -67,4 +67,7 @@ public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideId>
 
     public void Enable() => IsEnabled = true;
     public void Disable() => IsEnabled = false;
+
+    /// <summary>Sets the state this override forces on its organization or user.</summary>
+    public void SetEnabled(bool isEnabled) => IsEnabled = isEnabled;
 }

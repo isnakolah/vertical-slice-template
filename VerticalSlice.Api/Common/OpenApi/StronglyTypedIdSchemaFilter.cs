@@ -1,4 +1,4 @@
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace VerticalSlice.Api;
@@ -6,15 +6,15 @@ namespace VerticalSlice.Api;
 /// <summary>Documents strongly typed IDs as the hash strings they're sent as, not as their struct's properties.</summary>
 internal sealed class StronglyTypedIdSchemaFilter : ISchemaFilter
 {
-    public void Apply(OpenApiSchema schema, SchemaFilterContext context)
+    public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
     {
-        if (!typeof(IStronglyTypedId).IsAssignableFrom(context.Type))
+        if (!typeof(IStronglyTypedId).IsAssignableFrom(context.Type) || schema is not OpenApiSchema concrete)
             return;
 
-        schema.Type = "string";
-        schema.Format = null;
-        schema.Properties.Clear();
-        schema.Required.Clear();
-        schema.AdditionalPropertiesAllowed = true;
+        concrete.Type = JsonSchemaType.String;
+        concrete.Format = null;
+        concrete.Properties?.Clear();
+        concrete.Required?.Clear();
+        concrete.AdditionalPropertiesAllowed = true;
     }
 }
