@@ -27,12 +27,14 @@ public sealed record Address : IAuditableEntity<AddressId>
     public bool IsPrimary { get; private init; }
     public string Street { get; private init; } = "";
     public string City { get; private init; } = "";
+    public string State { get; private init; } = "";
     public string PostalCode { get; private init; } = "";
     public string Country { get; private init; } = "";
 
     public static Address Create(
         string type, 
         string city,
+        string state,
         string postalCode,
         string country,
         bool isPrimary = false, 
@@ -44,6 +46,7 @@ public sealed record Address : IAuditableEntity<AddressId>
             IsPrimary = isPrimary,
             Street = street,
             City = city,
+            State = state,
             PostalCode = postalCode,
             Country = country
         };

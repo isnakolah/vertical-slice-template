@@ -28,7 +28,7 @@ public class UserSearchTests(CustomWebApplicationFactory factory) : IClassFixtur
 
         async Task<int> Search(string term)
         {
-            var response = await handler.Handle(new UserGetListQuery(null, SearchTerm: term), CancellationToken.None);
+            var response = await handler.HandleAsync(new UserGetListQuery(null, SearchTerm: term), CancellationToken.None);
 
             return response.Data.Count();
         }

@@ -6,7 +6,6 @@ using System.Text.Json;
 using AutoMapper;
 using AutoMapper.Internal;
 using VerticalSlice.Api.Common.Services;
-using VerticalSlice.Api.DTOs;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.Organizations.DTOs;
@@ -23,6 +22,11 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Options;
 using Swashbuckle.AspNetCore.Swagger;
 
+using VerticalSlice.Api.Features.Auth.ViewModels;
+using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
+using VerticalSlice.Api.Features.Organizations.ViewModels;
+using VerticalSlice.Api.Features.Todos.ViewModels;
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration;
 
 /// <summary>
@@ -109,40 +113,40 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EndpointMetadata_MatchesWhatHandlersRespondWith()
     {
-        var featuresResponse = typeof(ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>);
+        var featuresResponse = typeof(ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>);
 
         var handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
         {
             // Framework results, returned as IResult.
             ["RoleCreateCommand"] = [(200, typeof(void)), (400, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
             ["PermissionActivateCommand"] = [(200, typeof(void)), (404, typeof(void))],
-            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionGetDto>)), (400, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationGetDto)), (409, typeof(HttpValidationProblemDetails))],
+            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionViewModel>)), (400, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationViewModel)), (409, typeof(HttpValidationProblemDetails))],
             ["LogoutCurrentUserCommand"] = [(200, typeof(void)), (400, typeof(ProblemDetails))],
 
             // ApiResult helpers that set the status on an ApiResponse. A failure is written as ProblemDetails.
-            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoGetDto>)), (404, typeof(ProblemDetails))],
-            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (401, typeof(ProblemDetails))],
+            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoViewModel>)), (404, typeof(ProblemDetails))],
+            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (401, typeof(ProblemDetails))],
 
             // Followed through a thrown exception's handler.
             ["FeatureKillSwitchCommand"] = [(200, typeof(string)), (404, typeof(ProblemDetails))],
             ["UserDeleteCommand"] = [(200, typeof(void)), (404, typeof(ProblemDetails))],
 
             // Followed through private helper methods.
-            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDto>)), (400, typeof(ProblemDetails)), (401, typeof(ProblemDetails))],
+            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (400, typeof(ProblemDetails)), (401, typeof(ProblemDetails))],
 
             // Followed through IRequestPipeline.Send.
             ["GetUserFeaturesQuery"] = [(200, featuresResponse)],
             ["GetCurrentUserFeaturesQuery"] = [(200, featuresResponse)],
 
             // A call the writer can't bind, because it passes a generated strongly typed ID.
-            ["UserGetListQuery"] = [(200, typeof(PaginatedApiResponse<UserGetDto>))],
+            ["UserGetListQuery"] = [(200, typeof(PaginatedApiResponse<UserViewModel>))],
 
             // Reported by CreatedAtRoute<T> itself.
-            ["TodoCreateCommand"] = [(201, typeof(ApiResponse<TodoGetDto>))],
+            ["TodoCreateCommand"] = [(201, typeof(ApiResponse<TodoViewModel>))],
 
             // CreatedAtRoute<T> reports the success; a failure the handler throws is still followed.
-            ["SoloUserCreateCommand"] = [(201, typeof(ApiResponse<UserGetDto>)), (409, typeof(HttpValidationProblemDetails))],
+            ["SoloUserCreateCommand"] = [(201, typeof(ApiResponse<UserViewModel>)), (409, typeof(HttpValidationProblemDetails))],
 
             // A record that's missing is a 404 from the handler, not a 400 from validation.
             ["UserActivateCommand"] = [(200, typeof(void)), (404, typeof(ProblemDetails))],
@@ -453,13 +457,15 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     }
 
     [Fact]
-    public void EveryPublicDtoMapping_IsApplied()
+    public void EveryPublicDTOMapping_IsApplied()
     {
         var typeMaps = _services.GetRequiredService<IMapper>().ConfigurationProvider.Internal().GetAllTypeMaps().ToArray();
 
+        // DTOs without a Mapping(Profile) have a generated mapping instead: GeneratedMappingsTests covers those.
         var dtos = typeof(Program).Assembly.GetExportedTypes()
             .Where(t => t.GetInterfaces().Any(i =>
-                i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IReadDto<>) || i.GetGenericTypeDefinition() == typeof(ICreateDto<>))))
+                i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IViewModel<>) || i.GetGenericTypeDefinition() == typeof(ICreateDTO<>))))
+            .Where(t => t.GetMethod("Mapping", [typeof(Profile)]) is not null)
             .ToArray();
 
         dtos.Should().NotBeEmpty();

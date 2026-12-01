@@ -1,10 +1,9 @@
 using VerticalSlice.Api.Features.Todos.DTOs;
-using VerticalSlice.Api.Features.Organizations.Entities;
-using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.Todos.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Features.Todos.Commands;
 
 [Authorize]
@@ -16,7 +15,7 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
 public sealed record TodoUpdateCommand(
         [FromRoute] TodoId Id,
         [FromBody] TodoCreateDTO Todo
-    ) : IHttpRequest<TodoGetDto>, IValidatable
+    ) : IHttpRequest<TodoViewModel>, IValidatable
 {
     // The body's rules come from TodoCreateDTO.
     public void Validate(Rules rules)
@@ -27,30 +26,22 @@ public sealed record TodoUpdateCommand(
 
 public sealed class TodoUpdateCommandHandler(
         IApplicationDbContext dbContext,
-        ICurrentUserService currentUser,
         IMapper mapper
-    ) : IHttpRequestHandler<TodoUpdateCommand, TodoGetDto>
+    ) : IHttpRequestHandler<TodoUpdateCommand, TodoViewModel>
 {
-    public async Task<ApiResponse<TodoGetDto>> Handle(TodoUpdateCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<TodoViewModel>> HandleAsync(TodoUpdateCommand request, CancellationToken cancellationToken)
     {
         var todo = await dbContext
             .GetQueryable<Todo>()
-            .Where(todo => dbContext
-                .GetQueryable<OrganizationUser>()
-                .Any(member =>
-                    member.OrganizationId == todo.OrganizationId
-                    && member.UserId == currentUser.UserId
-                    && member.Status == OrganizationUserStatus.Active
-                    && !member.IsDeleted))
             .FirstOrDefaultAsync(todo => todo.Id == request.Id, cancellationToken);
 
         if (todo is null)
-            return ApiResult.NotFound<TodoGetDto>("Todo not found");
+            return ApiResult.NotFound<TodoViewModel>("Todo not found");
 
         todo.Update(request.Todo.Title, request.Todo.Notes);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ApiResult.Ok(mapper.Map<TodoGetDto>(todo));
+        return ApiResult.Ok(mapper.Map<TodoViewModel>(todo));
     }
 }

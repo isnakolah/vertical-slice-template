@@ -16,29 +16,21 @@ namespace VerticalSlice.Api.Features.Organizations.Commands;
 )]
 public sealed record OrganizationUserCreateCommand(
         [FromRoute] OrganizationId OrganizationId,
-        [FromBody] OrganizationUserCreateDto NewOrganizationUser
+        [FromBody] OrganizationUserCreateDTO NewOrganizationUser
     ) : IHttpRequest;
 
 public sealed class OrganizationUserCreateCommandHandler(
         IPasswordHasherService passwordHasher,
-        IApplicationDbContext dbContext,
-        ICurrentUserService currentUser
+        IApplicationDbContext dbContext
     ) : IHttpRequestHandler<OrganizationUserCreateCommand>
 {
-    public async Task<IResult> Handle(OrganizationUserCreateCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(OrganizationUserCreateCommand request, CancellationToken cancellationToken)
     {
+        // The tenant filter hides organizations you're not a member of: the same 404 as one that doesn't exist.
         var organization = await dbContext
             .GetQueryable<Organization>()
-            .Where(organization => dbContext
-                .GetQueryable<OrganizationUser>()
-                .Any(member =>
-                    member.OrganizationId == organization.Id
-                    && member.UserId == currentUser.UserId
-                    && member.Status == OrganizationUserStatus.Active
-                    && !member.IsDeleted))
             .FirstOrDefaultAsync(organization => organization.Id == request.OrganizationId, cancellationToken);
 
-        // The same response as an organization that doesn't exist, so outsiders can't tell which IDs are real.
         if (organization is null)
             throw new EntityNotFoundException(typeof(Organization), request.OrganizationId);
 
@@ -65,8 +57,8 @@ public sealed class OrganizationUserCreateCommandHandler(
             .Select(existing => new { Email = existing.OrganizationEmail.ToLower() == organizationEmail, Phone = existing.OrganizationPhone == organizationPhone })
             .ToListAsync(cancellationToken);
 
-        if (memberTaken.Any(existing => existing.Email)) clashes.Add(nameof(OrganizationUserCreateDto.OrganizationEmail), "Organization email is already in use.");
-        if (memberTaken.Any(existing => existing.Phone)) clashes.Add(nameof(OrganizationUserCreateDto.OrganizationPhone), "Organization phone is already in use.");
+        if (memberTaken.Any(existing => existing.Email)) clashes.Add(nameof(OrganizationUserCreateDTO.OrganizationEmail), "Organization email is already in use.");
+        if (memberTaken.Any(existing => existing.Phone)) clashes.Add(nameof(OrganizationUserCreateDTO.OrganizationPhone), "Organization phone is already in use.");
 
         if (!clashes.IsValid) return ApiResult.Conflict<object>(clashes.Errors);
 

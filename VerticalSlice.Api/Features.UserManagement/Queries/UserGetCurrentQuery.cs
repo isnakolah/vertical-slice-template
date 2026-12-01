@@ -2,6 +2,7 @@ using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
 [Authorize]
@@ -11,24 +12,24 @@ namespace VerticalSlice.Api.Features.UserManagement.Queries;
     description: "Retrieves the profile of the currently authenticated user based on their authentication token."
 )]
 public sealed record UserGetCurrentQuery
-    : IHttpRequest<UserGetDto>;
+    : IHttpRequest<UserViewModel>;
 
 public sealed class UserGetCurrentQueryHandler(
         ICurrentUserService currentUser,
         IApplicationDbContext dbContext,
         IMapper mapper
-    ) : IHttpRequestHandler<UserGetCurrentQuery, UserGetDto>
+    ) : IHttpRequestHandler<UserGetCurrentQuery, UserViewModel>
 {
-    public async Task<ApiResponse<UserGetDto>> Handle(UserGetCurrentQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<UserViewModel>> HandleAsync(UserGetCurrentQuery request, CancellationToken cancellationToken)
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
             .Where(u => u.Id == currentUser.UserId)
-            .ProjectTo<UserGetDto>(mapper.ConfigurationProvider)
+            .ProjectTo<UserViewModel>(mapper.ConfigurationProvider)
             .FirstOrDefaultAsync(cancellationToken);
         
         return user is null
-            ? ApiResult.NotFound<UserGetDto>("User not found") 
+            ? ApiResult.NotFound<UserViewModel>("User not found") 
             : ApiResult.Ok(user);
     }
 }

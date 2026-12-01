@@ -1,5 +1,7 @@
 using System.Net;
+using VerticalSlice.Api.Features.Organizations.DTOs;
 
+using VerticalSlice.Api.Features.Organizations.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.Organizations.Queries;
 
 public class GetOrganizationByIdQueryTests(
@@ -10,7 +12,7 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_ValidId_ReturnsOrganization()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
@@ -31,11 +33,44 @@ public class GetOrganizationByIdQueryTests(
         );
     }
 
+    [Fact(DisplayName = "GetOrganizationByIdQuery: A member reads the organization with its addresses")]
+    public async Task GetOrganizationById_Member_ReadsOrganizationWithAddresses()
+    {
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+
+        Client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var organizationId = await Client.CreateOrganization();
+
+        var response = await Client.GetAsync(Routes.Organizations.GetById.Replace("{id}", organizationId));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var organization = await response.Content.ReadDataAsync<OrganizationViewModel>();
+
+        organization.Should().NotBeNull();
+        organization!.Id.Should().Be(organizationId);
+        organization.Name.Should().Be("Test Organization");
+        organization.Status.Should().Be("Active");
+        organization.Addresses.Should().ContainSingle().Which.Should().BeEquivalentTo(new
+        {
+            IsPrimary = true,
+            Type = "Office",
+            Street = "1 Main Street",
+            City = "Springfield",
+            State = "State",
+            PostalCode = "00000",
+            Country = "Country",
+        }, because: "every field the client sent is stored and read back, State included");
+    }
+
     [Fact(DisplayName = "GetOrganizationByIdQuery: Non-existent organization ID returns not found")]
     public async Task GetOrganizationById_NonExistentId_ReturnsNotFound()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
@@ -56,7 +91,7 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_InvalidGuid_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         Client.DefaultRequestHeaders.Authorization =
@@ -92,8 +127,8 @@ public class GetOrganizationByIdQueryTests(
     public async Task GetOrganizationById_CrossOrganizationAccess_ReturnsForbidden()
     {
         // Arrange
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
 
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
         var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);

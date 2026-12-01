@@ -1,6 +1,7 @@
 using System.Net;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Commands;
 
 public class SoloUserUpdateCommandTests(
@@ -11,16 +12,16 @@ public class SoloUserUpdateCommandTests(
     public async Task SoloUserUpdate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         
-        var updateRequest = new UserUpdateRequestDto
+        var updateRequest = new UserUpdateRequestDTO
         {
             FirstName = "UpdatedFirstName",
             LastName = "UpdatedLastName",
@@ -38,7 +39,7 @@ public class SoloUserUpdateCommandTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var updatedUser = await response.Content.ReadDataAsync<UserGetDto>();
+        var updatedUser = await response.Content.ReadDataAsync<UserViewModel>();
         updatedUser.Should().NotBeNull();
         updatedUser!.FirstName.Should().Be("UpdatedFirstName");
         updatedUser.LastName.Should().Be("UpdatedLastName");
@@ -48,8 +49,8 @@ public class SoloUserUpdateCommandTests(
     public async Task SoloUserUpdate_AnotherUser_ReturnsForbidden()
     {
         // Arrange
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
         var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
@@ -58,13 +59,13 @@ public class SoloUserUpdateCommandTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
         var user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         
         // Act as user1 trying to update user2
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
         
-        var updateRequest = new UserUpdateRequestDto
+        var updateRequest = new UserUpdateRequestDTO
         {
             FirstName = "HackedName",
             LastName = "HackedLastName",
@@ -86,16 +87,16 @@ public class SoloUserUpdateCommandTests(
     public async Task SoloUserUpdate_InvalidData_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         
-        var invalidUpdateRequest = new UserUpdateRequestDto
+        var invalidUpdateRequest = new UserUpdateRequestDTO
         {
             FirstName = "", // Invalid - empty
             LastName = "", // Invalid - empty

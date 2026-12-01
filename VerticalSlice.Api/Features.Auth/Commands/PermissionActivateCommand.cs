@@ -18,7 +18,7 @@ public sealed class PermissionActivateCommandHandler(
         IApplicationDbContext dbContext
     ) : IHttpRequestHandler<PermissionActivateCommand>
 {
-    public async Task<IResult> Handle(PermissionActivateCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(PermissionActivateCommand request, CancellationToken cancellationToken)
     {
         var permission = await dbContext
             .GetQueryable<Permission>()

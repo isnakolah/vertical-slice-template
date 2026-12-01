@@ -10,11 +10,9 @@ namespace VerticalSlice.Api.Tests.Integration;
 public class PersistenceTests
 {
     // SQL Server contexts are only used offline here: nothing below opens a connection.
-    private static ApplicationDbContext SqlServerContext() => new(
-        new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer("Server=unused").Options, null!, null!, null!);
+    private static ApplicationDbContext SqlServerContext() => TestDbContexts.SqlServer();
 
-    private static ApplicationDbContext InMemoryContext() => new(
-        new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, null!, null!, null!);
+    private static ApplicationDbContext InMemoryContext() => TestDbContexts.InMemory();
 
     [Fact]
     public void Several_new_rows_of_a_type_can_be_added_to_one_context()

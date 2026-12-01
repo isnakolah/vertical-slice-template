@@ -16,7 +16,7 @@ public class OrganizationAdminFeatureOverridesTests(
     [Fact(DisplayName = "Features: Signing up gives the new organization's admin every enabled feature")]
     public async Task SigningUp_CreatesAnOverridePerEnabledFeature()
     {
-        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         Client.SetBearerToken(await Client.CreateSoloUser(credentials.Email, credentials.Password));
 
         // Written by a background handler, so wait before reading: /features/me caches what it finds.

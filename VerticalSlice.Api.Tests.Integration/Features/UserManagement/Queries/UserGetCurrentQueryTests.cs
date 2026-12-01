@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Queries;
 
 public class UserGetCurrentQueryTests(
@@ -12,7 +13,7 @@ public class UserGetCurrentQueryTests(
     public async Task GetCurrentUser_AuthenticatedUser_ReturnsProfile()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -24,7 +25,7 @@ public class UserGetCurrentQueryTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
+        var payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
         var userProfile = payload!.Data;
         userProfile.Should().NotBeNull();
         userProfile.Email.Should().Be(userCredentials.Email);

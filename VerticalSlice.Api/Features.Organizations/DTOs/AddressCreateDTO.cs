@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace VerticalSlice.Api.Features.Organizations.DTOs;
 
-public sealed partial record AddressCreateDto : IValidatable
+public sealed partial record AddressCreateDTO : IValidatable
 {
     public bool IsPrimary { get; init; }
     public string Type { get; init; } = string.Empty;

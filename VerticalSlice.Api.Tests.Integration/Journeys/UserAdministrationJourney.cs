@@ -1,6 +1,7 @@
 using System.Net;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Journeys;
 
 public class UserAdministrationJourney(
@@ -11,10 +12,10 @@ public class UserAdministrationJourney(
     public async Task UserAdministration_CompleteAdminFlow_ShouldSucceed()
     {
         // Arrange - Create admin and several test users
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user3Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user3Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Create admin user
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
@@ -43,13 +44,13 @@ public class UserAdministrationJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
         var user1Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var user1Id = user1Profile!.Id;
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
         var user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var user2Id = user2Profile!.Id;
         
         // Step 3: Admin views individual user details
@@ -62,7 +63,7 @@ public class UserAdministrationJourney(
         user1DetailsResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
         
         // Step 4: Admin updates user information
-        var updateRequest = new UserUpdateRequestDto
+        var updateRequest = new UserUpdateRequestDTO
         {
             FirstName = "AdminUpdated",
             LastName = user1Profile.LastName,
@@ -105,13 +106,13 @@ public class UserAdministrationJourney(
     public async Task UserAdministration_SearchAndFilter_ShouldSucceed()
     {
         // Arrange - Create admin and users with different characteristics
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         // Create users with predictable names for filtering
-        var johnCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var janeCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var bobCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var johnCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var janeCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var bobCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         await Client.CreateSoloUser(johnCredentials.Email, johnCredentials.Password);
         await Client.CreateSoloUser(janeCredentials.Email, janeCredentials.Password);
@@ -148,12 +149,12 @@ public class UserAdministrationJourney(
     public async Task UserAdministration_BulkOperations_ShouldSucceed()
     {
         // Arrange - Create admin and multiple users
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
-        var userCredentials1 = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var userCredentials2 = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var userCredentials3 = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials1 = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials2 = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials3 = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var user1Token = await Client.CreateSoloUser(userCredentials1.Email, userCredentials1.Password);
         var user2Token = await Client.CreateSoloUser(userCredentials2.Email, userCredentials2.Password);
@@ -167,7 +168,7 @@ public class UserAdministrationJourney(
             Client.DefaultRequestHeaders.Authorization = 
                 new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
             var profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-                .Content.ReadDataAsync<UserGetDto>();
+                .Content.ReadDataAsync<UserViewModel>();
             userIds.Add(profile!.Id);
         }
         
@@ -210,8 +211,8 @@ public class UserAdministrationJourney(
     public async Task UserAdministration_UserPermissionManagement_ShouldSucceed()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         var userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
@@ -220,7 +221,7 @@ public class UserAdministrationJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var userId = userProfile!.Id;
         
         // Act as admin
@@ -234,7 +235,7 @@ public class UserAdministrationJourney(
         userPermissionsResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
         
         // Test 2: Admin creates new permission for user
-        var permissionCreateRequest = new PermissionCreateRequestDto
+        var permissionCreateRequest = new PermissionCreateRequestDTO
         {
             Name = "AdminCreatedPermission",
             Description = "Permission created by admin for user",
@@ -260,8 +261,8 @@ public class UserAdministrationJourney(
     public async Task UserAdministration_NonAdminAccess_ShouldBeDenied()
     {
         // Arrange - Create regular user and target user
-        var regularUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var regularUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var regularUserToken = await Client.CreateSoloUser(regularUserCredentials.Email, regularUserCredentials.Password);
         var targetUserToken = await Client.CreateSoloUser(targetUserCredentials.Email, targetUserCredentials.Password);
@@ -270,7 +271,7 @@ public class UserAdministrationJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
         var targetUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var targetUserId = targetUserProfile!.Id;
         
         // Act as regular user attempting admin operations
@@ -295,7 +296,7 @@ public class UserAdministrationJourney(
         deleteResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
         
         // Test 4: Regular user cannot create permissions
-        var permissionCreateRequest = new PermissionCreateRequestDto
+        var permissionCreateRequest = new PermissionCreateRequestDTO
         {
             Name = "UnauthorizedPermission",
             Description = "Permission created without admin rights",

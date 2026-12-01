@@ -7,7 +7,7 @@ public interface IRequest<TResponse>;
 public interface IRequestHandler<in TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {
-    Task<TResponse> Handle(TRequest request, CancellationToken cancellationToken);
+    Task<TResponse> HandleAsync(TRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -17,7 +17,7 @@ public interface IRequestHandler<in TRequest, TResponse>
 public interface IRequestPipeline<in TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {
-    Task<TResponse> Send(TRequest request, CancellationToken cancellationToken);
+    Task<TResponse> SendAsync(TRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -27,5 +27,5 @@ public interface IRequestPipeline<in TRequest, TResponse>
 public interface IPipelineStep<TRequest, TResponse>
     where TRequest : notnull
 {
-    Task<TResponse> Handle(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken);
+    Task<TResponse> HandleAsync(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken);
 }

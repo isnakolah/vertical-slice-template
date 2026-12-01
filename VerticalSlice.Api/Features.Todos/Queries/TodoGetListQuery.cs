@@ -1,12 +1,11 @@
 using System.Linq.Expressions;
 using VerticalSlice.Api.Features.Todos.DTOs;
-using VerticalSlice.Api.Features.Organizations.Entities;
-using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.Todos.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using IConfigurationProvider = AutoMapper.IConfigurationProvider;
 
+using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Features.Todos.Queries;
 
 public enum TodoSortBy { CreatedOn, Title }
@@ -24,25 +23,17 @@ public sealed record TodoGetListQuery(
         [FromQuery] string? SearchTerm = null,
         [FromQuery] TodoSortBy SortBy = TodoSortBy.CreatedOn,
         [FromQuery] bool SortDescending = true
-    ) : ISortedPaginatedHttpRequest<TodoId, TodoSortBy, TodoGetDto>;
+    ) : ISortedPaginatedHttpRequest<TodoId, TodoSortBy, TodoViewModel>;
 
 public sealed class TodoGetListQueryHandler(
         IApplicationDbContext dbContext,
-        ICurrentUserService currentUser,
         IConfigurationProvider mapperCfg
-    ) : ISortedPaginatedHttpRequestHandler<TodoGetListQuery, TodoGetDto>
+    ) : ISortedPaginatedHttpRequestHandler<TodoGetListQuery, TodoViewModel>
 {
-    public async Task<PaginatedApiResponse<TodoGetDto>> Handle(TodoGetListQuery request, CancellationToken cancellationToken)
+    public async Task<PaginatedApiResponse<TodoViewModel>> HandleAsync(TodoGetListQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext
             .GetQueryable<Todo>()
-            .Where(todo => dbContext
-                .GetQueryable<OrganizationUser>()
-                .Any(member =>
-                    member.OrganizationId == todo.OrganizationId
-                    && member.UserId == currentUser.UserId
-                    && member.Status == OrganizationUserStatus.Active
-                    && !member.IsDeleted))
             .ConditionalWhere(
                 condition: request.IsCompleted.HasValue,
                 predicate: todo => todo.IsCompleted == request.IsCompleted)
@@ -57,7 +48,7 @@ public sealed class TodoGetListQueryHandler(
         });
 
         var todos = await page
-            .ProjectTo<TodoGetDto>(mapperCfg)
+            .ProjectTo<TodoViewModel>(mapperCfg)
             .ToArrayAsync(cancellationToken);
 
         var pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);

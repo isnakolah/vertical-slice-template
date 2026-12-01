@@ -1,6 +1,6 @@
 namespace VerticalSlice.Api.Features.Auth.DTOs;
 
-public sealed record LoginWithProviderRequestDto : IValidatable
+public sealed record LoginWithProviderRequestDTO : IValidatable
 {
     public string Code { get; init; } = string.Empty;
     public string RedirectUri { get; init; } = string.Empty;

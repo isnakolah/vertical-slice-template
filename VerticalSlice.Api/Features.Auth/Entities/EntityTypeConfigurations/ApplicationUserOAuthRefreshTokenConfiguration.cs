@@ -45,9 +45,6 @@ public sealed class ApplicationUserOAuthRefreshTokenConfiguration : IEntityTypeC
         builder.HasIndex(token => new { token.UserId, token.Provider })
             .IsUnique();
 
-        // Soft delete global filter
-        builder.HasQueryFilter(token => !token.IsDeleted);
-
         // Relationship to User (assuming navigation property named User and User has collection of ProviderOAuthTokens)
         builder.HasOne(token => token.User)
             .WithMany(user => user.OAuthRefreshTokens)

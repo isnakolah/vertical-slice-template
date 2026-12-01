@@ -5,6 +5,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 [AllowAnonymous]
@@ -15,8 +16,8 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Processes a LoginRequestDTO and returns an AuthResponseDTO containing a JWT, refresh token (with expiry), and mapped user information."
 )]
 public sealed record LoginWithEmailCommand(
-        [FromBody] LoginWithEmailPasswordRequestDto LoginWithEmailPasswordRequestDto
-    ) : IHttpRequest<LoginResponseDto>;
+        [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDTO
+    ) : IHttpRequest<LoginResponseDTO>;
 
 public sealed class LoginWithEmailCommandHandler(
         ITokenGeneratorService tokenGeneratorService,
@@ -25,19 +26,21 @@ public sealed class LoginWithEmailCommandHandler(
         IApplicationDbContext dbContext,
         IMapper mapper,
         IEventPublisher publisher
-    ): IHttpRequestHandler<LoginWithEmailCommand, LoginResponseDto>
+    ): IHttpRequestHandler<LoginWithEmailCommand, LoginResponseDTO>
 {
-    public async Task<ApiResponse<LoginResponseDto>> Handle(LoginWithEmailCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<LoginResponseDTO>> HandleAsync(LoginWithEmailCommand request, CancellationToken cancellationToken)
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
-            .FirstOrDefaultAsync(user => user.Email == request.LoginWithEmailPasswordRequestDto.Email, cancellationToken);
+            .FirstOrDefaultAsync(
+                user => user.Email == request.LoginWithEmailPasswordRequestDTO.Email,
+                cancellationToken);
 
         if (
             user == null 
-            || !passwordHasher.VerifyPassword(user.PasswordHash, request.LoginWithEmailPasswordRequestDto.Password))
+            || !passwordHasher.VerifyPassword(user.PasswordHash, request.LoginWithEmailPasswordRequestDTO.Password))
         {
-            return ApiResult.Unauthorized<LoginResponseDto>("Invalid email or password");
+            return ApiResult.Unauthorized<LoginResponseDTO>("Invalid email or password");
         }
 
         var (authToken, authTokenExpiresAt) = await tokenGeneratorService.GenerateUserToken(user.Id.Value, cancellationToken);
@@ -49,13 +52,13 @@ public sealed class LoginWithEmailCommandHandler(
         // Push event to load the user permission to cache(faster login)
         await publisher.Publish(new WarmApplicationUserFeaturesEvent(user), cancellationToken);
 
-        return ApiResult.Ok(new LoginResponseDto
+        return ApiResult.Ok(new LoginResponseDTO
         {
             AccessToken = authToken,
             AuthTokenExpiry = authTokenExpiresAt,
             RefreshToken = refreshToken.Token,
             RefreshTokenExpiry = refreshToken.ExpiresAt,
-            User = mapper.Map<UserGetDto>(user)
+            User = mapper.Map<UserViewModel>(user)
         });
     }
 }

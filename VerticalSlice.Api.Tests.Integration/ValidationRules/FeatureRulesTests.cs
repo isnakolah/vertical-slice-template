@@ -17,7 +17,7 @@ namespace VerticalSlice.Api.Tests.Integration.ValidationRules;
 /// </summary>
 public class FeatureRulesTests
 {
-    private static UserCreateRequestDto NewUser(string email = "ada@example.com", string phoneNumber = "+15550100000") => new()
+    private static UserCreateRequestDTO NewUser(string email = "ada@example.com", string phoneNumber = "+15550100000") => new()
     {
         FirstName = "Ada",
         LastName = "Lovelace",
@@ -26,7 +26,7 @@ public class FeatureRulesTests
         PhoneNumber = phoneNumber,
     };
 
-    private static AddressCreateDto Address(bool isPrimary = true, string postalCode = "12345") => new()
+    private static AddressCreateDTO Address(bool isPrimary = true, string postalCode = "12345") => new()
     {
         IsPrimary = isPrimary,
         Type = "Office",
@@ -37,7 +37,7 @@ public class FeatureRulesTests
         Country = "US",
     };
 
-    private static OrganizationCreateRequestDto NewOrganization(params AddressCreateDto[] addresses) => new()
+    private static OrganizationCreateRequestDTO NewOrganization(params AddressCreateDTO[] addresses) => new()
     {
         Name = "Acme",
         Slug = "acme",
@@ -77,7 +77,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Users: a profile image must be an absolute http or https URL")]
     public void ProfileUpdate_ImageUrl()
     {
-        var update = new UserUpdateRequestDto
+        var update = new UserUpdateRequestDTO
         {
             FirstName = "Ada",
             LastName = "Lovelace",
@@ -97,7 +97,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Organizations: a nested user's errors are keyed under the member that holds it")]
     public void OrganizationUser_NestedKeys()
     {
-        var dto = new OrganizationUserCreateDto
+        var dto = new OrganizationUserCreateDTO
         {
             OrganizationEmail = "ada@acme.example",
             OrganizationPhone = "123",
@@ -114,7 +114,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Organizations: a missing nested object is required, and the parent's own rules wait for it")]
     public void OrganizationUser_MissingNewUser()
     {
-        var dto = new OrganizationUserCreateDto
+        var dto = new OrganizationUserCreateDTO
         {
             OrganizationEmail = "",
             OrganizationPhone = "",
@@ -162,7 +162,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Auth: a provider login needs a code and an absolute redirect URI")]
     public void ProviderLogin_Request()
     {
-        var errors = Validation.Check(new LoginWithProviderCommand(OAuthProvider.Google, new LoginWithProviderRequestDto { Code = "", RedirectUri = "/callback" }));
+        var errors = Validation.Check(new LoginWithProviderCommand(OAuthProvider.Google, new LoginWithProviderRequestDTO { Code = "", RedirectUri = "/callback" }));
 
         errors.ShouldHaveError("code", "Authorization code must not be empty.");
         errors.ShouldHaveError("redirectUri", "Redirect URI must be an absolute http or https URL.");
@@ -170,18 +170,18 @@ public class FeatureRulesTests
 
     [Fact(DisplayName = "Auth: a provider number with no name is refused, as routes bind any number into an enum")]
     public void ProviderLogin_UnknownProvider() =>
-        Validation.Check(new LoginWithProviderCommand((OAuthProvider)99, new LoginWithProviderRequestDto { Code = "code", RedirectUri = "https://app.example/callback" }))
+        Validation.Check(new LoginWithProviderCommand((OAuthProvider)99, new LoginWithProviderRequestDTO { Code = "code", RedirectUri = "https://app.example/callback" }))
             .ShouldHaveError("provider", "OAuth provider must be one of the allowed values.");
 
     [Fact(DisplayName = "Auth: a refresh token too short to be one is refused before any lookup")]
     public void RefreshToken_TooShort() =>
-        Validation.Check(new RefreshAccessTokenCommand(new RefreshTokenRequestDto { RefreshToken = "abc" }))
+        Validation.Check(new RefreshAccessTokenCommand(new RefreshTokenRequestDTO { RefreshToken = "abc" }))
             .ShouldHaveError("refreshToken", "Refresh token must be at least 10 characters.");
 
     [Fact(DisplayName = "Auth: each unknown permission type is reported by position")]
     public void PermissionCreate_TypesByPosition()
     {
-        var dto = new PermissionCreateRequestDto
+        var dto = new PermissionCreateRequestDTO
         {
             Name = "Reports",
             Description = "Read reports",
@@ -198,7 +198,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Auth: an unknown permission toggle is named in its message")]
     public void PermissionUpdate_UnknownToggle()
     {
-        var dto = new PermissionUpdateRequestDto
+        var dto = new PermissionUpdateRequestDTO
         {
             Description = "Read reports",
             PermissionTypeToggles = new() { [nameof(PermissionType.RoleBased)] = true, ["Teleport"] = false },

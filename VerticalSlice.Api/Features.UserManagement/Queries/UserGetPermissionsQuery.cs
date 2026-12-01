@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
+using VerticalSlice.Api.Features.Auth.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
 [Authorize]
@@ -14,15 +15,15 @@ namespace VerticalSlice.Api.Features.UserManagement.Queries;
 )]
 public sealed record UserGetPermissionsQuery(
         [FromRoute] ApplicationUserId UserId
-    ) : IHttpRequest<IEnumerable<PermissionGetDto>>;
+    ) : IHttpRequest<IEnumerable<PermissionViewModel>>;
     
 public sealed class UserGetPermissionQueryHandler(
         IApplicationDbContext dbContext,
         IMemoryCache cache,
         IMapper mapper
-    ) : IHttpRequestHandler<UserGetPermissionsQuery, IEnumerable<PermissionGetDto>>
+    ) : IHttpRequestHandler<UserGetPermissionsQuery, IEnumerable<PermissionViewModel>>
 {
-    public async Task<ApiResponse<IEnumerable<PermissionGetDto>>> Handle(UserGetPermissionsQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IEnumerable<PermissionViewModel>>> HandleAsync(UserGetPermissionsQuery request, CancellationToken cancellationToken)
     {
         var isActiveUser = await dbContext
             .GetQueryable<ApplicationUser>()
@@ -30,12 +31,12 @@ public sealed class UserGetPermissionQueryHandler(
 
         if (!isActiveUser)
         {
-            return ApiResult.NotFound<IEnumerable<PermissionGetDto>>("User not found.");
+            return ApiResult.NotFound<IEnumerable<PermissionViewModel>>("User not found.");
         }
 
         var key = $"{request.UserId}-user-permissions";
 
-        if (cache.TryGetValue<PermissionGetDto[]>(key, out var userPermissions) && userPermissions is {Length: >0})
+        if (cache.TryGetValue<PermissionViewModel[]>(key, out var userPermissions) && userPermissions is {Length: >0})
         {
             return ApiResult.Ok(userPermissions.AsEnumerable());
         }
@@ -48,7 +49,7 @@ public sealed class UserGetPermissionQueryHandler(
             .Where(userRole => userRole.ApplicationUserId == request.UserId)
             .SelectMany(userRole => userRole.Role.Permissions)
             .Select(rolePermission => rolePermission.Permission)
-            .ProjectTo<PermissionGetDto>(mapper.ConfigurationProvider)
+            .ProjectTo<PermissionViewModel>(mapper.ConfigurationProvider)
             .ToArrayAsync(cancellationToken);
 
         cache.Set(key, userPermissions);

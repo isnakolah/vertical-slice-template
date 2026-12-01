@@ -20,7 +20,7 @@ public sealed class LogoutCommandHandler(
         ILogger<LogoutCommandHandler> logger
     ) : IHttpRequestHandler<LogoutCurrentUserCommand>
 {
-    public async Task<IResult> Handle(LogoutCurrentUserCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(LogoutCurrentUserCommand request, CancellationToken cancellationToken)
     {
         // TODO: logout provider tokens if applicable (e.g., OAuth)
         var activeRefreshTokens = await dbContext

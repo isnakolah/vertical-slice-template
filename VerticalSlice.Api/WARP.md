@@ -65,7 +65,7 @@ pkill -f "dotnet.*VerticalSlice.Api"
 
 ### Vertical Slice + Clean Architecture Pattern
 - **Features.\*** folders organize code by feature/domain (UserManagement, Organizations, Auth, etc.)
-- Each feature contains Commands, Queries, DTOs, Entities, Events, and their Handlers
+- Each feature contains Commands, Queries, DTOs (request bodies), ViewModels (responses read from entities), Entities, Events, and their Handlers
 - No mediator library: each request gets a generated pipeline, `IRequestPipeline<TRequest, TResponse>`, that calls its one handler. Endpoints inject it, and so do handlers that send another request in-process.
 - Cross-cutting steps are listed once, in `Common/Pipeline/PipelineConfiguration.cs`, and each applies only to the requests it fits (see [Cross-cutting steps](#cross-cutting-steps))
 
@@ -83,14 +83,14 @@ pkill -f "dotnet.*VerticalSlice.Api"
 - Handlers implement `ICreateHttpRequestHandler<TCommand, TResponse>`
 - Input rules live on the request or DTO itself: implement `IValidatable` (see Validation below). Checks that need the database live in the handler: a missing record is a 404, a taken value a 409
 - Endpoints are generated at build time from attributes: `[CreateCommand]`, `[UpdateCommand]`, `[DeleteCommand]`, `[Query]`
-- Keep the structure flat: a handler writes its whole query inline. Don't extract filters or scopes into feature-level helpers such as `VisibleTodos` or `OrganizationsOf`, even when several handlers repeat them. `PageAsync` is the one shared query helper.
+- Keep the structure flat: a handler writes its whole query inline. Don't extract filters or scopes into feature-level helpers such as `VisibleTodos` or `OrganizationsOf`, even when several handlers repeat them. `PageAsync` is the one shared query helper. The exceptions are soft delete and tenancy, which every query gets from named query filters (see Query Filters below), so handlers don't write them.
 
 ### Validation
 The full guide, covering every rule, keys and messages, extending, testing and troubleshooting, is
 [`Common/Validation/README.md`](Common/Validation/README.md). In short, a request or DTO checks its own values by implementing `IValidatable`:
 
 ```csharp
-public sealed record UserCreateDto : IValidatable
+public sealed record UserCreateDTO : IValidatable
 {
     public string FirstName { get; init; } = "";
     public SensitiveString Email { get; init; } = "";
@@ -137,6 +137,29 @@ The app applies EF migrations from `Common/Persistence/Migrations` at startup, s
 ### Paginated Lists
 Use `PageAsync` for list endpoints. It orders by the sort key with the ID breaking ties, caps the page size at 100, and seeks past the row in `LastID`. Avoid correlated subqueries or wide columns in the query that sorts: select the page's IDs first, then load those rows.
 
+### Query Filters
+Two named EF Core query filters apply to every query. Each is defined in its own file in `Common/Persistence/QueryFilters/`, and its name is a constant on `QueryFilters`.
+
+| Filter | Applies to | Hides |
+|---|---|---|
+| `QueryFilters.SoftDelete` | Every entity with a `bool IsDeleted` | Rows marked deleted. `dbContext.Delete(entity)` marks a row instead of removing it. |
+| `QueryFilters.Tenant` | `Organization`, and every entity implementing `IOrganizationOwned` | Organizations the signed-in user isn't an active, non-deleted `OrganizationUser` of, and those organizations' rows. |
+
+**Scoping a new entity to its organization:** implement `IOrganizationOwned` (an `OrganizationId OrganizationId` property), as `Todo` does. Nothing else is needed: the filter is added by reflection, and `TenantQueryFilterTests` fails if an organization-owned entity lacks it. A handler then reads with a plain `dbContext.GetQueryable<T>()`. Another organization's row isn't found, so it's the same 404 as a row that doesn't exist, and outsiders can't tell which IDs are real. Writes are scoped the same way, because a handler loads what it changes through a filtered query first.
+
+**Reading across organizations:** turn off only the filter you mean, by name, and add a comment saying why:
+
+```csharp
+dbContext.GetQueryable<Organization>()
+    .IgnoreQueryFilters([QueryFilters.Tenant]) // slugs are unique across every organization
+```
+
+Never call `IgnoreQueryFilters()` without names: it turns off every filter, tenancy included. Grep for `IgnoreQueryFilters` to review every query that crosses tenants or sees deleted rows. Today these are sign-in (`TokenGenerator`, which runs before anyone is signed in), the organization uniqueness check in `OrganizationCreateCommand`, `PageAsync`'s cursor lookup (soft delete only) and the startup feature sync (soft delete only).
+
+**No signed-in user:** a query the tenant filter applies to throws `InvalidOperationException` instead of returning nothing, so a background job or anonymous endpoint that forgets about tenants fails loudly. Opt out by name if that query is meant to cross tenants.
+
+**How it stays per-request:** EF builds the model once and caches compiled queries. The filter reads `ApplicationDbContext.TenantUserId` through the context instance, which EF replaces with the context running each query and sends as a SQL parameter (`@ef_filter__TenantUserId`). Don't move tenant scoping into an `IQueryExpressionInterceptor` or a value captured at model build time: the interceptor runs only when a query is compiled, so the first user's ID would be baked into the cached query and served to everyone after them.
+
 ### Generated Registration
 Build-time code replaces assembly scanning.
 
@@ -145,8 +168,6 @@ Build-time code replaces assembly scanning.
 The `Produces` lines come from reading each handler: its returned `Results`, `TypedResults` and `ApiResult` calls, the methods and requests it delegates to, and the handlers of exceptions it throws. A request whose declared response is already a `Microsoft.AspNetCore.Http.HttpResults` type, such as `CreatedAtRoute<T>`, reports its own success metadata; its handler's failures, such as a thrown `ConflictException`, are still read. Responses from the endpoint filters are added too: a 400 validation problem when the request's endpoint gets `ValidationFilter`, 401 for `[Authorize]`, and 500 from the fallback exception handler. An `ApiResponse` failure is documented as ProblemDetails, or as a validation problem when it sets `FieldErrors`. OpenAPI keeps one body per status, and the validation problem wins a 400.
 
 Mark a request with `[PasswordRateLimited]` to limit its endpoint per client. Use it on routes that handle credentials.
-
-Data that belongs to an organization is read through a query that each handler filters to the current user's active, non-deleted `OrganizationUser` memberships (see `Features.Todos/Queries/TodoGetByIdQuery.cs`). Anyone else gets the same 404 as a row that doesn't exist, so outsiders can't tell which IDs are real.
 
 **Everything else:** `VerticalSlice.Api.Generator` emits the registrations below and reports the build diagnostics. To read its output in Rider, look under `VerticalSlice.Api` → Dependencies → Source Generators.
 
@@ -157,7 +178,7 @@ Data that belongs to an organization is read through a query that each handler f
 | `AddGeneratedOptions` | Classes marked `[Options]` |
 | `AddGeneratedCacheKeyBuilders` | `ICacheKeyBuilder<T>` implementations, scoped |
 | `AddGeneratedProfiles` | AutoMapper profiles |
-| `ApplyGeneratedDtoMappings` | Public DTOs implementing `IReadDTO<T>` or `ICreateDTO<T>` |
+| `ApplyGeneratedDTOMappings` | Public view models implementing `IViewModel<T>` that still have `Mapping(Profile)`, and `ICreateDTO<T>` types |
 | `ApplyGeneratedEntityConfigurations` | `IEntityTypeConfiguration<T>` implementations |
 | `FeatureManifest` | Feature keys for every request |
 
@@ -190,7 +211,7 @@ The sync updates the "VerticalSlice API" spec and its generated collection in th
 - **Entity Framework Core 10** with SQL Server
 - **Source-generated request pipelines** in place of a mediator library
 - **Source-generated validation** (`IValidatable`, no library) for input rules
-- **AutoMapper** for DTO mappings
+- **Generated view model mappings** (`<Name>ViewModel.Mapping.cs`, written by the endpoint writer); AutoMapper only for view models not yet migrated
 - **Serilog** with Seq for structured logging
 - **JWT Bearer** authentication with refresh tokens
 - **Minimal APIs** with automatic endpoint registration
@@ -239,11 +260,11 @@ Migrations are committed. Never delete them to "reset": add a new one instead.
 3. Implement the command or query with its handler, and put its input rules on the body DTO:
    ```csharp
    [CreateCommand(route: "...", summary: "...")]
-   public record YourCommand([FromBody] YourCreateDto Body) : ICreateHttpRequest<ResponseDto>;
+   public record YourCommand([FromBody] YourCreateDTO Body) : ICreateHttpRequest<ResponseDTO>;
 
-   public class YourCommandHandler : ICreateHttpRequestHandler<YourCommand, ResponseDto> { ... }
+   public class YourCommandHandler : ICreateHttpRequestHandler<YourCommand, ResponseDTO> { ... }
 
-   public record YourCreateDto : IValidatable
+   public record YourCreateDTO : IValidatable
    {
        public string Name { get; init; } = "";
        public void Validate(Rules rules) => rules.For(Name).NotEmpty().MaxLength(100);

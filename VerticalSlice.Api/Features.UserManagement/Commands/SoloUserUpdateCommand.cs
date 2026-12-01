@@ -4,6 +4,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
 [Authorize]
@@ -14,8 +15,8 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 )]
 public sealed record SoloUserUpdateCommand(
         [FromRoute] ApplicationUserId Id,
-        [FromBody] UserUpdateRequestDto UserUpdateRequest
-    ) : IHttpRequest<UserGetDto>, IValidatable
+        [FromBody] UserUpdateRequestDTO UserUpdateRequest
+    ) : IHttpRequest<UserViewModel>, IValidatable
 {
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }
@@ -24,9 +25,9 @@ public sealed class SoloUserUpdateCommandHandler(
         IApplicationDbContext dbContext,
         IMapper mapper,
         IEventPublisher publisher
-    ) : IHttpRequestHandler<SoloUserUpdateCommand, UserGetDto>
+    ) : IHttpRequestHandler<SoloUserUpdateCommand, UserViewModel>
 {
-    public async Task<ApiResponse<UserGetDto>> Handle(SoloUserUpdateCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<UserViewModel>> HandleAsync(SoloUserUpdateCommand request, CancellationToken cancellationToken)
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
@@ -34,7 +35,7 @@ public sealed class SoloUserUpdateCommandHandler(
 
         if (user is null)
         {
-            return ApiResult.NotFound<UserGetDto>("User not found.");
+            return ApiResult.NotFound<UserViewModel>("User not found.");
         }
 
         // Taken by someone else: the user's own email and phone number are theirs to keep.
@@ -48,13 +49,13 @@ public sealed class SoloUserUpdateCommandHandler(
             .ToListAsync(cancellationToken);
 
         var clashes = new Rules();
-        if (taken.Any(other => other.Email)) clashes.Add(nameof(UserUpdateRequestDto.Email), "Email is already in use.");
-        if (taken.Any(other => other.PhoneNumber)) clashes.Add(nameof(UserUpdateRequestDto.PhoneNumber), "Phone number is already in use.");
-        if (!clashes.IsValid) return ApiResult.Conflict<UserGetDto>(clashes.Errors);
+        if (taken.Any(other => other.Email)) clashes.Add(nameof(UserUpdateRequestDTO.Email), "Email is already in use.");
+        if (taken.Any(other => other.PhoneNumber)) clashes.Add(nameof(UserUpdateRequestDTO.PhoneNumber), "Phone number is already in use.");
+        if (!clashes.IsValid) return ApiResult.Conflict<UserViewModel>(clashes.Errors);
 
         if (PropertiesAreStillTheSame(request, user))
         {
-            return ApiResult.Ok(mapper.Map<UserGetDto>(user), "User profile is already up to date");
+            return ApiResult.Ok(mapper.Map<UserViewModel>(user), "User profile is already up to date");
         }
 
         user.Update(
@@ -70,7 +71,7 @@ public sealed class SoloUserUpdateCommandHandler(
 
         await publisher.Publish(new InvalidateUserCacheEvent(user.Id), cancellationToken);
 
-        return ApiResult.Ok(mapper.Map<UserGetDto>(user));
+        return ApiResult.Ok(mapper.Map<UserViewModel>(user));
     }
 
     private static bool PropertiesAreStillTheSame(SoloUserUpdateCommand request, ApplicationUser user)

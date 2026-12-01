@@ -52,10 +52,10 @@ public static class IQueryableExtensions
         var id = Replace(idSelector, parameter);
         var lastIdValue = Parameterized(last);
 
-        // Query filters are ignored so a row deleted between pages still works as a cursor. The caller's
-        // own filters still apply, so a cursor from outside them, such as another organization, finds nothing.
+        // Soft delete is turned off so a row deleted between pages still works as a cursor. Every other filter
+        // still applies, the tenant filter and the caller's own, so a cursor from another organization finds nothing.
         var lastKeys = await query
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters([QueryFilters.SoftDelete])
             .Where(Expression.Lambda<Func<T, bool>>(Expression.Equal(id, lastIdValue), parameter))
             .Select(sortKey)
             .Take(1)

@@ -83,6 +83,10 @@ public sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organiz
                         .HasMaxLength(100);
 
                     navBuilder
+                        .Property(address => address.State)
+                        .HasMaxLength(100);
+
+                    navBuilder
                         .Property(address => address.PostalCode)
                         .HasMaxLength(20);
 

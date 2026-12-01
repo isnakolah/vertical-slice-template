@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using VerticalSlice.Api.Features.Organizations.Commands;
-using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Organizations.Queries;
+using VerticalSlice.Api.Features.Organizations.ViewModels;
 
 namespace VerticalSlice.Api;
 
@@ -26,10 +26,10 @@ internal static class OrganizationsEndpoints
 
         // GET api/organization/{id}, from Routes.Organizations.GetById
         endpoints.MapGet("api/organization/{id}", static (
-                [FromServices] IRequestPipeline<GetOrganizationByIdQuery, ApiResponse<OrganizationGetDto>> pipeline,
+                [FromServices] IRequestPipeline<GetOrganizationByIdQuery, ApiResponse<OrganizationViewModel>> pipeline,
                 [AsParameters] GetOrganizationByIdQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("GetOrganizationByIdQuery")
             .WithSummary("Get organization by ID")
             .WithDescription("Retrieves the organization details for the specified ID.")
@@ -37,7 +37,7 @@ internal static class OrganizationsEndpoints
             .AddEndpointFilter<RequestLoggingFilter<GetOrganizationByIdQuery>>()
             .AddEndpointFilter<ValidationFilter<GetOrganizationByIdQuery>>()
             .AddEndpointFilter<FeatureGateFilter<GetOrganizationByIdQuery>>()
-            .Produces<ApiResponse<OrganizationGetDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<OrganizationViewModel>>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -47,7 +47,7 @@ internal static class OrganizationsEndpoints
         endpoints.MapPost("api/organization/{organizationId}/user", static (
                 [FromServices] IRequestPipeline<OrganizationUserCreateCommand, IResult> pipeline,
                 [AsParameters] OrganizationUserCreateCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("OrganizationUserCreateCommand")
             .WithSummary("Add a user to an organization")
             .WithDescription("Creates an association between the specified user and organization, including organization contact details.")
@@ -67,7 +67,7 @@ internal static class OrganizationsEndpoints
         endpoints.MapPost("organizations", static (
                 [FromServices] IRequestPipeline<OrganizationCreateCommand, IResult> pipeline,
                 [AsParameters] OrganizationCreateCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("OrganizationCreateCommand")
             .WithSummary("Create a new organization")
             .WithDescription("An optional brief summary describing the organization’s purpose or activities; trimmed and set to null if blank.")
@@ -75,7 +75,7 @@ internal static class OrganizationsEndpoints
             .AddEndpointFilter<RequestLoggingFilter<OrganizationCreateCommand>>()
             .AddEndpointFilter<ValidationFilter<OrganizationCreateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<OrganizationCreateCommand>>()
-            .Produces<OrganizationGetDto>(StatusCodes.Status201Created)
+            .Produces<OrganizationViewModel>(StatusCodes.Status201Created)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesValidationProblem(StatusCodes.Status409Conflict)

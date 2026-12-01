@@ -25,7 +25,7 @@ public sealed class ToggleUserFeatureCommandHandler(
         IEventPublisher publisher
     ) : IHttpRequestHandler<ToggleUserFeatureCommand>
 {
-    public async Task<IResult> Handle(ToggleUserFeatureCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(ToggleUserFeatureCommand request, CancellationToken cancellationToken)
     {
         var feature = await dbContext
             .GetQueryable<Feature>()

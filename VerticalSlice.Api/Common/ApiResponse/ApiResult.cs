@@ -66,7 +66,7 @@ public static class ApiResult
     /// var clashes = new Rules();
     /// if (emailTaken) clashes.Add(nameof(request.User.Email), "Email is already in use.");
     /// if (phoneTaken) clashes.Add(nameof(request.User.PhoneNumber), "Phone number is already in use.");
-    /// if (!clashes.IsValid) return ApiResult.Conflict&lt;UserGetDto&gt;(clashes.Errors);
+    /// if (!clashes.IsValid) return ApiResult.Conflict&lt;UserViewModel&gt;(clashes.Errors);
     /// </code>
     /// </summary>
     public static ApiResponse<TResponse> Conflict<TResponse>(ValidationErrors errors, string message = "The request conflicts with existing data.") where TResponse : class

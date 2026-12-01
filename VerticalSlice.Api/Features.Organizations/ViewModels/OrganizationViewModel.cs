@@ -1,8 +1,10 @@
 using VerticalSlice.Api.Features.Organizations.Entities;
 
-namespace VerticalSlice.Api.Features.Organizations.DTOs;
+namespace VerticalSlice.Api.Features.Organizations.ViewModels;
 
-public sealed record OrganizationGetDto : IReadDto<Organization>
+// Every member maps by name: Status from the enum as a string, Addresses through AddressViewModel.
+// See OrganizationViewModel.Mapping.cs.
+public sealed partial record OrganizationViewModel : IViewModel<Organization>
 {
     public string Id { get; init; } = string.Empty;
     public string? CreatedById { get; init; }
@@ -16,12 +18,6 @@ public sealed record OrganizationGetDto : IReadDto<Organization>
     public string? WebsiteUrl { get; init; }
     public string? ContactEmail { get; init; }
     public string? ContactPhone { get; init; }
-    public AddressGetDto[] Addresses { get; init; } = [];
+    public AddressViewModel[] Addresses { get; init; } = [];
     public string? LogoUrl { get; init; }
-
-    public void Mapping(Profile profile)
-    {
-        profile.CreateMap<Organization, OrganizationGetDto>()
-            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status));
-    }
 }

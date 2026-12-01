@@ -3,6 +3,7 @@ using VerticalSlice.Api.Features.Todos.Entities;
 using VerticalSlice.Api.Features.Todos.Queries;
 using Microsoft.AspNetCore.Mvc;
 
+using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Features.Todos.Commands;
 
 [Authorize]
@@ -12,15 +13,15 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
     description: "Creates a todo in the current user's organization and returns it."
 )]
 public sealed record TodoCreateCommand([FromBody] TodoCreateDTO Todo)
-    : ICreateHttpRequest<TodoGetDto>;
+    : ICreateHttpRequest<TodoViewModel>;
 
 public sealed class TodoCreateCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUser,
         IMapper mapper
-    ) : ICreateHttpRequestHandler<TodoCreateCommand, TodoGetDto>
+    ) : ICreateHttpRequestHandler<TodoCreateCommand, TodoViewModel>
 {
-    public async Task<CreatedAtRoute<ApiResponse<TodoGetDto>>> Handle(TodoCreateCommand request, CancellationToken cancellationToken)
+    public async Task<CreatedAtRoute<ApiResponse<TodoViewModel>>> HandleAsync(TodoCreateCommand request, CancellationToken cancellationToken)
     {
         var todo = Todo.Create(
             organizationId: currentUser.OrganizationId,
@@ -31,8 +32,8 @@ public sealed class TodoCreateCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ApiResult.CreatedAt<TodoGetByIdQuery, TodoGetDto>(
+        return ApiResult.CreatedAt<TodoGetByIdQuery, TodoViewModel>(
             id: todo.Id,
-            data: mapper.Map<TodoGetDto>(todo));
+            data: mapper.Map<TodoViewModel>(todo));
     }
 }

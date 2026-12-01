@@ -20,7 +20,7 @@ public sealed class FacebookOAuthService(
 
     private static OAuthProvider Provider => OAuthProvider.Facebook;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDTO)
     {
         try
         {
@@ -35,9 +35,9 @@ public sealed class FacebookOAuthService(
 
             var tokenUrl = $"https://graph.facebook.com/v18.0/oauth/access_token" +
                           $"?client_id={Uri.EscapeDataString(clientId)}" +
-                          $"&redirect_uri={Uri.EscapeDataString(codeDto.RedirectUri)}" +
+                          $"&redirect_uri={Uri.EscapeDataString(codeDTO.RedirectUri)}" +
                           $"&client_secret={Uri.EscapeDataString(clientSecret)}" +
-                          $"&code={Uri.EscapeDataString(codeDto.Code)}";
+                          $"&code={Uri.EscapeDataString(codeDTO.Code)}";
 
             var tokenResponse = await _httpClient.GetAsync(tokenUrl);
 

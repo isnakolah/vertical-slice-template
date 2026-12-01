@@ -13,7 +13,7 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Accepts a RoleCreateDTO containing the role name and description, retrieves the organization from the current user context, and persists a new Role entity."
 )]
 public sealed record RoleCreateCommand(
-        [FromBody] RoleCreateDto RoleCreateDto
+        [FromBody] RoleCreateDTO RoleCreateDTO
     ) : IHttpRequest;
  
 public sealed class RoleCreateCommandHandler(
@@ -21,7 +21,7 @@ public sealed class RoleCreateCommandHandler(
         ICurrentUserService currentUserService
     ) : IHttpRequestHandler<RoleCreateCommand>
 {
-    public async Task<IResult> Handle(RoleCreateCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(RoleCreateCommand request, CancellationToken cancellationToken)
     {
         var organization = await dbContext.GetQueryable<Organization>()
             .FirstOrDefaultAsync(org => org.Id == currentUserService.OrganizationId, cancellationToken);
@@ -31,7 +31,7 @@ public sealed class RoleCreateCommandHandler(
             return ApiResult.BadRequest($"Organization with ID {currentUserService.OrganizationId} not found");
         }
 
-        var name = request.RoleCreateDto.Name.ToLower();
+        var name = request.RoleCreateDTO.Name.ToLower();
         var nameTaken = await dbContext
             .GetQueryable<Role>()
             .AnyAsync(role => role.Organization.Id == organization.Id && role.Name.ToLower() == name, cancellationToken);
@@ -42,8 +42,8 @@ public sealed class RoleCreateCommandHandler(
         }
 
         var newRole = Role.Create(
-            name: request.RoleCreateDto.Name,
-            description: request.RoleCreateDto.Description,
+            name: request.RoleCreateDTO.Name,
+            description: request.RoleCreateDTO.Description,
             organization: organization);
 
         dbContext.Add(newRole);

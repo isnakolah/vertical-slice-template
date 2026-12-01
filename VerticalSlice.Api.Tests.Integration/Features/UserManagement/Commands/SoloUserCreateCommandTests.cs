@@ -11,7 +11,7 @@ public class SoloUserCreateCommandTests(
     public async Task CreateSoloUser_ValidRequest_ReturnsAccessToken()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Act
         var token = await Client.CreateSoloUser(
@@ -27,13 +27,13 @@ public class SoloUserCreateCommandTests(
     public async Task CreateSoloUser_DuplicateEmail_ReturnsConflict()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Create user first time
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         // Act - try to create same user again
-        var createUserRequest = new UserCreateRequestDto
+        var createUserRequest = new UserCreateRequestDTO
         {
             FirstName = "Test",
             LastName = "User",
@@ -61,7 +61,7 @@ public class SoloUserCreateCommandTests(
     public async Task CreateSoloUser_InvalidEmailFormats_ReturnsBadRequest(string invalidEmail)
     {
         // Arrange
-        var createUserRequest = new UserCreateRequestDto
+        var createUserRequest = new UserCreateRequestDTO
         {
             FirstName = "Test",
             LastName = "User",
@@ -86,7 +86,7 @@ public class SoloUserCreateCommandTests(
     public async Task CreateSoloUser_InvalidPasswords_ReturnsBadRequest(string invalidPassword)
     {
         // Arrange
-        var createUserRequest = new UserCreateRequestDto
+        var createUserRequest = new UserCreateRequestDTO
         {
             FirstName = "Test",
             LastName = "User",

@@ -36,6 +36,9 @@
         <Compile Include="..\VerticalSlice.Api.Generator\StepApplicability.cs" Link="Generator\StepApplicability.cs" />
         <Compile Include="..\VerticalSlice.Api.Generator\ValidatedTypes.cs" Link="Generator\ValidatedTypes.cs" />
         <Compile Include="..\VerticalSlice.Api.Generator\TypeFacts.cs" Link="Generator\TypeFacts.cs" />
+        <Compile Include="..\VerticalSlice.Api.EndpointWriter\MappingsEmitter.cs" Link="Generator\MappingsEmitter.cs" />
+        <Compile Include="..\VerticalSlice.Api.Generator\NamingRules.cs" Link="Generator\NamingRules.cs" />
+        <Compile Include="..\VerticalSlice.Api.Generator\ViewModelRules.cs" Link="Generator\ViewModelRules.cs" />
     </ItemGroup>
 
     <ItemGroup>

@@ -27,7 +27,7 @@ public static class FeatureManagementConfigurationExtensions
         var existingFeatures = (
             await dbContext
                 .GetQueryable<Feature>()
-                .IgnoreQueryFilters()
+                .IgnoreQueryFilters([QueryFilters.SoftDelete])
                 .ToArrayAsync()
         ).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => f);
 

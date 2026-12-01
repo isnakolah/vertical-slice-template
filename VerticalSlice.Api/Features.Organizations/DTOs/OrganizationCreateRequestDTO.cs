@@ -7,7 +7,7 @@ namespace VerticalSlice.Api.Features.Organizations.DTOs;
 /// A new organization. Each address is checked by its own rules. Whether the slug, contact email or contact phone
 /// is taken is checked by the handler, as a 409.
 /// </summary>
-public sealed partial record OrganizationCreateRequestDto : IValidatable
+public sealed partial record OrganizationCreateRequestDTO : IValidatable
 {
     public string Name { get; init; } = string.Empty;
     public string Slug { get; init; } = string.Empty;
@@ -17,7 +17,7 @@ public sealed partial record OrganizationCreateRequestDto : IValidatable
     public string? ContactEmail { get; init; }
     public string? ContactPhone { get; init; }
 
-    public AddressCreateDto[] Addresses { get; init; } = [];
+    public AddressCreateDTO[] Addresses { get; init; } = [];
 
     // TODO: Upload logo file and store URL
 

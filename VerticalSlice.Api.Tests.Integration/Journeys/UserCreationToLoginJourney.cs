@@ -12,7 +12,7 @@ public class UserCreationToLoginJourney(
     public async Task CompleteUserJourney_ShouldSucceed_WhenValidCredentials()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Act 1: Create user
         var createToken = await Client.CreateSoloUser(
@@ -41,7 +41,7 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_LoginShouldFail_WhenIncorrectPassword()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var wrongPassword = "WrongPassword123!";
         
         // Act 1: Create user successfully
@@ -54,7 +54,7 @@ public class UserCreationToLoginJourney(
         createToken.Should().NotBeNullOrWhiteSpace();
         
         // Act 2: Attempt login with wrong password
-        var loginRequest = new LoginWithEmailPasswordRequestDto
+        var loginRequest = new LoginWithEmailPasswordRequestDTO
         {
             Email = userCredentials.Email,
             Password = wrongPassword
@@ -77,7 +77,7 @@ public class UserCreationToLoginJourney(
         var password = "Password123!";
         
         // Act: Attempt login with non-existent email
-        var loginRequest = new LoginWithEmailPasswordRequestDto
+        var loginRequest = new LoginWithEmailPasswordRequestDTO
         {
             Email = nonExistentEmail,
             Password = password
@@ -96,8 +96,8 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_MultipleUsers_ShouldLoginIndependently()
     {
         // Arrange
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Act 1: Create first user
         var user1CreateToken = await Client.CreateSoloUser(
@@ -139,8 +139,8 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_DuplicateEmail_ShouldFail()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var fakeUserData = FakeData.FakeUserCreateRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var fakeUserData = FakeData.FakeUserCreateRequestDTO.Generate();
         
         // Act 1: Create first user successfully
         var firstToken = await Client.CreateSoloUser(
@@ -152,7 +152,7 @@ public class UserCreationToLoginJourney(
         firstToken.Should().NotBeNullOrWhiteSpace();
         
         // Act 2: Attempt to create another user with same email
-        var duplicateUserDto = new UserCreateRequestDto
+        var duplicateUserDTO = new UserCreateRequestDTO
         {
             FirstName = fakeUserData.FirstName,
             LastName = fakeUserData.LastName,
@@ -161,7 +161,7 @@ public class UserCreationToLoginJourney(
             PhoneNumber = fakeUserData.PhoneNumber
         };
         
-        var response = await Client.PostCreateUser(duplicateUserDto);
+        var response = await Client.PostCreateUser(duplicateUserDTO);
         
         // Assert 2: Duplicate user creation conflicts with the existing account
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -184,7 +184,7 @@ public class UserCreationToLoginJourney(
     public async Task UserJourney_LoginShouldFail_WhenInvalidEmailFormat(string invalidEmail)
     {
         // Arrange
-        var loginRequest = new LoginWithEmailPasswordRequestDto
+        var loginRequest = new LoginWithEmailPasswordRequestDTO
         {
             Email = invalidEmail,
             Password = "Password123!"

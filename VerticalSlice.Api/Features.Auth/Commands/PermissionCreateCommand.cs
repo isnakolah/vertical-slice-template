@@ -4,6 +4,7 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.Auth.ViewModels;
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 [Authorize]
@@ -13,7 +14,7 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
     description: "Creates a permission with its name, description, optional role assignment, and specified permission types."
 )]
 public sealed record PermissionCreateCommand(
-        [FromBody] PermissionCreateRequestDto NewPermission
+        [FromBody] PermissionCreateRequestDTO NewPermission
     ) : IHttpRequest;
 
 public sealed class PermissionCreateCommandHandler(
@@ -21,7 +22,7 @@ public sealed class PermissionCreateCommandHandler(
         IMapper mapper
     ) : IHttpRequestHandler<PermissionCreateCommand>
 {
-    public async Task<IResult> Handle(PermissionCreateCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(PermissionCreateCommand request, CancellationToken cancellationToken)
     {
         var name = request.NewPermission.Name.Trim().ToLowerInvariant();
         var nameTaken = await dbContext
@@ -69,8 +70,8 @@ public sealed class PermissionCreateCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var permissionDto = mapper.Map<PermissionGetDto>(newPermission);
+        var permissionDTO = mapper.Map<PermissionViewModel>(newPermission);
 
-        return TypedResults.Ok(ApiResult.Ok(permissionDto));
+        return TypedResults.Ok(ApiResult.Ok(permissionDTO));
     }
 }

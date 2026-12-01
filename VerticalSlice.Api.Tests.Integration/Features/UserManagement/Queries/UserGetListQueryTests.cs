@@ -10,9 +10,9 @@ public class UserGetListQueryTests(
     public async Task GetUserList_AdminUser_ReturnsUserList()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
@@ -38,7 +38,7 @@ public class UserGetListQueryTests(
     public async Task GetUserList_RegularUser_ReturnsForbidden()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -67,7 +67,7 @@ public class UserGetListQueryTests(
     public async Task GetUserList_WithPagination_ReturnsPagedResults()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

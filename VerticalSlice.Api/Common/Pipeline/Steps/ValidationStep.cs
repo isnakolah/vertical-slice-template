@@ -10,7 +10,7 @@ public sealed class ValidationStep<TRequest, TResponse>(
     ) : IPipelineStep<TRequest, TResponse>
     where TRequest : class
 {
-    public Task<TResponse> Handle(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken)
+    public Task<TResponse> HandleAsync(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken)
     {
         var errors = Validation.Check(request, clock.UtcNow);
 

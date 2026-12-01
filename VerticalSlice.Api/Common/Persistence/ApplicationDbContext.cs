@@ -17,6 +17,17 @@ public sealed class ApplicationDbContext(
         ICurrentUserService currentUserService
     ) : DbContext(options), IApplicationDbContext
 {
+    /// <summary>
+    /// The signed-in user, read by the <see cref="QueryFilters.Tenant"/> filter each time it runs. Throws when
+    /// there's no signed-in user, so a query that forgets about tenants fails instead of returning nothing.
+    /// </summary>
+    internal ApplicationUserId TenantUserId =>
+        currentUserService.UserId is { HasValue: true } userId
+            ? userId
+            : throw new InvalidOperationException(
+                "This query is scoped to the signed-in user's organizations, but no user is signed in. " +
+                "If it's meant to read across organizations, as sign-in does, add .IgnoreQueryFilters([QueryFilters.Tenant]).");
+
     public IQueryable<T> GetQueryable<T>() where T : class, IBaseEntity
     {
         return Set<T>().AsQueryable();
@@ -135,30 +146,11 @@ public sealed class ApplicationDbContext(
                 modelBuilder.Entity(entityType.ClrType)
                     .Ignore(nameof(IHasDomainEvent.Events));
             }
-
-            if (!typeof(IBaseEntity).IsAssignableFrom(entityType.ClrType))
-            {
-                continue;
-            }
-
-            // Skip owned entity types - they are managed by their owner
-            if (entityType.IsOwned())
-            {
-                continue;
-            }
-
-            // Check if entity has IsDeleted property before applying soft delete filter
-            var isDeletedProperty = entityType.ClrType.GetProperty("IsDeleted");
-            if (isDeletedProperty != null && isDeletedProperty.PropertyType == typeof(bool))
-            {
-                // Only apply global query filter to root entity types (not derived types in inheritance hierarchy)
-                if (entityType.BaseType == null)
-                {
-                    var method = SetGlobalQueryForIsDeletedMethod?.MakeGenericMethod(entityType.ClrType);
-                    method?.Invoke(this, [modelBuilder]);
-                }
-            }
         }
+
+        // Named, so a query can turn one off on its own. Each is defined in Common/Persistence/QueryFilters.
+        modelBuilder.ApplySoftDeleteFilter();
+        modelBuilder.ApplyTenantFilter(this);
     }
     
     private ApplicationUserId? GetCurrentUserIdSafely()
@@ -180,14 +172,6 @@ public sealed class ApplicationDbContext(
         {
             propertyInfo.SetValue(entity, value);
         }
-    }
-
-    private static readonly MethodInfo? SetGlobalQueryForIsDeletedMethod = typeof(ApplicationDbContext)
-        .GetMethod(nameof(SetGlobalQueryForIsDeleted), BindingFlags.NonPublic | BindingFlags.Instance);
-
-    private void SetGlobalQueryForIsDeleted<T>(ModelBuilder builder) where T : class, IBaseEntity
-    {
-        builder.Entity<T>().HasQueryFilter(entity => !EF.Property<bool>(entity, "IsDeleted"));
     }
 }
     

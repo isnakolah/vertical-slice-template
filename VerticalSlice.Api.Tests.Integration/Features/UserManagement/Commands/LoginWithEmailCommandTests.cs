@@ -14,7 +14,7 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_ValidCredentials_ReturnsAuthResponse()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
 
         // Create user first
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
@@ -29,7 +29,7 @@ public class LoginWithEmailCommandTests(
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var authResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(options: JsonSerializerOptions.Web);
+            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(options: JsonSerializerOptions.Web);
 
         testOutputHelper.WriteLine(
             $"Response: {JsonSerializer.Serialize(authResponse, JsonSerializerOptions.Web)}"
@@ -59,7 +59,7 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_InvalidCredentials_ReturnsUnauthorizedWithSpecificError()
     {
         // Arrange
-        var invalidCredentials = new LoginWithEmailPasswordRequestDto
+        var invalidCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = "nonexistent@example.com",
             Password = "WrongPassword123!"
@@ -75,7 +75,7 @@ public class LoginWithEmailCommandTests(
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(options: JsonSerializerOptions.Web);
+            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(options: JsonSerializerOptions.Web);
         
         errorResponse.Should().NotBeNull();
         errorResponse.Success.Should().BeFalse();
@@ -89,10 +89,10 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_WrongPasswordForExistingUser_ReturnsUnauthorizedWithSpecificError()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
-        var wrongPasswordCredentials = new LoginWithEmailPasswordRequestDto
+        var wrongPasswordCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = userCredentials.Email,
             Password = "WrongPassword123!"
@@ -108,7 +108,7 @@ public class LoginWithEmailCommandTests(
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         
         var errorResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>();
+            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>();
         
         errorResponse.Should().NotBeNull();
         errorResponse!.Success.Should().BeFalse();
@@ -120,7 +120,7 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_EmptyCredentials_ReturnsBadRequestWithValidationErrors()
     {
         // Arrange
-        var emptyCredentials = new LoginWithEmailPasswordRequestDto
+        var emptyCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = "",
             Password = ""
@@ -147,7 +147,7 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_NullEmail_ReturnsBadRequestWithValidationError()
     {
         // Arrange
-        var credentialsWithNullEmail = new LoginWithEmailPasswordRequestDto
+        var credentialsWithNullEmail = new LoginWithEmailPasswordRequestDTO
         {
             Email = null!,
             Password = "ValidPassword123!"
@@ -172,7 +172,7 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_EmptyPassword_ReturnsBadRequestWithValidationError()
     {
         // Arrange
-        var credentialsWithEmptyPassword = new LoginWithEmailPasswordRequestDto
+        var credentialsWithEmptyPassword = new LoginWithEmailPasswordRequestDTO
         {
             Email = "valid@example.com",
             Password = ""
@@ -204,7 +204,7 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_InvalidEmailFormats_ReturnsBadRequestWithSpecificValidationError(string invalidEmail)
     {
         // Arrange
-        var invalidCredentials = new LoginWithEmailPasswordRequestDto
+        var invalidCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = invalidEmail,
             Password = "ValidPassword123!"
@@ -230,7 +230,7 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_MultipleValidationErrors_ReturnsAllValidationErrors()
     {
         // Arrange
-        var invalidCredentials = new LoginWithEmailPasswordRequestDto
+        var invalidCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = "invalid-email-format",
             Password = ""
@@ -256,10 +256,10 @@ public class LoginWithEmailCommandTests(
     public async Task LoginWithEmail_ValidEmailWithWhitespace_HandlesCorrectly()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
-        var credentialsWithWhitespace = new LoginWithEmailPasswordRequestDto
+        var credentialsWithWhitespace = new LoginWithEmailPasswordRequestDTO
         {
             Email = $"  {userCredentials.Email}  ",
             Password = userCredentials.Password
@@ -278,7 +278,7 @@ public class LoginWithEmailCommandTests(
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             var errorResponse = await response.Content
-                .ReadFromJsonAsync<ApiResponse<LoginResponseDto>>(options: JsonSerializerOptions.Web);
+                .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(options: JsonSerializerOptions.Web);
             
             errorResponse!.Message.Should().Be("Invalid email or password");
         }
@@ -292,10 +292,10 @@ public class LoginWithEmailCommandTests(
             return;
 
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         await Client.CreateSoloUser(userCredentials.Email.ToLowerInvariant(), userCredentials.Password);
         
-        var upperCaseEmailCredentials = new LoginWithEmailPasswordRequestDto
+        var upperCaseEmailCredentials = new LoginWithEmailPasswordRequestDTO
         {
             Email = userCredentials.Email.ToUpperInvariant(),
             Password = userCredentials.Password

@@ -7,9 +7,9 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using VerticalSlice.Api.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Commands;
 using VerticalSlice.Api.Features.FeatureManagement.Queries;
+using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 
 namespace VerticalSlice.Api;
 
@@ -26,65 +26,65 @@ internal static class FeatureManagementEndpoints
 
         // GET api/features/me, from Routes.Features.GetCurrentUser
         endpoints.MapGet("api/features/me", static (
-                [FromServices] IRequestPipeline<GetCurrentUserFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> pipeline,
+                [FromServices] IRequestPipeline<GetCurrentUserFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> pipeline,
                 [AsParameters] GetCurrentUserFeaturesQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("GetCurrentUserFeaturesQuery")
             .WithSummary("Get current user's active features.")
             .WithDescription("Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<GetCurrentUserFeaturesQuery>>()
             .AddEndpointFilter<FeatureGateFilter<GetCurrentUserFeaturesQuery>>()
-            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // GET api/features/organization/me, from Routes.Features.GetCurrentOrganization
         endpoints.MapGet("api/features/organization/me", static (
-                [FromServices] IRequestPipeline<GetCurrentOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> pipeline,
+                [FromServices] IRequestPipeline<GetCurrentOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> pipeline,
                 [AsParameters] GetCurrentOrganizationFeaturesQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("GetCurrentOrganizationFeaturesQuery")
             .WithSummary("Retrieves all feature flags for the current organization.")
             .WithDescription("Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<GetCurrentOrganizationFeaturesQuery>>()
             .AddEndpointFilter<FeatureGateFilter<GetCurrentOrganizationFeaturesQuery>>()
-            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // GET api/features/organization/{organizationId}, from Routes.Features.GetOrganization
         endpoints.MapGet("api/features/organization/{organizationId}", static (
-                [FromServices] IRequestPipeline<GetOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> pipeline,
+                [FromServices] IRequestPipeline<GetOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> pipeline,
                 [AsParameters] GetOrganizationFeaturesQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("GetOrganizationFeaturesQuery")
             .WithSummary("Retrieve an organization's active feature set for the current user.")
             .WithDescription("Fetches all currently active and enabled feature overrides associated with the specified organization and logged-in user. The results are grouped by feature category for easier consumption by clients.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<GetOrganizationFeaturesQuery>>()
             .AddEndpointFilter<FeatureGateFilter<GetOrganizationFeaturesQuery>>()
-            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // GET api/features/user/{userId}, from Routes.Features.GetUser
         endpoints.MapGet("api/features/user/{userId}", static (
-                [FromServices] IRequestPipeline<GetUserFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> pipeline,
+                [FromServices] IRequestPipeline<GetUserFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> pipeline,
                 [AsParameters] GetUserFeaturesQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("GetUserFeaturesQuery")
             .WithSummary("Get user's with id active features.")
             .WithDescription("Returns enabled, in-date feature overrides for the user's id, grouped by feature name.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<GetUserFeaturesQuery>>()
             .AddEndpointFilter<FeatureGateFilter<GetUserFeaturesQuery>>()
-            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -92,7 +92,7 @@ internal static class FeatureManagementEndpoints
         endpoints.MapPut("api/features/{featureId}/kill-switch/toggle", static (
                 [FromServices] IRequestPipeline<FeatureKillSwitchCommand, IResult> pipeline,
                 [AsParameters] FeatureKillSwitchCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("FeatureKillSwitchCommand")
             .WithSummary("Globally toggles a feature's enabled state.")
             .WithDescription("Enables or disables a feature across the entire system. Optionally propagates the new state to all overrides when ForceOverridesState is true.")
@@ -108,7 +108,7 @@ internal static class FeatureManagementEndpoints
         endpoints.MapPut("api/features/{featureId}/organization/{organizationId}/toggle", static (
                 [FromServices] IRequestPipeline<ToggleOrganizationFeatureCommand, IResult> pipeline,
                 [AsParameters] ToggleOrganizationFeatureCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("ToggleOrganizationFeatureCommand")
             .WithSummary("Toggles a feature for a specific organization.")
             .WithDescription("Sets the organization's override state for the feature to enabled or disabled. Does not affect user-level overrides or the system default.")
@@ -124,7 +124,7 @@ internal static class FeatureManagementEndpoints
         endpoints.MapPut("api/features/{featureId}/user/{userId}/toggle", static (
                 [FromServices] IRequestPipeline<ToggleUserFeatureCommand, IResult> pipeline,
                 [AsParameters] ToggleUserFeatureCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("ToggleUserFeatureCommand")
             .WithSummary("Toggles a feature for a specific user.")
             .WithDescription("Sets the user's override state for the feature to enabled or disabled. Does not affect organization-level overrides or the system default.")

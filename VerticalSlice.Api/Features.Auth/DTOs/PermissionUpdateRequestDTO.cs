@@ -2,7 +2,7 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-public sealed record PermissionUpdateRequestDto : IValidatable
+public sealed record PermissionUpdateRequestDTO : IValidatable
 {
     public string Description { get; init; } = "";
     public Dictionary<string, bool>? PermissionTypeToggles { get; init; }

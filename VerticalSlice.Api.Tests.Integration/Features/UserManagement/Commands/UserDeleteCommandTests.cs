@@ -1,6 +1,7 @@
 using System.Net;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Commands;
 
 public class UserDeleteCommandTests(
@@ -11,8 +12,8 @@ public class UserDeleteCommandTests(
     public async Task UserDelete_AdminUser_Succeeds()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         var targetUserToken = await Client.CreateSoloUser(targetUserCredentials.Email, targetUserCredentials.Password);
@@ -21,7 +22,7 @@ public class UserDeleteCommandTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
         var targetUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         
         // Act as admin
         Client.DefaultRequestHeaders.Authorization = 
@@ -39,14 +40,14 @@ public class UserDeleteCommandTests(
     public async Task UserDelete_SelfDeletion_ReturnsForbidden()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
         
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         
         // Act
         var response = await Client.DeleteAsync(
@@ -61,7 +62,7 @@ public class UserDeleteCommandTests(
     public async Task UserDelete_NonExistentUser_ReturnsNotFound()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

@@ -11,7 +11,7 @@ public class TokenManagementJourney(
     public async Task TokenManagement_CompleteFlow_ShouldSucceed()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Step 1: Create user and get initial tokens
         var initialToken = await Client.CreateSoloUser(
@@ -28,7 +28,7 @@ public class TokenManagementJourney(
         );
         
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var authResponse = await loginResponse.Content.ReadDataAsync<LoginResponseDto>();
+        var authResponse = await loginResponse.Content.ReadDataAsync<LoginResponseDTO>();
         
         authResponse.Should().NotBeNull();
         authResponse!.AccessToken.Should().NotBeNullOrWhiteSpace();
@@ -49,7 +49,7 @@ public class TokenManagementJourney(
         );
         
         refreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var newAuthResponse = await refreshResponse.Content.ReadDataAsync<LoginResponseDto>();
+        var newAuthResponse = await refreshResponse.Content.ReadDataAsync<LoginResponseDTO>();
         
         newAuthResponse.Should().NotBeNull();
         newAuthResponse!.AccessToken.Should().NotBeNullOrWhiteSpace();
@@ -85,7 +85,7 @@ public class TokenManagementJourney(
     public async Task TokenManagement_RefreshWithInvalidToken_ShouldFail()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Create user and login
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
@@ -109,7 +109,7 @@ public class TokenManagementJourney(
     public async Task TokenManagement_OldRefreshTokenReuse_ShouldFail()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Create user and get initial tokens
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
@@ -118,7 +118,7 @@ public class TokenManagementJourney(
             value: userCredentials
         );
         
-        var authResponse = await loginResponse.Content.ReadDataAsync<LoginResponseDto>();
+        var authResponse = await loginResponse.Content.ReadDataAsync<LoginResponseDTO>();
         var originalRefreshToken = authResponse!.RefreshToken;
         
         Client.DefaultRequestHeaders.Authorization = 

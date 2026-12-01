@@ -43,8 +43,11 @@ public sealed class TokenGenerator(
             .Select(userRole => userRole.Role.Id)
             .ToArrayAsync(cancellationToken);
         
+        // Signing in, nobody is signed in yet, so the tenant filter has no user to scope to. This query does
+        // the scoping itself: the organizations the user being signed in is an active member of.
         var organizationId = await dbContext
             .GetQueryable<Organization>()
+            .IgnoreQueryFilters([QueryFilters.Tenant])
             .Where(
                 organization => organization.OrganizationUsers
                     .Any(orgUser => 

@@ -8,12 +8,12 @@ namespace VerticalSlice.Api.Features.Organizations.DTOs;
 /// A user to add to an organization. <see cref="NewUser"/> is checked by its own rules. Whether either email or
 /// phone number is taken is checked by the handler, as a 409.
 /// </summary>
-public sealed partial record OrganizationUserCreateDto : IValidatable
+public sealed partial record OrganizationUserCreateDTO : IValidatable
 {
     [Required] public required string OrganizationEmail { get; init; }
     [Required] public required string RoleId { get; init; }
     [Required] public required string OrganizationPhone { get; init; }
-    [Required] public required UserCreateRequestDto NewUser { get; init; }
+    [Required] public required UserCreateRequestDTO NewUser { get; init; }
 
     public void Validate(Rules rules)
     {

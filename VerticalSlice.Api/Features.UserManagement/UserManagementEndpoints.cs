@@ -7,9 +7,10 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using VerticalSlice.Api.Features.Auth.ViewModels;
 using VerticalSlice.Api.Features.UserManagement.Commands;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Queries;
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api;
 
@@ -26,33 +27,33 @@ internal static class UserManagementEndpoints
 
         // GET /api/users, from Routes.Users.List
         endpoints.MapGet("/api/users", static (
-                [FromServices] IRequestPipeline<UserGetListQuery, PaginatedApiResponse<UserGetDto>> pipeline,
+                [FromServices] IRequestPipeline<UserGetListQuery, PaginatedApiResponse<UserViewModel>> pipeline,
                 [AsParameters] UserGetListQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("UserGetListQuery")
             .WithSummary("Retrieve a paginated list of users")
             .WithDescription("Returns a sortable, paginated collection of users. Supports optional filters: active status, a search term matching the start of a first name, last name or email, and cursor-based pagination via LastId and PageSize.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<UserGetListQuery>>()
             .AddEndpointFilter<FeatureGateFilter<UserGetListQuery>>()
-            .Produces<PaginatedApiResponse<UserGetDto>>(StatusCodes.Status200OK)
+            .Produces<PaginatedApiResponse<UserViewModel>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // GET /api/users/me, from Routes.Users.GetCurrent
         endpoints.MapGet("/api/users/me", static (
-                [FromServices] IRequestPipeline<UserGetCurrentQuery, ApiResponse<UserGetDto>> pipeline,
+                [FromServices] IRequestPipeline<UserGetCurrentQuery, ApiResponse<UserViewModel>> pipeline,
                 [AsParameters] UserGetCurrentQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("UserGetCurrentQuery")
             .WithSummary("Get the current authenticated user")
             .WithDescription("Retrieves the profile of the currently authenticated user based on their authentication token.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<UserGetCurrentQuery>>()
             .AddEndpointFilter<FeatureGateFilter<UserGetCurrentQuery>>()
-            .Produces<ApiResponse<UserGetDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<UserViewModel>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
@@ -62,7 +63,7 @@ internal static class UserManagementEndpoints
                 [FromServices] IRequestPipeline<PermissionTypesQuery, ApiResponse<IEnumerable<string>>> pipeline,
                 [AsParameters] PermissionTypesQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("PermissionTypesQuery")
             .WithSummary("Get all permission types")
             .WithDescription("Retrieves a list of all permission type names defined in the PermissionType enum.")
@@ -75,9 +76,9 @@ internal static class UserManagementEndpoints
 
         // POST /api/users/register, from Routes.Users.Register
         endpoints.MapPost("/api/users/register", static (
-                [FromServices] IRequestPipeline<SoloUserCreateCommand, CreatedAtRoute<ApiResponse<UserGetDto>>> pipeline,
+                [FromServices] IRequestPipeline<SoloUserCreateCommand, CreatedAtRoute<ApiResponse<UserViewModel>>> pipeline,
                 [AsParameters] SoloUserCreateCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("SoloUserCreateCommand")
             .WithSummary("Register a new user account")
             .WithDescription("Accepts a UserCreateRequestDTO, creates an ApplicationUser with its own Organization and SoloUser role, persists both entities, and returns the created user's ID, full name, email, and assigned role.")
@@ -91,26 +92,26 @@ internal static class UserManagementEndpoints
 
         // GET /api/users/{id}, from Routes.Users.GetById
         endpoints.MapGet("/api/users/{id}", static (
-                [FromServices] IRequestPipeline<UserGetByIdQuery, ApiResponse<UserGetDto>> pipeline,
+                [FromServices] IRequestPipeline<UserGetByIdQuery, ApiResponse<UserViewModel>> pipeline,
                 [AsParameters] UserGetByIdQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("UserGetByIdQuery")
             .WithSummary("Get a user by ID")
-            .WithDescription("Retrieves the user with the specified ID and returns a UserGetDTO representation.")
+            .WithDescription("Retrieves the user with the specified ID and returns a UserViewModel representation.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<UserGetByIdQuery>>()
             .AddEndpointFilter<FeatureGateFilter<UserGetByIdQuery>>()
-            .Produces<ApiResponse<UserGetDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<UserViewModel>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // PUT /api/users/{id}, from Routes.Users.Update
         endpoints.MapPut("/api/users/{id}", static (
-                [FromServices] IRequestPipeline<SoloUserUpdateCommand, ApiResponse<UserGetDto>> pipeline,
+                [FromServices] IRequestPipeline<SoloUserUpdateCommand, ApiResponse<UserViewModel>> pipeline,
                 [AsParameters] SoloUserUpdateCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("SoloUserUpdateCommand")
             .WithSummary("Solo User Update")
             .WithDescription("Updates the specified user's profile information")
@@ -118,7 +119,7 @@ internal static class UserManagementEndpoints
             .AddEndpointFilter<RequestLoggingFilter<SoloUserUpdateCommand>>()
             .AddEndpointFilter<ValidationFilter<SoloUserUpdateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<SoloUserUpdateCommand>>()
-            .Produces<ApiResponse<UserGetDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<UserViewModel>>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -129,7 +130,7 @@ internal static class UserManagementEndpoints
         endpoints.MapDelete("/api/users/{id}", static (
                 [FromServices] IRequestPipeline<UserDeleteCommand, IResult> pipeline,
                 [AsParameters] UserDeleteCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("UserDeleteCommand")
             .WithSummary("Delete a user account")
             .WithDescription("Accepts a user ID as a route parameter, deletes the corresponding user from the database, and returns an OK result.")
@@ -145,7 +146,7 @@ internal static class UserManagementEndpoints
         endpoints.MapPost("/api/users/{id}/activate", static (
                 [FromServices] IRequestPipeline<UserActivateCommand, IResult> pipeline,
                 [AsParameters] UserActivateCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("UserActivateCommand")
             .WithSummary("Activate a user account")
             .WithDescription("Accepts a user ID as a route parameter, finds and activates the corresponding user in the database, and returns an OK result.")
@@ -161,17 +162,17 @@ internal static class UserManagementEndpoints
 
         // GET /api/users/{userId}/permissions, from Routes.Users.GetPermissions
         endpoints.MapGet("/api/users/{userId}/permissions", static (
-                [FromServices] IRequestPipeline<UserGetPermissionsQuery, ApiResponse<IEnumerable<PermissionGetDto>>> pipeline,
+                [FromServices] IRequestPipeline<UserGetPermissionsQuery, ApiResponse<IEnumerable<PermissionViewModel>>> pipeline,
                 [AsParameters] UserGetPermissionsQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("UserGetPermissionsQuery")
             .WithSummary("Get permissions for a user")
             .WithDescription("Retrieves the list of permissions assigned to the specified user.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<UserGetPermissionsQuery>>()
             .AddEndpointFilter<FeatureGateFilter<UserGetPermissionsQuery>>()
-            .Produces<ApiResponse<IEnumerable<PermissionGetDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<IEnumerable<PermissionViewModel>>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);

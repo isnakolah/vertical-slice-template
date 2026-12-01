@@ -1,9 +1,9 @@
-using VerticalSlice.Api.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 
 // TODO: Only system admin can pull this information
@@ -15,15 +15,14 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 )]
 public sealed record GetOrganizationFeaturesQuery(
         [FromRoute] OrganizationId OrganizationId
-    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDto>>>;
+    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureViewModel>>>;
 
 public sealed class GetOrganizationFeaturesQueryHandler(
         IApplicationDbContext dbContext,
-        IDateTimeService dateTimeService,
-        IMapper mapper
-    ) : IHttpRequestHandler<GetOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDto>>>
+        IDateTimeService dateTimeService
+    ) : IHttpRequestHandler<GetOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureViewModel>>>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> Handle(GetOrganizationFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> HandleAsync(GetOrganizationFeaturesQuery request, CancellationToken cancellationToken)
     {
         var adminUserId = await dbContext
             .GetQueryable<OrganizationUser>()
@@ -40,7 +39,7 @@ public sealed class GetOrganizationFeaturesQueryHandler(
                 && (featureOverride.StartsOnUtc != null && featureOverride.StartsOnUtc <= dateTimeService.UtcNow)
                 && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc >= dateTimeService.UtcNow)
             )
-            .ProjectTo<FeatureGetDto>(mapper.ConfigurationProvider)
+            .ProjectToFeatureViewModel()
             .ToArrayAsync(cancellationToken);
 
         var groupedFeatures = features
@@ -52,6 +51,6 @@ public sealed class GetOrganizationFeaturesQueryHandler(
             .GroupBy(feature => feature.Group)
             .ToDictionary(feature => feature.Key, feature => feature.AsEnumerable());
 
-        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureGetDto>>>(groupedFeatures);
+        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureViewModel>>>(groupedFeatures);
     }
 }

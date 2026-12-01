@@ -1,8 +1,8 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
-namespace VerticalSlice.Api.Features.UserManagement.DTOs;
+namespace VerticalSlice.Api.Features.Auth.ViewModels;
 
-public sealed record PermissionGetDto : IReadDto<Permission>
+public sealed record PermissionViewModel : IViewModel<Permission>
 {
     public PermissionId Id { get; init; }
     public DateTime CreatedAt { get; init; }
@@ -16,7 +16,7 @@ public sealed record PermissionGetDto : IReadDto<Permission>
 
     public void Mapping(Profile profile)
     {
-        profile.CreateMap<Permission, PermissionGetDto>();
+        profile.CreateMap<Permission, PermissionViewModel>();
 
     }
 }

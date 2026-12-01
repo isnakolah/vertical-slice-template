@@ -193,28 +193,28 @@ value ("greater than 0").
 The generator follows members, so a DTO's rules run wherever the DTO appears:
 
 ```csharp
-public sealed record OrganizationUserCreateDto : IValidatable
+public sealed record OrganizationUserCreateDTO : IValidatable
 {
     public required string OrganizationEmail { get; init; }
-    public required UserCreateRequestDto NewUser { get; init; }   // its rules run too, keyed "newUser.*"
+    public required UserCreateRequestDTO NewUser { get; init; }   // its rules run too, keyed "newUser.*"
 
     public void Validate(Rules rules) => rules.For(OrganizationEmail).NotEmpty().Email();
 }
 
-public sealed record OrganizationCreateRequestDto : IValidatable
+public sealed record OrganizationCreateRequestDTO : IValidatable
 {
-    public AddressCreateDto[] Addresses { get; init; } = [];        // each item's rules run, keyed "addresses[0].*"
+    public AddressCreateDTO[] Addresses { get; init; } = [];        // each item's rules run, keyed "addresses[0].*"
     ...
 }
 ```
 
 - A member is followed when it's a public, settable property whose type (or item type, for arrays and lists) has
   rules. `[JsonIgnore]`, `[FromServices]` and `[FromKeyedServices]` members are skipped.
-- **The `[FromBody]` member adds nothing to keys.** For `record SoloUserCreateCommand([FromBody] UserCreateRequestDto UserCreateRequestDto)`,
-  errors are `email`, not `userCreateRequestDto.email`, because that member *is* the JSON body.
+- **The `[FromBody]` member adds nothing to keys.** For `record SoloUserCreateCommand([FromBody] UserCreateRequestDTO UserCreateRequestDTO)`,
+  errors are `email`, not `userCreateRequestDTO.email`, because that member *is* the JSON body.
 - A command that only wraps a body DTO needs no rules of its own. Add `IValidatable` to the command only for its
   route or query values: `public void Validate(Rules rules) => rules.For(Id).NotEmpty();`.
-- Reusing a DTO reuses its rules. `UserCreateRequestDto` is checked the same way at registration and when an admin
+- Reusing a DTO reuses its rules. `UserCreateRequestDTO` is checked the same way at registration and when an admin
   adds a user to an organization.
 - To run a nested object's rules by hand, which is rarely needed: `rules.Validate(Child)`.
 
@@ -230,7 +230,7 @@ var user = await dbContext.GetQueryable<ApplicationUser>()
 
 if (user is null)
 {
-    return ApiResult.NotFound<UserGetDto>("User not found.");   // or ApiResult.NotFound<object>(...) in an IResult handler
+    return ApiResult.NotFound<UserViewModel>("User not found.");   // or ApiResult.NotFound<object>(...) in an IResult handler
 }
 ```
 
@@ -247,9 +247,9 @@ var taken = await dbContext.GetQueryable<ApplicationUser>()
     .ToListAsync(cancellationToken);
 
 var clashes = new Rules();
-if (taken.Any(existing => existing.Email)) clashes.Add(nameof(UserCreateRequestDto.Email), "Email is already in use.");
-if (taken.Any(existing => existing.PhoneNumber)) clashes.Add(nameof(UserCreateRequestDto.PhoneNumber), "Phone number is already in use.");
-if (!clashes.IsValid) return ApiResult.Conflict<UserGetDto>(clashes.Errors);
+if (taken.Any(existing => existing.Email)) clashes.Add(nameof(UserCreateRequestDTO.Email), "Email is already in use.");
+if (taken.Any(existing => existing.PhoneNumber)) clashes.Add(nameof(UserCreateRequestDTO.PhoneNumber), "Phone number is already in use.");
+if (!clashes.IsValid) return ApiResult.Conflict<UserViewModel>(clashes.Errors);
 ```
 
 - **Keys match the 400's keys.** `clashes.Add` takes the C# path and turns it into the JSON key. For a nested member,
@@ -422,7 +422,7 @@ and that each endpoint documents what its handler returns.
 |---|---|
 | My rules don't run | The type isn't `IValidatable`, or the request doesn't reach it through a public settable property. A `{ get; }`-only property, a field, or a `[JsonIgnore]` member isn't followed. Rebuild: validators are generated. |
 | The endpoint has no 400 in OpenAPI | The endpoint file wasn't regenerated. Build, then commit `Features.<Feature>/<Feature>Endpoints.cs`. CI fails when it's stale. |
-| A key has the body's name in it (`userCreateRequestDto.email`) | The member isn't marked `[FromBody]`. |
+| A key has the body's name in it (`userCreateRequestDTO.email`) | The member isn't marked `[FromBody]`. |
 | "X is required." for a value I made optional | The property is a non-nullable reference type. Make it `string?` (or `X?`) if it's optional. |
 | My rule fires on an empty optional value | A custom rule doesn't pass `null` or `""`. See [Extending it](#extending-it). |
 | A taken value comes back as 200 or 500 | The handler isn't checking it, or compares differently from how it stores (trim, case). |

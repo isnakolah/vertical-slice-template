@@ -6,6 +6,7 @@ using VerticalSlice.Api.Features.UserManagement.Queries;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
 [AllowAnonymous]
@@ -16,18 +17,18 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
     description: "Accepts a UserCreateRequestDTO, creates an ApplicationUser with its own Organization and SoloUser role, persists both entities, and returns the created user's ID, full name, email, and assigned role."
 )]
 public sealed record SoloUserCreateCommand(
-        [FromBody] UserCreateRequestDto UserCreateRequestDto
-    ) : ICreateHttpRequest<UserGetDto>;
+        [FromBody] UserCreateRequestDTO UserCreateRequestDTO
+    ) : ICreateHttpRequest<UserViewModel>;
 
 public sealed class SoloUserCreateCommandHandler (
         IApplicationDbContext dbContext,
         IPasswordHasherService passwordHasher
-    ) : ICreateHttpRequestHandler<SoloUserCreateCommand, UserGetDto>
+    ) : ICreateHttpRequestHandler<SoloUserCreateCommand, UserViewModel>
 {
-    public async Task<CreatedAtRoute<ApiResponse<UserGetDto>>> Handle(SoloUserCreateCommand request, CancellationToken cancellationToken)
+    public async Task<CreatedAtRoute<ApiResponse<UserViewModel>>> HandleAsync(SoloUserCreateCommand request, CancellationToken cancellationToken)
     {
-        var email = request.UserCreateRequestDto.Email.Value.Trim();
-        var phoneNumber = request.UserCreateRequestDto.PhoneNumber.Value.Trim();
+        var email = request.UserCreateRequestDTO.Email.Value.Trim();
+        var phoneNumber = request.UserCreateRequestDTO.PhoneNumber.Value.Trim();
 
         // One query for both, and a 409 naming each one taken. The return type can't carry a 409, so it's thrown.
         var normalizedEmail = email.ToLower();
@@ -38,16 +39,19 @@ public sealed class SoloUserCreateCommandHandler (
             .ToListAsync(cancellationToken);
 
         var clashes = new Rules();
-        if (taken.Any(existing => existing.Email)) clashes.Add(nameof(UserCreateRequestDto.Email), "Email is already in use.");
-        if (taken.Any(existing => existing.PhoneNumber)) clashes.Add(nameof(UserCreateRequestDto.PhoneNumber), "Phone number is already in use.");
-        if (!clashes.IsValid) throw new ConflictException(clashes.Errors);
+        if (taken.Any(existing => existing.Email))
+            clashes.Add(nameof(UserCreateRequestDTO.Email), "Email is already in use.");
+        if (taken.Any(existing => existing.PhoneNumber))
+            clashes.Add(nameof(UserCreateRequestDTO.PhoneNumber), "Phone number is already in use.");
+        if (!clashes.IsValid)
+            throw new ConflictException(clashes.Errors);
 
         var user = ApplicationUser.Create(
-            firstName: request.UserCreateRequestDto.FirstName.Trim(),
-            lastName: request.UserCreateRequestDto.LastName.Trim(), 
+            firstName: request.UserCreateRequestDTO.FirstName.Trim(),
+            lastName: request.UserCreateRequestDTO.LastName.Trim(), 
             email: email, 
             phoneNumber: phoneNumber,
-            passwordHash: passwordHasher.HashPassword(request.UserCreateRequestDto.Password))
+            passwordHash: passwordHasher.HashPassword(request.UserCreateRequestDTO.Password))
         ;
 
         user.Activate();
@@ -82,9 +86,9 @@ public sealed class SoloUserCreateCommandHandler (
 
         await dbContext.SaveChangesAsync(cancellationToken: cancellationToken);
 
-        return ApiResult.CreatedAt<UserGetByIdQuery, UserGetDto>(
+        return ApiResult.CreatedAt<UserGetByIdQuery, UserViewModel>(
             id: user.Id,
-            data: new UserGetDto
+            data: new UserViewModel
             {
                 Id = user.Id,
                 CreatedOn = user.CreatedOn,

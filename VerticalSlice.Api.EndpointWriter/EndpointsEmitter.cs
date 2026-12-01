@@ -135,7 +135,7 @@ internal static class EndpointsEmitter
         if (isRead)
             source.AppendLine("                global::System.Threading.CancellationToken cancellationToken) =>");
 
-        source.AppendLine($"                pipeline.Send(request, {token}))");
+        source.AppendLine($"                pipeline.SendAsync(request, {token}))");
 
         // What it is, who may call it, what wraps it, and what it returns.
         source.AppendLine($"            .WithName({Literal(type.Name)})");

@@ -3,7 +3,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
 /// <summary>A new user. Whether the email or phone number is taken is checked by the handler that creates the user, as a 409.</summary>
-public sealed record UserCreateRequestDto : IValidatable
+public sealed record UserCreateRequestDTO : IValidatable
 {
     public string FirstName { get; init; } = string.Empty;
     public string LastName { get; init; } = string.Empty;

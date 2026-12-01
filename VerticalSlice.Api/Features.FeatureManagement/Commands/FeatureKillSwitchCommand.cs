@@ -24,7 +24,7 @@ public sealed class FeatureKillSwitchCommandHandler(
         IEventPublisher publisher
     ) : IHttpRequestHandler<FeatureKillSwitchCommand>
 {
-    public async Task<IResult> Handle(FeatureKillSwitchCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(FeatureKillSwitchCommand request, CancellationToken cancellationToken)
     {
         var feature = await dbContext
             .GetQueryable<Feature>()

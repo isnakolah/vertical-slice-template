@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using IConfigurationProvider = AutoMapper.IConfigurationProvider;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
 public enum UserSortBy {FirstName, LastName, Email, CreatedAt}
@@ -22,7 +23,7 @@ public sealed record UserGetListQuery(
         [FromQuery] string? SearchTerm = null,
         [FromQuery] UserSortBy SortBy = UserSortBy.CreatedAt,
         [FromQuery] bool SortDescending = true
-    ) : ISortedPaginatedHttpRequest<ApplicationUserId, UserSortBy, UserGetDto>
+    ) : ISortedPaginatedHttpRequest<ApplicationUserId, UserSortBy, UserViewModel>
 {
     public int? PageSize { get; } = Math.Clamp(PageSize ?? 0, 1, 100);
 }
@@ -30,9 +31,9 @@ public sealed record UserGetListQuery(
 public sealed class UserGetListQueryHandler(
         IApplicationDbContext dbContext,
         IConfigurationProvider mapperCfg
-    ) : ISortedPaginatedHttpRequestHandler<UserGetListQuery, UserGetDto>
+    ) : ISortedPaginatedHttpRequestHandler<UserGetListQuery, UserViewModel>
 {
-    public async Task<PaginatedApiResponse<UserGetDto>> Handle(UserGetListQuery request, CancellationToken cancellationToken)
+    public async Task<PaginatedApiResponse<UserViewModel>> HandleAsync(UserGetListQuery request, CancellationToken cancellationToken)
     {
         var query = dbContext.GetQueryable<ApplicationUser>()
             .ConditionalWhere(
@@ -54,7 +55,7 @@ public sealed class UserGetListQueryHandler(
         });
 
         var users = await page
-            .ProjectTo<UserGetDto>(mapperCfg)
+            .ProjectTo<UserViewModel>(mapperCfg)
             .ToArrayAsync(cancellationToken);
 
         var pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);

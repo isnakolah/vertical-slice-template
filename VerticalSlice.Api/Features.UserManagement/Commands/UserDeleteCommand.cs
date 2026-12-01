@@ -18,7 +18,7 @@ public sealed class UserDeleteCommandHandler(
         IApplicationDbContext dbContext
     ) : IHttpRequestHandler<UserDeleteCommand>
 {
-    public async Task<IResult> Handle(UserDeleteCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(UserDeleteCommand request, CancellationToken cancellationToken)
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()

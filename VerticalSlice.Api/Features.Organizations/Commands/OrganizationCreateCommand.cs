@@ -5,6 +5,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.Organizations.ViewModels;
 namespace VerticalSlice.Api.Features.Organizations.Commands;
 
 [Authorize]
@@ -14,25 +15,26 @@ namespace VerticalSlice.Api.Features.Organizations.Commands;
     description: "An optional brief summary describing the organization’s purpose or activities; trimmed and set to null if blank."
 )]
 public sealed record OrganizationCreateCommand(
-        [FromBody] OrganizationCreateRequestDto NewOrganizationRequestDto
+        [FromBody] OrganizationCreateRequestDTO NewOrganizationRequestDTO
     ) : IHttpRequest;
 
 public sealed class OrganizationCreateCommandHandler(
         IApplicationDbContext dbContext,
-        ICurrentUserService currentUser,
-        IMapper mapper
+        ICurrentUserService currentUser
     ) : IHttpRequestHandler<OrganizationCreateCommand>
 {
-    public async Task<IResult> Handle(OrganizationCreateCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(OrganizationCreateCommand request, CancellationToken cancellationToken)
     {
-        var newOrganizationRequest = request.NewOrganizationRequestDto;
+        var newOrganizationRequest = request.NewOrganizationRequestDTO;
         var slug = newOrganizationRequest.Slug.Trim().ToLower();
         var contactEmail = newOrganizationRequest.ContactEmail?.Trim().ToLower();
         var contactPhone = newOrganizationRequest.ContactPhone?.Trim();
 
-        // One query for all three, and a 409 naming each one taken.
+        // One query for all three, and a 409 naming each one taken. Slugs and contact details are unique across
+        // every organization, not just yours, so this one query reads across tenants.
         var taken = await dbContext
             .GetQueryable<Organization>()
+            .IgnoreQueryFilters([QueryFilters.Tenant])
             .Where(existing => existing.Slug == slug
                                || (contactEmail != null && existing.ContactEmail == contactEmail)
                                || (contactPhone != null && existing.ContactPhone == contactPhone))
@@ -45,27 +47,32 @@ public sealed class OrganizationCreateCommandHandler(
             .ToListAsync(cancellationToken);
 
         var clashes = new Rules();
-        if (taken.Any(existing => existing.Slug)) clashes.Add(nameof(OrganizationCreateRequestDto.Slug), "Slug is already in use.");
-        if (taken.Any(existing => existing.ContactEmail)) clashes.Add(nameof(OrganizationCreateRequestDto.ContactEmail), "Contact email is already in use.");
-        if (taken.Any(existing => existing.ContactPhone)) clashes.Add(nameof(OrganizationCreateRequestDto.ContactPhone), "Contact phone is already in use.");
-        if (!clashes.IsValid) return ApiResult.Conflict<object>(clashes.Errors);
+        if (taken.Any(existing => existing.Slug)) 
+            clashes.Add(nameof(OrganizationCreateRequestDTO.Slug), "Slug is already in use.");
+        if (taken.Any(existing => existing.ContactEmail))
+            clashes.Add(nameof(OrganizationCreateRequestDTO.ContactEmail), "Contact email is already in use.");
+        if (taken.Any(existing => existing.ContactPhone))
+            clashes.Add(nameof(OrganizationCreateRequestDTO.ContactPhone), "Contact phone is already in use.");
+        if (!clashes.IsValid) 
+            return ApiResult.Conflict<object>(clashes.Errors);
 
         var newOrganization = Organization.Create(
-            name: request.NewOrganizationRequestDto.Name,
-            slug: request.NewOrganizationRequestDto.Slug,
-            description: request.NewOrganizationRequestDto.Description,
-            status: request.NewOrganizationRequestDto.Status,
-            websiteUrl: request.NewOrganizationRequestDto.WebsiteUrl,
-            contactEmail: request.NewOrganizationRequestDto.ContactEmail,
-            contactPhone: request.NewOrganizationRequestDto.ContactPhone
+            name: request.NewOrganizationRequestDTO.Name,
+            slug: request.NewOrganizationRequestDTO.Slug,
+            description: request.NewOrganizationRequestDTO.Description,
+            status: request.NewOrganizationRequestDTO.Status,
+            websiteUrl: request.NewOrganizationRequestDTO.WebsiteUrl,
+            contactEmail: request.NewOrganizationRequestDTO.ContactEmail,
+            contactPhone: request.NewOrganizationRequestDTO.ContactPhone
         );
 
-        foreach (var address in request.NewOrganizationRequestDto.Addresses)
+        foreach (var address in request.NewOrganizationRequestDTO.Addresses)
         {
             newOrganization.AddAddress(
                 Address.Create(
                     type: address.Type,
                     city: address.City,
+                    state: address.State,
                     postalCode: address.PostalCode,
                     country: address.Country,
                     isPrimary: address.IsPrimary,
@@ -91,7 +98,7 @@ public sealed class OrganizationCreateCommandHandler(
         return TypedResults.CreatedAtRoute(
             routeName: nameof(GetOrganizationByIdQuery),
             routeValues: new { id = newOrganization.Id },
-            value: mapper.Map<OrganizationGetDto>(newOrganization)
+            value: newOrganization.ToOrganizationViewModel()
         );
     }
 }

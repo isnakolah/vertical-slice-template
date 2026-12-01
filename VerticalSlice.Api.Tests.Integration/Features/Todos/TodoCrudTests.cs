@@ -1,6 +1,7 @@
 using System.Net;
 using VerticalSlice.Api.Features.Todos.DTOs;
 
+using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.Todos;
 
 /// <summary>
@@ -21,7 +22,7 @@ public class TodoCrudTests(
         var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = "  Write the first slice  ", Notes = "Notes" });
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var todo = await response.Content.ReadDataAsync<TodoGetDto>();
+        var todo = await response.Content.ReadDataAsync<TodoViewModel>();
         todo!.Id.Should().NotBeNullOrWhiteSpace();
         todo.Title.Should().Be("Write the first slice");
         todo.IsCompleted.Should().BeFalse();
@@ -66,7 +67,7 @@ public class TodoCrudTests(
         var response = await Client.GetAsync(ById(Routes.Todos.GetById, created.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadDataAsync<TodoGetDto>())!.Title.Should().Be("Read me");
+        (await response.Content.ReadDataAsync<TodoViewModel>())!.Title.Should().Be("Read me");
     }
 
     [Fact(DisplayName = "Todos: Get by unknown ID returns 404")]
@@ -116,7 +117,7 @@ public class TodoCrudTests(
         var response = await Client.PutAsJsonAsync(ById(Routes.Todos.Update, created.Id), new TodoCreateDTO { Title = "After", Notes = "More" });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var updated = await response.Content.ReadDataAsync<TodoGetDto>();
+        var updated = await response.Content.ReadDataAsync<TodoViewModel>();
         updated!.Title.Should().Be("After");
         updated.Notes.Should().Be("More");
     }
@@ -130,7 +131,7 @@ public class TodoCrudTests(
         var response = await Client.PutAsync(ById(Routes.Todos.Complete, created.Id), null);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var completed = await response.Content.ReadDataAsync<TodoGetDto>();
+        var completed = await response.Content.ReadDataAsync<TodoViewModel>();
         completed!.IsCompleted.Should().BeTrue();
         completed.CompletedOn.Should().NotBeNull();
     }
@@ -165,22 +166,22 @@ public class TodoCrudTests(
     // Each test signs up a fresh user, who gets their own organization: tests share one in-memory database.
     private static async Task SignIn(HttpClient client)
     {
-        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         client.SetBearerToken(await client.CreateSoloUser(credentials.Email, credentials.Password));
     }
 
-    private static async Task<TodoGetDto> CreateTodo(HttpClient client, string title)
+    private static async Task<TodoViewModel> CreateTodo(HttpClient client, string title)
     {
         var response = await client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = title });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadDataAsync<TodoGetDto>())!;
+        return (await response.Content.ReadDataAsync<TodoViewModel>())!;
     }
 
-    private static async Task<TodoGetDto[]> ReadList(HttpClient client, string uri)
+    private static async Task<TodoViewModel[]> ReadList(HttpClient client, string uri)
     {
         var response = await client.GetAsync(uri);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return (await response.Content.ReadDataAsync<TodoGetDto[]>())!;
+        return (await response.Content.ReadDataAsync<TodoViewModel[]>())!;
     }
 
     private static string ById(string route, string id) => route.Replace("{id}", id);

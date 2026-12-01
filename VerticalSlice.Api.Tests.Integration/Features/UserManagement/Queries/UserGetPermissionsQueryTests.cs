@@ -1,6 +1,7 @@
 using System.Net;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Queries;
 
 public class UserGetPermissionsQueryTests(
@@ -11,7 +12,7 @@ public class UserGetPermissionsQueryTests(
     public async Task GetUserPermissions_OwnPermissions_ReturnsPermissions()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -19,7 +20,7 @@ public class UserGetPermissionsQueryTests(
         
         // Get user ID
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var userId = userProfile!.Id;
         
         // Act
@@ -38,8 +39,8 @@ public class UserGetPermissionsQueryTests(
     public async Task GetUserPermissions_AdminViewingOther_ReturnsPermissions()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         var targetUserToken = await Client.CreateSoloUser(targetUserCredentials.Email, targetUserCredentials.Password);
@@ -48,7 +49,7 @@ public class UserGetPermissionsQueryTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
         var targetUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var targetUserId = targetUserProfile!.Id;
         
         // Act as admin
@@ -67,8 +68,8 @@ public class UserGetPermissionsQueryTests(
     public async Task GetUserPermissions_RegularUserViewingOther_ReturnsForbidden()
     {
         // Arrange
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
         var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
@@ -77,7 +78,7 @@ public class UserGetPermissionsQueryTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
         var user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var user2Id = user2Profile!.Id;
         
         // Act as user1 trying to view user2's permissions
@@ -96,7 +97,7 @@ public class UserGetPermissionsQueryTests(
     public async Task GetUserPermissions_NonExistentUser_ReturnsNotFound()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

@@ -21,7 +21,7 @@ public sealed class UserActivateCommandHandler(
         IApplicationDbContext dbContext
     ) : IHttpRequestHandler<UserActivateCommand>
 {
-    public async Task<IResult> Handle(UserActivateCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(UserActivateCommand request, CancellationToken cancellationToken)
     {
         var user = await dbContext
             .GetQueryable<ApplicationUser>()
@@ -35,7 +35,7 @@ public sealed class UserActivateCommandHandler(
         user.Activate();
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        
+
         return ApiResult.Ok();
     }
 }

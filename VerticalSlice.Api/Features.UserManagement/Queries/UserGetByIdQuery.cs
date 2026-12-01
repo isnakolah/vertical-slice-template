@@ -4,32 +4,33 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using IConfigurationProvider = AutoMapper.IConfigurationProvider;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
 [Authorize]
 [Query(
     route: Routes.Users.GetById,
     summary: "Get a user by ID",
-    description: "Retrieves the user with the specified ID and returns a UserGetDTO representation."
+    description: "Retrieves the user with the specified ID and returns a UserViewModel representation."
 )]
 public sealed record UserGetByIdQuery(
         [FromRoute] ApplicationUserId Id
-    ) : IHttpRequest<UserGetDto>;
+    ) : IHttpRequest<UserViewModel>;
 
 public class UserGetByIdQueryHandler(
         IApplicationDbContext context,
         IConfigurationProvider mapperCfg
-    ) : IHttpRequestHandler<UserGetByIdQuery, UserGetDto>
+    ) : IHttpRequestHandler<UserGetByIdQuery, UserViewModel>
 {
-    public async Task<ApiResponse<UserGetDto>> Handle(UserGetByIdQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<UserViewModel>> HandleAsync(UserGetByIdQuery request, CancellationToken cancellationToken)
     {
         var user = await context.GetQueryable<ApplicationUser>()
             .Where(user => user.Id == request.Id)
-            .ProjectTo<UserGetDto>(mapperCfg)
+            .ProjectTo<UserViewModel>(mapperCfg)
             .FirstOrDefaultAsync(cancellationToken);
 
         return user is null 
-            ? ApiResult.NotFound<UserGetDto>()
+            ? ApiResult.NotFound<UserViewModel>()
             : ApiResult.Ok(user);
     }
 }

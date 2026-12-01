@@ -77,5 +77,8 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
         var validators = context.CompilationProvider.Select(static (compilation, token) => ValidatorModel.Build(compilation, token));
 
         context.RegisterSourceOutput(validators, static (spc, model) => spc.AddSource("Validators.g.cs", ValidatorsEmitter.Emit(model)));
+
+        NamingRules.Register(context);
+        ViewModelRules.Register(context);
     }
 }

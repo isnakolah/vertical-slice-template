@@ -14,14 +14,14 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 )]
 public sealed record PermissionUpdateCommand(
         [FromRoute] PermissionId Id, 
-        [FromBody] PermissionUpdateRequestDto PermissionUpdateRequestDto
+        [FromBody] PermissionUpdateRequestDTO PermissionUpdateRequestDTO
     ) : IHttpRequest;
 
 public sealed class PermissionUpdateCommandHandler(
         IApplicationDbContext dbContext
     ) : IHttpRequestHandler<PermissionUpdateCommand>
 {
-    public async Task<IResult> Handle(PermissionUpdateCommand request, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(PermissionUpdateCommand request, CancellationToken cancellationToken)
     {
         var permission = await dbContext
             .GetQueryable<Permission>()
@@ -34,11 +34,11 @@ public sealed class PermissionUpdateCommandHandler(
             return ApiResult.NotFound<object>("Permission not found.");
         }
 
-        if (!string.IsNullOrWhiteSpace(request.PermissionUpdateRequestDto.Description))
+        if (!string.IsNullOrWhiteSpace(request.PermissionUpdateRequestDTO.Description))
         {
-            permission.UpdateDescription(request.PermissionUpdateRequestDto.Description);
+            permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description);
 
-            var toggles = request.PermissionUpdateRequestDto.PermissionTypeToggles;
+            var toggles = request.PermissionUpdateRequestDTO.PermissionTypeToggles;
 
             if (toggles != null && toggles.Count != 0)
             {

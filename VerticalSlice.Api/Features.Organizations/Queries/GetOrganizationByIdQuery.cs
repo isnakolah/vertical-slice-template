@@ -1,9 +1,9 @@
 using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Organizations.Entities;
-using VerticalSlice.Api.Features.Organizations.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.Organizations.ViewModels;
 namespace VerticalSlice.Api.Features.Organizations.Queries;
 
 [Authorize]
@@ -13,35 +13,25 @@ namespace VerticalSlice.Api.Features.Organizations.Queries;
 )]
 public sealed record GetOrganizationByIdQuery(
         [FromRoute] OrganizationId Id
-    ) : IHttpRequest<OrganizationGetDto>, IValidatable
+    ) : IHttpRequest<OrganizationViewModel>, IValidatable
 {
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }
 
 public sealed class GetOrganizationByIdQueryHandler(
-        IApplicationDbContext dbContext,
-        ICurrentUserService currentUser,
-        IMapper mapper
-    ) : IHttpRequestHandler<GetOrganizationByIdQuery, OrganizationGetDto>
+        IApplicationDbContext dbContext
+    ) : IHttpRequestHandler<GetOrganizationByIdQuery, OrganizationViewModel>
 {
-    public async Task<ApiResponse<OrganizationGetDto>> Handle(GetOrganizationByIdQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<OrganizationViewModel>> HandleAsync(GetOrganizationByIdQuery request, CancellationToken cancellationToken)
     {
         var organization = await dbContext
             .GetQueryable<Organization>()
-            .Where(org => org.Id == request.Id)
-            .Where(org => dbContext
-                .GetQueryable<OrganizationUser>()
-                .Any(member =>
-                    member.OrganizationId == org.Id
-                    && member.UserId == currentUser.UserId
-                    && member.Status == OrganizationUserStatus.Active
-                    && !member.IsDeleted))
-            .ProjectTo<OrganizationGetDto>(mapper.ConfigurationProvider)
+            .Where(organization => organization.Id == request.Id)
+            .ProjectToOrganizationViewModel()
             .FirstOrDefaultAsync(cancellationToken);
 
-        // The same response as an organization that doesn't exist, so outsiders can't tell which IDs are real.
         return organization is null 
-            ? ApiResult.NotFound<OrganizationGetDto>("Organization not found") 
+            ? ApiResult.NotFound<OrganizationViewModel>("Organization not found") 
             : ApiResult.Ok(organization);
     }
 }

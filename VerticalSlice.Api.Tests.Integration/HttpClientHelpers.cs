@@ -17,9 +17,9 @@ internal static class HttpClientHelpers
     public static async Task<string> CreateSoloUser(this HttpClient client, string email, string password)
     {
         // Generate fake data but create a new DTO with our email/password
-        var fakeData = FakeData.FakeUserCreateRequestDto.Generate();
+        var fakeData = FakeData.FakeUserCreateRequestDTO.Generate();
         
-        var userDto = new UserCreateRequestDto
+        var userDTO = new UserCreateRequestDTO
         {
             FirstName = fakeData.FirstName,
             LastName = fakeData.LastName,
@@ -29,7 +29,7 @@ internal static class HttpClientHelpers
         };
         
         // Step 1: Create the user
-        var createResponse = await client.PostCreateUser(userDto);
+        var createResponse = await client.PostCreateUser(userDTO);
         
         createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
         
@@ -45,7 +45,7 @@ internal static class HttpClientHelpers
         }
     }
 
-    public static Task<HttpResponseMessage> PostCreateUser(this HttpClient client, UserCreateRequestDto user) =>
+    public static Task<HttpResponseMessage> PostCreateUser(this HttpClient client, UserCreateRequestDTO user) =>
         client.PostAsJsonAsync(
             requestUri: Routes.Users.Register,
             value: user);
@@ -88,9 +88,9 @@ internal static class HttpClientHelpers
         return authResponse.AccessToken;
     }
     
-    public static async Task<LoginResponseDto> LoginWithDetailsAsync(this HttpClient client, string email, string password)
+    public static async Task<LoginResponseDTO> LoginWithDetailsAsync(this HttpClient client, string email, string password)
     {
-        var loginDto = new LoginWithEmailPasswordRequestDto
+        var loginDTO = new LoginWithEmailPasswordRequestDTO
         {
             Email = email,
             Password = password
@@ -99,7 +99,7 @@ internal static class HttpClientHelpers
         var response = await client
             .PostAsJsonAsync(
                 requestUri: Routes.Users.LoginWithEmail,
-                value: loginDto
+                value: loginDTO
             );
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -110,7 +110,7 @@ internal static class HttpClientHelpers
         if (jsonDoc.RootElement.TryGetProperty("data", out var dataElement) ||
             jsonDoc.RootElement.TryGetProperty("Data", out dataElement))
         {
-            var authResponse = dataElement.Deserialize<LoginResponseDto>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var authResponse = dataElement.Deserialize<LoginResponseDTO>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             if (authResponse is not null)
                 return authResponse;
         }
@@ -123,7 +123,7 @@ internal static class HttpClientHelpers
         // Generate a unique name to avoid conflicts
         var uniqueName = $"TestPermission_{Guid.NewGuid():N}";
         
-        var permissionCreateRequest = new PermissionCreateRequestDto
+        var permissionCreateRequest = new PermissionCreateRequestDTO
         {
             Name = uniqueName,
             Description = "Test permission for testing purposes",

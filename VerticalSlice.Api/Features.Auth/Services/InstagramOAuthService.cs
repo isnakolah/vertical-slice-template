@@ -20,7 +20,7 @@ public sealed class InstagramOAuthService(
 
     private static OAuthProvider Provider => OAuthProvider.Instagram;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDTO)
     {
         try
         {
@@ -36,8 +36,8 @@ public sealed class InstagramOAuthService(
             var tokenRequestParams = new Dictionary<string, string>
             {
                 ["grant_type"] = "authorization_code",
-                ["code"] = codeDto.Code,
-                ["redirect_uri"] = codeDto.RedirectUri,
+                ["code"] = codeDTO.Code,
+                ["redirect_uri"] = codeDTO.RedirectUri,
                 ["client_id"] = clientId,
                 ["client_secret"] = clientSecret
             };

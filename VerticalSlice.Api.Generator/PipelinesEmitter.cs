@@ -246,17 +246,17 @@ internal static class PipelinesEmitter
         source.AppendLine($"    internal sealed class {pipeline.ClassName}({string.Join(", ", parameters)})");
         source.AppendLine($"        : global::VerticalSlice.Api.IRequestPipeline<{pipeline.Request}, {pipeline.Response}>");
         source.AppendLine("    {");
-        source.AppendLine($"        public global::System.Threading.Tasks.Task<{pipeline.Response}> Send({pipeline.Request} request, global::System.Threading.CancellationToken cancellationToken) =>");
+        source.AppendLine($"        public global::System.Threading.Tasks.Task<{pipeline.Response}> SendAsync({pipeline.Request} request, global::System.Threading.CancellationToken cancellationToken) =>");
         source.AppendLine($"            {Call(steps.Length, 0, "cancellationToken")};");
         source.AppendLine("    }");
         source.AppendLine();
     }
 
-    // step0.Handle(request, token0 => step1.Handle(request, token1 => handler.Handle(request, token1), token0), cancellationToken)
+    // step0.HandleAsync(request, token0 => step1.HandleAsync(request, token1 => handler.HandleAsync(request, token1), token0), cancellationToken)
     private static string Call(int stepCount, int index, string token) =>
         index == stepCount
-            ? $"handler.Handle(request, {token})"
-            : $"step{index}.Handle(request, token{index} => {Call(stepCount, index + 1, $"token{index}")}, {token})";
+            ? $"handler.HandleAsync(request, {token})"
+            : $"step{index}.HandleAsync(request, token{index} => {Call(stepCount, index + 1, $"token{index}")}, {token})";
 
     private static void EmitEventPublisher(StringBuilder source, EventFacts[] events)
     {

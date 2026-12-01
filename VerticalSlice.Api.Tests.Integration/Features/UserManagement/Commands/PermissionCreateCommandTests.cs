@@ -11,13 +11,13 @@ public class PermissionCreateCommandTests(
     public async Task PermissionCreate_ValidRequest_Succeeds()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
-        var permissionCreateRequest = new PermissionCreateRequestDto
+        var permissionCreateRequest = new PermissionCreateRequestDTO
         {
             Name = $"TestPermission_{Guid.NewGuid():N}",
             Description = "Test permission for testing purposes",
@@ -39,13 +39,13 @@ public class PermissionCreateCommandTests(
     public async Task PermissionCreate_InvalidData_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         
-        var invalidPermissionRequest = new PermissionCreateRequestDto
+        var invalidPermissionRequest = new PermissionCreateRequestDTO
         {
             Name = "", // Invalid - empty name
             Description = "",
@@ -67,7 +67,7 @@ public class PermissionCreateCommandTests(
     public async Task PermissionCreate_Unauthenticated_ReturnsUnauthorized()
     {
         // Arrange - No authentication
-        var permissionCreateRequest = new PermissionCreateRequestDto
+        var permissionCreateRequest = new PermissionCreateRequestDTO
         {
             Name = "TestPermission",
             Description = "Test permission",

@@ -10,13 +10,13 @@ public class OrganizationUserCreateCommandTests(
     public async Task OrganizationUserCreate_ValidRequest_Succeeds()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
         
-        var newUserData = FakeData.FakeUserCreateRequestDto.Generate();
+        var newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
         var organizationUserCreateRequest = new
         {
             UserCreateRequestDTO = new
@@ -50,13 +50,13 @@ public class OrganizationUserCreateCommandTests(
     public async Task OrganizationUserCreate_InvalidOrganizationId_ReturnsBadRequest()
     {
         // Arrange
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
         
-        var newUserData = FakeData.FakeUserCreateRequestDto.Generate();
+        var newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
         var invalidRequest = new
         {
             UserCreateRequestDTO = new
@@ -88,7 +88,7 @@ public class OrganizationUserCreateCommandTests(
     public async Task OrganizationUserCreate_Unauthenticated_ReturnsUnauthorized()
     {
         // Arrange - No authentication
-        var newUserData = FakeData.FakeUserCreateRequestDto.Generate();
+        var newUserData = FakeData.FakeUserCreateRequestDTO.Generate();
         var organizationUserCreateRequest = new
         {
             UserCreateRequestDTO = new

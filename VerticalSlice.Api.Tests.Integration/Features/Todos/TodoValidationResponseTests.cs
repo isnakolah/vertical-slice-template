@@ -12,7 +12,7 @@ public class TodoValidationResponseTests(
     [Fact(DisplayName = "Validation: a 400 is ProblemDetails with errors keyed as the client sent them")]
     public async Task InvalidBody_ReturnsValidationProblem()
     {
-        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         Client.SetBearerToken(await Client.CreateSoloUser(credentials.Email, credentials.Password));
 
         var response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = "" });

@@ -30,11 +30,11 @@ jobs:
 
       # The endpoint writer regenerates committed files on build: fail if any changed, appeared or
       # disappeared, such as the file of a new feature that wasn't added.
-      - name: Check generated endpoints are committed
+      - name: Check generated endpoints and DTO mappings are committed
         run: |
-          changes=$(git status --porcelain -- ':(glob)VerticalSlice.Api/Features.*/*Endpoints.cs' VerticalSlice.Api/Common/Pipeline/EndpointMappings.cs)
+          changes=$(git status --porcelain -- ':(glob)VerticalSlice.Api/Features.*/*Endpoints.cs' VerticalSlice.Api/Common/Pipeline/EndpointMappings.cs ':(glob)VerticalSlice.Api/**/*.Mapping.cs' VerticalSlice.Api/Common/Mappings/GeneratedMappings.cs)
           if [ -n "$changes" ]; then
-            echo "Build changed generated endpoint files. Build locally and commit them:"
+            echo "Build changed generated endpoint or mapping files. Build locally and commit them:"
             echo "$changes"
             exit 1
           fi

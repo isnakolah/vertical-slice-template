@@ -13,7 +13,7 @@ public class RefreshAccessTokenCommandTests(
     public async Task RefreshAccessToken_ValidToken_ReturnsNewTokens()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         // Login to get refresh token
@@ -21,7 +21,7 @@ public class RefreshAccessTokenCommandTests(
             requestUri: Routes.Users.LoginWithEmail,
             value: userCredentials
         );
-        var authResponse = await loginResponse.Content.ReadDataAsync<LoginResponseDto>();
+        var authResponse = await loginResponse.Content.ReadDataAsync<LoginResponseDTO>();
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authResponse!.AccessToken);
@@ -35,7 +35,7 @@ public class RefreshAccessTokenCommandTests(
         // Assert
         refreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var newAuthResponse = await refreshResponse.Content.ReadDataAsync<LoginResponseDto>();
+        var newAuthResponse = await refreshResponse.Content.ReadDataAsync<LoginResponseDTO>();
         newAuthResponse.Should().NotBeNull();
         newAuthResponse!.AccessToken.Should().NotBeNullOrWhiteSpace();
         newAuthResponse.RefreshToken.Should().NotBeNullOrWhiteSpace();
@@ -45,7 +45,7 @@ public class RefreshAccessTokenCommandTests(
     [Fact(DisplayName = "RefreshAccessTokenCommand: Only a hash of the token is stored")]
     public async Task RefreshToken_IsStoredHashed()
     {
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
 
         var authResponse = await Client.LoginWithDetailsAsync(userCredentials.Email, userCredentials.Password);
@@ -64,7 +64,7 @@ public class RefreshAccessTokenCommandTests(
     public async Task RefreshAccessToken_InvalidToken_ReturnsUnauthorized()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

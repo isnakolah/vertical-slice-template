@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <Version>0.0.1</Version>
+        <WarningsAsErrors/>
     </PropertyGroup>
 
     <ItemGroup>
@@ -21,6 +22,8 @@
         to real files before each compile: Features.<Feature>/<Feature>Endpoints.cs for each feature, and
         Common/Pipeline/EndpointMappings.cs to map them all. They're committed: don't edit them, change
         the attributes or handlers. The writer only touches files carrying its own header.
+        The same step writes <DTO>.Mapping.cs beside each DTO with a generated mapping, and
+        Common/Mappings/GeneratedMappings.cs listing them, committed the same way.
     -->
     <PropertyGroup>
         <EndpointMappingsFile>$(MSBuildProjectDirectory)/Common/Pipeline/EndpointMappings.cs</EndpointMappingsFile>
@@ -42,6 +45,7 @@
         </PropertyGroup>
         <ItemGroup>
             <EndpointWriterArgument Include="-m:$(EndpointMappingsFile)" />
+            <EndpointWriterArgument Include="-g:$(MSBuildProjectDirectory)/Common/Mappings/GeneratedMappings.cs" />
             <EndpointWriterArgument Include="-l:$(EndpointWriterFileList)" />
             <EndpointWriterArgument Include="-d:$(DefineConstants)" />
             <EndpointWriterArgument Include="@(ReferencePathWithRefAssemblies->'-r:%(FullPath)')" />
@@ -158,6 +162,13 @@
       </Compile>
       <Compile Update="Features.UserManagement\Events\SendActivationRequestWhenUserCreatedEventHandler.cs">
         <DependentUpon>UserCreatedEvent.cs</DependentUpon>
+      </Compile>
+    </ItemGroup>
+
+    <ItemGroup>
+      <!-- Each view model's generated mapping is shown nested under the view model it's written from. -->
+      <Compile Update="**\*.Mapping.cs">
+        <DependentUpon>$([System.IO.Path]::GetFileNameWithoutExtension('%(Filename)')).cs</DependentUpon>
       </Compile>
     </ItemGroup>
 

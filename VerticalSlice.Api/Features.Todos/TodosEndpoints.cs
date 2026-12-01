@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using VerticalSlice.Api.Features.Todos.Commands;
-using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.Todos.Queries;
+using VerticalSlice.Api.Features.Todos.ViewModels;
 
 namespace VerticalSlice.Api;
 
@@ -26,25 +26,25 @@ internal static class TodosEndpoints
 
         // GET /api/todos, from Routes.Todos.List
         endpoints.MapGet("/api/todos", static (
-                [FromServices] IRequestPipeline<TodoGetListQuery, PaginatedApiResponse<TodoGetDto>> pipeline,
+                [FromServices] IRequestPipeline<TodoGetListQuery, PaginatedApiResponse<TodoViewModel>> pipeline,
                 [AsParameters] TodoGetListQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("TodoGetListQuery")
             .WithSummary("List todos")
             .WithDescription("Returns a sortable, cursor-paginated list of todos in the current user's organizations. Optionally filters by completion status and a search term matching the start of the title.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<TodoGetListQuery>>()
             .AddEndpointFilter<FeatureGateFilter<TodoGetListQuery>>()
-            .Produces<PaginatedApiResponse<TodoGetDto>>(StatusCodes.Status200OK)
+            .Produces<PaginatedApiResponse<TodoViewModel>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // POST /api/todos, from Routes.Todos.Create
         endpoints.MapPost("/api/todos", static (
-                [FromServices] IRequestPipeline<TodoCreateCommand, CreatedAtRoute<ApiResponse<TodoGetDto>>> pipeline,
+                [FromServices] IRequestPipeline<TodoCreateCommand, CreatedAtRoute<ApiResponse<TodoViewModel>>> pipeline,
                 [AsParameters] TodoCreateCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("TodoCreateCommand")
             .WithSummary("Create a todo")
             .WithDescription("Creates a todo in the current user's organization and returns it.")
@@ -58,26 +58,26 @@ internal static class TodosEndpoints
 
         // GET /api/todos/{id}, from Routes.Todos.GetById
         endpoints.MapGet("/api/todos/{id}", static (
-                [FromServices] IRequestPipeline<TodoGetByIdQuery, ApiResponse<TodoGetDto>> pipeline,
+                [FromServices] IRequestPipeline<TodoGetByIdQuery, ApiResponse<TodoViewModel>> pipeline,
                 [AsParameters] TodoGetByIdQuery request,
                 CancellationToken cancellationToken) =>
-                pipeline.Send(request, cancellationToken))
+                pipeline.SendAsync(request, cancellationToken))
             .WithName("TodoGetByIdQuery")
             .WithSummary("Get a todo by ID")
             .WithDescription("Returns a todo from one of the current user's organizations.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<TodoGetByIdQuery>>()
             .AddEndpointFilter<FeatureGateFilter<TodoGetByIdQuery>>()
-            .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<TodoViewModel>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         // PUT /api/todos/{id}, from Routes.Todos.Update
         endpoints.MapPut("/api/todos/{id}", static (
-                [FromServices] IRequestPipeline<TodoUpdateCommand, ApiResponse<TodoGetDto>> pipeline,
+                [FromServices] IRequestPipeline<TodoUpdateCommand, ApiResponse<TodoViewModel>> pipeline,
                 [AsParameters] TodoUpdateCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("TodoUpdateCommand")
             .WithSummary("Update a todo")
             .WithDescription("Replaces the title and notes of a todo in one of the current user's organizations.")
@@ -85,7 +85,7 @@ internal static class TodosEndpoints
             .AddEndpointFilter<RequestLoggingFilter<TodoUpdateCommand>>()
             .AddEndpointFilter<ValidationFilter<TodoUpdateCommand>>()
             .AddEndpointFilter<FeatureGateFilter<TodoUpdateCommand>>()
-            .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<TodoViewModel>>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -95,7 +95,7 @@ internal static class TodosEndpoints
         endpoints.MapDelete("/api/todos/{id}", static (
                 [FromServices] IRequestPipeline<TodoDeleteCommand, IResult> pipeline,
                 [AsParameters] TodoDeleteCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("TodoDeleteCommand")
             .WithSummary("Delete a todo")
             .WithDescription("Soft-deletes a todo in one of the current user's organizations.")
@@ -109,16 +109,16 @@ internal static class TodosEndpoints
 
         // PUT /api/todos/{id}/complete, from Routes.Todos.Complete
         endpoints.MapPut("/api/todos/{id}/complete", static (
-                [FromServices] IRequestPipeline<TodoCompleteCommand, ApiResponse<TodoGetDto>> pipeline,
+                [FromServices] IRequestPipeline<TodoCompleteCommand, ApiResponse<TodoViewModel>> pipeline,
                 [AsParameters] TodoCompleteCommand request) =>
-                pipeline.Send(request, CancellationToken.None))
+                pipeline.SendAsync(request, CancellationToken.None))
             .WithName("TodoCompleteCommand")
             .WithSummary("Complete a todo")
             .WithDescription("Marks a todo in one of the current user's organizations as completed.")
             .RequireAuthorization()
             .AddEndpointFilter<RequestLoggingFilter<TodoCompleteCommand>>()
             .AddEndpointFilter<FeatureGateFilter<TodoCompleteCommand>>()
-            .Produces<ApiResponse<TodoGetDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<TodoViewModel>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);

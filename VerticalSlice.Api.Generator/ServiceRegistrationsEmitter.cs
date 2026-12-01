@@ -33,7 +33,7 @@ internal static class ServiceRegistrationsEmitter
         Method(source, "public static IServiceCollection AddGeneratedExceptionHandlers(this IServiceCollection services)", ExceptionHandlers(types), "return services;");
         Method(source, "public static IServiceCollection AddGeneratedOptions(this IServiceCollection services, IConfiguration configuration)", Options(types), "return services;");
         Method(source, "public static IServiceCollection AddGeneratedCacheKeyBuilders(this IServiceCollection services)", CacheKeyBuilders(types), "return services;");
-        Method(source, "public static void ApplyGeneratedDtoMappings(this global::AutoMapper.Profile profile)", DtoMappings(types), null);
+        Method(source, "public static void ApplyGeneratedDTOMappings(this global::AutoMapper.Profile profile)", DTOMappings(types), null);
         Method(source, "public static void ApplyGeneratedEntityConfigurations(this ModelBuilder modelBuilder)", EntityConfigurations(types), null);
         Method(source, "public static void AddGeneratedProfiles(this global::AutoMapper.IMapperConfigurationExpression configuration)", AutoMapperProfiles(types), null);
 
@@ -80,10 +80,10 @@ internal static class ServiceRegistrationsEmitter
         select $"services.TryAddScoped<{builder.Display}, {type.Display}>();";
 
     // MappingProfile only looked at exported types, and only called a public Mapping method.
-    private static IEnumerable<string> DtoMappings(TypeFacts[] types) =>
+    private static IEnumerable<string> DTOMappings(TypeFacts[] types) =>
         from type in Registrable(types)
         where type.IsExported && type.HasPublicMappingMethod
-        where type.Implementing(WellKnownNames.ReadDto, WellKnownNames.CreateDto).Any()
+        where type.Implementing(WellKnownNames.ReadDTO, WellKnownNames.CreateDTO).Any()
         select $"new {type.Display}().Mapping(profile);";
 
     // ApplyConfigurationsFromAssembly skips types without a parameterless constructor, of any

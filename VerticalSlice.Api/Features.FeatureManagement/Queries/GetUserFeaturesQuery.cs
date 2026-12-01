@@ -1,11 +1,11 @@
 using VerticalSlice.Api.Common.Services;
-using VerticalSlice.Api.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 
 // TODO: Only system admin can pull this information
@@ -17,15 +17,14 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 )]
 public sealed record GetUserFeaturesQuery(
         [FromRoute] ApplicationUserId UserId
-    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDto>>>;
+    ) : IHttpRequest<IDictionary<string, IEnumerable<FeatureViewModel>>>;
 
 public sealed class GetUserFeaturesQueryHandler(
         IDateTimeService dateTimeService,
-        IApplicationDbContext dbContext,
-        IMapper mapper
-    ) : IHttpRequestHandler<GetUserFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDto>>>
+        IApplicationDbContext dbContext
+    ) : IHttpRequestHandler<GetUserFeaturesQuery, IDictionary<string, IEnumerable<FeatureViewModel>>>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> Handle(GetUserFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> HandleAsync(GetUserFeaturesQuery request, CancellationToken cancellationToken)
     {
         var features = await dbContext
             .GetQueryable<FeatureOverride>()
@@ -35,7 +34,7 @@ public sealed class GetUserFeaturesQueryHandler(
                 && (featureOverride.StartsOnUtc != null && featureOverride.StartsOnUtc <= dateTimeService.UtcNow)
                 && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc >= dateTimeService.UtcNow)
             )
-            .ProjectTo<FeatureGetDto>(mapper.ConfigurationProvider)
+            .ProjectToFeatureViewModel()
             .ToArrayAsync(cancellationToken);
 
         var groupedFeatures = features
@@ -47,7 +46,7 @@ public sealed class GetUserFeaturesQueryHandler(
             .GroupBy(feature => feature.Group)
             .ToDictionary(feature => feature.Key, feature => feature.AsEnumerable());
 
-        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureGetDto>>>(groupedFeatures);
+        return ApiResult.Ok<IDictionary<string, IEnumerable<FeatureViewModel>>>(groupedFeatures);
     }
 }
 

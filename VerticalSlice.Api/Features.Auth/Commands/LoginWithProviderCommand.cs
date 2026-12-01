@@ -7,6 +7,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 [AllowAnonymous]
@@ -18,8 +19,8 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 )]
 public sealed record LoginWithProviderCommand(
         [FromRoute] OAuthProvider Provider,
-        [FromBody] LoginWithProviderRequestDto Request
-    ) : IHttpRequest<LoginResponseDto>, IValidatable
+        [FromBody] LoginWithProviderRequestDTO Request
+    ) : IHttpRequest<LoginResponseDTO>, IValidatable
 {
     // A route binds any number into an enum, so /login/99 reaches here.
     public void Validate(Rules rules) => rules.For(Provider, label: "OAuth provider").IsInEnum();
@@ -32,20 +33,20 @@ public sealed class LoginWithProviderCommandHandler(
         ITokenGeneratorService tokenGenerator,
         IApplicationDbContext context,
         IMapper mapper
-    ) : IHttpRequestHandler<LoginWithProviderCommand, LoginResponseDto>
+    ) : IHttpRequestHandler<LoginWithProviderCommand, LoginResponseDTO>
 {
-    public async Task<ApiResponse<LoginResponseDto>> Handle(LoginWithProviderCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<LoginResponseDTO>> HandleAsync(LoginWithProviderCommand request, CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(request.Provider))
         {
             logger.LogWarning("Invalid OAuth provider specified: {Provider}", request.Provider);
 
-            return ApiResult.BadRequest<LoginResponseDto>("Invalid OAuth provider.");
+            return ApiResult.BadRequest<LoginResponseDTO>("Invalid OAuth provider.");
         }
 
         if (string.IsNullOrWhiteSpace(request.Request.Code) || string.IsNullOrWhiteSpace(request.Request.RedirectUri))
         {
-            return ApiResult.BadRequest<LoginResponseDto>("Authorization code and redirect URI are required.");
+            return ApiResult.BadRequest<LoginResponseDTO>("Authorization code and redirect URI are required.");
         }
 
         try
@@ -53,7 +54,7 @@ public sealed class LoginWithProviderCommandHandler(
             var oAuthProviderService = oAuthProviderServiceFactory.GetProviderService(request.Provider);
 
             var providerAccessTokenResult = await oAuthProviderService
-                .ExchangeCodeAsync(new OAuthCodeDto
+                .ExchangeCodeAsync(new OAuthCodeDTO
                 {
                     Code = request.Request.Code,
                     RedirectUri = request.Request.RedirectUri,
@@ -64,7 +65,7 @@ public sealed class LoginWithProviderCommandHandler(
             if (!providerAccessTokenResult.Success)
             {
                 logger.LogWarning("Token exchange failed for provider {Provider}: {Error}", request.Provider, providerAccessTokenResult.Error);
-                return ApiResult.Unauthorized<LoginResponseDto>("Failed to authenticate with the external provider.");
+                return ApiResult.Unauthorized<LoginResponseDTO>("Failed to authenticate with the external provider.");
             }
 
             var providerProfileResult = await oAuthProviderService.GetProfileAsync(providerAccessTokenResult.ProviderAccessToken!);
@@ -72,7 +73,7 @@ public sealed class LoginWithProviderCommandHandler(
             if (!providerAccessTokenResult.Success || !providerProfileResult.Success)
             {
                 logger.LogWarning("Failed to retrieve user profile from provider {Provider}: {Error}", request.Provider, providerProfileResult.Error);
-                return ApiResult.Unauthorized<LoginResponseDto>("Failed to retrieve user information from the external provider.");
+                return ApiResult.Unauthorized<LoginResponseDTO>("Failed to retrieve user information from the external provider.");
             }
             
             var user = await context
@@ -85,7 +86,7 @@ public sealed class LoginWithProviderCommandHandler(
 
             if (user is not null && !user.IsActive)
             {
-                return ApiResult.Unauthorized<LoginResponseDto>("Invalid provider or user information");
+                return ApiResult.Unauthorized<LoginResponseDTO>("Invalid provider or user information");
             }
 
             try
@@ -96,7 +97,7 @@ public sealed class LoginWithProviderCommandHandler(
                 {
                     logger.LogWarning("Provider profile did not return valid user information. Email: {Email}, FirstName: {FirstName}, LastName: {LastName} Provider: {Provider}", providerProfileResult.Email, providerProfileResult.FirstName, providerProfileResult.LastName, request.Provider);
 
-                    return ApiResult.BadRequest<LoginResponseDto>("Provider profile did not return a valid email address.");
+                    return ApiResult.BadRequest<LoginResponseDTO>("Provider profile did not return a valid email address.");
                 }
                 user = ApplicationUser.CreateFromProvider(
                     firstName: providerProfileResult.FirstName ?? string.Empty,
@@ -112,7 +113,7 @@ public sealed class LoginWithProviderCommandHandler(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Failed to create new user from OAuth profile. Email: {Email}, Provider: {Provider}", providerProfileResult.Email, request.Provider);
-                return ApiResult.BadRequest<LoginResponseDto>("Failed to create or retrieve user account.");
+                return ApiResult.BadRequest<LoginResponseDTO>("Failed to create or retrieve user account.");
             }
 
             var (authToken, authTokenExpiresAt) = await tokenGenerator
@@ -127,20 +128,20 @@ public sealed class LoginWithProviderCommandHandler(
 
             await context.SaveChangesAsync(cancellationToken);
 
-            return ApiResult.Ok(new LoginResponseDto
+            return ApiResult.Ok(new LoginResponseDTO
             {
                 AccessToken = authToken,
                 AuthTokenExpiry = authTokenExpiresAt,
                 RefreshToken = refreshToken.Token,
                 RefreshTokenExpiry = refreshToken.ExpiresAt,
-                User = mapper.Map<UserGetDto>(user)
+                User = mapper.Map<UserViewModel>(user)
             });
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unexpected error during OAuth authentication with provider {Provider}", request.Provider);
 
-            return ApiResult.BadRequest<LoginResponseDto>("An unexpected error occurred during authentication.");
+            return ApiResult.BadRequest<LoginResponseDTO>("An unexpected error occurred during authentication.");
         }
     }
 }

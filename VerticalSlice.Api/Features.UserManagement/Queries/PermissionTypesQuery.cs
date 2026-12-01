@@ -14,7 +14,7 @@ public sealed record PermissionTypesQuery
 public sealed class PermissionTypesQueryHandler 
     : IHttpRequestHandler<PermissionTypesQuery, IEnumerable<string>>
 {
-    public Task<ApiResponse<IEnumerable<string>>> Handle(PermissionTypesQuery request, CancellationToken cancellationToken)
+    public Task<ApiResponse<IEnumerable<string>>> HandleAsync(PermissionTypesQuery request, CancellationToken cancellationToken)
     {
         return Task.FromResult(ApiResult.Ok(Enum.GetNames<PermissionType>().AsEnumerable()));
     }

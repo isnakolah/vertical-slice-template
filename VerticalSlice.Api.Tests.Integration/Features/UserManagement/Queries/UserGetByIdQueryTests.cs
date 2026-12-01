@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Queries;
 
 public class UserGetByIdQueryTests(
@@ -12,7 +13,7 @@ public class UserGetByIdQueryTests(
     public async Task GetUserById_ValidId_ReturnsUserProfile()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -20,7 +21,7 @@ public class UserGetByIdQueryTests(
         
         // Get the user ID from current profile
         var currentUserResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        var currentUserPayload = await currentUserResponse.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
+        var currentUserPayload = await currentUserResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
         var currentUser = currentUserPayload!.Data;
         var userId = currentUser.Id;
         
@@ -32,7 +33,7 @@ public class UserGetByIdQueryTests(
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         
-        var payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserGetDto>>(JsonSerializerOptions.Web);
+        var payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
         var userProfile = payload!.Data;
         userProfile.Should().NotBeNull();
         userProfile.Id.Should().Be(userId);
@@ -44,7 +45,7 @@ public class UserGetByIdQueryTests(
     public async Task GetUserById_NonExistentId_ReturnsNotFound()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -65,7 +66,7 @@ public class UserGetByIdQueryTests(
     public async Task GetUserById_InvalidGuid_ReturnsBadRequest()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 

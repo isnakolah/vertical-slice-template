@@ -20,7 +20,7 @@ public sealed class GoogleOAuthService(
 
     private static OAuthProvider Provider => OAuthProvider.Google;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDTO)
     {
         try
         {
@@ -36,15 +36,15 @@ public sealed class GoogleOAuthService(
             var tokenRequestParams = new Dictionary<string, string>
             {
                 ["grant_type"] = "authorization_code",
-                ["code"] = codeDto.Code,
-                ["redirect_uri"] = codeDto.RedirectUri,
+                ["code"] = codeDTO.Code,
+                ["redirect_uri"] = codeDTO.RedirectUri,
                 ["client_id"] = clientId,
                 ["client_secret"] = clientSecret
             };
 
-            if (!string.IsNullOrEmpty(codeDto.CodeVerifier))
+            if (!string.IsNullOrEmpty(codeDTO.CodeVerifier))
             {
-                tokenRequestParams["code_verifier"] = codeDto.CodeVerifier;
+                tokenRequestParams["code_verifier"] = codeDTO.CodeVerifier;
             }
 
             var tokenContent = new FormUrlEncodedContent(tokenRequestParams);

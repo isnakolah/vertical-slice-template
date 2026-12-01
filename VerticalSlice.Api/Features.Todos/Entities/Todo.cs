@@ -7,9 +7,10 @@ namespace VerticalSlice.Api.Features.Todos.Entities;
 
 /// <summary>
 /// Placeholder slice: replace Todos with your first real feature.
-/// A todo belongs to an organization, which shows the tenancy pattern every slice should follow.
+/// A todo belongs to an organization, which shows the tenancy pattern every slice should follow: implementing
+/// <see cref="IOrganizationOwned"/> scopes it to the signed-in user's organizations on every query.
 /// </summary>
-public sealed record Todo : IAuditableEntity<TodoId>
+public sealed record Todo : IAuditableEntity<TodoId>, IOrganizationOwned
 {
     private Todo()
     {

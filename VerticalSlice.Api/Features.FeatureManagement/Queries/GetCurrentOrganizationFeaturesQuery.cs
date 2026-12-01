@@ -1,4 +1,4 @@
-using VerticalSlice.Api.DTOs;
+using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 
@@ -8,15 +8,15 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
     summary: "Retrieves all feature flags for the current organization.",
     description: "Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context."
 )]
-public sealed record GetCurrentOrganizationFeaturesQuery : IHttpRequest<IDictionary<string, IEnumerable<FeatureGetDto>>>;
+public sealed record GetCurrentOrganizationFeaturesQuery : IHttpRequest<IDictionary<string, IEnumerable<FeatureViewModel>>>;
 
 public sealed class GetCurrentOrganizationFeaturesQueryHandler(
         ICurrentUserService currentUserService,
-        IRequestPipeline<GetOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> organizationFeatures
-    ) : IHttpRequestHandler<GetCurrentOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureGetDto>>>
+        IRequestPipeline<GetOrganizationFeaturesQuery, ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> organizationFeatures
+    ) : IHttpRequestHandler<GetCurrentOrganizationFeaturesQuery, IDictionary<string, IEnumerable<FeatureViewModel>>>
 {
-    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureGetDto>>>> Handle(GetCurrentOrganizationFeaturesQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>> HandleAsync(GetCurrentOrganizationFeaturesQuery request, CancellationToken cancellationToken)
     {
-        return await organizationFeatures.Send(new GetOrganizationFeaturesQuery(currentUserService.OrganizationId), cancellationToken);
+        return await organizationFeatures.SendAsync(new GetOrganizationFeaturesQuery(currentUserService.OrganizationId), cancellationToken);
     }
 }

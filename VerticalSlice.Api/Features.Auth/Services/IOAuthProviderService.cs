@@ -13,9 +13,9 @@ public interface IoAuthProviderService
     /// Exchanges an OAuth authorization code for access and refresh tokens from the specified provider.
     /// </summary>
     /// <param name="provider">The OAuth provider (Google, Facebook, etc.)</param>
-    /// <param name="codeDto">The authorization code and related parameters from the OAuth flow</param>
+    /// <param name="codeDTO">The authorization code and related parameters from the OAuth flow</param>
     /// <returns>A task containing the token exchange result with success/error information and provider tokens</returns>
-    Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto);
+    Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDTO);
 
     /// <summary>
     /// Retrieves user profile information from the specified provider using an access token.

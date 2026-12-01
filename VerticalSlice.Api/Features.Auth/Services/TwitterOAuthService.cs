@@ -20,7 +20,7 @@ public sealed class TwitterOAuthService(
 
     public OAuthProvider Provider => OAuthProvider.Twitter;
 
-    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDto codeDto)
+    public async Task<OAuthTokenResult> ExchangeCodeAsync(OAuthCodeDTO codeDTO)
     {
         try
         {
@@ -36,10 +36,10 @@ public sealed class TwitterOAuthService(
             var tokenRequestParams = new Dictionary<string, string>
             {
                 ["grant_type"] = "authorization_code",
-                ["code"] = codeDto.Code,
-                ["redirect_uri"] = codeDto.RedirectUri,
+                ["code"] = codeDTO.Code,
+                ["redirect_uri"] = codeDTO.RedirectUri,
                 ["client_id"] = clientId,
-                ["code_verifier"] = codeDto.CodeVerifier ?? string.Empty
+                ["code_verifier"] = codeDTO.CodeVerifier ?? string.Empty
             };
 
             var authHeader = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));

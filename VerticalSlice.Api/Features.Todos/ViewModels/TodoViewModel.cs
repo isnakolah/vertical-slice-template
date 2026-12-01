@@ -1,8 +1,8 @@
 using VerticalSlice.Api.Features.Todos.Entities;
 
-namespace VerticalSlice.Api.Features.Todos.DTOs;
+namespace VerticalSlice.Api.Features.Todos.ViewModels;
 
-public sealed record TodoGetDto : IReadDto<Todo>
+public sealed record TodoViewModel : IViewModel<Todo>
 {
     public string Id { get; init; } = string.Empty;
     public DateTime CreatedOn { get; init; }
@@ -14,6 +14,6 @@ public sealed record TodoGetDto : IReadDto<Todo>
 
     public void Mapping(Profile profile)
     {
-        profile.CreateMap<Todo, TodoGetDto>();
+        profile.CreateMap<Todo, TodoViewModel>();
     }
 }

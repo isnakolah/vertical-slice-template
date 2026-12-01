@@ -73,7 +73,7 @@ internal sealed class ResponseAnalyzer
             foreach (var implemented in type.AllInterfaces)
             {
                 if (SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, requestHandler))
-                    AddHandler(_requestHandlers, type, implemented, "Handle", implemented);
+                    AddHandler(_requestHandlers, type, implemented, "HandleAsync", implemented);
                 else if (SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, exceptionHandler))
                     AddHandler(_exceptionHandlers, type, implemented, "HandleAsync", implemented.TypeArguments[0]);
             }
@@ -252,7 +252,7 @@ internal sealed class ResponseAnalyzer
         if (MethodOf(invocation, model) is not { } method)
             return OfStaticType(invocation, model);
 
-        if (method.Name == "Send" && invocation.ArgumentList.Arguments.Count > 0
+        if (method.Name == "SendAsync" && invocation.ArgumentList.Arguments.Count > 0
             && SymbolEqualityComparer.Default.Equals(method.ContainingType.OriginalDefinition, _pipeline))
             return OfSend(invocation, model);
 

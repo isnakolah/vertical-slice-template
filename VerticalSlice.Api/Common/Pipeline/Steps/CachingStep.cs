@@ -12,7 +12,7 @@ public sealed class CachingStep<TRequest, TResponse>(
     ) : IPipelineStep<TRequest, TResponse>
     where TRequest : notnull
 {
-    public async Task<TResponse> Handle(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken)
+    public async Task<TResponse> HandleAsync(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken)
     {
         var key = await keyBuilder.BuildAsync(request, cancellationToken);
 

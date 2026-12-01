@@ -1,7 +1,7 @@
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
 /// <summary>A profile update. Whether the email or phone number belongs to someone else is checked by the handler, as a 409.</summary>
-public sealed record UserUpdateRequestDto : IValidatable
+public sealed record UserUpdateRequestDTO : IValidatable
 {
     public string FirstName { get; init; } = string.Empty;
     public string LastName { get; init; } = string.Empty;

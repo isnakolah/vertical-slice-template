@@ -17,9 +17,9 @@ public static class FakeData
     /// <summary>A well-formed ID that no row has. A GUID wouldn't do: the route rejects it with a 400 before any lookup.</summary>
     public static string UnknownId => new Id(Random.Shared.Next(int.MaxValue / 2, int.MaxValue)).ToString();
 
-    public static Faker<UserCreateRequestDto> FakeUserCreateRequestDto { get; } = 
-        new Faker<UserCreateRequestDto>()
-            .CustomInstantiator(faker => new UserCreateRequestDto
+    public static Faker<UserCreateRequestDTO> FakeUserCreateRequestDTO { get; } = 
+        new Faker<UserCreateRequestDTO>()
+            .CustomInstantiator(faker => new UserCreateRequestDTO
             {
                 FirstName = faker.Name.FirstName(),
                 LastName = faker.Name.LastName(),
@@ -28,8 +28,8 @@ public static class FakeData
                 PhoneNumber = $"+{faker.Random.Number(1, 9)}{faker.Random.Number(100000000, 999999999)}"
             });
         
-    public static Faker<LoginWithEmailPasswordRequestDto> FakeLoginWithEmailPasswordRequestDto { get; } = new Faker<LoginWithEmailPasswordRequestDto>()
-        .CustomInstantiator(f => new LoginWithEmailPasswordRequestDto
+    public static Faker<LoginWithEmailPasswordRequestDTO> FakeLoginWithEmailPasswordRequestDTO { get; } = new Faker<LoginWithEmailPasswordRequestDTO>()
+        .CustomInstantiator(f => new LoginWithEmailPasswordRequestDTO
         {
             Email = f.Internet.Email(),
             Password = Password(f.Internet, 8, 16)

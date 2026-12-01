@@ -1,6 +1,7 @@
 using System.Net;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Journeys;
 
 public class RoleBasedAccessControlJourney(
@@ -11,9 +12,9 @@ public class RoleBasedAccessControlJourney(
     public async Task RoleBasedAccessControl_DifferentRoles_ShouldEnforcePermissions()
     {
         // Arrange - Create users with different role levels
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var regularUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var guestUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var regularUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var guestUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         // Create admin user (solo users get SoloUser role by default)
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
@@ -28,13 +29,13 @@ public class RoleBasedAccessControlJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", regularUserToken);
         var regularUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var regularUserId = regularUserProfile!.Id;
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", guestUserToken);
         var guestUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var guestUserId = guestUserProfile!.Id;
         
         // Test 1: Admin should be able to view user list
@@ -81,7 +82,7 @@ public class RoleBasedAccessControlJourney(
     public async Task RoleBasedAccessControl_PermissionTypes_ShouldControlAccess()
     {
         // Arrange
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         var userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
@@ -96,7 +97,7 @@ public class RoleBasedAccessControlJourney(
         
         // Step 2: User should be able to read their own permissions
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var userId = userProfile!.Id;
         
         var userPermissionsResponse = await Client.GetAsync(
@@ -105,7 +106,7 @@ public class RoleBasedAccessControlJourney(
         userPermissionsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
         // Step 3: User should be able to update their own profile (if they have write permissions)
-        var updateRequest = new UserUpdateRequestDto
+        var updateRequest = new UserUpdateRequestDTO
         {
             FirstName = "UpdatedName",
             LastName = userProfile.LastName,
@@ -121,7 +122,7 @@ public class RoleBasedAccessControlJourney(
         updateResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
         
         // Step 4: User should NOT be able to create permissions (admin-only)
-        var permissionCreateRequest = new PermissionCreateRequestDto
+        var permissionCreateRequest = new PermissionCreateRequestDTO
         {
             Name = "TestPermission",
             Description = "Test permission",
@@ -143,8 +144,8 @@ public class RoleBasedAccessControlJourney(
     public async Task RoleBasedAccessControl_CrossRoleAccess_ShouldBeBlocked()
     {
         // Arrange - Create two users
-        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
         var user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
@@ -153,7 +154,7 @@ public class RoleBasedAccessControlJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
         var user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var user2Id = user2Profile!.Id;
         
         // Act as user1 and attempt to access user2's resources
@@ -161,7 +162,7 @@ public class RoleBasedAccessControlJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
         
         // Test 1: User1 should NOT be able to update user2's profile
-        var updateRequest = new UserUpdateRequestDto
+        var updateRequest = new UserUpdateRequestDTO
         {
             FirstName = "HackedName",
             LastName = "HackedLastName",
@@ -213,9 +214,9 @@ public class RoleBasedAccessControlJourney(
     public async Task RoleBasedAccessControl_RoleHierarchy_ShouldBeRespected()
     {
         // Arrange - Create users and attempt to establish role hierarchy
-        var superAdminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
-        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDto.Generate();
+        var superAdminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        var userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         
         var superAdminToken = await Client.CreateSoloUser(superAdminCredentials.Email, superAdminCredentials.Password);
         var adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
@@ -225,13 +226,13 @@ public class RoleBasedAccessControlJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
         var adminProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var adminId = adminProfile!.Id;
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
         var userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserGetDto>();
+            .Content.ReadDataAsync<UserViewModel>();
         var userId = userProfile!.Id;
         
         // Test 1: SuperAdmin should be able to manage Admin

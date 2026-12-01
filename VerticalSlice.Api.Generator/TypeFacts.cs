@@ -105,8 +105,8 @@ namespace VerticalSlice.Api.Generator
 
         public const string ExceptionHandler = "VerticalSlice.Api.IExceptionHandler`1";
         public const string CacheKeyBuilder = "VerticalSlice.Api.Common.Services.ICacheKeyBuilder`1";
-        public const string ReadDto = "VerticalSlice.Api.IReadDto`1";
-        public const string CreateDto = "VerticalSlice.Api.ICreateDto`1";
+        public const string ReadDTO = "VerticalSlice.Api.IViewModel`1";
+        public const string CreateDTO = "VerticalSlice.Api.ICreateDTO`1";
 
         public const string HttpRequest = "VerticalSlice.Api.IHttpRequest";
         public const string HttpRequest1 = "VerticalSlice.Api.IHttpRequest`1";
@@ -155,7 +155,7 @@ namespace VerticalSlice.Api.Generator
         /// </summary>
         public static readonly string[] ProjectTypes =
         [
-            RequestHandler2, NotificationHandler, Request, ExceptionHandler, CacheKeyBuilder, ReadDto, CreateDto,
+            RequestHandler2, NotificationHandler, Request, ExceptionHandler, CacheKeyBuilder, ReadDTO, CreateDTO,
             ..HttpRequestInterfaces,
             QueryAttribute, CreateCommandAttribute, UpdateCommandAttribute, DeleteCommandAttribute,
             OptionsAttribute, PasswordRateLimitedAttribute, FeatureMetadataAttribute,
@@ -167,7 +167,7 @@ namespace VerticalSlice.Api.Generator
         public static readonly HashSet<string> Relevant =
         [
             RequestHandler2, NotificationHandler, Request,
-            EntityConfiguration, ExceptionHandler, CacheKeyBuilder, ReadDto, CreateDto,
+            EntityConfiguration, ExceptionHandler, CacheKeyBuilder, ReadDTO, CreateDTO,
             ..HttpRequestInterfaces,
             ..AutoMapperHelpers,
         ];

@@ -4,11 +4,12 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 // Called from VerticalSlice.Api.csproj with a response file holding one argument per line:
-//   -m:<path of EndpointMappings.cs>  -l:<file to list the written files in>
+//   -m:<path of EndpointMappings.cs>  -g:<path of GeneratedMappings.cs>  -l:<file to list the written files in>
 //   -d:<preprocessor symbols>  -r:<reference>  -s:<source file>
 //
 // Each feature's mappings are written into its Features.* folder, beside its Routes.cs. Files this
 // writer wrote before are recognised by their header, so it never deletes or overwrites anything else.
+// It also writes <DTO>.Mapping.cs beside each DTO with a generated mapping: see MappingsEmitter.
 
 if (args.Length != 1 || !File.Exists(args[0]))
 {
@@ -24,6 +25,7 @@ string[] Values(string prefix) => arguments
     .ToArray();
 
 var mappingsPath = Path.GetFullPath(Values("-m:").Single());
+var registryPath = Path.GetFullPath(Values("-g:").Single());
 var listPath = Path.GetFullPath(Values("-l:").Single());
 var symbols = Values("-d:").SelectMany(value => value.Split(';', StringSplitOptions.RemoveEmptyEntries));
 var parseOptions = new CSharpParseOptions(LanguageVersion.Latest, preprocessorSymbols: symbols);
@@ -50,6 +52,13 @@ var compilation = CSharpCompilation.Create(
     trees,
     Values("-r:").Select(path => MetadataReference.CreateFromFile(path)),
     new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+// DTO mappings come first: handlers call their To<DTO>() and ProjectTo<DTO>() extensions, so the response
+// analysis below needs them compiled in to tell what a handler returns.
+var dtoMappings = new MappingsEmitter(compilation, trees);
+var dtoMappingFiles = dtoMappings.Emit(registryPath);
+
+compilation = compilation.AddSyntaxTrees(dtoMappingFiles.Select(file => CSharpSyntaxTree.ParseText(file.Source, parseOptions, file.Path)));
 
 // Same selection, de-duplication and order as RegistrationsGenerator.
 var types = trees
@@ -107,16 +116,18 @@ var routeConstants = new RouteConstantReader(compilation);
 var files = EndpointsEmitter.Emit(types, analyzer.Analyze, routeConstants.Read, FiltersOf, new TypeNames(compilation, trees));
 
 // Nothing is written on failure, so the last good files stay in place.
-if (analyzer.Errors.Count > 0)
+if (analyzer.Errors.Count > 0 || dtoMappings.Errors.Count > 0)
 {
-    foreach (var error in analyzer.Errors.Distinct())
+    foreach (var error in analyzer.Errors.Concat(dtoMappings.Errors).Distinct())
         Console.WriteLine(error);
 
     return 1;
 }
 
-var targets = files
-    .Select(file => (File: file, Path: file.Feature is null ? mappingsPath : Path.Combine(file.FeatureDirectory ?? DirectoryForUnfiledFeature(file.Feature), file.FileName)))
+// DTO mappings first: the endpoint files end with the stamp file, which has to be written last.
+var targets = dtoMappingFiles
+    .Select(file => (Source: file.Source, file.Path))
+    .Concat(files.Select(file => (file.Source, Path: file.Feature is null ? mappingsPath : Path.Combine(file.FeatureDirectory ?? DirectoryForUnfiledFeature(file.Feature), file.FileName))))
     .ToArray();
 
 var written = targets.Select(target => target.Path).ToHashSet(StringComparer.Ordinal);
@@ -135,10 +146,10 @@ foreach (var stale in previouslyWritten.Where(path => !written.Contains(path)))
 
 // Always written, even when unchanged: the new timestamp is what tells MSBuild this step is up to date.
 // Emit returns the stamp file last, so it's never older than the files around it.
-foreach (var (file, path) in targets)
+foreach (var (source, path) in targets)
 {
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-    File.WriteAllText(path, file.Source.ReplaceLineEndings("\n"));
+    File.WriteAllText(path, source.ReplaceLineEndings("\n"));
 }
 
 // MSBuild reads this to compile files that didn't exist when the project was evaluated.
