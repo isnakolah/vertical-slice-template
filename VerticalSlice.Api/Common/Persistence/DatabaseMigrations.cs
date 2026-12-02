@@ -7,8 +7,6 @@ namespace VerticalSlice.Api;
 
 public static class DatabaseMigrations
 {
-    private const string BaselineMigrationId = "20261116133757_Baseline";
-
     extension(ApplicationDbContext db)
     {
         public async Task MigrateDatabaseAsync()
@@ -24,6 +22,9 @@ public static class DatabaseMigrations
             await db.Database.MigrateAsync();
         }
     }
+
+    /// <summary>The first migration, which creates what EnsureCreated did. Read from the migrations, so regenerating it can't leave a stale ID here.</summary>
+    public static string BaselineMigrationIdOf(ApplicationDbContext db) => db.Database.GetMigrations().First();
 
     /// <summary>
     /// Databases from before migrations were made by EnsureCreated, so they already have the baseline
@@ -41,6 +42,6 @@ public static class DatabaseMigrations
 
         await db.Database.ExecuteSqlRawAsync(history.GetCreateScript());
         await db.Database.ExecuteSqlRawAsync(
-            history.GetInsertScript(new HistoryRow(BaselineMigrationId, ProductInfo.GetVersion())));
+            history.GetInsertScript(new HistoryRow(BaselineMigrationIdOf(db), ProductInfo.GetVersion())));
     }
 }

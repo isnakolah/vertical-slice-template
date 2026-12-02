@@ -37,6 +37,14 @@ public class PersistenceTests
         context.Database.HasPendingModelChanges().Should().BeFalse("run 'dotnet ef migrations add' after changing the model");
     }
 
+    [Fact]
+    public void Baseline_marked_on_a_database_made_before_migrations_is_the_migration_that_exists()
+    {
+        using ApplicationDbContext context = SqlServerContext();
+
+        DatabaseMigrations.BaselineMigrationIdOf(context).Should().EndWith("_Baseline");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
