@@ -12,7 +12,8 @@ namespace VerticalSlice.Api;
 //   ├── UnsupportedMediaTypeError closed: 415, a body in a content type the endpoint doesn't read
 //   ├── UnprocessableError       closed: 422, a well-formed request that can't be applied as sent
 //   ├── TooManyRequestsError     closed: 429, the caller is over a rate limit
-//   └── UnexpectedError          closed: 500, a failure the client can't fix; its message never says why
+//   ├── UnavailableError         closed: 503, a service the request needs is down; the same request can work later
+//   └── UnexpectedError          closed: 500, a failure the client can't fix; always sent as server.error
 //         └── sealed records     one per specific failure, nested in the feature's XxxErrors class
 //
 // A switch over Error that names every kind needs no discard (OutcomeHttpExtensions.ToStatusCode does this).
@@ -24,8 +25,16 @@ namespace VerticalSlice.Api;
 
 /// <summary>An expected failure. Returned as a value, never thrown.</summary>
 /// <param name="Code">Stable, machine-readable code, such as <c>todo.already_completed</c>.</param>
-/// <param name="Message">Human-readable description, safe to show to the client.</param>
-public closed record Error(string Code, string Message);
+/// <param name="Message">What kind of failure this is, such as <c>Todo not found</c>: the problem's <c>title</c>. The same for every occurrence, so it never carries a value.</param>
+public closed record Error(string Code, string Message)
+{
+    /// <summary>
+    /// What went wrong this time and how to put it right, such as <c>No todo with id 'k5Yq2' exists in your
+    /// organization.</c>: the problem's <c>detail</c>. Safe to show to the client. Every error overrides it
+    /// (<c>ErrorTextTests</c>).
+    /// </summary>
+    public virtual string Detail => Message;
+}
 
 /// <summary>Input that is malformed or breaks a rule about its shape.</summary>
 /// <param name="Field">camelCase JSON path of the offending field, such as <c>todo.title</c>; null when the problem isn't one field's.</param>
@@ -56,10 +65,19 @@ public closed record UnprocessableError(string Code, string Message) : Error(Cod
 public closed record TooManyRequestsError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>
-/// Something failed that the client can't fix, such as a database that refused a save for a reason it can't act on.
-/// The message is general on purpose: what went wrong is logged, never sent.
+/// A service the request depends on is down or not answering, and the same request can work later. The response's
+/// <c>Retry-After</c> says when to try again.
 /// </summary>
-public closed record UnexpectedError(string Code, string Message) : Error(Code, Message);
+/// <param name="Cause">What was thrown, for logs and traces only; null when nothing was.</param>
+public closed record UnavailableError(string Code, string Message, Exception? Cause = null) : Error(Code, Message);
+
+/// <summary>
+/// Something failed that the client can't fix, such as a database that refused a save for a reason it can't act on.
+/// The client always gets <see cref="ServerErrors.Unexpected"/> (<c>server.error</c>) in its place;
+/// <see cref="ServerErrorLoggingStep{TRequest, TResponse}"/> logs the specific code and the cause.
+/// </summary>
+/// <param name="Cause">What was thrown, for logs and traces only; null when nothing was.</param>
+public closed record UnexpectedError(string Code, string Message, Exception? Cause = null) : Error(Code, Message);
 
 /// <summary>
 /// An error that names the fields at fault, sent in the problem's <c>errors</c>, such as a conflict that reports every

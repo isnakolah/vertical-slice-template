@@ -51,7 +51,7 @@ Every endpoint follows the same rules, so a client handles them all one way. The
 | `POST` action (`/activate`, `/complete`, `/refresh`) | `200` | The resource in its new state. Repeating the action changes nothing and gets the same answer |
 | `DELETE`, logout | `204` | No body |
 
-**Lists** take `limit` (1 to 100, default 20), `cursor` (the previous page's `nextCursor`), `sort` (a field, with a leading `-` for descending) and, where a list has one, `q` for search. Cursors are opaque and signed. A cursor used with a different sort or filter, an unknown query parameter, or a `limit` out of range is a 400.
+**Lists** take `limit` (default 20; more than 100 is lowered to 100), `cursor` (the previous page's `nextCursor`), `sort` (a field, with a leading `-` for descending) and, where a list has one, `q` for search. Cursors are opaque and signed. A cursor used with a different sort or filter, an unknown query parameter, or a `limit` below 1 is a 400.
 
 **Errors** are `application/problem+json` (RFC 9457) with a stable `code` to branch on, and a `traceId` that equals the `Request-Id` response header:
 

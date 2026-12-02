@@ -5,5 +5,8 @@ public static class CurrentUserErrors
 {
     /// <summary>The token is valid but its user no longer exists, such as one deleted since signing in.</summary>
     public sealed record NotFound(string UserId)
-        : UnauthorizedError("current_user.not_found", "Your account no longer exists. Sign in again.");
+        : UnauthorizedError("current_user.not_found", "Account no longer exists")
+    {
+        public override string Detail => "The access token is for an account that no longer exists. Sign in with another account.";
+    }
 }

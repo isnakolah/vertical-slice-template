@@ -174,6 +174,9 @@ internal static class EndpointsEmitter
         source.AppendLine($"            .WithSummary({Literal(route.Summary)})");
         source.AppendLine($"            .WithDescription({Literal(route.Description)})");
 
+        if (route.Verb == "Patch")
+            source.AppendLine("            .AcceptsMergePatch()");
+
         if (type.RequiresAuthorization)
             source.AppendLine("            .RequireAuthorization()");
 

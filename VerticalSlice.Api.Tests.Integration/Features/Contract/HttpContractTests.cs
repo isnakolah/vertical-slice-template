@@ -185,6 +185,22 @@ public class HttpContractTests(
         patched.Notes.Should().BeNull(because: "a member sent as null is cleared");
     }
 
+    [Fact(DisplayName = "Contract: PATCH with application/json is a 415 that says to send application/merge-patch+json")]
+    public async Task Patch_WithPlainJson_IsUnsupportedMediaType()
+    {
+        await SignIn(Client);
+        HttpResponseMessage created = await CreateTodo(Client, "Unchanged");
+
+        HttpResponseMessage response = await Client.PatchAsJsonAsync(created.Headers.Location, new { title = "Changed" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        response.Headers.GetValues("Accept-Patch").Should().Equal("application/merge-patch+json");
+        JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("code").GetString().Should().Be("request.unsupported_media_type");
+        problem.GetProperty("detail").GetString().Should().Contain("application/merge-patch+json");
+        (await (await Client.GetAsync(created.Headers.Location)).Content.ReadResourceAsync<TodoViewModel>())!.Title.Should().Be("Unchanged");
+    }
+
     // Collections
 
     [Fact(DisplayName = "Contract: a list is { data, nextCursor }; nextCursor is left out on the last page")]
@@ -226,9 +242,9 @@ public class HttpContractTests(
         problem.Errors.Should().ContainKey("cursor");
     }
 
-    [Theory(DisplayName = "Contract: limit outside 1 to 100, or a sort field the list doesn't have, is a 400 naming it")]
+    [Theory(DisplayName = "Contract: limit below 1, or a sort field the list doesn't have, is a 400 naming it")]
     [InlineData("limit=0", "limit")]
-    [InlineData("limit=101", "limit")]
+    [InlineData("limit=-1", "limit")]
     [InlineData("sort=notes", "sort")]
     public async Task BadPagingParameters_AreInvalid(string query, string field)
     {
@@ -239,6 +255,22 @@ public class HttpContractTests(
         HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         problem.Errors.Should().ContainKey(field);
+    }
+
+    [Fact(DisplayName = "Contract: a limit over 100 is lowered to 100, and nextCursor leads to the rest")]
+    public async Task LimitOverTheMaximum_IsLowered()
+    {
+        await SignIn(Client);
+
+        for (int i = 0; i < 101; i++)
+            (await CreateTodo(Client, $"Todo {i}")).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        Page<TodoViewModel> first = await (await Client.GetAsync($"{Routes.Todos.Collection}?limit=500")).Content.ReadPageAsync<TodoViewModel>();
+        Page<TodoViewModel> rest = await (await Client.GetAsync($"{Routes.Todos.Collection}?limit=500&cursor={first.NextCursor}")).Content.ReadPageAsync<TodoViewModel>();
+
+        first.Data.Should().HaveCount(100);
+        rest.Data.Should().ContainSingle();
+        rest.NextCursor.Should().BeNull();
     }
 
     [Fact(DisplayName = "Contract: sort takes a field with a leading '-' for descending")]

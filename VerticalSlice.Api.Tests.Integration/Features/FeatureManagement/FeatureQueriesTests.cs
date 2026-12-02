@@ -39,7 +39,7 @@ public class FeatureQueriesTests(
 
         HttpResponseMessage response = await Client.GetAsync(Routes.Features.User.Replace("{userId}", FakeData.UnknownId));
 
-        await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "user.not_found", "User not found.");
+        await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "user.not_found", "User not found");
     }
 
     [Fact(DisplayName = "GetCurrentUserFeaturesQuery: asking twice returns the same features, the second time from the cache")]
@@ -73,7 +73,7 @@ public class FeatureQueriesTests(
 
         HttpResponseMessage response = await Client.GetAsync(Routes.Features.CurrentUser);
 
-        await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Unauthorized, "current_user.not_found", "Your account no longer exists. Sign in again.");
+        await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Unauthorized, "current_user.not_found", "Account no longer exists");
     }
 
     [Fact(DisplayName = "GetOrganizationFeaturesQuery: an unknown organization returns a 404 problem with organization.not_found")]

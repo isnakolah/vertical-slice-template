@@ -52,7 +52,7 @@ public class SoloUserCreateCommandTests(
         HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
         problem.Errors.Should().ContainKey("email").WhoseValue.Should().Equal("Email is already in use.");
         problem.Errors.Should().NotContainKey("phoneNumber");
-        problem.Detail.Should().Be("The request conflicts with existing data.");
+        problem.Title.Should().Be("The details are already in use");
         problem.Extensions["code"].Should().BeOfType<JsonElement>().Which.GetString().Should().Be("user.details_taken");
         problem.Extensions.Should().NotContainKey("success", because: "problem details carry no envelope fields");
     }

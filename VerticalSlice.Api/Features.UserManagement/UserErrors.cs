@@ -12,9 +12,15 @@ public static class UserErrors
 
     /// <summary>No user has the ID, or it was deleted. Also the answer for the signed-in user's own profile when it's gone.</summary>
     public sealed record NotFound(ApplicationUserId Id)
-        : NotFoundError(Prefix + "not_found", "User not found.");
+        : NotFoundError(Prefix + "not_found", "User not found")
+    {
+        public override string Detail => $"No user with id '{Id}' is visible to you. Check the id; GET /api/v1/users lists the users you can see.";
+    }
 
     /// <summary>The email or phone number belongs to another user; each one taken is named.</summary>
     public sealed record DetailsTaken(ValidationErrors FieldErrors)
-        : ConflictError(Prefix + "details_taken", "The request conflicts with existing data."), IHasFieldErrors;
+        : ConflictError(Prefix + "details_taken", "The details are already in use"), IHasFieldErrors
+    {
+        public override string Detail => FieldErrors.Summary("already in use by another user", "Change");
+    }
 }

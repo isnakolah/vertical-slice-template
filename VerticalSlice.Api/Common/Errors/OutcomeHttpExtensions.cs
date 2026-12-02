@@ -32,6 +32,7 @@ public static class OutcomeHttpExtensions
                 UnsupportedMediaTypeError => StatusCodes.Status415UnsupportedMediaType,
                 UnprocessableError => StatusCodes.Status422UnprocessableEntity,
                 TooManyRequestsError => StatusCodes.Status429TooManyRequests,
+                UnavailableError => StatusCodes.Status503ServiceUnavailable,
                 UnexpectedError => StatusCodes.Status500InternalServerError,
             };
     }
@@ -55,18 +56,22 @@ public static class OutcomeHttpExtensions
         /// <summary>
         /// Converts the error to problem details (RFC 9457). An error naming fields (an <see cref="IHasFieldErrors"/>, or a
         /// <see cref="ValidationError"/> with a field) becomes <see cref="HttpValidationProblemDetails"/> with them in
-        /// <c>errors</c>. <c>title</c> is the error's message, which is fixed per error type, and <c>code</c> its stable
-        /// machine key. <c>type</c> (a URI per code) and <c>traceId</c> (equal to the <c>Request-Id</c> header) are filled
+        /// <c>errors</c>. <c>title</c> is the error's message, which is fixed per error type, <c>detail</c> what happened
+        /// this time and how to fix it, and <c>code</c> the stable machine key. An <see cref="UnexpectedError"/> is sent as
+        /// <see cref="ServerErrors.Unexpected"/>, whichever one it is. <c>type</c> (a URI per code) and <c>traceId</c> (equal to the <c>Request-Id</c> header) are filled
         /// in by the problem details service, from <see cref="ProblemDetailsConventions"/>.
         /// </summary>
         public ProblemDetails ToProblemDetails()
         {
             ArgumentNullException.ThrowIfNull(error);
 
+            if (error is UnexpectedError and not ServerErrors.Unexpected)
+                return new ServerErrors.Unexpected().ToProblemDetails();
+
             // Not a switch over Error: which kind it is doesn't matter here, only whether it names fields.
             IReadOnlyDictionary<string, string[]>? fields =
                 error is IHasFieldErrors withFields ? withFields.FieldErrors.ByField
-                : error is ValidationError { Field: { } field } ? new Dictionary<string, string[]> { [field] = [error.Message] }
+                : error is ValidationError { Field: { } field } ? new Dictionary<string, string[]> { [field] = [error.Detail] }
                 : null;
 
             ProblemDetails problem = fields is null
@@ -75,7 +80,7 @@ public static class OutcomeHttpExtensions
 
             problem.Status = error.ToStatusCode();
             problem.Title = error.Message;
-            problem.Detail = error.Message;
+            problem.Detail = error.Detail;
             problem.Extensions[CodeExtension] = error.Code;
 
             return problem;
@@ -153,11 +158,14 @@ public static class OutcomeHttpExtensions
 
     /// <summary>
     /// The code an error type always sends, such as <c>todo.not_found</c>, read from an instance built with default
-    /// arguments: an error's code is fixed by its type, never by what it carries.
+    /// arguments: an error's code is fixed by its type, never by what it carries. Every 500 sends the same one.
     /// </summary>
     public static string CodeOf(Type errorType)
     {
         ArgumentNullException.ThrowIfNull(errorType);
+
+        if (errorType.IsAssignableTo(typeof(UnexpectedError)))
+            return new ServerErrors.Unexpected().Code;
 
         System.Reflection.ConstructorInfo constructor = errorType.GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
         object?[] defaults = constructor.GetParameters()

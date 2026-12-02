@@ -65,10 +65,14 @@ public static class ProblemDetailsConventions
     /// <summary>The configuration key for the base of every problem's <c>type</c> URI, such as <c>https://api.example.com</c>.</summary>
     public const string TypeBaseUriKey = "ProblemDetails:TypeBaseUri";
 
+    /// <summary>The <c>Retry-After</c> sent with a 503: long enough for a blip to pass, short enough for a person to wait.</summary>
+    public const int UnavailableRetryAfterSeconds = 30;
+
     /// <summary>
     /// Fills in what <see cref="OutcomeHttpExtensions.ToProblemDetails"/> leaves to the server: <c>type</c>, a URI per
     /// <c>code</c> under the configured base (relative, <c>/problems/{code}</c>, when none is set); <c>traceId</c>, equal
-    /// to the <c>Request-Id</c> header; and on a 401, the <c>WWW-Authenticate: Bearer</c> challenge RFC 9110 requires.
+    /// to the <c>Request-Id</c> header; on a 401, the <c>WWW-Authenticate: Bearer</c> challenge RFC 9110 requires; and on
+    /// a 503, <c>Retry-After</c> (<see cref="UnavailableRetryAfterSeconds"/>).
     /// </summary>
     public static void Customize(ProblemDetailsContext context, string? typeBaseUri)
     {
@@ -83,6 +87,9 @@ public static class ProblemDetailsConventions
 
         if (problem.Status == StatusCodes.Status401Unauthorized && string.IsNullOrEmpty(context.HttpContext.Response.Headers.WWWAuthenticate))
             context.HttpContext.Response.Headers.WWWAuthenticate = "Bearer";
+
+        if (problem.Status == StatusCodes.Status503ServiceUnavailable)
+            context.HttpContext.Response.Headers.RetryAfter = UnavailableRetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
     }
 }
 
@@ -107,7 +114,7 @@ public static class StatusCodeProblems
         Microsoft.AspNetCore.Mvc.ProblemDetails? problem = http.Response.StatusCode switch
         {
             StatusCodes.Status404NotFound => new RequestErrors.RouteNotFound().ToProblemDetails(),
-            StatusCodes.Status415UnsupportedMediaType => new RequestErrors.UnsupportedMediaType().ToProblemDetails(),
+            StatusCodes.Status415UnsupportedMediaType => UnsupportedMediaType(http),
             // Not an Error: no handler can return it, only routing answers it.
             StatusCodes.Status405MethodNotAllowed => MethodNotAllowed(),
             _ => null,
@@ -120,15 +127,24 @@ public static class StatusCodeProblems
                 .AsTask();
     }
 
+    // A PATCH's 415 also says what to send in Accept-Patch (RFC 5789).
+    private static Microsoft.AspNetCore.Mvc.ProblemDetails UnsupportedMediaType(HttpContext http)
+    {
+        string expected = RequestContentTypes.For(http.Request.Method);
+
+        if (HttpMethods.IsPatch(http.Request.Method))
+            http.Response.Headers[RequestContentTypes.AcceptPatchHeader] = expected;
+
+        return new RequestErrors.UnsupportedMediaType(expected).ToProblemDetails();
+    }
+
     private static Microsoft.AspNetCore.Mvc.ProblemDetails MethodNotAllowed()
     {
-        const string message = "This path doesn't take this method. The Allow header lists the ones it takes.";
-
         return new Microsoft.AspNetCore.Mvc.ProblemDetails
         {
             Status = StatusCodes.Status405MethodNotAllowed,
-            Title = message,
-            Detail = message,
+            Title = "Method not allowed",
+            Detail = "This path doesn't take this method. Use one of the methods in the Allow header.",
             Extensions = { [OutcomeHttpExtensions.CodeExtension] = MethodNotAllowedCode },
         };
     }

@@ -104,6 +104,6 @@ public class PermissionUpdateCommandTests(
         );
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.NotFound, "auth.permission_not_found");
-        problem.GetProperty("title").GetString().Should().Be("Permission not found.");
+        problem.GetProperty("title").GetString().Should().Be("Permission not found");
     }
 }

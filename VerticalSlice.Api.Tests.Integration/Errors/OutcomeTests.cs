@@ -119,7 +119,7 @@ public class OutcomeTests
     {
         OutcomeHttpExtensions.CodeOf(typeof(TodoErrors.NotFound)).Should().Be("todo.not_found");
         OutcomeHttpExtensions.CodeOf(typeof(PersistenceErrors.Duplicate)).Should().Be("persistence.duplicate");
-        OutcomeHttpExtensions.CodeOf(typeof(ServerErrors.Unexpected)).Should().Be("server.unexpected");
+        OutcomeHttpExtensions.CodeOf(typeof(ServerErrors.Unexpected)).Should().Be("server.error");
     }
 
     [Fact(DisplayName = "Problem details: each kind maps to its status and carries the error's code")]
@@ -129,7 +129,8 @@ public class OutcomeTests
         ProblemDetails conflict = AlreadyCompleted.ToProblemDetails();
 
         notFound.Status.Should().Be(404);
-        notFound.Detail.Should().Be("Todo not found");
+        notFound.Title.Should().Be("Todo not found");
+        notFound.Detail.Should().Be($"No todo with id '{NotFound.Id}' exists in your organization.");
         notFound.Extensions[OutcomeHttpExtensions.CodeExtension].Should().Be("todo.not_found");
         notFound.Extensions.Should().NotContainKey("success", because: "problem details carry no envelope fields");
         notFound.Should().NotBeOfType<HttpValidationProblemDetails>();
@@ -137,7 +138,6 @@ public class OutcomeTests
         conflict.Status.Should().Be(409);
         conflict.Extensions[OutcomeHttpExtensions.CodeExtension].Should().Be("todo.already_completed");
         // RFC 9457: a title doesn't change from one occurrence to the next, so neither does the message it's made from.
-        conflict.Title.Should().Be("The todo was already completed.");
-        conflict.Detail.Should().Be(conflict.Title);
+        conflict.Title.Should().Be("Todo already completed");
     }
 }

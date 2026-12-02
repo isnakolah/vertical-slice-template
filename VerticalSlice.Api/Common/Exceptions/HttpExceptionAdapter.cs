@@ -19,7 +19,7 @@ public sealed partial class HttpExceptionAdapter(
         Error error = exception switch
         {
             BadHttpRequestException { StatusCode: StatusCodes.Status400BadRequest } badRequest => new RequestErrors.Malformed(ParameterOf(badRequest)),
-            BadHttpRequestException { StatusCode: StatusCodes.Status415UnsupportedMediaType } => new RequestErrors.UnsupportedMediaType(),
+            BadHttpRequestException { StatusCode: StatusCodes.Status415UnsupportedMediaType } => new RequestErrors.UnsupportedMediaType(RequestContentTypes.For(httpContext.Request.Method)),
             _ => new ServerErrors.Unexpected(),
         };
 

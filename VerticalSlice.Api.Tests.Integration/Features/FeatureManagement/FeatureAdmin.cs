@@ -71,7 +71,7 @@ internal sealed record FeatureAdmin(ApplicationUserId UserId, OrganizationId Org
     }
 
     /// <summary>Asserts <paramref name="response"/> is the problem the errors-as-values pipeline writes for an error.</summary>
-    public static async Task ShouldBeProblem(HttpResponseMessage response, HttpStatusCode status, string code, string message)
+    public static async Task ShouldBeProblem(HttpResponseMessage response, HttpStatusCode status, string code, string title)
     {
         response.StatusCode.Should().Be(status);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
@@ -79,8 +79,8 @@ internal sealed record FeatureAdmin(ApplicationUserId UserId, OrganizationId Org
         JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         problem.GetProperty("status").GetInt32().Should().Be((int)status);
         problem.GetProperty("code").GetString().Should().Be(code);
-        problem.GetProperty("detail").GetString().Should().Be(message);
-        problem.GetProperty("title").GetString().Should().Be(message);
+        problem.GetProperty("title").GetString().Should().Be(title);
+        problem.GetProperty("detail").GetString().Should().NotBeNullOrWhiteSpace().And.NotBe(title, because: "detail says what happened this time");
         problem.TryGetProperty("success", out _).Should().BeFalse(because: "problem details carry no envelope fields");
         problem.TryGetProperty("timestamp", out _).Should().BeFalse(because: "problem details carry no envelope fields");
         problem.GetProperty("traceId").GetString().Should().NotBeNullOrWhiteSpace();

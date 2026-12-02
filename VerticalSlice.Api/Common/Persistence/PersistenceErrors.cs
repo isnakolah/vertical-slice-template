@@ -33,8 +33,12 @@ public static class PersistenceErrors
     /// </summary>
     /// <param name="Properties">The entity properties the index covers; empty when the database didn't say.</param>
     public sealed record Duplicate(IReadOnlyList<string> Properties)
-        : ConflictError(Prefix + "duplicate", "The request conflicts with existing data."), IHasFieldErrors
+        : ConflictError(Prefix + "duplicate", "A value is already in use"), IHasFieldErrors
     {
+        public override string Detail => Properties.Count == 0
+            ? "A value in the request must be unique and is already in use. Change it and resend the request."
+            : FieldErrors.Summary("already in use", "Change");
+
         public ValidationErrors FieldErrors
         {
             get
@@ -52,7 +56,10 @@ public static class PersistenceErrors
     /// <summary>A foreign key refused the save: the data refers to a row that doesn't exist, or was deleted in between.</summary>
     /// <param name="Properties">The entity properties the key covers; empty when the database didn't say.</param>
     public sealed record ReferenceMissing(IReadOnlyList<string> Properties)
-        : ConflictError(Prefix + "reference_missing", "The request refers to data that doesn't exist.");
+        : ConflictError(Prefix + "reference_missing", "The request refers to something that doesn't exist")
+    {
+        public override string Detail => "Something the request refers to doesn't exist or was just deleted. Check the ids in it, then resend the request.";
+    }
 
     /// <summary>
     /// A row the save changes was changed or deleted since it was read. On an <see cref="IVersioned"/> entity the
@@ -60,7 +67,10 @@ public static class PersistenceErrors
     /// deletion does, and a handler usually answers with its not-found error.
     /// </summary>
     public sealed record Changed()
-        : ConflictError(Prefix + "changed", "The data was changed or deleted by someone else. Reload it and try again.");
+        : ConflictError(Prefix + "changed", "The data was changed by someone else")
+    {
+        public override string Detail => "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.";
+    }
 
     /// <summary>
     /// The database refused the save for any other reason: a lost connection, retries used up, a value too long for
@@ -68,7 +78,10 @@ public static class PersistenceErrors
     /// never written to the response.
     /// </summary>
     public sealed record SaveFailed(Exception Cause)
-        : UnexpectedError(Prefix + "save_failed", "The request couldn't be saved. Try again later.");
+        : UnexpectedError(Prefix + "save_failed", "The request couldn't be saved", Cause)
+    {
+        public override string Detail => "The database refused the save. The cause says why.";
+    }
 
     // ContactEmail -> "Contact email", to match the messages handlers write for their own clash checks.
     private static string Words(string property)

@@ -76,6 +76,12 @@ public class OpenApiContractTests(CustomWebApplicationFactory factory) : IClassF
         tooMany.Content.Should().ContainKey("application/problem+json");
     }
 
+    [Fact(DisplayName = "OpenAPI: a 503 documents Retry-After")]
+    public void Unavailable_DocumentsRetryAfter()
+    {
+        Operation("/api/v1/auth/login/{provider}", HttpMethod.Post).Responses!["503"].Headers.Should().ContainKey("Retry-After");
+    }
+
     [Fact(DisplayName = "OpenAPI: a problem schema has the fields ToProblemDetails writes, and none of the old envelope's")]
     public void ProblemSchema_MatchesTheWire()
     {

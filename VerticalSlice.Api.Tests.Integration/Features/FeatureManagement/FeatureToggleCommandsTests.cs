@@ -126,7 +126,7 @@ public class FeatureToggleCommandsTests(
         // The gate caches what it decides, so this is the first time this user asks for the feature.
         HttpResponseMessage response = await Client.GetAsync(Routes.Features.Organization.Replace("{organizationId}", admin.OrganizationId));
 
-        await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Forbidden, "feature.disabled", "This feature isn't enabled for you or your organization.");
+        await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Forbidden, "feature.disabled", "Feature not enabled");
     }
 
     [Fact(DisplayName = "ToggleUserFeatureCommand: an unknown feature returns a 404 problem with feature.not_found")]
@@ -156,7 +156,7 @@ public class FeatureToggleCommandsTests(
         // The gate caches what it decides, so this is the first time this user asks for the feature.
         HttpResponseMessage response = await Client.GetAsync(Routes.Features.CurrentOrganization);
 
-        await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Forbidden, "feature.disabled", "This feature isn't enabled for you or your organization.");
+        await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Forbidden, "feature.disabled", "Feature not enabled");
     }
 
     [Fact(DisplayName = "ToggleUserFeatureCommand: a user's state leaves their organization's override alone")]

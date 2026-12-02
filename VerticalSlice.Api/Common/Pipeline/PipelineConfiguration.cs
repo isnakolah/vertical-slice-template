@@ -15,5 +15,6 @@
 
 // Also run when one handler sends another request in-process.
 [assembly: PipelineSteps(
+    typeof(ServerErrorLoggingStep<,>),
     typeof(ValidationStep<,>),
     typeof(CachingStep<,>))]

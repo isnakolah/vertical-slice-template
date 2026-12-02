@@ -92,7 +92,7 @@ public class LoginWithEmailCommandTests(
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
 
         problem.GetProperty("title").GetString().Should().Be("Invalid email or password");
-        problem.GetProperty("detail").GetString().Should().Be("Invalid email or password");
+        problem.GetProperty("detail").GetString().Should().Be("No account matches this email and password. Check both and try again.");
         problem.TryGetProperty("data", out JsonElement _).Should().BeFalse();
     }
 

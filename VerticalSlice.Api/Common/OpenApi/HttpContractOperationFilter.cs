@@ -13,14 +13,12 @@ namespace VerticalSlice.Api;
 /// <item>For a GET of a versioned resource, <c>If-None-Match</c> and the 304 it can answer with.</item>
 /// <item>For a POST or PATCH that takes one, the optional <c>Idempotency-Key</c> and the <c>Idempotent-Replayed</c> header on a replay
 /// (<see cref="IdempotencyFilter{TRequest}"/>).</item>
-/// <item>For a PATCH, the <c>application/merge-patch+json</c> body (RFC 7396) in place of <c>application/json</c>.</item>
-/// <item>For a rate-limited endpoint, the 429 problem and its <c>Retry-After</c>.</item>
+/// <item>For a rate-limited endpoint, the 429 problem and its <c>Retry-After</c>; and <c>Retry-After</c> on a 503.</item>
 /// </list>
 /// </summary>
 internal sealed class HttpContractOperationFilter : IOperationFilter
 {
     private const string ProblemContentType = "application/problem+json";
-    private const string MergePatchContentType = "application/merge-patch+json";
 
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
@@ -36,9 +34,6 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
         if (idempotent)
             AddHeaderParameter(operation, IdempotencyFilter<object>.HeaderName,
                 "Optional. A unique value, such as a UUID, that makes the request safe to retry: a retry with the same key and body within 24 hours gets the first response back, with Idempotent-Replayed: true, and changes nothing. 1 to 255 characters.");
-
-        if (method == "PATCH")
-            UseMergePatchBody(operation);
 
         if (method == "GET" && versioned)
         {
@@ -59,6 +54,9 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
             concrete.Headers[ApiHeadersMiddleware.RequestIdHeader] = Header("The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.");
 
             int code = int.Parse(status, CultureInfo.InvariantCulture);
+
+            if (code == StatusCodes.Status503ServiceUnavailable)
+                concrete.Headers["Retry-After"] = RetryAfter();
 
             if (code == StatusCodes.Status201Created)
                 concrete.Headers["Location"] = Header("The URL of the resource created.");
@@ -88,16 +86,6 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
         });
     }
 
-    // The body binds from any JSON media type; documenting it as merge patch tells clients null clears a member.
-    private static void UseMergePatchBody(OpenApiOperation operation)
-    {
-        if (operation.RequestBody is not OpenApiRequestBody { Content: { } content } || !content.Remove("application/json", out IOpenApiMediaType? json))
-            return;
-
-        content.Clear();
-        content[MergePatchContentType] = json;
-    }
-
     private static void AddRateLimitedResponse(OpenApiOperation operation)
     {
         operation.Responses ??= new OpenApiResponses();
@@ -106,7 +94,7 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
             Description = "RequestErrors.RateLimited",
             Headers = new Dictionary<string, IOpenApiHeader>
             {
-                ["Retry-After"] = new OpenApiHeader { Description = "Seconds to wait before retrying.", Schema = new OpenApiSchema { Type = JsonSchemaType.Integer } },
+                ["Retry-After"] = RetryAfter(),
             },
             Content = new Dictionary<string, IOpenApiMediaType>
             {
@@ -114,6 +102,9 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
             },
         };
     }
+
+    private static OpenApiHeader RetryAfter() =>
+        new OpenApiHeader { Description = "Seconds to wait before retrying.", Schema = new OpenApiSchema { Type = JsonSchemaType.Integer } };
 
     private static OpenApiHeader Header(string description) =>
         new OpenApiHeader { Description = description, Schema = new OpenApiSchema { Type = JsonSchemaType.String } };

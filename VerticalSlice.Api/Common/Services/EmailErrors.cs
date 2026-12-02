@@ -12,16 +12,28 @@ public static class EmailErrors
 {
     /// <summary>The recipient is empty or isn't an email address.</summary>
     public sealed record RecipientInvalid()
-        : ValidationError("email.recipient_invalid", "The recipient isn't a valid email address.", "email");
+        : ValidationError("email.recipient_invalid", "The recipient is invalid", "email")
+    {
+        public override string Detail => "The recipient isn't a valid email address. Use one like name@example.com.";
+    }
 
     public sealed record SubjectMissing()
-        : ValidationError("email.subject_missing", "An email needs a subject.");
+        : ValidationError("email.subject_missing", "The email has no subject")
+    {
+        public override string Detail => "An email needs a subject. Add one and send it again.";
+    }
 
     /// <summary>EmailSettings has no SMTP server or sender address.</summary>
     public sealed record NotConfigured()
-        : UnexpectedError("email.not_configured", "Email couldn't be sent. Try again later.");
+        : UnexpectedError("email.not_configured", "Email isn't configured")
+    {
+        public override string Detail => "The email wasn't sent because no SMTP server is configured. Set the Email settings.";
+    }
 
     /// <summary>The SMTP server refused or couldn't be reached. <paramref name="Cause"/> is logged, never sent.</summary>
     public sealed record SendFailed(Exception Cause)
-        : UnexpectedError("email.send_failed", "Email couldn't be sent. Try again later.");
+        : UnexpectedError("email.send_failed", "The email couldn't be sent", Cause)
+    {
+        public override string Detail => "The SMTP server refused the email or couldn't be reached. The cause says why.";
+    }
 }

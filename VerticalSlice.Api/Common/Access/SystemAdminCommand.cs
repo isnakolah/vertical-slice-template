@@ -68,7 +68,7 @@ public static class SystemAdminCommand
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-            Console.Error.WriteLine($"{email} wasn't changed ({failure.Code}): {failure.Message}");
+            Console.Error.WriteLine($"{email} wasn't changed ({failure.Code}): {failure.Detail}");
             return 1;
         }
 

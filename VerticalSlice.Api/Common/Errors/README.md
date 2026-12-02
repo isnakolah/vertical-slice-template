@@ -19,7 +19,8 @@ Error                          closed: its only direct children are the kinds
 ├── UnsupportedMediaTypeError  415
 ├── UnprocessableError         422, a well-formed request that can't be applied as sent
 ├── TooManyRequestsError       429
-└── UnexpectedError            500, its message never says why
+├── UnavailableError           503, a service the request needs is down; sent with Retry-After
+└── UnexpectedError            500, always sent as server.error
       └── sealed records       one per failure, nested in the feature's XxxErrors class
 ```
 
@@ -31,12 +32,15 @@ Error                          closed: its only direct children are the kinds
   {
       private const string Prefix = "todo.";
 
-      public sealed record NotFound(TodoId Id) : NotFoundError(Prefix + "not_found", "Todo not found");
-      public sealed record AlreadyCompleted(TodoId Id, DateTime CompletedOn) : ConflictError(Prefix + "already_completed", $"...");
+      public sealed record NotFound(TodoId Id)
+          : NotFoundError(Prefix + "not_found", "Todo not found")
+      {
+          public override string Detail => $"No todo with id '{Id}' exists in your organization.";
+      }
   }
   ```
 
-  `Code` is stable and machine-readable; clients branch on it. `Message` is safe to show.
+  `Code` is stable, unique and never reused; clients branch on it. `Message` names the kind of failure, is the same every time and becomes the problem's `title`. `Detail` says what happened this time and what to do about it, and may carry IDs and field names, never anything the caller couldn't see. Every error overrides it (`ErrorTextTests`).
 - **`Outcome<T, TError1..N>`** is the success value or one of the listed errors. **`Errors<TError1..N>`** is its error half. Both are generated for 1 to 8 errors (`VerticalSlice.Api.Generator/OutcomeArities.cs`; raise `ErrorTypes.MaxErrors` for more).
 
 ## Using it
@@ -135,7 +139,7 @@ Write explicit types everywhere, outcome deconstructions included (`.editorconfi
 
 **A miss is an error, never a null.** A lookup that can find nothing returns the miss as an error the caller names (`FirstOrErrorAsync`, `FirstOrError`); `FirstOrDefault`, `SingleOrDefault`, `Find` and the like are ET0012 in feature code. When a miss isn't a failure (a first provider sign-in creates the account; a user with no organization still gets a token), check the error and return what a miss means, in a small helper, so ET0006 still holds: see `LoginWithProviderCommandHandler.FindOrCreateAccountAsync` and `TokenGenerator.ActiveOrganizationOfAsync`. Errors made only for this (`AuthErrors.AccountNotFound`, `AuthErrors.NoActiveOrganization`, `FeatureErrors.NotRegistered`) are handled where they're found and never reach a client. Two places may still use `OrDefault`: a lambda that becomes an expression tree (SQL, where no row is a null column the projection shapes), and a view model's mapping.
 
-**Database errors.** [EntityFramework.Exceptions](https://github.com/Giorgi/EntityFramework.Exceptions) (`UseExceptionProcessor()` in `Program.cs`) turns SQL Server's error numbers into exceptions, and the save returns each one as a value. All three are 409s:
+**Database errors.** [EntityFramework.Exceptions](https://github.com/Giorgi/EntityFramework.Exceptions) (`UseExceptionProcessor()` in `Program.cs`) turns SQL Server's error numbers into exceptions, and the save returns each one as a value. The first three are 409s:
 
 | Error | When |
 |---|---|
@@ -155,10 +159,11 @@ if (saveError != null)
         PersistenceErrors.Duplicate duplicate => new OrganizationErrors.DetailsTaken(duplicate.FieldErrors),
         PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
         PersistenceErrors.Changed changed => changed,
+        PersistenceErrors.SaveFailed saveFailed => saveFailed,
     };
 ```
 
-Anything else the database throws, such as a lost connection, a value too long for its column or a null in a required one, is a fault and a 500: validation should have stopped it. The in-memory database used in development and tests enforces no unique indexes or foreign keys, so these only happen on SQL Server.
+Anything else the database refuses, such as a lost connection or a value too long for its column, is `PersistenceErrors.SaveFailed`: a 500. The in-memory database used in development and tests enforces no unique indexes or foreign keys, so these only happen on SQL Server.
 
 ## On the wire
 
@@ -180,7 +185,7 @@ A failure is `application/problem+json` (RFC 9457), and `traceId` is the same as
   "type": "/problems/todo.not_found",
   "title": "Todo not found",
   "status": 404,
-  "detail": "Todo not found",
+  "detail": "No todo with id 'k5Yq2' exists in your organization.",
   "code": "todo.not_found",
   "traceId": "6f0c2b1d9a8e4f3b8c7d6e5f4a3b2c1d"
 }
@@ -191,9 +196,9 @@ A failure is `application/problem+json` (RFC 9457), and `traceId` is the same as
 ```json
 {
   "type": "/problems/user.details_taken",
-  "title": "The request conflicts with existing data.",
+  "title": "The details are already in use",
   "status": 409,
-  "detail": "The request conflicts with existing data.",
+  "detail": "2 fields are already in use by another user. Change them and resend the request.",
   "errors": {
     "email": ["Email is already in use."],
     "phoneNumber": ["Phone number is already in use."]
@@ -203,7 +208,7 @@ A failure is `application/problem+json` (RFC 9457), and `traceId` is the same as
 }
 ```
 
-Failures ASP.NET produces before a handler runs use the same shape: a missing or invalid token (`request.unauthenticated`, 401), an unknown route (`request.route_not_found`, 404), a method the route doesn't take (`request.method_not_allowed`, 405), a body in another content type (`request.unsupported_media_type`, 415) and the rate limiter (`request.rate_limited`, 429, with `Retry-After`).
+Failures ASP.NET produces before a handler runs use the same shape: a missing or invalid token (`request.unauthenticated`, 401), an unknown route (`request.route_not_found`, 404), a method the route doesn't take (`request.method_not_allowed`, 405), a body in another content type, such as `application/json` for a PATCH (`request.unsupported_media_type`, 415) and the rate limiter (`request.rate_limited`, 429, with `Retry-After`).
 
 ## Adding an endpoint this way
 
@@ -240,7 +245,8 @@ public async Task<SendEmailErrors?> SendAsync(string toEmail, string subject, st
 ```
 
 - **Shape.** An operation with a value returns `Outcome<T, ...>`, like `FirstOrErrorAsync`; one without returns its errors alone, nullable, like `SaveChangesOrErrorAsync` (`SaveErrors?`) and `SendAsync` (`SendEmailErrors?`). Name a long `Errors<...>` once with a `global using` alias next to its errors.
-- **What the client sees.** A failure the client can fix is a `ValidationError`, `ConflictError` and so on, with a message that says how. One it can't (an outage, a misconfiguration, a bug in a library) is an `UnexpectedError`: a 500 with a general message, carrying the exception as `Cause` for logs and traces, never for the response.
+- **What the client sees.** A failure the client can fix is a `ValidationError`, `ConflictError` and so on, with a message that says how. One it can't (an outage, a misconfiguration, a bug in a library) is an `UnavailableError` when the same request can work later (a provider that's down: 503 with `Retry-After`), and otherwise an `UnexpectedError`. Both carry the exception as `Cause`, for logs, never for the response.
+- **One code for every 500.** Whichever `UnexpectedError` a handler returns, the client gets `server.error`, because it can do the same about each. `ServerErrorLoggingStep` logs the specific code and the cause, under the trace ID the client was given as `traceId`.
 - **Faults.** Whatever no adapter catches still ends as a 500 with `ServerErrors.Unexpected` (`ExceptionHandlingFilter`, `GeneralExceptionHandler`, `HttpExceptionAdapter`), in the same shape as every other error and with nothing about the cause. A value ASP.NET can't bind, such as an ID not in the ID format, becomes `RequestErrors.Malformed`.
 
 ## Filters

@@ -54,7 +54,7 @@ public class TodoCompleteCommandTests(
         problem.GetProperty("code").GetString().Should().Be("todo.not_found");
         problem.GetProperty("type").GetString().Should().EndWith("/problems/todo.not_found");
         problem.GetProperty("title").GetString().Should().Be("Todo not found");
-        problem.GetProperty("detail").GetString().Should().Be("Todo not found");
+        problem.GetProperty("detail").GetString().Should().StartWith("No todo with id '");
         problem.GetProperty("traceId").GetString().Should().NotBeNullOrWhiteSpace();
         problem.TryGetProperty("success", out _).Should().BeFalse(because: "problem details carry no envelope fields");
     }
@@ -117,7 +117,7 @@ public class TodoCompleteCommandTests(
                 [404] = ["todo.not_found"],
                 [409] = ["idempotency.in_progress", "persistence.duplicate", "persistence.reference_missing", "persistence.changed"],
                 [422] = ["idempotency.key_reused"],
-                [500] = ["persistence.save_failed", "server.unexpected"],
+                [500] = ["server.error"],
             });
     }
 
@@ -134,7 +134,7 @@ public class TodoCompleteCommandTests(
         CodesOf("403").Should().BeEquivalentTo("feature.disabled");
         CodesOf("404").Should().BeEquivalentTo("todo.not_found");
         CodesOf("409").Should().BeEquivalentTo("idempotency.in_progress", "persistence.duplicate", "persistence.reference_missing", "persistence.changed");
-        CodesOf("500").Should().BeEquivalentTo("persistence.save_failed", "server.unexpected");
+        CodesOf("500").Should().BeEquivalentTo("server.error");
 
         operation.Responses!["409"].Content!["application/problem+json"].Schema!.Properties.Should().ContainKey("errors");
         operation.Responses["404"].Content!["application/problem+json"].Schema!.Properties.Should().NotContainKey("errors");

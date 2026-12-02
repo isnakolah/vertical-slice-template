@@ -7,5 +7,8 @@ public static class PagingErrors
     /// changed since it was issued, or the row it points after was removed for good. Request the first page again.
     /// </summary>
     public sealed record InvalidCursor()
-        : ValidationError("paging.invalid_cursor", "The cursor isn't valid for this list, sort and filters. Request the first page again.", "cursor");
+        : ValidationError("paging.invalid_cursor", "The cursor isn't valid", "cursor")
+    {
+        public override string Detail => "The cursor isn't one this list issued for this sort and these filters. Leave cursor out to get the first page, then follow nextCursor.";
+    }
 }

@@ -19,20 +19,19 @@ public static class Paging
     public const int MaxLimit = 100;
 
     /// <summary>
-    /// The page size to use: the default when none is asked for. <see cref="Validate"/> refuses a limit outside 1 to
-    /// <see cref="MaxLimit"/>; the clamp only guards a caller that skipped validation.
+    /// The page size to use: the default when none is asked for, and <see cref="MaxLimit"/> when more is. A client that
+    /// asks for 500 gets 100 and a <c>nextCursor</c>, so following cursors works whatever the limit.
     /// </summary>
     public static int LimitOf(int? limit) => Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
 
     /// <summary>
-    /// The rules for a list request's paging members: a limit from 1 to <see cref="MaxLimit"/>, and a sort that's one of
+    /// The rules for a list request's paging members: a limit of at least 1, and a sort that's one of
     /// <paramref name="sortFields"/>, ascending or with a leading <c>-</c>.
     /// </summary>
     public static void Validate(Rules rules, int? limit, string? sort, params ReadOnlySpan<string> sortFields)
     {
-        // Refused rather than clamped, so a client asking for 500 learns the page holds at most 100.
-        string outOfRange = $"limit must be from 1 to {MaxLimit}.";
-        rules.For(limit).GreaterThan(0, outOfRange).LessThan(MaxLimit + 1, outOfRange);
+        // No upper bound: LimitOf lowers a larger one to MaxLimit.
+        rules.For(limit).GreaterThan(0, $"limit must be at least 1; more than {MaxLimit} is lowered to {MaxLimit}.");
 
         if (sort is null)
             return;

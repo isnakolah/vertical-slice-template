@@ -131,6 +131,6 @@ public class PermissionCreateCommandTests(
             });
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.role_not_found");
-        problem.GetProperty("errors").GetProperty("roleId")[0].GetString().Should().Be("Role not found.");
+        problem.GetProperty("errors").GetProperty("roleId")[0].GetString().Should().StartWith("No role with id '");
     }
 }

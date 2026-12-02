@@ -88,7 +88,7 @@ public class LoginWithProviderCommandTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.provider_rejected");
-        problem.GetProperty("title").GetString().Should().Be("Failed to authenticate with the external provider.");
+        problem.GetProperty("title").GetString().Should().Be("The sign-in provider refused the sign-in");
         problem.ToString().Should().NotContain("invalid_grant").And.NotContain("secret-detail");
     }
 
@@ -105,32 +105,33 @@ public class LoginWithProviderCommandTests(
         await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.provider_rejected");
     }
 
-    [Theory(DisplayName = "LoginWithProviderCommand: a provider outage or an answer it can't read returns a 500 problem, auth.provider_unavailable")]
+    [Theory(DisplayName = "LoginWithProviderCommand: a provider outage or an answer it can't read returns a 503 problem, auth.provider_unavailable")]
     [InlineData(HttpStatusCode.ServiceUnavailable, """{"error":"backend down"}""")]
     [InlineData(HttpStatusCode.TooManyRequests, """{"error":"slow down"}""")]
     [InlineData(HttpStatusCode.OK, "<html>not json</html>")]
     [InlineData(HttpStatusCode.OK, """{"token_type":"Bearer"}""")]
-    public async Task ProviderUnavailable_ReturnsServerErrorProblem(HttpStatusCode status, string body)
+    public async Task ProviderUnavailable_ReturnsServiceUnavailableProblem(HttpStatusCode status, string body)
     {
         StubProviderHandler google = new StubProviderHandler(_ => StubProviderHandler.Json(status, body));
         HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
 
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
-        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.InternalServerError, "auth.provider_unavailable");
-        problem.GetProperty("title").GetString().Should().Be("The sign-in provider couldn't be reached. Try again later.");
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.ServiceUnavailable, "auth.provider_unavailable");
+        problem.GetProperty("title").GetString().Should().Be("The sign-in provider isn't available");
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(30));
         problem.ToString().Should().NotContain("backend down").And.NotContain("not json");
     }
 
-    [Fact(DisplayName = "LoginWithProviderCommand: the provider unreachable returns a 500 problem, auth.provider_unavailable")]
-    public async Task ProviderUnreachable_ReturnsServerErrorProblem()
+    [Fact(DisplayName = "LoginWithProviderCommand: the provider unreachable returns a 503 problem, auth.provider_unavailable")]
+    public async Task ProviderUnreachable_ReturnsServiceUnavailableProblem()
     {
         StubProviderHandler google = new StubProviderHandler(_ => throw new HttpRequestException("No such host is known."));
         HttpClient client = _factory.WithProvider(OAuthProvider.Google, google).CreateClient();
 
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
-        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.InternalServerError, "auth.provider_unavailable");
+        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.ServiceUnavailable, "auth.provider_unavailable");
         problem.ToString().Should().NotContain("No such host");
     }
 
@@ -143,7 +144,7 @@ public class LoginWithProviderCommandTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.provider_profile_incomplete");
-        problem.GetProperty("title").GetString().Should().Be("Provider profile did not return a valid email address.");
+        problem.GetProperty("title").GetString().Should().Be("The provider's profile is incomplete");
     }
 
     [Fact(DisplayName = "LoginWithProviderCommand: a new account's profile without a last name returns auth.provider_profile_incomplete")]
@@ -200,7 +201,7 @@ public class LoginWithProviderCommandTests(
         HttpResponseMessage response = await Client.PostAsJsonAsync(Login(provider), ValidRequest);
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.provider_not_supported");
-        problem.GetProperty("errors").GetProperty("provider")[0].GetString().Should().Be("Invalid OAuth provider.");
+        problem.GetProperty("errors").GetProperty("provider")[0].GetString().Should().StartWith("This server doesn't sign in with ");
     }
 
     [Fact(DisplayName = "LoginWithProviderCommand: the Unknown provider returns a 400 problem, auth.provider_not_supported")]

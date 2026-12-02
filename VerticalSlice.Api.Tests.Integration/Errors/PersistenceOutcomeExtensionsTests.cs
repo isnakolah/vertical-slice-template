@@ -102,8 +102,8 @@ public class PersistenceOutcomeExtensionsTests
         ProblemDetails problem = new PersistenceErrors.SaveFailed(new DbUpdateException("column 'Title' in table 'dbo.Todos'")).ToProblemDetails();
 
         problem.Status.Should().Be(500);
-        problem.Extensions["code"].Should().Be("persistence.save_failed");
-        problem.Detail.Should().Be("The request couldn't be saved. Try again later.");
+        problem.Extensions["code"].Should().Be("server.error");
+        problem.Title.Should().Be("Something went wrong on the server");
         System.Text.Json.JsonSerializer.Serialize(problem).Should().NotContain("dbo.Todos").And.NotContain("Title");
     }
 

@@ -17,8 +17,8 @@ internal static class UserProblemAssertions
             JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>();
             problem.GetProperty("status").GetInt32().Should().Be(404);
             problem.GetProperty("code").GetString().Should().Be("user.not_found");
-            problem.GetProperty("detail").GetString().Should().Be("User not found.");
-            problem.GetProperty("title").GetString().Should().Be("User not found.");
+            problem.GetProperty("detail").GetString().Should().StartWith("No user with id '");
+            problem.GetProperty("title").GetString().Should().Be("User not found");
             problem.TryGetProperty("success", out _).Should().BeFalse(because: "problem details carry no envelope fields");
             problem.TryGetProperty("timestamp", out _).Should().BeFalse(because: "problem details carry no envelope fields");
             problem.GetProperty("traceId").GetString().Should().NotBeNullOrWhiteSpace();

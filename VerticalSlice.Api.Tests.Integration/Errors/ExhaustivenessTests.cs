@@ -28,6 +28,7 @@ public class ExhaustivenessTests
                     UnsupportedMediaTypeError => 415,
                     UnprocessableError => 422,
                     TooManyRequestsError => 429,
+                    UnavailableError => 503,
                     UnexpectedError => 500,
                 };
             }

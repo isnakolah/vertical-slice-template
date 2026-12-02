@@ -146,6 +146,7 @@ internal static class AuthEndpoints
                 .WithName("PermissionPatchCommand")
                 .WithSummary("Update part of a permission")
                 .WithDescription("Applies a JSON Merge Patch (application/merge-patch+json) to the permission: only the members sent change. Send its ETag in If-Match to update only the version you read. Only a system admin can; anyone else gets a 403.")
+                .AcceptsMergePatch()
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<PermissionPatchCommand>>()
                 .AddEndpointFilter<SystemAdminFilter<PermissionPatchCommand>>()

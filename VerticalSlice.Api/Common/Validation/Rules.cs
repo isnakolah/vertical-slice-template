@@ -167,6 +167,16 @@ public sealed class ValidationErrors
 
     public bool IsValid => ByField.Count == 0;
 
+    /// <summary>
+    /// A problem's <c>detail</c> for these fields: <c>2 fields are invalid. Correct them and resend the request.</c>
+    /// </summary>
+    /// <param name="problem">What's wrong with each, such as <c>invalid</c> or <c>already in use</c>.</param>
+    /// <param name="fix">What to do about it, such as <c>Correct</c> or <c>Change</c>.</param>
+    public string Summary(string problem, string fix) =>
+        ByField.Count == 1
+            ? $"1 field is {problem}. {fix} it and resend the request."
+            : $"{ByField.Count} fields are {problem}. {fix} them and resend the request.";
+
     /// <summary>For one field's errors in a response, such as a handler's 409.</summary>
     public static ValidationErrors For(string key, string message) => new(new Dictionary<string, string[]> { [key] = [message] });
 
