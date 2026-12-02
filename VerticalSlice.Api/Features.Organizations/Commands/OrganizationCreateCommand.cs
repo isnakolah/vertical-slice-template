@@ -9,7 +9,7 @@ using VerticalSlice.Api.Features.Organizations.ViewModels;
 namespace VerticalSlice.Api.Features.Organizations.Commands;
 
 using OrganizationCreateOutcome = Outcome<
-    CreatedAtRoute<OrganizationViewModel>,
+    OrganizationViewModel,
     OrganizationErrors.DetailsTaken,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.Changed,
@@ -19,9 +19,10 @@ using OrganizationCreateOutcome = Outcome<
 
 [Authorize]
 [CreateCommand(
-    route: Routes.Organizations.Create,
-    summary: "Create a new organization",
-    description: "An optional brief summary describing the organization’s purpose or activities; trimmed and set to null if blank."
+    route: Routes.Organizations.Collection,
+    summary: "Create an organization",
+    description: "Creates an organization with the caller as its admin, and returns it with its URL in Location. A 409 names each of the slug, contact email and contact phone that another organization already uses.",
+    location: Routes.Organizations.Item
 )]
 public sealed record OrganizationCreateCommand(
         [FromBody] OrganizationCreateRequestDTO NewOrganizationRequestDTO
@@ -121,10 +122,6 @@ public sealed class OrganizationCreateCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.CreatedAtRoute(
-            routeName: nameof(GetOrganizationByIdQuery),
-            routeValues: new { id = newOrganization.Id },
-            value: newOrganization.ToOrganizationViewModel()
-        );
+        return newOrganization.ToOrganizationViewModel();
     }
 }

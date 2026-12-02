@@ -1,5 +1,6 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.Queries;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
@@ -25,14 +26,14 @@ public class UserSearchTests(CustomWebApplicationFactory factory) : IClassFixtur
         // The base method: nothing here needs the audit fields or domain events.
         await ((DbContext)dbContext).SaveChangesAsync();
 
-        UserGetListQueryHandler handler = new UserGetListQueryHandler(dbContext);
+        UserGetListQueryHandler handler = new UserGetListQueryHandler(dbContext, new DataProtectionCursorCodec(new EphemeralDataProtectionProvider()));
 
         async Task<int> Search(string term)
         {
-            (PaginatedApiResponse<UserViewModel> response, PagingErrors.CursorNotFound? error) = await handler.HandleAsync(new UserGetListQuery(null, SearchTerm: term), CancellationToken.None);
+            (Page<UserViewModel> response, Errors<PagingErrors.InvalidCursor, RequestErrors.Invalid>? error) = await handler.HandleAsync(new UserGetListQuery(Q: term), CancellationToken.None);
 
             error.Should().BeNull();
-            return response.Data.Count();
+            return response.Data.Count;
         }
 
         (await Search(firstName)).Should().Be(1);

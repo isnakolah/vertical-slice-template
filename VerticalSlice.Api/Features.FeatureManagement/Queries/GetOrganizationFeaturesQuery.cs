@@ -15,7 +15,7 @@ using GetOrganizationFeaturesOutcome = Outcome<
 // TODO: Only system admin can pull this information
 [Authorize]
 [Query(
-    route: Routes.Features.GetOrganization,
+    route: Routes.Features.Organization,
     summary: "Retrieve an organization's active feature set for the current user.",
     description: "Fetches all currently active and enabled feature overrides associated with the specified organization and logged-in user. The results are grouped by feature category for easier consumption by clients."
 )]

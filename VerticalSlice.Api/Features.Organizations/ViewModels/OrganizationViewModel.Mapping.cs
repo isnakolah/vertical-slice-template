@@ -3,6 +3,7 @@
 // Projection or From in the view model yourself, and this file leaves that member out.
 #nullable enable
 
+using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.Organizations.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.ViewModels;
@@ -15,9 +16,9 @@ partial record OrganizationViewModel
         {
             Id = (string)from.Id,
             CreatedById = from.CreatedById == null ? null : (string)from.CreatedById.GetValueOrDefault(),
-            CreatedOn = from.CreatedOn,
+            CreatedAt = from.CreatedOn,
             LastUpdatedById = from.LastUpdatedById == null ? null : (string)from.LastUpdatedById.GetValueOrDefault(),
-            LastUpdatedOn = from.LastUpdatedOn,
+            UpdatedAt = from.LastUpdatedOn,
             Name = from.Name,
             Slug = from.Slug,
             Description = from.Description,
@@ -37,6 +38,7 @@ partial record OrganizationViewModel
                 Country = address.Country,
             }).ToArray(),
             LogoUrl = from.LogoUrl,
+            Version = from.Version,
         };
 
     /// <summary>Maps a <see cref="Organization"/> already in memory. Navigations it reads must be loaded.</summary>
@@ -44,9 +46,9 @@ partial record OrganizationViewModel
     {
         Id = (string)from.Id,
         CreatedById = from.CreatedById == null ? null : (string)from.CreatedById.GetValueOrDefault(),
-        CreatedOn = from.CreatedOn,
+        CreatedAt = from.CreatedOn,
         LastUpdatedById = from.LastUpdatedById == null ? null : (string)from.LastUpdatedById.GetValueOrDefault(),
-        LastUpdatedOn = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn,
         Name = from.Name,
         Slug = from.Slug,
         Description = from.Description,
@@ -56,6 +58,7 @@ partial record OrganizationViewModel
         ContactPhone = from.ContactPhone,
         Addresses = from.Addresses.Select(address => global::VerticalSlice.Api.Features.Organizations.ViewModels.AddressViewModel.From(address)).ToArray(),
         LogoUrl = from.LogoUrl,
+        Version = from.Version,
     };
 }
 

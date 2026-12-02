@@ -1,4 +1,5 @@
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Tests.Integration;
@@ -64,27 +65,51 @@ public class PersistenceTests
     }
 
     [Fact]
-    public async Task Paging_after_a_cursor_outside_the_filter_is_CursorNotFound()
+    public async Task Paging_after_a_cursor_outside_the_filter_is_InvalidCursor()
     {
         await using ApplicationDbContext context = await SeededContext();
+        SortOrder byName = new SortOrder("name", Descending: false);
 
-        Feature excluded = await context.Set<Feature>().FirstAsync(feature => feature.Name == "feature-00");
+        // A cursor after feature-00, the first row by name, handed out by the unfiltered list.
+        string cursor = await FirstCursorAsync(context.Set<Feature>(), byName);
         IQueryable<Feature> filtered = context.Set<Feature>().Where(feature => feature.Name != "feature-00");
 
-        (IQueryable<Feature> _, PagingErrors.CursorNotFound? error) = await filtered.PageAsync(feature => feature.Name, false, feature => feature.Id, excluded.Id, 5, CancellationToken.None);
+        (PageQuery<Feature> _, PagingErrors.InvalidCursor? error) = await filtered.PageAsync(
+            new PageRequest(cursor, Limit: 5), byName, filter: "", Cursors, feature => feature.Name, feature => feature.Id, CancellationToken.None);
 
         // Was an empty page, which a client couldn't tell from the end of the list.
         error.Should().NotBeNull();
-        error!.LastId.Should().Be(excluded.Id.ToString());
+    }
+
+    [Fact]
+    public async Task A_cursor_is_refused_for_another_sort_or_other_filters_or_when_tampered_with()
+    {
+        await using ApplicationDbContext context = await SeededContext();
+        SortOrder byName = new SortOrder("name", Descending: false);
+        string cursor = await FirstCursorAsync(context.Set<Feature>(), byName);
+
+        async Task<PagingErrors.InvalidCursor?> Page(string token, SortOrder sort, string filter)
+        {
+            (PageQuery<Feature> _, PagingErrors.InvalidCursor? error) = await context.Set<Feature>().PageAsync(
+                new PageRequest(token, Limit: 5), sort, filter, Cursors, feature => feature.Name, feature => feature.Id, CancellationToken.None);
+
+            return error;
+        }
+
+        (await Page(cursor, byName, filter: "")).Should().BeNull("the cursor was made for this list");
+        (await Page(cursor, byName with { Descending = true }, filter: "")).Should().NotBeNull("a cursor holds the sort it was made for");
+        (await Page(cursor, byName, DataProtectionCursorCodec.HashFilters("other"))).Should().NotBeNull("a cursor holds the filters it was made for");
+        (await Page(cursor[..^2] + "xx", byName, filter: "")).Should().NotBeNull("a cursor is authenticated, so an edited one can't be read");
+        (await Page("not-a-cursor", byName, filter: "")).Should().NotBeNull();
     }
 
     [Theory]
-    [InlineData(null, 10)]
+    [InlineData(null, 20)]
     [InlineData(0, 1)]
     [InlineData(1000, 100)]
     public void Page_size_is_limited(int? requested, int expected)
     {
-        IQueryableExtensions.ClampPageSize(requested).Should().Be(expected);
+        Paging.LimitOf(requested).Should().Be(expected);
     }
 
     private static async Task<ApplicationDbContext> SeededContext()
@@ -109,26 +134,38 @@ public class PersistenceTests
         bool descending,
         Func<Feature, string> select)
     {
-        const int pageSize = 7;
-
+        SortOrder sort = new SortOrder("key", descending);
         List<string> results = new List<string>();
-        FeatureId? cursor = null;
+        string? cursor = null;
 
         while (true)
         {
-            (IQueryable<Feature> pageQuery, PagingErrors.CursorNotFound? error) = await query.PageAsync(sortKey, descending, feature => feature.Id, cursor, pageSize, CancellationToken.None);
+            (PageQuery<Feature> pageQuery, PagingErrors.InvalidCursor? error) = await query.PageAsync(
+                new PageRequest(cursor, Limit: 7), sort, filter: "", Cursors, sortKey, feature => feature.Id, CancellationToken.None);
 
             error.Should().BeNull();
-            List<Feature> page = await pageQuery.ToListAsync();
+            Page<Feature> page = pageQuery.ToPage(await pageQuery.Rows.ToListAsync(), feature => feature.Id.ToString());
 
-            results.AddRange(page.Select(select));
+            results.AddRange(page.Data.Select(select));
 
-            if (page.Count < pageSize)
+            if (page.NextCursor is null)
             {
                 return results;
             }
 
-            cursor = page[^1].Id;
+            cursor = page.NextCursor;
         }
     }
+
+    private static async Task<string> FirstCursorAsync(IQueryable<Feature> query, SortOrder sort)
+    {
+        (PageQuery<Feature> pageQuery, PagingErrors.InvalidCursor? _) = await query.PageAsync(
+            new PageRequest(Cursor: null, Limit: 1), sort, filter: "", Cursors, feature => feature.Name, feature => feature.Id, CancellationToken.None);
+
+        return pageQuery.ToPage(await pageQuery.Rows.ToListAsync(), feature => feature.Id.ToString()).NextCursor!;
+    }
+
+    private static readonly ICursorCodec Cursors = new DataProtectionCursorCodec(new EphemeralDataProtectionProvider());
+
+    private sealed record PageRequest(string? Cursor, int? Limit, string? Sort = null) : IPagedRequest;
 }

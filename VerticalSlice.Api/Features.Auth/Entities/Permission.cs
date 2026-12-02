@@ -2,7 +2,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
 [StrongId] public readonly partial record struct PermissionId;
 
-public sealed record Permission : IAuditableEntity<PermissionId>
+public sealed record Permission : IAuditableEntity<PermissionId>, IVersioned
 {
     private Permission()
     {
@@ -18,6 +18,9 @@ public sealed record Permission : IAuditableEntity<PermissionId>
     public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
+
+    /// <summary>Counts saves; the concurrency token, and the resource's ETag. Set by the database context.</summary>
+    public long Version { get; init; }
 
     #endregion
 

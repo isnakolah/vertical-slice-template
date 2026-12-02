@@ -3,6 +3,7 @@
 // Projection or From in the view model yourself, and this file leaves that member out.
 #nullable enable
 
+using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.Todos.Entities;
 
 namespace VerticalSlice.Api.Features.Todos.ViewModels;
@@ -14,24 +15,26 @@ partial record TodoViewModel
         from => new TodoViewModel
         {
             Id = (string)from.Id,
-            CreatedOn = from.CreatedOn,
-            LastUpdatedOn = from.LastUpdatedOn,
             Title = from.Title,
             Notes = from.Notes,
             IsCompleted = from.IsCompleted,
-            CompletedOn = from.CompletedOn,
+            CompletedAt = from.CompletedOn,
+            CreatedAt = from.CreatedOn,
+            UpdatedAt = from.LastUpdatedOn,
+            Version = from.Version,
         };
 
     /// <summary>Maps a <see cref="Todo"/> already in memory. Navigations it reads must be loaded.</summary>
     public static TodoViewModel From(Todo from) => new()
     {
         Id = (string)from.Id,
-        CreatedOn = from.CreatedOn,
-        LastUpdatedOn = from.LastUpdatedOn,
         Title = from.Title,
         Notes = from.Notes,
         IsCompleted = from.IsCompleted,
-        CompletedOn = from.CompletedOn,
+        CompletedAt = from.CompletedOn,
+        CreatedAt = from.CreatedOn,
+        UpdatedAt = from.LastUpdatedOn,
+        Version = from.Version,
     };
 }
 

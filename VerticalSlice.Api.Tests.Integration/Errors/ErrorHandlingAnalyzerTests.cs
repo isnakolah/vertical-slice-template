@@ -25,7 +25,7 @@ public class ErrorHandlingAnalyzerTests
                     return value;
                 }
 
-                static int Status(Error error) => error switch { ValidationError => 400, UnauthorizedError => 401, ForbiddenError => 403, NotFoundError => 404, ConflictError => 409, UnexpectedError => 500 };
+                static int Status(Error error) => error switch { ValidationError => 400, UnauthorizedError => 401, ForbiddenError => 403, NotFoundError => 404, ConflictError => 409, PreconditionFailedError => 412, UnsupportedMediaTypeError => 415, UnprocessableError => 422, TooManyRequestsError => 429, UnexpectedError => 500 };
             }
             """);
 

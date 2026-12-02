@@ -20,18 +20,69 @@ To update the installed template after changing it: `dotnet new install ~/dev/ve
 | Project | Purpose |
 |---|---|
 | `VerticalSlice.Api` | The API. Features live in `Features.*` folders; shared plumbing in `Common/`. |
-| `VerticalSlice.Api.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and validators for `IValidatable` requests and DTOs, registrations for handlers, EF configurations, options, cache key builders and the feature-flag manifest; strongly typed IDs; the `Outcome<...>`/`Errors<...>` unions and the analyzer rules `ET0001`–`ET0012` for errors as values; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer), and `ELG016`: DTO is written in capitals in every name (`LoginResponseDTO`, `UserCreateRequestDTO`, `userDTO`); `ELG017`–`ELG019`: view models end in `ViewModel` and implement `IViewModel<TEntity>`, requests never take one, and they hold only values or other view models. |
+| `VerticalSlice.Api.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and validators for `IValidatable` requests and DTOs, registrations for handlers, EF configurations, options, cache key builders and the feature-flag manifest; strongly typed IDs; the `Outcome<...>`/`Errors<...>` unions and the analyzer rules `ET0001`–`ET0013` for errors as values; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer), and `ELG016`: DTO is written in capitals in every name (`LoginResponseDTO`, `UserCreateRequestDTO`, `userDTO`); `ELG017`–`ELG019`: view models end in `ViewModel` and implement `IViewModel<TEntity>`, requests never take one, and they hold only values or other view models. |
 | `VerticalSlice.Api.EndpointWriter` | Runs before compile and writes each feature's minimal API mappings to `Features.<Feature>/<Feature>Endpoints.cs`, plus `Common/Pipeline/EndpointMappings.cs`. Also writes `<Name>ViewModel.Mapping.cs` beside each partial view model in a feature's `ViewModels/` folder (nested under it in the IDE): a SQL `Projection`, an in-memory `From`, and `ProjectTo<Name>ViewModel()` / `To<Name>ViewModel()` extensions. Write `Projection` or `From` in the view model to map it by hand, and that member is left out; with every mapping listed in `Common/Mappings/GeneratedMappings.cs`. A member with no source fails the build (`ELG009`–`ELG015`; rules are described on `Common/Mappings/Mapping.cs`). All committed, don't edit. |
 | `VerticalSlice.Api.Tests.Integration` | xUnit + `WebApplicationFactory` tests against the in-memory provider. |
 
 Platform features included:
 - **Auth**: email/password and OAuth (Google, Facebook, Twitter, Instagram, LinkedIn), JWT with refresh tokens, roles and permissions, and a rate-limited credential policy.
-- **UserManagement**: register (`POST /api/users/register`), profile, activation, listing.
+- **UserManagement**: register (`POST /api/v1/auth/register`), profile, activation, listing.
 - **Organizations**: the tenant model. Every new user gets their own organization and is its admin.
 - **FeatureManagement**: a flag for every request, with user and organization overrides and a kill switch.
 - **Caching**: versioned cache keys with invalidation events.
 
-Pipeline (source-generated, no mediator library): logging/timing, validation ([guide](VerticalSlice.Api/Common/Validation/README.md)) and feature-gate endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; errors as values, checked for exhaustiveness at compile time ([guide](VerticalSlice.Api/Common/Errors/README.md), on `PUT /api/todos/{id}/complete` so far); failures as ProblemDetails (RFC 9457); Serilog → Seq; Swagger/OpenAPI with strongly typed IDs as strings.
+Pipeline (source-generated, no mediator library): logging/timing, validation ([guide](VerticalSlice.Api/Common/Validation/README.md)) and feature-gate endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; errors as values on every endpoint, checked for exhaustiveness at compile time ([guide](VerticalSlice.Api/Common/Errors/README.md)); failures as ProblemDetails (RFC 9457); Serilog → Seq; Swagger/OpenAPI with strongly typed IDs as strings.
+
+## API contract
+
+Every endpoint follows the same rules, so a client handles them all one way. The OpenAPI document at `/swagger` describes each one, headers included, and `.spectral.yaml` lints it against these rules.
+
+**URLs.** Everything is under `/api/v1`, except `/health`. Paths are plural, kebab-case nouns (`/api/v1/todos/{id}`). An action that isn't plain CRUD is a POST to a sub-path (`POST /api/v1/todos/{id}/complete`). IDs are opaque strings. Breaking changes go in `/api/v2`.
+
+**Success bodies are the resource itself**, in camelCase JSON, with no envelope. A member with no value is left out. Timestamps are UTC ISO 8601, and enums are strings.
+
+| Operation | Status | Body and headers |
+|---|---|---|
+| `GET` one | `200` | The resource, with `ETag`. `If-None-Match` with the current ETag gets `304` and no body |
+| `GET` a list | `200` | `{ "data": [...], "nextCursor": "..." }`; `nextCursor` is left out on the last page |
+| `POST` create | `201` | The resource, with `Location` and `ETag` |
+| `PUT` replace | `200` | The resource |
+| `PATCH` | `200` | The resource. The body is JSON Merge Patch (`application/merge-patch+json`): a member left out keeps its value, and `null` clears it |
+| `POST` action (`/activate`, `/complete`, `/refresh`) | `200` | The resource in its new state. Repeating the action changes nothing and gets the same answer |
+| `DELETE`, logout | `204` | No body |
+
+**Lists** take `limit` (1 to 100, default 20), `cursor` (the previous page's `nextCursor`), `sort` (a field, with a leading `-` for descending) and, where a list has one, `q` for search. Cursors are opaque and signed. A cursor used with a different sort or filter, an unknown query parameter, or a `limit` out of range is a 400.
+
+**Errors** are `application/problem+json` (RFC 9457) with a stable `code` to branch on, and a `traceId` that equals the `Request-Id` response header:
+
+```json
+{
+  "type": "/problems/todo.not_found",
+  "title": "Todo not found",
+  "status": 404,
+  "detail": "Todo not found",
+  "code": "todo.not_found",
+  "traceId": "6f0c2b1d9a8e4f3b8c7d6e5f4a3b2c1d"
+}
+```
+
+Field failures add `errors`, which maps each field to its messages. Every response documents its codes in OpenAPI, as an enum per status. The statuses are 400 (`request.invalid`, `request.malformed`, `request.unknown_parameter`, `paging.invalid_cursor`), 401 (with `WWW-Authenticate`), 403, 404 (also for another organization's resources, so their existence isn't revealed), 405, 409, 412, 415, 422, 429 (with `Retry-After`) and 500. See the [errors guide](VerticalSlice.Api/Common/Errors/README.md#on-the-wire).
+
+**Headers.**
+
+| Header | Direction | Meaning |
+|---|---|---|
+| `Request-Id` | response, always | The request's trace ID. Quote it when reporting a problem |
+| `ETag` / `If-Match` | response / request | A resource's version (`"3"`). `PUT`, `PATCH` and `DELETE` take an optional `If-Match`; a version that's no longer current is a 412 |
+| `If-None-Match` | request | On `GET`, answered with 304 when the resource hasn't changed |
+| `Idempotency-Key` | request, `POST` and `PATCH` | Optional, 1 to 255 characters. A retry with the same key and body within 24 hours gets the first response back with `Idempotent-Replayed: true`, and changes nothing. The same key with a different body is a 422. Keys are scoped to the caller |
+| `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` | response, always | API responses are never cached |
+
+**Tenancy** comes from the token, not the URL: every query is limited to the signed-in user's organizations.
+
+**Accepted risk.** `POST /api/v1/auth/register` answers a taken email or phone number with 409 `user.details_taken`, which tells a caller that the account exists. It's kept because the sign-up form needs to say which field to change. The endpoint is rate-limited (20 requests per 10 seconds per IP) to slow down enumeration. A product that has to hide account existence should answer 202 and send the details by email instead.
+
+Lint the OpenAPI document locally with `bash VerticalSlice.Api/scripts/lint-openapi.sh` (needs Node for `npx`).
 
 ## Run it
 
@@ -62,7 +113,7 @@ dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations
 
 ## CI, API docs and infra
 
-- `.github/workflows/ci.yml`: build, check the generated endpoints are committed, test, then lint the Postman journeys and run them against the API (no Postman account needed).
+- `.github/workflows/ci.yml`: build, check the generated endpoints are committed, test, lint the OpenAPI document against the API contract (Spectral, `.spectral.yaml`), then lint the Postman journeys and run them against the API (no Postman account needed).
 - `.github/workflows/sync-postman.yml`: after CI passes on `main`, publishes to Postman. See below.
 - `.infra/`: a placeholder Pulumi (Go) stack for Azure SQL and App Service. Set `pulumi config set --secret sqlAdminPassword ...`, change the module path in `go.mod`, and review it before deploying.
 

@@ -1,6 +1,6 @@
 $kind: http-request
 method: PUT
-url: '{{baseUrl}}/api/users/{{userId}}'
+url: '{{baseUrl}}/api/v1/users/{{userId}}'
 order: 3000
 headers:
   - key: Content-Type
@@ -20,4 +20,4 @@ scripts:
     language: text/javascript
     code: |-
       pm.test('200 OK', () => pm.response.to.have.status(200));
-      pm.test('returns the new name', () => pm.expect(pm.response.json().data.firstName).to.eql('Updated'));
+      pm.test('returns the new name', () => pm.expect(pm.response.json().firstName).to.eql('Updated'));

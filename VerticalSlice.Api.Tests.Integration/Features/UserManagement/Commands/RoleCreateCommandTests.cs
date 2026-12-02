@@ -15,11 +15,11 @@ public class RoleCreateCommandTests(
         await SignInAsOrganizationMember();
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Users.CreateRole,
+            Routes.Roles.Collection,
             new { Name = "TestRole", Description = "Test role for testing purposes" }
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact(DisplayName = "RoleCreateCommand: a name the organization already has, in any case, returns a 409 problem naming the name")]
@@ -27,11 +27,11 @@ public class RoleCreateCommandTests(
     {
         await SignInAsOrganizationMember();
 
-        (await Client.PostAsJsonAsync(Routes.Users.CreateRole, new { Name = "DuplicateRole", Description = "First role" }))
-            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PostAsJsonAsync(Routes.Roles.Collection, new { Name = "DuplicateRole", Description = "First role" }))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Users.CreateRole,
+            Routes.Roles.Collection,
             new { Name = "duplicaterole", Description = "Second role with same name" }
         );
 
@@ -57,7 +57,7 @@ public class RoleCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Users.CreateRole,
+            Routes.Roles.Collection,
             invalidRoleRequest
         );
         

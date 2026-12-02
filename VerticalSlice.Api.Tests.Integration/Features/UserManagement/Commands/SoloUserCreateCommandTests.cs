@@ -54,7 +54,7 @@ public class SoloUserCreateCommandTests(
         problem.Errors.Should().NotContainKey("phoneNumber");
         problem.Detail.Should().Be("The request conflicts with existing data.");
         problem.Extensions["code"].Should().BeOfType<JsonElement>().Which.GetString().Should().Be("user.details_taken");
-        problem.Extensions["success"].Should().BeOfType<JsonElement>().Which.GetBoolean().Should().BeFalse();
+        problem.Extensions.Should().NotContainKey("success", because: "problem details carry no envelope fields");
     }
 
     [Fact(DisplayName = "SoloUserCreateCommand: Duplicate email and phone number returns one conflict naming both")]

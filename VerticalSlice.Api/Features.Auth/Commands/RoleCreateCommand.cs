@@ -4,10 +4,12 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using VerticalSlice.Api.Features.Auth.ViewModels;
+
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using RoleCreateOutcome = Outcome<
-    Ok,
+    RoleViewModel,
     AuthErrors.OrganizationNotFound,
     AuthErrors.RoleNameTaken,
     PersistenceErrors.ReferenceMissing,
@@ -17,9 +19,10 @@ using RoleCreateOutcome = Outcome<
 
 [Authorize]
 [CreateCommand(
-    route: Routes.Users.CreateRole,
-    summary: "Create a new role within the current user's organization",
-    description: "Accepts a RoleCreateDTO containing the role name and description, retrieves the organization from the current user context, and persists a new Role entity."
+    route: Routes.Roles.Collection,
+    summary: "Create a role",
+    description: "Creates a role in the current user's organization and returns it with its URL in Location. A 409 names a name the organization already uses.",
+    location: Routes.Roles.Item
 )]
 public sealed record RoleCreateCommand(
         [FromBody] RoleCreateDTO RoleCreateDTO
@@ -71,7 +74,7 @@ public sealed class RoleCreateCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.Ok();
+        return newRole.ToRoleViewModel();
     }
 
     private static ValidationErrors NameTaken()

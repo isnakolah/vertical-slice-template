@@ -6,10 +6,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 
+using VerticalSlice.Api.Features.Organizations.ViewModels;
+
 namespace VerticalSlice.Api.Features.Organizations.Commands;
 
 using OrganizationUserCreateOutcome = Outcome<
-    Ok,
+    OrganizationMemberViewModel,
     OrganizationErrors.NotFound,
     OrganizationErrors.MemberDetailsTaken,
     PersistenceErrors.ReferenceMissing,
@@ -20,9 +22,10 @@ using OrganizationUserCreateOutcome = Outcome<
 [Authorize]
 [PasswordRateLimited]
 [CreateCommand(
-    route: Routes.Organizations.CreateUser,
-    summary: "Add a user to an organization",
-    description: "Creates an association between the specified user and organization, including organization contact details."
+    route: Routes.Organizations.Members,
+    summary: "Add a member to an organization",
+    description: "Creates a user as a member of the organization, with the organization's own contact details for them, and returns the membership with the new user's URL in Location. Another organization is a 404, as one that doesn't exist.",
+    location: Routes.Organizations.MemberUser
 )]
 public sealed record OrganizationUserCreateCommand(
         [FromRoute] OrganizationId OrganizationId,
@@ -41,7 +44,8 @@ public sealed class OrganizationUserCreateCommandHandler(
             .GetQueryable<Organization>()
             .FirstOrErrorAsync(existing => existing.Id == request.OrganizationId, () => new OrganizationErrors.NotFound(request.OrganizationId), cancellationToken);
 
-        if (error is OrganizationErrors.NotFound) return error;
+        if (error is OrganizationErrors.NotFound)
+            return error;
 
         Rules clashes = new Rules();
         UserCreateRequestDTO newUser = request.NewOrganizationUser.NewUser;
@@ -101,6 +105,6 @@ public sealed class OrganizationUserCreateCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.Ok();
+        return newOrganizationUser.ToOrganizationMemberViewModel();
     }
 }

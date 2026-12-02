@@ -16,7 +16,7 @@ using GetUserFeaturesOutcome = Outcome<
 // TODO: Only system admin can pull this information
 [Authorize]
 [Query(
-    route: Routes.Features.GetUser,
+    route: Routes.Features.User,
     summary: "Get user's with id active features.",
     description: "Returns enabled, in-date feature overrides for the user's id, grouped by feature name."
 )]

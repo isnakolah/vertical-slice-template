@@ -22,10 +22,10 @@ public class FeatureQueriesTests(
     {
         FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
 
-        HttpResponseMessage response = await Client.GetAsync(Routes.Features.GetUser.Replace("{userId}", admin.UserId));
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.User.Replace("{userId}", admin.UserId));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        JsonElement data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        JsonElement data = (await response.Content.ReadFromJsonAsync<JsonElement>());
         JsonElement[] area = data.GetProperty("FeatureManagement").EnumerateArray().ToArray();
 
         area.Should().Contain(feature => feature.GetProperty("name").GetString() == "Features.FeatureManagement.GetUserFeatures");
@@ -37,7 +37,7 @@ public class FeatureQueriesTests(
     {
         await FeatureAdmin.SignUp(Client, _factory.Services);
 
-        HttpResponseMessage response = await Client.GetAsync(Routes.Features.GetUser.Replace("{userId}", FakeData.UnknownId));
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.User.Replace("{userId}", FakeData.UnknownId));
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "user.not_found", "User not found.");
     }
@@ -47,13 +47,13 @@ public class FeatureQueriesTests(
     {
         await FeatureAdmin.SignUp(Client, _factory.Services);
 
-        HttpResponseMessage first = await Client.GetAsync(Routes.Features.GetCurrentUser);
-        HttpResponseMessage second = await Client.GetAsync(Routes.Features.GetCurrentUser);
+        HttpResponseMessage first = await Client.GetAsync(Routes.Features.CurrentUser);
+        HttpResponseMessage second = await Client.GetAsync(Routes.Features.CurrentUser);
 
         first.StatusCode.Should().Be(HttpStatusCode.OK);
         second.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await second.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").ToString()
-            .Should().Be((await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data").ToString());
+        (await second.Content.ReadFromJsonAsync<JsonElement>()).ToString()
+            .Should().Be((await first.Content.ReadFromJsonAsync<JsonElement>()).ToString());
     }
 
     [Fact(DisplayName = "GetCurrentUserFeaturesQuery: a signed-in user who was deleted returns a 401 problem with current_user.not_found")]
@@ -71,7 +71,7 @@ public class FeatureQueriesTests(
             (await dbContext.SaveChangesOrErrorAsync(CancellationToken.None)).Should().BeNull();
         }
 
-        HttpResponseMessage response = await Client.GetAsync(Routes.Features.GetCurrentUser);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.CurrentUser);
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Unauthorized, "current_user.not_found", "Your account no longer exists. Sign in again.");
     }
@@ -81,7 +81,7 @@ public class FeatureQueriesTests(
     {
         await FeatureAdmin.SignUp(Client, _factory.Services);
 
-        HttpResponseMessage response = await Client.GetAsync(Routes.Features.GetOrganization.Replace("{organizationId}", FakeData.UnknownId));
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.Organization.Replace("{organizationId}", FakeData.UnknownId));
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "organization.not_found", "Organization not found");
     }
@@ -91,10 +91,10 @@ public class FeatureQueriesTests(
     {
         await FeatureAdmin.SignUp(Client, _factory.Services);
 
-        HttpResponseMessage response = await Client.GetAsync(Routes.Features.GetCurrentOrganization);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.CurrentOrganization);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        JsonElement data = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("data");
+        JsonElement data = (await response.Content.ReadFromJsonAsync<JsonElement>());
         data.GetProperty("FeatureManagement").EnumerateArray()
             .Should().Contain(feature => feature.GetProperty("name").GetString() == "Features.FeatureManagement.GetCurrentOrganizationFeatures");
     }

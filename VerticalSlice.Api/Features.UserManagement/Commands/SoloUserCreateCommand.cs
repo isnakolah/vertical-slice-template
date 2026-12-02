@@ -2,7 +2,6 @@ using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using VerticalSlice.Api.Features.UserManagement.Queries;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +9,7 @@ using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
 using SoloUserCreateOutcome = Outcome<
-    CreatedAtRoute<ApiResponse<UserViewModel>>,
+    UserViewModel,
     UserErrors.DetailsTaken,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.Changed,
@@ -20,9 +19,10 @@ using SoloUserCreateOutcome = Outcome<
 [AllowAnonymous]
 [PasswordRateLimited]
 [CreateCommand(
-    route: Routes.Users.Register,
+    route: Routes.Auth.Register,
     summary: "Register a new user account",
-    description: "Accepts a UserCreateRequestDTO, creates an ApplicationUser with its own Organization and SoloUser role, persists both entities, and returns the created user's ID, full name, email, and assigned role."
+    description: "Creates an active user with their own organization and SoloUser role, and returns the user with its URL in Location. A 409 user.details_taken names each of the email and phone number already in use: an accepted, rate-limited account-enumeration risk (see README).",
+    location: Routes.Users.Item
 )]
 public sealed record SoloUserCreateCommand(
         [FromBody] UserCreateRequestDTO UserCreateRequestDTO
@@ -103,8 +103,6 @@ public sealed class SoloUserCreateCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return ApiResult.CreatedAt<UserGetByIdQuery, UserViewModel>(
-            id: user.Id,
-            data: user.ToUserViewModel());
+        return user.ToUserViewModel();
     }
 }

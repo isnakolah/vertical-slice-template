@@ -61,7 +61,7 @@ public class UserCreationToLoginJourney(
         };
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: loginRequest
         );
         
@@ -84,7 +84,7 @@ public class UserCreationToLoginJourney(
         };
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: loginRequest
         );
         
@@ -192,7 +192,7 @@ public class UserCreationToLoginJourney(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: loginRequest
         );
         

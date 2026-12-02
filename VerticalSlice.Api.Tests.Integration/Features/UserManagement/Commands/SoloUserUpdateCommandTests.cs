@@ -20,8 +20,8 @@ public class SoloUserUpdateCommandTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
 
         UserUpdateRequestDTO updateRequest = new UserUpdateRequestDTO
         {
@@ -34,14 +34,14 @@ public class SoloUserUpdateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", userProfile!.Id.ToString()),
+            Routes.Users.Item.Replace("{id}", userProfile!.Id.ToString()),
             updateRequest
         );
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        UserViewModel? updatedUser = await response.Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? updatedUser = await response.Content.ReadResourceAsync<UserViewModel>();
         updatedUser.Should().NotBeNull();
         updatedUser!.FirstName.Should().Be("UpdatedFirstName");
         updatedUser.LastName.Should().Be("UpdatedLastName");
@@ -60,8 +60,8 @@ public class SoloUserUpdateCommandTests(
         // Get user2 ID
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         
         // Act as user1 trying to update user2
         Client.DefaultRequestHeaders.Authorization = 
@@ -77,7 +77,7 @@ public class SoloUserUpdateCommandTests(
         };
 
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", user2Profile!.Id.ToString()),
+            Routes.Users.Item.Replace("{id}", user2Profile!.Id.ToString()),
             updateRequest
         );
         
@@ -95,8 +95,8 @@ public class SoloUserUpdateCommandTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
 
         UserUpdateRequestDTO invalidUpdateRequest = new UserUpdateRequestDTO
         {
@@ -109,7 +109,7 @@ public class SoloUserUpdateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", userProfile!.Id.ToString()),
+            Routes.Users.Item.Replace("{id}", userProfile!.Id.ToString()),
             invalidUpdateRequest
         );
         
@@ -130,7 +130,7 @@ public class SoloUserUpdateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", FakeData.UnknownId),
+            Routes.Users.Item.Replace("{id}", FakeData.UnknownId),
             ValidUpdate(email: FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate().Email)
         );
 
@@ -145,12 +145,12 @@ public class SoloUserUpdateCommandTests(
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
 
-        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent)).Content.ReadDataAsync<UserViewModel>();
-        (await Client.DeleteAsync(Routes.Users.Delete.Replace("{id}", userProfile!.Id))).StatusCode.Should().Be(HttpStatusCode.OK);
+        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.Current)).Content.ReadResourceAsync<UserViewModel>();
+        (await Client.DeleteAsync(Routes.Users.Item.Replace("{id}", userProfile!.Id))).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         // Act
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", userProfile.Id),
+            Routes.Users.Item.Replace("{id}", userProfile.Id),
             ValidUpdate(email: userCredentials.Email)
         );
 
@@ -167,7 +167,7 @@ public class SoloUserUpdateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", me.Id),
+            Routes.Users.Item.Replace("{id}", me.Id),
             ValidUpdate(email: other.Email) with { PhoneNumber = other.PhoneNumber }
         );
 
@@ -197,15 +197,13 @@ public class SoloUserUpdateCommandTests(
         };
 
         // Act
-        HttpResponseMessage response = await Client.PutAsJsonAsync(Routes.Users.Update.Replace("{id}", me.Id), unchanged);
+        HttpResponseMessage response = await Client.PutAsJsonAsync(Routes.Users.Item.Replace("{id}", me.Id), unchanged);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("success").GetBoolean().Should().BeTrue();
-        body.GetProperty("message").GetString().Should().Be("User profile is already up to date");
-        body.GetProperty("data").GetProperty("id").GetString().Should().Be(me.Id);
+        body.GetProperty("id").GetString().Should().Be(me.Id);
     }
 
     private async Task<UserViewModel> CreateAndReadUser()
@@ -213,7 +211,7 @@ public class SoloUserUpdateCommandTests(
         LoginWithEmailPasswordRequestDTO credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         Client.SetBearerToken(await Client.CreateSoloUser(credentials.Email, credentials.Password));
 
-        UserViewModel? user = await (await Client.GetAsync(Routes.Users.GetCurrent)).Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? user = await (await Client.GetAsync(Routes.Users.Current)).Content.ReadResourceAsync<UserViewModel>();
 
         return user!;
     }

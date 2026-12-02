@@ -1,20 +1,21 @@
+using VerticalSlice.Api.Features.Auth.ViewModels;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using PermissionActivateOutcome = Outcome<
-    Ok,
+    PermissionViewModel,
     AuthErrors.PermissionNotFound,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
 [Authorize]
-[UpdateCommand(
-    route: Routes.Users.ActivatePermission,
-    summary: "Activate an existing permission",
-    description: "Activates the permission with the specified ID."
+[ActionCommand(
+    route: Routes.Permissions.Activate,
+    summary: "Activate a permission",
+    description: "Activates the permission and returns it. A permission that's already active is returned unchanged, so the call is safe to retry."
 )]
 public sealed record PermissionActivateCommand(
         [FromRoute] PermissionId Id
@@ -37,6 +38,10 @@ public sealed class PermissionActivateCommandHandler(
         if (error is AuthErrors.PermissionNotFound)
             return error;
 
+        // The target state already holds: nothing to save.
+        if (permission.IsActive)
+            return permission.ToPermissionViewModel();
+
         permission.Activate();
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
@@ -46,11 +51,11 @@ public sealed class PermissionActivateCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Permissions have no concurrency token, so a change since the read means it was deleted.
+                // Changed or deleted by another request since the read.
                 PersistenceErrors.Changed => new AuthErrors.PermissionNotFound(request.Id),
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.Ok();
+        return permission.ToPermissionViewModel();
     }
 }

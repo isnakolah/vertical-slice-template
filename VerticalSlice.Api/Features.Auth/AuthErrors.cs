@@ -42,10 +42,6 @@ public static class AuthErrors
     public sealed record RefreshTokenInvalid()
         : ValidationError(Prefix + "refresh_token_invalid", "Invalid or expired refresh token.", "refreshToken");
 
-    /// <summary>The user has no active refresh token to revoke.</summary>
-    public sealed record NoActiveSession()
-        : ValidationError(Prefix + "no_active_session", "No active session found for the current user.");
-
     /// <summary>
     /// The provider isn't one this server signs in with: it's <see cref="OAuthProvider.Unknown"/>, has no service
     /// registered, or has no client ID and secret configured. The client can pick another provider.
@@ -114,6 +110,10 @@ public static class AuthErrors
     /// <summary>The role a new permission is to be added to doesn't exist. A 400 on <c>roleId</c>, as before.</summary>
     public sealed record RoleNotFound(RoleId Id)
         : ValidationError(Prefix + "role_not_found", "Role not found.", "roleId");
+
+    /// <summary>No role in the caller's organization has the ID.</summary>
+    public sealed record NoSuchRole(RoleId Id)
+        : NotFoundError(Prefix + "no_such_role", "Role not found.");
 
     /// <summary>The caller's organization, from their token, doesn't exist or they're no longer an active member of it.</summary>
     public sealed record OrganizationNotFound(OrganizationId Id)

@@ -3,9 +3,9 @@ namespace VerticalSlice.Api;
 public static class PagingErrors
 {
     /// <summary>
-    /// <c>lastId</c> names no row of this list: it was never one, it belongs to another organization, or it was
-    /// removed for good. A row soft-deleted between pages still works. Start again from the first page.
+    /// <c>cursor</c> isn't one this list handed out: it was altered, it's from another list or another sort, the filters
+    /// changed since it was issued, or the row it points after was removed for good. Request the first page again.
     /// </summary>
-    public sealed record CursorNotFound(string LastId)
-        : ValidationError("paging.cursor_not_found", "lastId isn't a row of this list; request the first page again.", "lastId");
+    public sealed record InvalidCursor()
+        : ValidationError("paging.invalid_cursor", "The cursor isn't valid for this list, sort and filters. Request the first page again.", "cursor");
 }

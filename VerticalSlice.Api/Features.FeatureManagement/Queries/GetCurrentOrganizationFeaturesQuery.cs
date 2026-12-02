@@ -9,7 +9,7 @@ using GetCurrentOrganizationFeaturesOutcome = Outcome<
 
 [Authorize]
 [Query(
-    route: Routes.Features.GetCurrentOrganization,
+    route: Routes.Features.CurrentOrganization,
     summary: "Retrieves all feature flags for the current organization.",
     description: "Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context."
 )]

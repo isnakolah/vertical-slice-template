@@ -48,7 +48,7 @@ internal static class FeatureManifestEmitter
     private static bool IsFeature(TypeFacts type) =>
         type is { IsClass: true, IsConcrete: true, IsReferenceable: true, IsOpenGeneric: false }
         // A routed request answered by an Outcome is a plain record: its route is what makes it a feature.
-        && (type.Implementing(WellKnownNames.Request, WellKnownNames.HttpRequest1).Any() || type.Route is not null);
+        && (type.Implementing(WellKnownNames.Request).Any() || type.Route is not null);
 
     // Features.{area}.{name}, where area is the namespace segment after "Features".
     private static string DefaultKey(TypeFacts type)

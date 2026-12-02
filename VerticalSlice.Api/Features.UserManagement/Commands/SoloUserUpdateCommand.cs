@@ -1,29 +1,31 @@
-using VerticalSlice.Api.Features.Caching.Events;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
 using SoloUserUpdateOutcome = Outcome<
-    ApiResponse<UserViewModel>,
+    UserViewModel,
     UserErrors.NotFound,
     UserErrors.DetailsTaken,
+    RequestErrors.PreconditionFailed,
     PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
 [Authorize]
 [UpdateCommand(
-    route: Routes.Users.Update,
-    summary: "Solo User Update",
-    description: "Updates the specified user's profile information"
+    route: Routes.Users.Item,
+    summary: "Replace a user's profile",
+    description: "Replaces the user's first name, last name, email and phone number, and returns the user. A 409 names each of the email and phone number that belongs to someone else. Send the user's ETag in If-Match to update only the version you read."
 )]
 public sealed record SoloUserUpdateCommand(
         [FromRoute] ApplicationUserId Id,
-        [FromBody] UserUpdateRequestDTO UserUpdateRequest
+        [FromBody] UserUpdateRequestDTO UserUpdateRequest,
+        [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : IValidatable
 {
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
@@ -34,7 +36,6 @@ public sealed class SoloUserUpdateCommandHandler(
         IEventPublisher publisher
     ) : IRequestHandler<SoloUserUpdateCommand, SoloUserUpdateOutcome>
 {
-    // The success value is the whole ApiResponse, not just the view model, so the no-change answer keeps its own message.
     public async Task<SoloUserUpdateOutcome> HandleAsync(SoloUserUpdateCommand request, CancellationToken cancellationToken)
     {
         (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
@@ -50,59 +51,30 @@ public sealed class SoloUserUpdateCommandHandler(
         if (error is UserErrors.NotFound)
             return error;
 
-        // Taken by someone else: the user's own email and phone number are theirs to keep.
-        string email = request.UserUpdateRequest.Email.Trim().ToLower();
-        string phoneNumber = request.UserUpdateRequest.PhoneNumber.Trim();
+        RequestErrors.PreconditionFailed? stale = ETag.Check(request.IfMatch, user.Version);
 
-        var taken = await dbContext
-            .GetQueryable<ApplicationUser>()
-            .Where(other => other.Id != request.Id && (other.Email.ToLower() == email || other.PhoneNumber == phoneNumber))
-            .Select(other => new { Email = other.Email.ToLower() == email, PhoneNumber = other.PhoneNumber == phoneNumber })
-            .ToListAsync(cancellationToken);
+        if (stale is RequestErrors.PreconditionFailed)
+            return stale;
 
-        Rules clashes = new Rules();
-        if (taken.Any(other => other.Email))
-            clashes.Add(nameof(UserUpdateRequestDTO.Email), "Email is already in use.");
-        if (taken.Any(other => other.PhoneNumber))
-            clashes.Add(nameof(UserUpdateRequestDTO.PhoneNumber), "Phone number is already in use.");
-        if (!clashes.IsValid)
-            return new UserErrors.DetailsTaken(clashes.Errors);
+        (UserViewModel updated, Errors<UserErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>? changeError) = await UserProfileChange.ApplyAsync(
+            dbContext: dbContext,
+            publisher: publisher,
+            user: user,
+            firstName: request.UserUpdateRequest.FirstName,
+            lastName: request.UserUpdateRequest.LastName,
+            email: request.UserUpdateRequest.Email,
+            phoneNumber: request.UserUpdateRequest.PhoneNumber,
+            cancellationToken: cancellationToken);
 
-        if (PropertiesAreStillTheSame(request, user))
-            return ApiResult.Ok(user.ToUserViewModel(), "User profile is already up to date");
-
-        user.Update(
-            firstName: request.UserUpdateRequest.FirstName.Trim(),
-            lastName: request.UserUpdateRequest.LastName.Trim(),
-            email: email,
-            phoneNumber: phoneNumber
-        );
-
-        dbContext.Update(user);
-
-        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
-
-        if (saveError != null)
-            return saveError switch
+        if (changeError != null)
+            return changeError switch
             {
-                // Another request took the email between the check above and this save: the same 409.
-                PersistenceErrors.Duplicate duplicate => new UserErrors.DetailsTaken(duplicate.FieldErrors),
+                UserErrors.DetailsTaken detailsTaken => detailsTaken,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Users have no concurrency token, so a change since the read means the user was deleted.
-                PersistenceErrors.Changed => new UserErrors.NotFound(request.Id),
+                PersistenceErrors.Changed changed => changed,
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        await publisher.Publish(new InvalidateUserCacheEvent(user.Id), cancellationToken);
-
-        return ApiResult.Ok(user.ToUserViewModel());
-    }
-    private static bool PropertiesAreStillTheSame(SoloUserUpdateCommand request, ApplicationUser user)
-    {
-        return 
-            string.Equals(user.FirstName.Trim(), request.UserUpdateRequest.FirstName.Trim(), StringComparison.InvariantCultureIgnoreCase)
-            && string.Equals(user.LastName.Trim(), request.UserUpdateRequest.LastName.Trim(), StringComparison.InvariantCultureIgnoreCase)
-            && string.Equals(user.Email.Trim(), request.UserUpdateRequest.Email.Trim(), StringComparison.InvariantCultureIgnoreCase)
-            && string.Equals(user.PhoneNumber.Trim(), request.UserUpdateRequest.PhoneNumber.Trim(), StringComparison.InvariantCultureIgnoreCase);
+        return updated;
     }
 }

@@ -20,7 +20,12 @@ public static class ServiceRegistrationExtensions
     {
         services.AddSwaggerGen(genOptions =>
         {
-            genOptions.SwaggerDoc("v1", new OpenApiInfo { Title = "VerticalSlice API", Version = "v1" });
+            genOptions.SwaggerDoc("v1", new OpenApiInfo
+            {
+                Title = "VerticalSlice API",
+                Version = "v1",
+                Description = "Every route is under /api/v1. Success bodies are the resource itself, lists are { data, nextCursor }, and every error is application/problem+json with a stable code. Responses carry Request-Id; versioned resources carry an ETag for If-Match and If-None-Match; POST and PATCH take an optional Idempotency-Key.",
+            });
 
             genOptions.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
             {
@@ -39,6 +44,7 @@ public static class ServiceRegistrationExtensions
 
             genOptions.SchemaFilter<StronglyTypedIdSchemaFilter>();
             genOptions.OperationFilter<ErrorResponsesOperationFilter>();
+            genOptions.OperationFilter<HttpContractOperationFilter>();
             genOptions.MapType<SensitiveString>(() => new OpenApiSchema
             {
                 Type = JsonSchemaType.String,

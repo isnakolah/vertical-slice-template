@@ -10,9 +10,9 @@ using UserGetByIdOutcome = Outcome<
 
 [Authorize]
 [Query(
-    route: Routes.Users.GetById,
+    route: Routes.Users.Item,
     summary: "Get a user by ID",
-    description: "Retrieves the user with the specified ID and returns a UserViewModel representation."
+    description: "Returns the user with the ID, with its version in ETag. Send that ETag in If-None-Match to get 304 when it hasn't changed."
 )]
 public sealed record UserGetByIdQuery(
         [FromRoute] ApplicationUserId Id

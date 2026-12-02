@@ -15,10 +15,6 @@ internal sealed class FeatureOverrideConfiguration : IEntityTypeConfiguration<Fe
             .ValueGeneratedOnAdd()
             .UseIdentityColumn();
 
-        builder
-            .Property(featureOverride => featureOverride.RowVersion)
-            .IsRowVersion();
-
         // Index names are left to EF, which derives them from the column names, so renaming a property
         // can't leave a stale name behind.
         builder

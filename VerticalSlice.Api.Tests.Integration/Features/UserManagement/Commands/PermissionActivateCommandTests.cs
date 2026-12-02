@@ -22,8 +22,8 @@ public class PermissionActivateCommandTests(
         string permissionId = await Client.CreatePermission();
 
         // Act
-        HttpResponseMessage response = await Client.PutAsync(
-            Routes.Users.ActivatePermission.Replace("{id}", permissionId.ToString()),
+        HttpResponseMessage response = await Client.PostAsync(
+            Routes.Permissions.Activate.Replace("{id}", permissionId.ToString()),
             new StringContent("")
         );
         
@@ -46,8 +46,8 @@ public class PermissionActivateCommandTests(
         Id nonExistentPermissionId = new Id(99999);
 
         // Act
-        HttpResponseMessage response = await Client.PutAsync(
-            Routes.Users.ActivatePermission.Replace("{id}", nonExistentPermissionId.ToString()),
+        HttpResponseMessage response = await Client.PostAsync(
+            Routes.Permissions.Activate.Replace("{id}", nonExistentPermissionId.ToString()),
             new StringContent("")
         );
         
@@ -62,8 +62,8 @@ public class PermissionActivateCommandTests(
         Id mockPermissionId = new Id(99998);
 
         // Act
-        HttpResponseMessage response = await Client.PutAsync(
-            Routes.Users.ActivatePermission.Replace("{id}", mockPermissionId.ToString()),
+        HttpResponseMessage response = await Client.PostAsync(
+            Routes.Permissions.Activate.Replace("{id}", mockPermissionId.ToString()),
             new StringContent("")
         );
         

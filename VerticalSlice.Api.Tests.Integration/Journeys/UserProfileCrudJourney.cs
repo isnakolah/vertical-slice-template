@@ -28,11 +28,11 @@ public class UserProfileCrudJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", createToken);
 
         // Step 2: Read own profile
-        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.Current);
         profileResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        ApiResponse<UserViewModel>? profilePayload = await profileResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel userProfile = profilePayload!.Data;
+        UserViewModel? profilePayload = await profileResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel userProfile = profilePayload!;
         userProfile.Should().NotBeNull();
         userProfile.Email.Should().Be(userCredentials.Email);
         userProfile.PhoneNumber.Should().NotBeNullOrWhiteSpace();
@@ -51,14 +51,14 @@ public class UserProfileCrudJourney(
         };
 
         HttpResponseMessage updateResponse = await Client.PutAsJsonAsync(
-            requestUri: Routes.Users.Update.Replace("{id}", userId.ToString()),
+            requestUri: Routes.Users.Item.Replace("{id}", userId.ToString()),
             value: updateRequest
         );
         
         updateResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        ApiResponse<UserViewModel>? updatePayload = await updateResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel updatedUser = updatePayload!.Data;
+        UserViewModel? updatePayload = await updateResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel updatedUser = updatePayload!;
         updatedUser.Should().NotBeNull();
         updatedUser.FirstName.Should().Be("UpdatedFirstName");
         updatedUser.LastName.Should().Be("UpdatedLastName");
@@ -67,11 +67,11 @@ public class UserProfileCrudJourney(
         updatedUser.PhoneNumber.Should().NotBe(originalPhoneNumber);
 
         // Step 4: Verify profile was updated by reading again
-        HttpResponseMessage verifyResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage verifyResponse = await Client.GetAsync(Routes.Users.Current);
         verifyResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        ApiResponse<UserViewModel>? verifyPayload = await verifyResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel verifiedProfile = verifyPayload!.Data;
+        UserViewModel? verifyPayload = await verifyResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel verifiedProfile = verifyPayload!;
         verifiedProfile.Should().NotBeNull();
         verifiedProfile.FirstName.Should().Be("UpdatedFirstName");
         verifiedProfile.LastName.Should().Be("UpdatedLastName");
@@ -96,9 +96,9 @@ public class UserProfileCrudJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
 
-        HttpResponseMessage user2ProfileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        ApiResponse<UserViewModel>? user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel user2Profile = user2Payload!.Data;
+        HttpResponseMessage user2ProfileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel user2Profile = user2Payload!;
         string user2Id = user2Profile.Id;
         
         // Act: Login as user1 and attempt to update user2's profile
@@ -115,7 +115,7 @@ public class UserProfileCrudJourney(
         };
 
         HttpResponseMessage updateResponse = await Client.PutAsJsonAsync(
-            requestUri: Routes.Users.Update.Replace("{id}", user2Id.ToString()),
+            requestUri: Routes.Users.Item.Replace("{id}", user2Id.ToString()),
             value: updateRequest
         );
         
@@ -133,9 +133,9 @@ public class UserProfileCrudJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        ApiResponse<UserViewModel>? profilePayload = await profileResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel userProfile = profilePayload!.Data;
+        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? profilePayload = await profileResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel userProfile = profilePayload!;
         string userId = userProfile.Id;
 
         // Act: Attempt to update with invalid data (empty names)
@@ -149,7 +149,7 @@ public class UserProfileCrudJourney(
         };
 
         HttpResponseMessage updateResponse = await Client.PutAsJsonAsync(
-            requestUri: Routes.Users.Update.Replace("{id}", userId.ToString()),
+            requestUri: Routes.Users.Item.Replace("{id}", userId.ToString()),
             value: invalidUpdateRequest
         );
         
@@ -168,21 +168,21 @@ public class UserProfileCrudJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Get user ID from current profile
-        HttpResponseMessage currentProfileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        ApiResponse<UserViewModel>? currentProfilePayload = await currentProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel currentProfile = currentProfilePayload!.Data;
+        HttpResponseMessage currentProfileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? currentProfilePayload = await currentProfileResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel currentProfile = currentProfilePayload!;
         string userId = currentProfile.Id;
 
         // Act: Get user by specific ID
         HttpResponseMessage userByIdResponse = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", userId.ToString())
+            Routes.Users.Item.Replace("{id}", userId.ToString())
         );
         
         // Assert
         userByIdResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        ApiResponse<UserViewModel>? userByIdPayload = await userByIdResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel userById = userByIdPayload!.Data;
+        UserViewModel? userByIdPayload = await userByIdResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel userById = userByIdPayload!;
         userById.Should().NotBeNull();
         userById.Id.Should().Be(userId);
         userById.Email.Should().Be(userCredentials.Email);
@@ -199,14 +199,14 @@ public class UserProfileCrudJourney(
         string user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
 
         Client.SetBearerToken(user1Token);
-        HttpResponseMessage user1ProfileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        ApiResponse<UserViewModel>? user1Payload = await user1ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel user1Profile = user1Payload!.Data;
+        HttpResponseMessage user1ProfileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? user1Payload = await user1ProfileResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel user1Profile = user1Payload!;
 
         Client.SetBearerToken(user2Token);
-        HttpResponseMessage user2ProfileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        ApiResponse<UserViewModel>? user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel user2Profile = user2Payload!.Data;
+        HttpResponseMessage user2ProfileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel user2Profile = user2Payload!;
 
         UserUpdateRequestDTO duplicatePhoneRequest = new UserUpdateRequestDTO
         {
@@ -218,7 +218,7 @@ public class UserProfileCrudJourney(
         };
 
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            requestUri: Routes.Users.Update.Replace("{id}", user2Profile.Id.ToString()),
+            requestUri: Routes.Users.Item.Replace("{id}", user2Profile.Id.ToString()),
             value: duplicatePhoneRequest
         );
 

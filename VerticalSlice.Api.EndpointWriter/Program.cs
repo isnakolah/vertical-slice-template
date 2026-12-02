@@ -71,6 +71,21 @@ StepApplicability applicability = new StepApplicability(compilation);
 System.Collections.Immutable.ImmutableArray<INamedTypeSymbol> endpointFilters = applicability.ReadConfigured(StepApplicability.EndpointFiltersAttribute);
 Dictionary<string, IReadOnlyList<string>> filtersByRequest = new Dictionary<string, IReadOnlyList<string>>();
 
+// A filter marked [AppliesToMethods("Post", "Patch")] only wraps endpoints with one of those methods. Only the endpoint
+// writer knows a request's method, so this check is here rather than in StepApplicability.
+bool AppliesToMethod(INamedTypeSymbol filter, TypeFacts request)
+{
+    AttributeData? methods = filter.GetAttributes().FirstOrDefault(attribute => attribute.AttributeClass?.ToDisplayString() == WellKnownNames.AppliesToMethodsAttribute);
+
+    return methods is null
+        || methods.ConstructorArguments
+            .SelectMany(argument => argument.Kind == TypedConstantKind.Array ? argument.Values : [argument])
+            .Any(argument => string.Equals(argument.Value as string, request.Route?.Verb, StringComparison.OrdinalIgnoreCase));
+}
+
+bool Wraps(INamedTypeSymbol filter, INamedTypeSymbol symbol, TypeFacts request) =>
+    applicability.AppliesTo(filter, symbol) && AppliesToMethod(filter, request);
+
 IReadOnlyList<string> FiltersOf(TypeFacts request)
 {
     if (filtersByRequest.TryGetValue(request.ClrFullName, out IReadOnlyList<string>? cached))
@@ -81,7 +96,7 @@ IReadOnlyList<string> FiltersOf(TypeFacts request)
     string[] filters = symbol is null
         ? []
         : endpointFilters
-            .Where(filter => applicability.AppliesTo(filter, symbol))
+            .Where(filter => Wraps(filter, symbol, request))
             .Select(filter => filter.Construct(symbol).ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
             .ToArray();
 
@@ -97,21 +112,28 @@ Func<TypeFacts, bool> Gets(string filterName)
     return request => filter is not null && FiltersOf(request).Any(closed => closed.StartsWith(prefix, StringComparison.Ordinal));
 }
 
-// The errors each of a request's filters declares with [FailsWith], for its ProducesErrors.
+// The errors each of a request's filters declares with [FailsWith], for its ProducesErrors. An [Authorize] request
+// can also be refused by authentication itself, before any filter runs: JwtBearerEvents.OnChallenge answers with
+// RequestErrors.Unauthenticated. Listing it here puts it in the same 401 entry as any 401 the handler returns
+// (CurrentUserErrors.NotFound), so the status is documented once, with every code it can carry.
 IReadOnlyList<string> FilterErrorsOf(TypeFacts request)
 {
     INamedTypeSymbol? symbol = compilation.GetTypeByMetadataName(request.ClrFullName);
 
+    IEnumerable<string> authenticationErrors = request.RequiresAuthorization
+        ? ["global::VerticalSlice.Api.RequestErrors.Unauthenticated"]
+        : [];
+
     return symbol is null
         ? []
-        : endpointFilters
-            .Where(filter => applicability.AppliesTo(filter, symbol))
+        : authenticationErrors.Concat(endpointFilters
+            .Where(filter => Wraps(filter, symbol, request))
             .SelectMany(filter => filter.GetAttributes())
             .Where(attribute => attribute.AttributeClass?.ToDisplayString() == "VerticalSlice.Api.FailsWithAttribute")
             .SelectMany(attribute => attribute.ConstructorArguments.SelectMany(argument => argument.Kind == TypedConstantKind.Array ? argument.Values : [argument]))
             .Select(argument => argument.Value)
             .OfType<ITypeSymbol>()
-            .Select(error => error.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))
+            .Select(error => error.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)))
             .Distinct()
             .ToArray();
 }

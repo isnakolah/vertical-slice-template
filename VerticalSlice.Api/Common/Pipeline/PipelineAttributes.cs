@@ -37,3 +37,14 @@ public sealed class AppliesWhenImplementedAttribute(Type openGeneric) : Attribut
 /// </summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class AppliesWhenValidatedAttribute : Attribute;
+
+/// <summary>
+/// Applies an endpoint filter only to endpoints with one of these methods, as ASP.NET names them in <c>Map{Method}</c>:
+/// <c>"Get"</c>, <c>"Post"</c>, <c>"Put"</c>, <c>"Patch"</c> or <c>"Delete"</c>. The endpoint writer checks it, so a
+/// filter's <see cref="FailsWithAttribute"/> errors are only documented where it runs.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class AppliesToMethodsAttribute(params string[] methods) : Attribute
+{
+    public IReadOnlyList<string> Methods { get; } = methods;
+}

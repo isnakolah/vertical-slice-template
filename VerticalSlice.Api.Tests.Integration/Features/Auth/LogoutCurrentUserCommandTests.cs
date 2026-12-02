@@ -4,39 +4,40 @@ using VerticalSlice.Api.Features.Auth.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.Auth;
 
-/// <summary>POST /api/users/auth/logout: revokes every refresh token the signed-in user has.</summary>
+/// <summary>POST /api/v1/auth/logout: revokes every refresh token the signed-in user has, and answers 204.</summary>
 public class LogoutCurrentUserCommandTests(
         CustomWebApplicationFactory factory
     ) : IntegrationTestBase(factory)
 {
-    [Fact(DisplayName = "LogoutCurrentUserCommand: signing out returns 200, and the refresh token no longer works")]
+    [Fact(DisplayName = "LogoutCurrentUserCommand: signing out returns 204, and the refresh token no longer works")]
     public async Task Logout_RevokesRefreshTokens()
     {
         LoginResponseDTO session = await SignIn();
 
-        HttpResponseMessage logout = await Client.PostAsync(Routes.Users.Logout, null);
-        HttpResponseMessage refresh = await Client.PutAsJsonAsync(Routes.Users.RefreshAccessToken, new { RefreshToken = session.RefreshToken });
+        HttpResponseMessage logout = await Client.PostAsync(Routes.Auth.Logout, null);
+        HttpResponseMessage refresh = await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = session.RefreshToken });
 
-        logout.StatusCode.Should().Be(HttpStatusCode.OK);
+        logout.StatusCode.Should().Be(HttpStatusCode.NoContent);
         await refresh.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.refresh_token_invalid");
     }
 
-    [Fact(DisplayName = "LogoutCurrentUserCommand: signing out with no active session returns a 400 problem, auth.no_active_session")]
-    public async Task Logout_Twice_ReturnsNoActiveSession()
+    [Fact(DisplayName = "LogoutCurrentUserCommand: signing out again is idempotent, 204 with nothing left to revoke")]
+    public async Task Logout_Twice_IsIdempotent()
     {
         await SignIn();
-        (await Client.PostAsync(Routes.Users.Logout, null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PostAsync(Routes.Auth.Logout, null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        HttpResponseMessage response = await Client.PostAsync(Routes.Users.Logout, null);
+        HttpResponseMessage response = await Client.PostAsync(Routes.Auth.Logout, null);
 
-        JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.no_active_session");
-        problem.GetProperty("message").GetString().Should().Be("No active session found for the current user.");
+        // The goal state, signed out, already holds: a retried logout isn't an error.
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await response.Content.ReadAsStringAsync()).Should().BeEmpty();
     }
 
     [Fact(DisplayName = "LogoutCurrentUserCommand: an unauthenticated request returns 401")]
     public async Task Logout_Unauthenticated_ReturnsUnauthorized()
     {
-        HttpResponseMessage response = await Client.PostAsync(Routes.Users.Logout, null);
+        HttpResponseMessage response = await Client.PostAsync(Routes.Auth.Logout, null);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }

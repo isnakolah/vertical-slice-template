@@ -7,14 +7,14 @@ using VerticalSlice.Api.Features.Auth.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
 using UserGetPermissionsOutcome = Outcome<
-    IEnumerable<PermissionViewModel>,
+    Page<PermissionViewModel>,
     UserErrors.NotFound>;
 
 [Authorize]
 [Query(
-    route: Routes.Users.GetPermissions,
+    route: Routes.Users.Permissions,
     summary: "Get permissions for a user",
-    description: "Retrieves the list of permissions assigned to the specified user."
+    description: "Returns the permissions the user holds through their roles, as { data }. The list isn't paged."
 )]
 public sealed record UserGetPermissionsQuery(
         [FromRoute] ApplicationUserId UserId
@@ -38,7 +38,7 @@ public sealed class UserGetPermissionQueryHandler(
         string key = $"{request.UserId}-user-permissions";
 
         if (cache.TryGetValue<PermissionViewModel[]>(key, out PermissionViewModel[]? userPermissions) && userPermissions is {Length: >0})
-            return userPermissions.AsEnumerable();
+            return Page.Of(userPermissions);
 
         userPermissions = await dbContext
             .GetQueryable<UserRole>()
@@ -53,6 +53,6 @@ public sealed class UserGetPermissionQueryHandler(
 
         cache.Set(key, userPermissions);
 
-        return userPermissions.AsEnumerable();
+        return Page.Of(userPermissions);
     }
 }

@@ -55,6 +55,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The OpenAPI document the app serves, against the contract's rules in .spectral.yaml.
+      - name: Lint the OpenAPI document
+        run: bash VerticalSlice.Api/scripts/lint-openapi.sh
+
       - name: Install the Postman CLI
         run: curl -o- "https://dl-cli.pstmn.io/install/linux64.sh" | sh
 

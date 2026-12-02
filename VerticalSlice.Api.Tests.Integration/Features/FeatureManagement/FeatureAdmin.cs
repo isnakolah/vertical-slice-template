@@ -80,9 +80,9 @@ internal sealed record FeatureAdmin(ApplicationUserId UserId, OrganizationId Org
         problem.GetProperty("status").GetInt32().Should().Be((int)status);
         problem.GetProperty("code").GetString().Should().Be(code);
         problem.GetProperty("detail").GetString().Should().Be(message);
-        problem.GetProperty("message").GetString().Should().Be(message);
-        problem.GetProperty("success").GetBoolean().Should().BeFalse();
-        problem.GetProperty("timestamp").ValueKind.Should().Be(JsonValueKind.String);
+        problem.GetProperty("title").GetString().Should().Be(message);
+        problem.TryGetProperty("success", out _).Should().BeFalse(because: "problem details carry no envelope fields");
+        problem.TryGetProperty("timestamp", out _).Should().BeFalse(because: "problem details carry no envelope fields");
         problem.GetProperty("traceId").GetString().Should().NotBeNullOrWhiteSpace();
     }
 }

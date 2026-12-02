@@ -1,0 +1,90 @@
+# Lints the OpenAPI document against the API contract in README.md ("API contract"). The rules the code can check
+# are tests (Features/Contract); these catch what slips into the document itself. Run locally:
+#   bash VerticalSlice.Api/scripts/lint-openapi.sh
+extends: ["spectral:oas"]
+
+rules:
+  # Swashbuckle documents a description per operation from [Query]/[Command] attributes; a summary is required there.
+  operation-description: off
+  # Postman and the tests use the first server; Swashbuckle leaves servers out and export-openapi.sh adds one.
+  oas3-api-servers: off
+  # A template has no contact to publish; a service built from it should turn this back on.
+  info-contact: off
+
+  api-paths-versioned:
+    description: Every client route is under /api/v1 (the health check excepted).
+    message: "{{property}} isn't under /api/v1."
+    severity: error
+    given: $.paths
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        match: "^/(api/v1/|health$)"
+
+  api-paths-kebab-case:
+    description: Path segments are lowercase kebab-case nouns; parameters are {camelCase}.
+    message: "{{property}} has a segment that isn't kebab-case."
+    severity: error
+    given: $.paths
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        match: "^(/([a-z0-9]+(-[a-z0-9]+)*|\\{[a-z][a-zA-Z0-9]*\\}))+$"
+
+  api-errors-are-problem-details:
+    description: Every 4xx and 5xx response is application/problem+json (RFC 9457).
+    message: "{{path}} is an error response that isn't application/problem+json."
+    severity: error
+    given: $.paths.*[get,put,post,patch,delete].responses[?(@property.match(/^[45]/))].content
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        match: "^application/problem\\+json$"
+
+  api-problem-has-code:
+    description: Every documented problem lists the codes it can carry, for clients to branch on.
+    severity: error
+    given: $.paths.*[get,put,post,patch,delete].responses[?(@property.match(/^[45]/) && @property != '401' && @property != '429')].content['application/problem+json'].schema.properties
+    then:
+      field: code
+      function: truthy
+
+  api-no-envelope:
+    description: Success bodies are the resource itself, never a {success, data, message} envelope.
+    message: "{{path}} looks like an envelope."
+    severity: error
+    given: $.components.schemas[*].properties
+    then:
+      - field: success
+        function: falsy
+      - field: timestamp
+        function: falsy
+
+  api-request-id:
+    description: Every response documents the Request-Id header.
+    severity: error
+    given: $.paths.*[get,put,post,patch,delete].responses.*
+    then:
+      field: headers.Request-Id
+      function: truthy
+
+  api-created-has-location:
+    description: A 201 documents Location, the URL of what was created.
+    severity: error
+    given: $.paths.*.post.responses['201']
+    then:
+      field: headers.Location
+      function: truthy
+
+  api-patch-is-merge-patch:
+    description: A PATCH body is application/merge-patch+json (RFC 7396).
+    severity: error
+    given: $.paths.*.patch.requestBody.content
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        match: "^application/merge-patch\\+json$"

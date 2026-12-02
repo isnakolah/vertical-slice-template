@@ -1,6 +1,6 @@
 $kind: http-request
 method: GET
-url: '{{baseUrl}}/api/users/permission-types'
+url: '{{baseUrl}}/api/v1/permissions/types'
 order: 3000
 scripts:
   - type: afterResponse

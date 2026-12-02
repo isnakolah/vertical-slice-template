@@ -21,7 +21,7 @@ public class HttpFaultTests(
         string token = await Client.CreateSoloUser(credentials.Email, credentials.Password);
         Client.SetBearerToken(token);
 
-        HttpResponseMessage response = await Client.GetAsync("/api/todos/999999");
+        HttpResponseMessage response = await Client.GetAsync("/api/v1/todos/999999");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
@@ -29,7 +29,7 @@ public class HttpFaultTests(
         string text = await response.Content.ReadAsStringAsync();
         JsonElement body = JsonDocument.Parse(text).RootElement;
         body.GetProperty("code").GetString().Should().Be("request.malformed");
-        body.GetProperty("success").GetBoolean().Should().BeFalse();
+        body.TryGetProperty("success", out _).Should().BeFalse(because: "problem details carry no envelope fields");
         body.GetProperty("errors").TryGetProperty("id", out _).Should().BeTrue();
 
         // The developer exception page used to send the stack trace, the headers (bearer token included) and the value.

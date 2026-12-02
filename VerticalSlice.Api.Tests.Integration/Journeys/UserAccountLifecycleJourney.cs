@@ -24,14 +24,14 @@ public class UserAccountLifecycleJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
-        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.Current);
         profileResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        UserViewModel? userProfile = await profileResponse.Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? userProfile = await profileResponse.Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
 
         // Step 2: User should be able to access resources (assuming auto-activated)
-        HttpResponseMessage initialAccessResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage initialAccessResponse = await Client.GetAsync(Routes.Users.Current);
         initialAccessResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
         // Step 3: Admin activates user account (explicit activation)
@@ -44,13 +44,13 @@ public class UserAccountLifecycleJourney(
         );
         
         // Note: This might return 200 OK even if user was already active
-        activateResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent);
+        activateResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
         // Step 4: User continues to access resources after activation
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
-        HttpResponseMessage postActivationResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage postActivationResponse = await Client.GetAsync(Routes.Users.Current);
         postActivationResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
         // Step 5: Admin deactivates user account (soft delete)
@@ -58,16 +58,16 @@ public class UserAccountLifecycleJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         HttpResponseMessage deleteResponse = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", userId.ToString())
+            Routes.Users.Item.Replace("{id}", userId.ToString())
         );
         
-        deleteResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent);
+        deleteResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
         
         // Step 6: Deactivated user should not be able to access resources
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
-        HttpResponseMessage deniedAccessResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage deniedAccessResponse = await Client.GetAsync(Routes.Users.Current);
         deniedAccessResponse.StatusCode.Should().Be(HttpStatusCode.NotFound); // The token outlives the user: it's /me that finds no one.
     }
     
@@ -82,8 +82,8 @@ public class UserAccountLifecycleJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
         // Get user ID
-        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        UserViewModel? userProfile = await profileResponse.Content.ReadDataAsync<UserViewModel>();
+        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? userProfile = await profileResponse.Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
 
         // Act: User attempts to activate their own account
@@ -107,17 +107,17 @@ public class UserAccountLifecycleJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
         // Get user ID
-        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        UserViewModel? userProfile = await profileResponse.Content.ReadDataAsync<UserViewModel>();
+        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? userProfile = await profileResponse.Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
 
         // Act: User attempts to delete their own account
         HttpResponseMessage selfDeleteResponse = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", userId.ToString())
+            Routes.Users.Item.Replace("{id}", userId.ToString())
         );
         
         // Assert: Should be forbidden (users shouldn't delete themselves)
-        selfDeleteResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        selfDeleteResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
     
     [Fact(DisplayName = "Lifecycle journey: Admin can manage multiple user accounts")]
@@ -136,14 +136,14 @@ public class UserAccountLifecycleJourney(
         // Get user IDs
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
-        UserViewModel? user1Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? user1Profile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string user1Id = user1Profile!.Id;
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string user2Id = user2Profile!.Id;
         
         // Act as admin
@@ -163,23 +163,23 @@ public class UserAccountLifecycleJourney(
 
         // Step 2: Admin deactivates user1 but keeps user2 active
         HttpResponseMessage delete1Response = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", user1Id.ToString())
+            Routes.Users.Item.Replace("{id}", user1Id.ToString())
         );
         
-        delete1Response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent);
+        delete1Response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         
         // Step 3: Verify user1 cannot access resources
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
 
-        HttpResponseMessage user1AccessResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage user1AccessResponse = await Client.GetAsync(Routes.Users.Current);
         user1AccessResponse.StatusCode.Should().Be(HttpStatusCode.NotFound); // The token outlives the user: it's /me that finds no one.
         
         // Step 4: Verify user2 can still access resources
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
 
-        HttpResponseMessage user2AccessResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage user2AccessResponse = await Client.GetAsync(Routes.Users.Current);
         user2AccessResponse.StatusCode.Should().Be(HttpStatusCode.OK);
     }
     
@@ -217,7 +217,7 @@ public class UserAccountLifecycleJourney(
         // Act: Attempt to delete non-existent user
         string nonExistentUserId = FakeData.UnknownId;
         HttpResponseMessage deleteResponse = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", nonExistentUserId.ToString())
+            Routes.Users.Item.Replace("{id}", nonExistentUserId.ToString())
         );
         
         // Assert: Should return not found

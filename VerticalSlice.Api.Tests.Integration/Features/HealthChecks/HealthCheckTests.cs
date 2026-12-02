@@ -11,8 +11,9 @@ public class HealthCheckTests(CustomWebApplicationFactory factory) : Integration
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        string? text = await response.Content.ReadFromJsonAsync<string>();
+        System.Text.Json.JsonElement body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
 
-        text.Should().Be("Healthy");
+        // An object, like every other success body, so a client parses every response the same way.
+        body.GetProperty("status").GetString().Should().Be("Healthy");
     }
 }

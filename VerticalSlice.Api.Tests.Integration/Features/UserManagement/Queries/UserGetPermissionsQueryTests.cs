@@ -20,13 +20,13 @@ public class UserGetPermissionsQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Get user ID
-        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", userId.ToString())
+            Routes.Users.Permissions.Replace("{userId}", userId.ToString())
         );
         
         // Assert
@@ -49,8 +49,8 @@ public class UserGetPermissionsQueryTests(
         // Get target user ID
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
-        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string targetUserId = targetUserProfile!.Id;
         
         // Act as admin
@@ -58,7 +58,7 @@ public class UserGetPermissionsQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", targetUserId.ToString())
+            Routes.Users.Permissions.Replace("{userId}", targetUserId.ToString())
         );
         
         // Assert
@@ -78,8 +78,8 @@ public class UserGetPermissionsQueryTests(
         // Get user2 ID
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string user2Id = user2Profile!.Id;
         
         // Act as user1 trying to view user2's permissions
@@ -87,7 +87,7 @@ public class UserGetPermissionsQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
 
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", user2Id.ToString())
+            Routes.Users.Permissions.Replace("{userId}", user2Id.ToString())
         );
         
         // Assert
@@ -108,7 +108,7 @@ public class UserGetPermissionsQueryTests(
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", nonExistentUserId.ToString())
+            Routes.Users.Permissions.Replace("{userId}", nonExistentUserId.ToString())
         );
         
         // Assert

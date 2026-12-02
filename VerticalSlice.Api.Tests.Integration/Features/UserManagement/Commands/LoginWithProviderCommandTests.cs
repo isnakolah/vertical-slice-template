@@ -25,7 +25,7 @@ public class LoginWithProviderCommandTests(
 
     // The route binds the enum by its exact name: "google" doesn't bind, "Google" does.
     private static string Login(OAuthProvider provider) =>
-        Routes.Users.LoginWithProvider.Replace("{provider}", provider.ToString());
+        Routes.Auth.LoginWithProvider.Replace("{provider}", provider.ToString());
 
     private static LoginWithProviderRequestDTO ValidRequest => new LoginWithProviderRequestDTO
     {
@@ -47,8 +47,8 @@ public class LoginWithProviderCommandTests(
         first.StatusCode.Should().Be(HttpStatusCode.OK, because: await first.Content.ReadAsStringAsync());
         second.StatusCode.Should().Be(HttpStatusCode.OK, because: await second.Content.ReadAsStringAsync());
 
-        LoginResponseDTO? firstSession = await first.Content.ReadDataAsync<LoginResponseDTO>();
-        LoginResponseDTO? secondSession = await second.Content.ReadDataAsync<LoginResponseDTO>();
+        LoginResponseDTO? firstSession = await first.Content.ReadResourceAsync<LoginResponseDTO>();
+        LoginResponseDTO? secondSession = await second.Content.ReadResourceAsync<LoginResponseDTO>();
 
         firstSession!.AccessToken.Should().NotBeNullOrWhiteSpace();
         firstSession.RefreshToken.Should().NotBeNullOrWhiteSpace();
@@ -83,7 +83,7 @@ public class LoginWithProviderCommandTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.provider_rejected");
-        problem.GetProperty("message").GetString().Should().Be("Failed to authenticate with the external provider.");
+        problem.GetProperty("title").GetString().Should().Be("Failed to authenticate with the external provider.");
         problem.ToString().Should().NotContain("invalid_grant").And.NotContain("secret-detail");
     }
 
@@ -113,7 +113,7 @@ public class LoginWithProviderCommandTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.InternalServerError, "auth.provider_unavailable");
-        problem.GetProperty("message").GetString().Should().Be("The sign-in provider couldn't be reached. Try again later.");
+        problem.GetProperty("title").GetString().Should().Be("The sign-in provider couldn't be reached. Try again later.");
         problem.ToString().Should().NotContain("backend down").And.NotContain("not json");
     }
 
@@ -138,7 +138,7 @@ public class LoginWithProviderCommandTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.provider_profile_incomplete");
-        problem.GetProperty("message").GetString().Should().Be("Provider profile did not return a valid email address.");
+        problem.GetProperty("title").GetString().Should().Be("Provider profile did not return a valid email address.");
     }
 
     [Fact(DisplayName = "LoginWithProviderCommand: a new account's profile without a last name returns auth.provider_profile_incomplete")]
@@ -165,7 +165,7 @@ public class LoginWithProviderCommandTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.account_inactive");
-        problem.GetProperty("message").GetString().Should().Be("Invalid provider or user information");
+        problem.GetProperty("title").GetString().Should().Be("Invalid provider or user information");
     }
 
     [Fact(DisplayName = "LoginWithProviderCommand: a deleted account's email returns auth.account_inactive, not a second account")]
@@ -232,7 +232,7 @@ public class LoginWithProviderCommandTests(
     [Fact(DisplayName = "LoginWithProviderCommand: a provider name the route can't read returns 400")]
     public async Task UnreadableProvider_ReturnsBadRequest()
     {
-        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/users/login/provider/unsupportedprovider", ValidRequest);
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/v1/auth/login/unsupportedprovider", ValidRequest);
 
         // Rejected while binding the route, before any handler runs.
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);

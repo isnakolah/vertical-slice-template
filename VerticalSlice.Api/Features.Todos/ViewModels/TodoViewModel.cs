@@ -1,15 +1,26 @@
+using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.Todos.Entities;
 
 namespace VerticalSlice.Api.Features.Todos.ViewModels;
 
-// Every member maps by name, so there's no Mapping. See TodoViewModel.Mapping.cs.
-public sealed partial record TodoViewModel : IViewModel<Todo>
+/// <summary>A todo as clients see it. Its <see cref="Version"/> is sent as the <c>ETag</c> header, not in the body.</summary>
+public sealed partial record TodoViewModel : IViewModel<Todo>, IVersioned
 {
     public string Id { get; init; } = string.Empty;
-    public DateTime CreatedOn { get; init; }
-    public DateTime? LastUpdatedOn { get; init; }
     public string Title { get; init; } = "";
     public string? Notes { get; init; }
     public bool IsCompleted { get; init; }
-    public DateTime? CompletedOn { get; init; }
+    public DateTime? CompletedAt { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime? UpdatedAt { get; init; }
+
+    [JsonIgnore]
+    public long Version { get; init; }
+
+    private static Mapping<Todo, TodoViewModel> Mapping => from => new()
+    {
+        CompletedAt = from.CompletedOn,
+        CreatedAt = from.CreatedOn,
+        UpdatedAt = from.LastUpdatedOn,
+    };
 }

@@ -11,7 +11,8 @@ namespace VerticalSlice.Api.Generator;
 /// Keeps failure a value on a request's path (Common/Errors). "On the path" means a request handler, a notification
 /// handler, a pipeline step, an endpoint filter, or any method that returns an <c>Outcome</c>/<c>Errors</c>, unless it
 /// or its type is marked <c>[ErrorAdapter]</c>: an adapter is the one place an exception from code the app doesn't own
-/// is caught and turned into an error. Lookups that hide a miss as null (ET0012) are kept out of feature code as well.
+/// is caught and turned into an error. Lookups that hide a miss as null (ET0012) are kept out of feature code as well,
+/// and so are HTTP results (ET0013): a handler returns a value, and the endpoint writer decides how it's sent.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
@@ -67,6 +68,19 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor HttpResultInFeature = new(
+        "ET0013",
+        "Feature code builds an HTTP result",
+        "'{0}' builds an HTTP response in feature code; return the value (or Done for no body) and let the route attribute decide the status, headers and body",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    // ASP.NET's result factories. Only the endpoint writer's generated code and Common/ infrastructure may call them.
+    private static readonly ImmutableHashSet<string> HttpResultFactories = ImmutableHashSet.Create(
+        "Microsoft.AspNetCore.Http.Results",
+        "Microsoft.AspNetCore.Http.TypedResults");
+
     // What to call instead: each one returns its failure.
     private static readonly ImmutableDictionary<string, string> Replacements = new System.Collections.Generic.Dictionary<string, string>
     {
@@ -101,7 +115,7 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
         "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        ImmutableArray.Create(HandlerWithoutOutcome, ThrowOnRequestPath, CatchOnRequestPath, ThrowingCall, ValidatedWithoutInvalid, NullableLookup);
+        ImmutableArray.Create(HandlerWithoutOutcome, ThrowOnRequestPath, CatchOnRequestPath, ThrowingCall, ValidatedWithoutInvalid, NullableLookup, HttpResultInFeature);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -200,6 +214,14 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
     {
         IInvocationOperation invocation = (IInvocationOperation)context.Operation;
         IMethodSymbol method = invocation.TargetMethod;
+
+        if (HttpResultFactories.Contains(method.ContainingType.ToDisplayString()))
+        {
+            if (scope.IsFeatureCode(context.ContainingSymbol))
+                context.ReportDiagnostic(Diagnostic.Create(HttpResultInFeature, invocation.Syntax.GetLocation(), $"{method.ContainingType.Name}.{method.Name}"));
+
+            return;
+        }
 
         if (Lookups.TryGetValue(method.Name, out string? lookup))
         {

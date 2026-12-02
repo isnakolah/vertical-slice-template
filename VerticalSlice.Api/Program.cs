@@ -41,8 +41,12 @@ builder.Services.AddDbContext<IApplicationDbContext, ApplicationDbContext>(optio
         .UseExceptionProcessor();
 });
 
-builder.Services.ConfigureHttpJsonOptions(options => 
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+// camelCase members (the web default), enums as strings, and null members left out rather than sent as null.
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+});
 builder.Services.AddFeatureManagementConfiguration();
 builder.Services.AddGeneratedOptions(builder.Configuration);
 builder.Services.AddMemoryCache();
@@ -77,7 +81,13 @@ if (frontendAllowedOrigins is { Length: > 0 })
 builder.Services.AddGeneratedPipelines();
 
 builder.Services.AddSingleton<ExceptionHandlingFilter>();
-builder.Services.AddProblemDetails();
+string? problemTypeBaseUri = builder.Configuration.GetValue<string>(ProblemDetailsConventions.TypeBaseUriKey);
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = context => ProblemDetailsConventions.Customize(context, problemTypeBaseUri));
+
+// Page cursors are protected so a client can't read or alter them.
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton<ICursorCodec, DataProtectionCursorCodec>();
 builder.Services.AddExceptionHandler<HttpExceptionAdapter>();
 // Minimal APIs only throw a binding failure in Development; elsewhere they send a bare 400. Throwing everywhere lets
 // HttpExceptionAdapter answer RequestErrors.Malformed in every environment.
@@ -90,22 +100,21 @@ builder.Services.AddGeneratedExceptionHandlers();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddRateLimiter(options =>
 {
+    // 429 with Retry-After and a request.rate_limited problem, never ASP.NET's default bare 503.
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = RateLimitConventions.OnRejected;
 
+    // Per signed-in user, or per IP for anonymous requests (sign-in, registration): see RateLimitConventions.PartitionOf.
     options.AddPolicy(PasswordRateLimitedAttribute.PolicyName, context =>
-    {
-        string? clientIp = context.Connection.RemoteIpAddress?.ToString();
-
-        return clientIp is null
-            ? RateLimitPartition.GetNoLimiter("unlimited")
-            : RateLimitPartition.GetSlidingWindowLimiter(clientIp, _ => new SlidingWindowRateLimiterOptions
+        RateLimitConventions.PartitionOf(context) is { } partition
+            ? RateLimitPartition.GetSlidingWindowLimiter(partition, _ => new SlidingWindowRateLimiterOptions
             {
                 PermitLimit = 20,
                 Window = TimeSpan.FromSeconds(10),
                 SegmentsPerWindow = 2,
                 QueueLimit = 0
-            });
-    });
+            })
+            : RateLimitPartition.GetNoLimiter("unidentified"));
 });
 
 builder.Services.RegisterServices(builder.Configuration);
@@ -114,6 +123,9 @@ builder.Services.AddSingleton<ICacheVersionStore, UserCacheVersionInMemoryStore>
 
 Console.WriteLine("[startup] Building web application");
 WebApplication app = builder.Build();
+
+// First, so every response, a fault's included, carries Request-Id and the default cache and security headers.
+app.UseMiddleware<ApiHeadersMiddleware>();
 
 // Outside the exception handler, so each request is logged with the status the client got: a malformed ID is the
 // 400 it was answered with, not the 500 an exception would look like from inside.
@@ -129,6 +141,9 @@ app.UseSerilogRequestLogging(options =>
 // Next, so what ASP.NET or a stray fault throws anywhere below is answered as an error value, with no details.
 // HttpExceptionAdapter logs the faults it turns into 500s.
 app.UseExceptionHandler();
+
+// What routing refuses before any endpoint runs (no such path, method or content type) gets a problem body too.
+app.UseStatusCodePages(StatusCodeProblems.WriteAsync);
 
 // Apply database migrations automatically on startup
 using (IServiceScope scope = app.Services.CreateScope())
@@ -158,13 +173,19 @@ if (frontendAllowedOrigins is { Length: > 0 })
     app.UseCors("FrontendDevClient");
 }
 
-app.UseRateLimiter();
+// After authentication, so a signed-in caller is limited by user rather than by IP.
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.UseHttpsRedirection();
 
-// Health check endpoint for containers
-app.MapGet("/health", () => Results.Ok("Healthy"));
+// Health check endpoint for containers. Unversioned, outside the API's contract.
+app.MapGet("/health", () => TypedResults.Ok(HealthStatus.Healthy))
+    .WithName("Health")
+    .WithSummary("Check the API is up")
+    .WithDescription("For container and load balancer probes. Not versioned, and needs no token.")
+    // The exception handler answers any fault here, as everywhere, with a 500 server.unexpected problem.
+    .ProducesErrors<Outcome<HealthStatus, ServerErrors.Unexpected>>();
 
 app.MapEndpoints();
 

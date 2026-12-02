@@ -73,6 +73,14 @@ public sealed class ApplicationDbContext(
         {
             ApplicationUserId? changeUserId = GetCurrentUserIdSafely();
 
+            // Every save of a versioned row moves its version on, soft deletes included. The version is also the row's
+            // concurrency token, so a save based on a stale read fails rather than overwriting someone else's change.
+            if (entry.Entity is IVersioned && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            {
+                PropertyEntry version = entry.Property(nameof(IVersioned.Version));
+                version.CurrentValue = entry.State == EntityState.Added ? 1L : (long)version.OriginalValue! + 1;
+            }
+
             switch (entry.State)
             {
                 case EntityState.Added:
@@ -140,6 +148,13 @@ public sealed class ApplicationDbContext(
                         .Property(property.Name)
                         .HasConversion<string>();
                 }
+            }
+
+            if (typeof(IVersioned).IsAssignableFrom(entityType.ClrType))
+            {
+                modelBuilder.Entity(entityType.ClrType)
+                    .Property(nameof(IVersioned.Version))
+                    .IsConcurrencyToken();
             }
 
             if (typeof(IHasDomainEvent).IsAssignableFrom(entityType.ClrType))

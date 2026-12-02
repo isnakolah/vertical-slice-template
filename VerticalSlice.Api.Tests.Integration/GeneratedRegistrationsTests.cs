@@ -113,48 +113,42 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public void EndpointMetadata_MatchesWhatHandlersRespondWith()
     {
-        Type featuresResponse = typeof(ApiResponse<IDictionary<string, IEnumerable<FeatureViewModel>>>);
+        Type featuresResponse = typeof(IDictionary<string, IEnumerable<FeatureViewModel>>);
+        Type problem = typeof(ProblemDetails);
+        Type fieldProblem = typeof(HttpValidationProblemDetails);
 
+        // The success body is the handler's value, bare; its status comes from the route attribute. Every error
+        // status is one problem response, with an errors map when any error at that status names fields. Not listed
+        // here, because SharedResponsesOf adds them: the 500, [Authorize]'s 401, the 400 from validation, unknown
+        // query parameters or a bad Idempotency-Key, and the 422 for a reused Idempotency-Key.
         Dictionary<string, (int Status, Type Body)[]> handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
         {
-            // Framework results, returned as IResult.
-            ["RoleCreateCommand"] = [(200, typeof(void)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-            ["PermissionActivateCommand"] = [(200, typeof(void)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-            ["PermissionCreateCommand"] = [(200, typeof(ApiResponse<PermissionViewModel>)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-            // CurrentUserErrors.NotFound is a 401 problem beside [Authorize]'s bodiless 401; the gate's 403; the 409s by ProducesErrors.
-            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationViewModel)), (401, typeof(void)), (401, typeof(ProblemDetails)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-            ["LogoutCurrentUserCommand"] = [(200, typeof(void)), (400, typeof(HttpValidationProblemDetails)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            // [CreateCommand]: 201 with the resource. 409 names fields for RoleNameTaken; the gate's 403.
+            ["RoleCreateCommand"] = [(201, typeof(RoleViewModel)), (403, problem), (409, fieldProblem)],
+            ["PermissionCreateCommand"] = [(201, typeof(PermissionViewModel)), (403, problem), (409, fieldProblem)],
+            ["TodoCreateCommand"] = [(201, typeof(TodoViewModel)), (403, problem), (409, fieldProblem)],
+            ["SoloUserCreateCommand"] = [(201, typeof(UserViewModel)), (403, problem), (409, fieldProblem)],
+            // CurrentUserErrors.NotFound shares the 401 with the authentication challenge.
+            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationViewModel)), (401, problem), (403, problem), (409, fieldProblem)],
 
-            // ApiResult helpers that set the status on an ApiResponse. A failure is written as ProblemDetails.
-            ["TodoGetByIdQuery"] = [(200, typeof(ApiResponse<TodoViewModel>)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails))],
-            ["LoginWithEmailCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (401, typeof(ProblemDetails)), (403, typeof(ProblemDetails))],
+            // [ActionCommand]: 200 with the resource it acted on; a repeat returns it unchanged.
+            ["PermissionActivateCommand"] = [(200, typeof(PermissionViewModel)), (403, problem), (404, problem), (409, fieldProblem)],
+            ["UserActivateCommand"] = [(200, typeof(UserViewModel)), (403, problem), (404, problem), (409, fieldProblem)],
+            ["LoginWithEmailCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem), (409, problem)],
+            ["RefreshAccessTokenCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem), (409, problem)],
 
-            // Ok<string> reports its own 200; ProducesErrors adds a problem per status, the feature gate's 403 included.
-            ["FeatureKillSwitchCommand"] = [(200, typeof(string)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            // Done: 204 with no body.
+            ["LogoutCurrentUserCommand"] = [(204, typeof(void)), (403, problem), (409, fieldProblem)],
+            ["UserDeleteCommand"] = [(204, typeof(void)), (403, problem), (404, problem), (409, fieldProblem), (412, problem)],
 
-            // Ok reports the success; ProducesErrors the feature gate's 403, user.not_found's 404 and the save's 409s.
-            ["UserDeleteCommand"] = [(200, typeof(void)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            // [UpdateCommand] setting explicit state, returned as it now is.
+            ["FeatureKillSwitchCommand"] = [(200, typeof(FeatureSwitchState)), (403, problem), (404, problem), (409, fieldProblem)],
 
-            // Followed through private helper methods.
-            // [Authorize]'s bodiless 401 is documented next to the outcome's 401 (CurrentUserErrors.NotFound, AuthErrors.ProviderRejected).
-            ["RefreshAccessTokenCommand"] = [(200, typeof(ApiResponse<LoginResponseDTO>)), (401, typeof(void)), (401, typeof(ProblemDetails)), (403, typeof(ProblemDetails))],
-
-            // Outcomes sent as ApiResponse<T>: UserErrors.NotFound is a 404, CurrentUserErrors.NotFound a 401 problem
-            // beside [Authorize]'s bodiless 401, and the feature gate's FeatureErrors.Disabled a 403.
-            ["GetUserFeaturesQuery"] = [(200, featuresResponse), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails))],
-            ["GetCurrentUserFeaturesQuery"] = [(200, featuresResponse), (401, typeof(void)), (401, typeof(ProblemDetails)), (403, typeof(ProblemDetails))],
-
-            // PaginatedApiResponse<T> sent as it is; PagingErrors.CursorNotFound is a 400 naming lastId.
-            ["UserGetListQuery"] = [(200, typeof(PaginatedApiResponse<UserViewModel>)), (400, typeof(HttpValidationProblemDetails)), (403, typeof(ProblemDetails))],
-
-            // The success reported by CreatedAtRoute<T> itself; the database's refusals, all 409s, by ProducesErrors.
-            ["TodoCreateCommand"] = [(201, typeof(ApiResponse<TodoViewModel>)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-
-            // CreatedAtRoute<T> reports the success; user.details_taken and the save's refusals, all 409s, by ProducesErrors.
-            ["SoloUserCreateCommand"] = [(201, typeof(ApiResponse<UserViewModel>)), (403, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
-
-            // A record that's missing is a 404 from the handler (user.not_found), not a 400 from validation.
-            ["UserActivateCommand"] = [(200, typeof(void)), (403, typeof(ProblemDetails)), (404, typeof(ProblemDetails)), (409, typeof(HttpValidationProblemDetails))],
+            // Queries: the resource, a page of them, or a map.
+            ["TodoGetByIdQuery"] = [(200, typeof(TodoViewModel)), (403, problem), (404, problem)],
+            ["GetUserFeaturesQuery"] = [(200, featuresResponse), (403, problem), (404, problem)],
+            ["GetCurrentUserFeaturesQuery"] = [(200, featuresResponse), (401, problem), (403, problem)],
+            ["UserGetListQuery"] = [(200, typeof(Page<UserViewModel>)), (403, problem)],
         };
 
         Dictionary<string, RouteEndpoint> endpoints = RoutedEndpoints();
@@ -231,25 +225,40 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         Task<HttpContext> Logout() => server.SendAsync(context =>
         {
             context.Request.Method = HttpMethods.Post;
-            context.Request.Path = Routes.Users.Logout;
+            context.Request.Path = "/" + Routes.Auth.Logout;
             context.Connection.RemoteIpAddress = address;
         });
 
         for (int i = 0; i < 20; i++)
             (await Logout()).Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
 
-        (await Logout()).Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        HttpResponse rejected = (await Logout()).Response;
+
+        rejected.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        int.Parse(rejected.Headers.RetryAfter.ToString(), System.Globalization.CultureInfo.InvariantCulture).Should().BePositive();
+        rejected.ContentType.Should().StartWith("application/problem+json");
+
+        JsonElement problem = JsonDocument.Parse(await new StreamReader(rejected.Body).ReadToEndAsync()).RootElement;
+        problem.GetProperty("code").GetString().Should().Be("request.rate_limited");
     }
 
     private static (int Status, Type Body)[] SharedResponsesOf(Type request, IEnumerable<(int Status, Type Body)> ownResponses)
     {
         List<(int, Type)> shared = [(500, typeof(ProblemDetails))];
+        string verb = RouteOf(request)!.Value.Verb;
+        bool idempotencyKeyed = verb is "POST" or "PATCH";
 
-        if (HasRules(request))
+        // ValidationFilter (RequestErrors.Invalid), UnknownQueryParametersFilter on GET and IdempotencyFilter on
+        // POST and PATCH (IdempotencyErrors.KeyInvalid) all answer 400 with field errors.
+        if ((HasRules(request) || verb == "GET" || idempotencyKeyed) && ownResponses.All(r => r.Status != 400))
             shared.Add((400, typeof(HttpValidationProblemDetails)));
 
+        // The authentication challenge, RequestErrors.Unauthenticated, unless the handler's own 401 is listed.
         if (request.GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>() is not null && ownResponses.All(r => r.Status != 401))
-            shared.Add((401, typeof(void)));
+            shared.Add((401, typeof(ProblemDetails)));
+
+        if (idempotencyKeyed && ownResponses.All(r => r.Status != 422))
+            shared.Add((422, typeof(ProblemDetails)));
 
         return shared.ToArray();
     }
@@ -325,7 +334,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     {
         string[] files = EndpointFiles();
         Dictionary<string, string> mappings = files
-            .SelectMany(file => Regex.Split(File.ReadAllText(file), @"(?=\n\s+endpoints\.Map(?:Get|Post|Put|Delete)\()"))
+            .SelectMany(file => Regex.Split(File.ReadAllText(file), @"(?=\n\s+endpoints\.Map(?:Get|Post|Put|Patch|Delete)\()"))
             .Select(block => (Block: block, Name: Regex.Match(block, @"\.WithName\(""(?<name>\w+)""\)").Groups["name"].Value))
             .Where(mapping => mapping.Name != "")
             .ToDictionary(mapping => mapping.Name, mapping => mapping.Block);
@@ -518,7 +527,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
         // A request answered by an Outcome<...> is a plain record: its route is what makes it a feature.
         Type[] requests = ConcreteTypes
-            .Where(t => t.IsClass && (t.GetInterfaces().Any(i => i is { IsGenericType: true, Name: "IHttpRequest`1" or "IRequest`1" }) || RouteOf(t) is not null))
+            .Where(t => t.IsClass && (t.GetInterfaces().Any(i => i is { IsGenericType: true, Name: "IRequest`1" }) || RouteOf(t) is not null))
             .ToArray();
 
         requests.Should().NotBeEmpty();

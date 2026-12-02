@@ -18,7 +18,7 @@ public class PermissionTypesQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Permissions.Types);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -33,7 +33,7 @@ public class PermissionTypesQueryTests(
         // Arrange - No authentication
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Permissions.Types);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -50,7 +50,7 @@ public class PermissionTypesQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Permissions.Types);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);

@@ -9,7 +9,7 @@ using UserGetCurrentOutcome = Outcome<
 
 [Authorize]
 [Query(
-    route: Routes.Users.GetCurrent,
+    route: Routes.Users.Current,
     summary: "Get the current authenticated user",
     description: "Retrieves the profile of the currently authenticated user based on their authentication token."
 )]

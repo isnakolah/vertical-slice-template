@@ -1,6 +1,6 @@
 $kind: http-request
 method: POST
-url: '{{baseUrl}}/api/users/{{userId}}/activate'
+url: '{{baseUrl}}/api/v1/users/{{userId}}/activate'
 order: 3000
 scripts:
   - type: afterResponse

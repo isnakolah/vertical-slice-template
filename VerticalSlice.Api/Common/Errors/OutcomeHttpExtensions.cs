@@ -28,7 +28,11 @@ public static class OutcomeHttpExtensions
                 ForbiddenError => StatusCodes.Status403Forbidden,
                 NotFoundError => StatusCodes.Status404NotFound,
                 ConflictError => StatusCodes.Status409Conflict,
-            UnexpectedError => StatusCodes.Status500InternalServerError,
+                PreconditionFailedError => StatusCodes.Status412PreconditionFailed,
+                UnsupportedMediaTypeError => StatusCodes.Status415UnsupportedMediaType,
+                UnprocessableError => StatusCodes.Status422UnprocessableEntity,
+                TooManyRequestsError => StatusCodes.Status429TooManyRequests,
+                UnexpectedError => StatusCodes.Status500InternalServerError,
             };
     }
 
@@ -49,12 +53,11 @@ public static class OutcomeHttpExtensions
     extension(Error error)
     {
         /// <summary>
-        /// Converts the error to problem details. An error naming fields (an <see cref="IHasFieldErrors"/>, or a
+        /// Converts the error to problem details (RFC 9457). An error naming fields (an <see cref="IHasFieldErrors"/>, or a
         /// <see cref="ValidationError"/> with a field) becomes <see cref="HttpValidationProblemDetails"/> with them in
-        /// <c>errors</c>. The <c>success</c>,
-        /// <c>message</c> and <c>timestamp</c> extensions match what <see cref="ApiResponse{T}"/> failures send, so
-        /// clients see one error shape whichever way an endpoint is written. Title, type and <c>traceId</c> are
-        /// filled in by the problem details service.
+        /// <c>errors</c>. <c>title</c> is the error's message, which is fixed per error type, and <c>code</c> its stable
+        /// machine key. <c>type</c> (a URI per code) and <c>traceId</c> (equal to the <c>Request-Id</c> header) are filled
+        /// in by the problem details service, from <see cref="ProblemDetailsConventions"/>.
         /// </summary>
         public ProblemDetails ToProblemDetails()
         {
@@ -71,11 +74,9 @@ public static class OutcomeHttpExtensions
                 : new HttpValidationProblemDetails(fields.ToDictionary(pair => pair.Key, pair => pair.Value));
 
             problem.Status = error.ToStatusCode();
+            problem.Title = error.Message;
             problem.Detail = error.Message;
             problem.Extensions[CodeExtension] = error.Code;
-            problem.Extensions["success"] = false;
-            problem.Extensions["message"] = error.Message;
-            problem.Extensions["timestamp"] = DateTime.UtcNow;
 
             return problem;
         }

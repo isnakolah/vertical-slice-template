@@ -28,12 +28,12 @@ public class OrganizationAdminFeatureOverridesTests(
             && o.OrganizationId != null
             && o.IsEnabled == true);
 
-        HttpResponseMessage response = await Client.GetAsync(Routes.Features.GetCurrentUser);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.CurrentUser);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("data").EnumerateObject()
+        body.EnumerateObject()
             .SelectMany(group => group.Value.EnumerateArray())
             .Should().HaveCount(overrides.Length);
     }

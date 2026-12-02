@@ -49,13 +49,13 @@ internal static class HttpClientHelpers
 
         public Task<HttpResponseMessage> PostCreateUser(UserCreateRequestDTO user) =>
             client.PostAsJsonAsync(
-                requestUri: Routes.Users.Register,
+                requestUri: Routes.Auth.Register,
                 value: user);
 
         public async Task<string> CreateOrganization()
         {
             HttpResponseMessage response = await client.PostAsJsonAsync(
-                Routes.Organizations.Create,
+                Routes.Organizations.Collection,
                 new { Name = "Test Organization", Slug = $"test-org-{Guid.NewGuid():N}", Status = "Active", Addresses = FakeData.FakeOrganizationAddresses() });
 
             response.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -68,17 +68,18 @@ internal static class HttpClientHelpers
 
     extension(HttpContent content)
     {
-        // Endpoints wrap what they return in an ApiResponse.
-        public async Task<T?> ReadDataAsync<T>()
-        {
-            ApiResponse<T>? response = await content.ReadFromJsonAsync<ApiResponse<T>>(ApiJsonOptions);
+        /// <summary>A success body: the resource itself, with no envelope around it.</summary>
+        public Task<T?> ReadResourceAsync<T>() => content.ReadFromJsonAsync<T>(ApiJsonOptions);
 
-            return response is null ? default : response.Data;
-        }
+        /// <summary>A page of a collection: <c>{ data, nextCursor }</c>, with nextCursor left out on the last page.</summary>
+        public async Task<Page<T>> ReadPageAsync<T>() => (await content.ReadFromJsonAsync<Page<T>>(ApiJsonOptions))!;
     }
 
     extension(HttpResponseMessage response)
     {
+        /// <summary>The resource's version as sent in <c>ETag</c>, for <c>If-Match</c> or <c>If-None-Match</c>.</summary>
+        public string ETag => response.Headers.ETag?.Tag ?? throw new InvalidOperationException("The response has no ETag.");
+
         /// <summary>
         /// A 400 or 409 that names the fields at fault: ProblemDetails whose <c>errors</c> are keyed by JSON path, as the
         /// client sent them ("email", "newUser.phoneNumber", "addresses[0].city"), each with its messages.
@@ -109,24 +110,13 @@ internal static class HttpClientHelpers
 
             HttpResponseMessage response = await client
                 .PostAsJsonAsync(
-                    requestUri: Routes.Users.LoginWithEmail,
+                    requestUri: Routes.Auth.Login,
                     value: loginDTO
                 );
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-            string jsonString = await response.Content.ReadAsStringAsync();
-            JsonDocument jsonDoc = JsonDocument.Parse(jsonString);
-            
-            if (jsonDoc.RootElement.TryGetProperty("data", out JsonElement dataElement) ||
-                jsonDoc.RootElement.TryGetProperty("Data", out dataElement))
-            {
-                LoginResponseDTO? authResponse = dataElement.Deserialize<LoginResponseDTO>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                if (authResponse is not null)
-                    return authResponse;
-            }
-            
-            throw new InvalidOperationException($"Could not extract auth response from response: {jsonString}");
+            return (await response.Content.ReadResourceAsync<LoginResponseDTO>())!;
         }
         
         public async Task<string> CreatePermission()
@@ -143,28 +133,15 @@ internal static class HttpClientHelpers
             };
 
             HttpResponseMessage response = await client.PostAsJsonAsync(
-                Routes.Users.CreatePermission,
+                Routes.Permissions.Collection,
                 permissionCreateRequest
             );
 
-            response.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.OK, HttpStatusCode.Forbidden);
+            response.StatusCode.Should().Be(HttpStatusCode.Created);
 
-            string jsonString = await response.Content.ReadAsStringAsync();
-            JsonDocument jsonDoc = JsonDocument.Parse(jsonString);
-            
-            if (jsonDoc.RootElement.TryGetProperty("data", out JsonElement dataElement) ||
-                jsonDoc.RootElement.TryGetProperty("Data", out dataElement))
-            {
-                if (dataElement.TryGetProperty("id", out JsonElement idElement) ||
-                    dataElement.TryGetProperty("Id", out idElement))
-                {
-                    string? id = idElement.GetString();
-                    if (!string.IsNullOrEmpty(id))
-                        return id;
-                }
-            }
-            
-            throw new InvalidOperationException($"Could not extract permission ID from response: {jsonString}");
+            JsonElement permission = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+            return permission.GetProperty("id").GetString()!;
         }
     }
 }

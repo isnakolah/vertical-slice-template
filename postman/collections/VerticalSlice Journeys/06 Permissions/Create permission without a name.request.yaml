@@ -1,6 +1,6 @@
 $kind: http-request
 method: POST
-url: '{{baseUrl}}/api/users/permissions'
+url: '{{baseUrl}}/api/v1/permissions'
 order: 8000
 headers:
   - key: Content-Type

@@ -11,28 +11,32 @@ using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.Todos;
 
 /// <summary>
-/// PUT /api/todos/{id}/complete, the first endpoint on errors as values: its outcome declares
-/// <c>TodoErrors.NotFound</c> (404) and <c>TodoErrors.AlreadyCompleted</c> (409).
+/// POST /api/v1/todos/{id}/complete, an action on a todo. It's idempotent: completing a completed todo returns it
+/// unchanged, so a retried request gets the same answer. Its only client error of its own is <c>TodoErrors.NotFound</c>.
 /// </summary>
 public class TodoCompleteCommandTests(
     CustomWebApplicationFactory factory
 ) : IntegrationTestBase(factory)
 {
+    private const string CompletePath = "/api/v1/todos/{id}/complete";
+
     private readonly CustomWebApplicationFactory _factory = factory;
 
-    [Fact(DisplayName = "TodoCompleteCommand: an open todo returns 200 with the completed todo in ApiResponse")]
+    [Fact(DisplayName = "TodoCompleteCommand: an open todo returns 200 with the completed todo, bare")]
     public async Task OpenTodo_ReturnsCompletedTodo()
     {
         await SignIn(Client);
         TodoViewModel todo = await CreateTodo(Client, "Finish me");
 
-        HttpResponseMessage response = await Client.PutAsync(Complete(todo.Id), null);
+        HttpResponseMessage response = await Client.PostAsync(Complete(todo.Id), null);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("success").GetBoolean().Should().BeTrue();
-        body.GetProperty("data").GetProperty("isCompleted").GetBoolean().Should().BeTrue();
-        body.GetProperty("data").GetProperty("completedOn").ValueKind.Should().Be(JsonValueKind.String);
+        body.TryGetProperty("success", out _).Should().BeFalse(because: "a success body is the resource, with no envelope");
+        body.GetProperty("id").GetString().Should().Be(todo.Id);
+        body.GetProperty("isCompleted").GetBoolean().Should().BeTrue();
+        body.GetProperty("completedAt").ValueKind.Should().Be(JsonValueKind.String);
+        response.Headers.ETag.Should().NotBeNull(because: "a todo carries its version");
     }
 
     [Fact(DisplayName = "TodoCompleteCommand: an unknown todo returns a 404 problem with the error's code")]
@@ -40,7 +44,7 @@ public class TodoCompleteCommandTests(
     {
         await SignIn(Client);
 
-        HttpResponseMessage response = await Client.PutAsync(Complete(FakeData.UnknownId), null);
+        HttpResponseMessage response = await Client.PostAsync(Complete(FakeData.UnknownId), null);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
@@ -48,34 +52,27 @@ public class TodoCompleteCommandTests(
         JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         problem.GetProperty("status").GetInt32().Should().Be(404);
         problem.GetProperty("code").GetString().Should().Be("todo.not_found");
+        problem.GetProperty("type").GetString().Should().EndWith("/problems/todo.not_found");
+        problem.GetProperty("title").GetString().Should().Be("Todo not found");
         problem.GetProperty("detail").GetString().Should().Be("Todo not found");
         problem.GetProperty("traceId").GetString().Should().NotBeNullOrWhiteSpace();
-        // The fields ApiResponse failures send, so clients read every error the same way.
-        problem.GetProperty("success").GetBoolean().Should().BeFalse();
-        problem.GetProperty("message").GetString().Should().Be("Todo not found");
+        problem.TryGetProperty("success", out _).Should().BeFalse(because: "problem details carry no envelope fields");
     }
 
-    [Fact(DisplayName = "TodoCompleteCommand: completing a completed todo returns a 409 problem and keeps the first completion time")]
-    public async Task CompletedTodo_ReturnsConflictProblem()
+    [Fact(DisplayName = "TodoCompleteCommand: completing a completed todo returns 200 with it unchanged, keeping the first completion time")]
+    public async Task CompletedTodo_ReturnsItUnchanged()
     {
         await SignIn(Client);
         TodoViewModel todo = await CreateTodo(Client, "Finish me once");
-        TodoViewModel? first = await (await Client.PutAsync(Complete(todo.Id), null)).Content.ReadDataAsync<TodoViewModel>();
+        HttpResponseMessage firstResponse = await Client.PostAsync(Complete(todo.Id), null);
+        TodoViewModel? first = await firstResponse.Content.ReadResourceAsync<TodoViewModel>();
 
-        HttpResponseMessage response = await Client.PutAsync(Complete(todo.Id), null);
+        HttpResponseMessage response = await Client.PostAsync(Complete(todo.Id), null);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
-
-        JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        problem.GetProperty("status").GetInt32().Should().Be(409);
-        problem.GetProperty("code").GetString().Should().Be("todo.already_completed");
-        problem.GetProperty("detail").GetString().Should().StartWith("The todo was already completed at ");
-        problem.GetProperty("success").GetBoolean().Should().BeFalse();
-        problem.GetProperty("traceId").GetString().Should().NotBeNullOrWhiteSpace();
-
-        TodoViewModel? stored = await (await Client.GetAsync(Routes.Todos.GetById.Replace("{id}", todo.Id))).Content.ReadDataAsync<TodoViewModel>();
-        stored!.CompletedOn.Should().Be(first!.CompletedOn, because: "the refused completion must not move it");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        TodoViewModel? again = await response.Content.ReadResourceAsync<TodoViewModel>();
+        again!.CompletedAt.Should().Be(first!.CompletedAt, because: "a repeated completion must not move it");
+        response.ETag.Should().Be(firstResponse.ETag, because: "nothing was saved the second time");
     }
 
     [Fact(DisplayName = "TodoCompleteCommand: another organization's todo returns 404")]
@@ -87,7 +84,7 @@ public class TodoCompleteCommandTests(
         HttpClient outsider = _factory.CreateClient();
         await SignIn(outsider);
 
-        HttpResponseMessage response = await outsider.PutAsync(Complete(mine.Id), null);
+        HttpResponseMessage response = await outsider.PostAsync(Complete(mine.Id), null);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("todo.not_found");
@@ -103,48 +100,41 @@ public class TodoCompleteCommandTests(
 
         Dictionary<int, ApiResponseType> responses = description.SupportedResponseTypes.ToDictionary(response => response.StatusCode);
 
-        responses[200].Type.Should().Be(typeof(ApiResponse<TodoViewModel>));
+        responses[200].Type.Should().Be(typeof(TodoViewModel));
         responses[404].ApiResponseFormats.Select(format => format.MediaType).Should().Contain("application/problem+json");
         responses[409].ApiResponseFormats.Select(format => format.MediaType).Should().Contain("application/problem+json");
 
-        description.ActionDescriptor.EndpointMetadata.OfType<ErrorResponseMetadata>().Should().BeEquivalentTo(
-        [
-            // From the feature gate's [FailsWith], not the handler.
-            new ErrorResponseMetadata(403, "FeatureErrors.Disabled", ["feature.disabled"], HasFieldErrors: false),
-            new ErrorResponseMetadata(404, "TodoErrors.NotFound", ["todo.not_found"], HasFieldErrors: false),
-            new ErrorResponseMetadata(409, "TodoErrors.AlreadyCompleted, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing",
-                ["todo.already_completed", "persistence.duplicate", "persistence.reference_missing"], HasFieldErrors: true),
-            new ErrorResponseMetadata(500, "PersistenceErrors.SaveFailed, ServerErrors.Unexpected",
-                ["persistence.save_failed", "server.unexpected"], HasFieldErrors: false),
-        ]);
-    }
-
-    [Fact(DisplayName = "TodoCompleteCommand: the OpenAPI document lists the 404 and 409 with their error names")]
-    public void OpenApiDocument_ListsTheErrors()
-    {
-        OpenApiOperation operation = _factory.Services.GetRequiredService<ISwaggerProvider>().GetSwagger("v1")
-            .Paths["/api/todos/{id}/complete"].Operations![HttpMethod.Put];
-
-        operation.Responses!["404"].Description.Should().Be("TodoErrors.NotFound");
-        operation.Responses["409"].Description.Should().Be("TodoErrors.AlreadyCompleted, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing");
-        operation.Responses["500"].Description.Should().Be("PersistenceErrors.SaveFailed, ServerErrors.Unexpected");
+        description.ActionDescriptor.EndpointMetadata.OfType<ErrorResponseMetadata>()
+            .ToDictionary(metadata => metadata.StatusCode, metadata => metadata.Codes)
+            .Should().BeEquivalentTo(new Dictionary<int, string[]>
+            {
+                // The idempotency filter's [FailsWith]: POST endpoints take an Idempotency-Key.
+                [400] = ["idempotency.key_invalid"],
+                // The authentication challenge, documented for every [Authorize] endpoint.
+                [401] = ["request.unauthenticated"],
+                // The feature gate's [FailsWith], not the handler's.
+                [403] = ["feature.disabled"],
+                [404] = ["todo.not_found"],
+                [409] = ["idempotency.in_progress", "persistence.duplicate", "persistence.reference_missing", "persistence.changed"],
+                [422] = ["idempotency.key_reused"],
+                [500] = ["persistence.save_failed", "server.unexpected"],
+            });
     }
 
     [Fact(DisplayName = "TodoCompleteCommand: each problem response's schema lists exactly the codes that status can carry")]
     public void OpenApiDocument_ListsTheCodesPerStatus()
     {
         OpenApiOperation operation = _factory.Services.GetRequiredService<ISwaggerProvider>().GetSwagger("v1")
-            .Paths["/api/todos/{id}/complete"].Operations![HttpMethod.Put];
+            .Paths[CompletePath].Operations![HttpMethod.Post];
 
         string[] CodesOf(string status) =>
             operation.Responses![status].Content!["application/problem+json"].Schema!.Properties!["code"].Enum!
                 .Select(code => code!.GetValue<string>()).ToArray();
 
-        // A save's Changed is answered as TodoErrors.NotFound, so it's documented as that, under 404.
-        CodesOf("403").Should().Equal("feature.disabled");
-        CodesOf("404").Should().Equal("todo.not_found");
-        CodesOf("409").Should().Equal("todo.already_completed", "persistence.duplicate", "persistence.reference_missing");
-        CodesOf("500").Should().Equal("persistence.save_failed", "server.unexpected");
+        CodesOf("403").Should().BeEquivalentTo("feature.disabled");
+        CodesOf("404").Should().BeEquivalentTo("todo.not_found");
+        CodesOf("409").Should().BeEquivalentTo("idempotency.in_progress", "persistence.duplicate", "persistence.reference_missing", "persistence.changed");
+        CodesOf("500").Should().BeEquivalentTo("persistence.save_failed", "server.unexpected");
 
         operation.Responses!["409"].Content!["application/problem+json"].Schema!.Properties.Should().ContainKey("errors");
         operation.Responses["404"].Content!["application/problem+json"].Schema!.Properties.Should().NotContainKey("errors");
@@ -159,9 +149,9 @@ public class TodoCompleteCommandTests(
 
     private static async Task<TodoViewModel> CreateTodo(HttpClient client, string title)
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = title });
+        HttpResponseMessage response = await client.PostAsJsonAsync(Routes.Todos.Collection, new TodoCreateDTO { Title = title });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadDataAsync<TodoViewModel>())!;
+        return (await response.Content.ReadResourceAsync<TodoViewModel>())!;
     }
 
     private static string Complete(string id) => Routes.Todos.Complete.Replace("{id}", id);

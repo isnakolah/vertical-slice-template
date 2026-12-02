@@ -1,35 +1,42 @@
 using System.Linq.Expressions;
-using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.Todos.Entities;
+using VerticalSlice.Api.Features.Todos.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Features.Todos.Queries;
 
 using TodoGetListOutcome = Outcome<
-    PaginatedApiResponse<TodoViewModel>,
-    PagingErrors.CursorNotFound>;
-
-public enum TodoSortBy { CreatedOn, Title }
+    Page<TodoViewModel>,
+    PagingErrors.InvalidCursor,
+    RequestErrors.Invalid>;
 
 [Authorize]
 [Query(
-    route: Routes.Todos.List,
+    route: Routes.Todos.Collection,
     summary: "List todos",
-    description: "Returns a sortable, cursor-paginated list of todos in the current user's organizations. Optionally filters by completion status and a search term matching the start of the title."
+    description: "Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by isCompleted and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20)."
 )]
 public sealed record TodoGetListQuery(
         [FromQuery] bool? IsCompleted = null,
-        [FromQuery] TodoId? LastId = null,
-        [FromQuery] int? PageSize = 10,
-        [FromQuery] string? SearchTerm = null,
-        [FromQuery] TodoSortBy SortBy = TodoSortBy.CreatedOn,
-        [FromQuery] bool SortDescending = true
-    ) : ISortedPaginatedHttpRequest<TodoId, TodoSortBy, TodoViewModel>;
+        [FromQuery] string? Q = null,
+        [FromQuery] string? Cursor = null,
+        [FromQuery] int? Limit = null,
+        [FromQuery] string? Sort = null
+    ) : IPagedRequest, IValidatable
+{
+    public static readonly string[] SortFields = ["createdAt", "title"];
+    public const string DefaultSort = "-createdAt";
+
+    public void Validate(Rules rules)
+    {
+        Paging.Validate(rules, Limit, Sort, SortFields);
+    }
+}
 
 public sealed class TodoGetListQueryHandler(
-        IApplicationDbContext dbContext
+        IApplicationDbContext dbContext,
+        ICursorCodec cursors
     ) : IRequestHandler<TodoGetListQuery, TodoGetListOutcome>
 {
     public async Task<TodoGetListOutcome> HandleAsync(TodoGetListQuery request, CancellationToken cancellationToken)
@@ -40,28 +47,28 @@ public sealed class TodoGetListQueryHandler(
                 condition: request.IsCompleted.HasValue,
                 predicate: todo => todo.IsCompleted == request.IsCompleted)
             .ConditionalWhere(
-                condition: !string.IsNullOrWhiteSpace(request.SearchTerm),
-                predicate: todo => todo.Title.StartsWith(request.SearchTerm!));
+                condition: !string.IsNullOrWhiteSpace(request.Q),
+                predicate: todo => todo.Title.StartsWith(request.Q!));
 
-        (IQueryable<Todo> page, PagingErrors.CursorNotFound? error) = await (request.SortBy switch
+        SortOrder sort = SortOrder.Parse(request.Sort, TodoGetListQuery.DefaultSort);
+        string filter = DataProtectionCursorCodec.HashFilters(request.IsCompleted, request.Q);
+
+        (PageQuery<Todo> page, PagingErrors.InvalidCursor? error) = await (sort.Field switch
         {
-            TodoSortBy.Title => Page(todo => todo.Title),
+            "title" => Page(todo => todo.Title),
             _ => Page(todo => todo.CreatedOn),
         });
 
-        if (error is PagingErrors.CursorNotFound)
+        if (error is PagingErrors.InvalidCursor)
             return error;
 
-        TodoViewModel[] todos = await page
+        TodoViewModel[] todos = await page.Rows
             .ProjectToTodoViewModel()
             .ToArrayAsync(cancellationToken);
 
-        int pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);
-        string nextId = todos.Length == pageSize ? todos[^1].Id : string.Empty;
+        return page.ToPage(todos, todo => todo.Id);
 
-        return ApiResult.Ok(todos, request.LastId.GetValueOrDefault(), nextId, pageSize);
-
-        Task<Outcome<IQueryable<Todo>, PagingErrors.CursorNotFound>> Page<TKey>(Expression<Func<Todo, TKey>> sortKey) =>
-            query.PageAsync(sortKey, request.SortDescending, todo => todo.Id, request.LastId, request.PageSize, cancellationToken);
+        Task<Outcome<PageQuery<Todo>, PagingErrors.InvalidCursor>> Page<TKey>(Expression<Func<Todo, TKey>> sortKey) =>
+            query.PageAsync(request, sort, filter, cursors, sortKey, todo => todo.Id, cancellationToken);
     }
 }

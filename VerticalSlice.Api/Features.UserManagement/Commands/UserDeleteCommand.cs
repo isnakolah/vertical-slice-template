@@ -4,20 +4,22 @@ using Microsoft.AspNetCore.Mvc;
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
 using UserDeleteOutcome = Outcome<
-    Ok,
+    Done,
     UserErrors.NotFound,
+    RequestErrors.PreconditionFailed,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
 [Authorize]
 [DeleteCommand(
-    route: Routes.Users.Delete,
+    route: Routes.Users.Item,
     summary: "Delete a user account",
-    description: "Accepts a user ID as a route parameter, deletes the corresponding user from the database, and returns an OK result."
+    description: "Soft-deletes the user and frees their email for a new account. A user who is already deleted is a 404: a client retrying after a timeout should treat that as gone."
 )]
 public sealed record UserDeleteCommand(
-        [FromRoute] ApplicationUserId Id
+        [FromRoute] ApplicationUserId Id,
+        [FromHeader(Name = "If-Match")] string? IfMatch = null
     );
 
 public sealed class UserDeleteCommandHandler(
@@ -36,6 +38,11 @@ public sealed class UserDeleteCommandHandler(
         if (error is UserErrors.NotFound)
             return error;
 
+        RequestErrors.PreconditionFailed? stale = ETag.Check(request.IfMatch, user.Version);
+
+        if (stale is RequestErrors.PreconditionFailed)
+            return stale;
+
         // Frees the address for a new account: the unique index on Email covers deleted users too.
         user.Update(email: $"{user.Email}+deleted");
 
@@ -53,6 +60,6 @@ public sealed class UserDeleteCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.Ok();
+        return Done.Value;
     }
 }

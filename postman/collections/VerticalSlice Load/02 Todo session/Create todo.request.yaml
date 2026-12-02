@@ -1,6 +1,6 @@
 $kind: http-request
 method: POST
-url: '{{baseUrl}}/api/todos'
+url: '{{baseUrl}}/api/v1/todos'
 order: 2000
 headers:
   - key: Content-Type
@@ -23,4 +23,4 @@ scripts:
       pm.test('201 Created', () => pm.response.to.have.status(201));
 
       if (pm.response.code === 201)
-        pm.collectionVariables.set('todoId', pm.response.json().data.id);
+        pm.collectionVariables.set('todoId', pm.response.json().id);

@@ -131,11 +131,13 @@ public class OutcomeTests
         notFound.Status.Should().Be(404);
         notFound.Detail.Should().Be("Todo not found");
         notFound.Extensions[OutcomeHttpExtensions.CodeExtension].Should().Be("todo.not_found");
-        notFound.Extensions["success"].Should().Be(false);
+        notFound.Extensions.Should().NotContainKey("success", because: "problem details carry no envelope fields");
         notFound.Should().NotBeOfType<HttpValidationProblemDetails>();
 
         conflict.Status.Should().Be(409);
         conflict.Extensions[OutcomeHttpExtensions.CodeExtension].Should().Be("todo.already_completed");
-        conflict.Detail.Should().Contain("2026-01-02T03:04:05");
+        // RFC 9457: a title doesn't change from one occurrence to the next, so neither does the message it's made from.
+        conflict.Title.Should().Be("The todo was already completed.");
+        conflict.Detail.Should().Be(conflict.Title);
     }
 }

@@ -8,6 +8,10 @@ namespace VerticalSlice.Api;
 //   ├── ForbiddenError           closed: 403
 //   ├── NotFoundError            closed: 404
 //   ├── ConflictError            closed: 409
+//   ├── PreconditionFailedError  closed: 412, an If-Match that no longer names the current version
+//   ├── UnsupportedMediaTypeError closed: 415, a body in a content type the endpoint doesn't read
+//   ├── UnprocessableError       closed: 422, a well-formed request that can't be applied as sent
+//   ├── TooManyRequestsError     closed: 429, the caller is over a rate limit
 //   └── UnexpectedError          closed: 500, a failure the client can't fix; its message never says why
 //         └── sealed records     one per specific failure, nested in the feature's XxxErrors class
 //
@@ -38,6 +42,18 @@ public closed record NotFoundError(string Code, string Message) : Error(Code, Me
 
 /// <summary>The request conflicts with the resource's current state.</summary>
 public closed record ConflictError(string Code, string Message) : Error(Code, Message);
+
+/// <summary>The request was conditional (<c>If-Match</c>) and the resource has changed since the client read it.</summary>
+public closed record PreconditionFailedError(string Code, string Message) : Error(Code, Message);
+
+/// <summary>The body is in a content type the endpoint doesn't read, such as form data sent to a JSON endpoint.</summary>
+public closed record UnsupportedMediaTypeError(string Code, string Message) : Error(Code, Message);
+
+/// <summary>The request is well formed but can't be applied as sent, such as an idempotency key reused for another payload.</summary>
+public closed record UnprocessableError(string Code, string Message) : Error(Code, Message);
+
+/// <summary>The caller has sent too many requests; the response says when to retry.</summary>
+public closed record TooManyRequestsError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>
 /// Something failed that the client can't fix, such as a database that refused a save for a reason it can't act on.

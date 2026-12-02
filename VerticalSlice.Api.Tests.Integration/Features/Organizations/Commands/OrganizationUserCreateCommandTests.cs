@@ -35,7 +35,7 @@ public class OrganizationUserCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Organizations.CreateUser.Replace("{organizationId}", FakeData.UnknownId), // Assuming this is the route
+            Routes.Organizations.Members.Replace("{organizationId}", FakeData.UnknownId), // Assuming this is the route
             organizationUserCreateRequest
         );
         
@@ -75,7 +75,7 @@ public class OrganizationUserCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Organizations.CreateUser.Replace("{organizationId}", FakeData.UnknownId),
+            Routes.Organizations.Members.Replace("{organizationId}", FakeData.UnknownId),
             invalidRequest
         );
         
@@ -107,7 +107,7 @@ public class OrganizationUserCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Organizations.CreateUser.Replace("{organizationId}", FakeData.UnknownId),
+            Routes.Organizations.Members.Replace("{organizationId}", FakeData.UnknownId),
             organizationUserCreateRequest
         );
         

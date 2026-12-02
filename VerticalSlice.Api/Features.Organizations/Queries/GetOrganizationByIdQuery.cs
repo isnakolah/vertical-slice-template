@@ -11,7 +11,7 @@ using GetOrganizationByIdOutcome = Outcome<
     RequestErrors.Invalid>;
 
 [Authorize]
-[Query(Routes.Organizations.GetById,
+[Query(Routes.Organizations.Item,
     summary: "Get organization by ID",
     description: "Retrieves the organization details for the specified ID."
 )]

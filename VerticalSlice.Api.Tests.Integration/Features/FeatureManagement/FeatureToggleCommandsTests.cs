@@ -1,17 +1,20 @@
 using System.Net;
+using System.Text.Json;
+using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.FeatureManagement;
 
 /// <summary>
-/// The three toggles: a feature that doesn't exist is <c>FeatureErrors.NotFound</c> (404, <c>feature.not_found</c>),
-/// and a feature switched off for the caller is answered by the feature gate with <c>FeatureErrors.Disabled</c>
-/// (403, <c>feature.disabled</c>).
+/// The three state endpoints, PUT with <c>{ "enabled": bool }</c>: a feature that doesn't exist is
+/// <c>FeatureErrors.NotFound</c> (404, <c>feature.not_found</c>), and a feature switched off for the caller is answered
+/// by the feature gate with <c>FeatureErrors.Disabled</c> (403, <c>feature.disabled</c>). Setting the state that
+/// already holds succeeds with the same answer, so each is safe to retry.
 /// </summary>
 /// <remarks>
-/// The kill switch's success path isn't exercised: it changes the feature for every user, and the test classes
-/// share one database.
+/// The kill switch is only set to the state it's in: changing it changes the feature for every user, and the test
+/// classes share one database.
 /// </remarks>
 public class FeatureToggleCommandsTests(
     CustomWebApplicationFactory factory
@@ -24,21 +27,37 @@ public class FeatureToggleCommandsTests(
     {
         await FeatureAdmin.SignUp(Client, _factory.Services);
 
-        HttpResponseMessage response = await Client.PutAsync(KillSwitch(FakeData.UnknownId, targetState: false), null);
+        HttpResponseMessage response = await Client.PutAsJsonAsync(KillSwitch(FakeData.UnknownId), new { Enabled = false });
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "feature.not_found", "Feature not found");
     }
 
-    [Fact(DisplayName = "FeatureKillSwitchCommand: switching a feature to the state it's in returns 200 and changes nothing")]
-    public async Task KillSwitch_SameState_ReturnsNoChange()
+    [Fact(DisplayName = "FeatureKillSwitchCommand: setting the state a feature is in returns 200 with that state")]
+    public async Task KillSwitch_SameState_ReturnsTheState()
     {
         await FeatureAdmin.SignUp(Client, _factory.Services);
         FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetUserFeatures");
 
-        HttpResponseMessage response = await Client.PutAsync(KillSwitch(featureId, targetState: true), null);
+        HttpResponseMessage response = await Client.PutAsJsonAsync(KillSwitch(featureId), new { Enabled = true });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<string>()).Should().Be("No change: feature already enabled.");
+        JsonElement state = await response.Content.ReadFromJsonAsync<JsonElement>();
+        state.GetProperty("featureId").GetString().Should().Be(featureId.ToString());
+        state.GetProperty("enabled").GetBoolean().Should().BeTrue();
+        state.GetProperty("updatedAt").ValueKind.Should().Be(JsonValueKind.String);
+    }
+
+    [Fact(DisplayName = "FeatureKillSwitchCommand: a body without enabled is a 400 naming enabled")]
+    public async Task KillSwitch_MissingEnabled_IsInvalid()
+    {
+        await FeatureAdmin.SignUp(Client, _factory.Services);
+        FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetUserFeatures");
+
+        HttpResponseMessage response = await Client.PutAsJsonAsync(KillSwitch(featureId), new { ForceOverrides = true });
+
+        HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        problem.Errors.Keys.Should().ContainSingle(key => key.EndsWith("enabled", StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "ToggleOrganizationFeatureCommand: an unknown feature returns a 404 problem with feature.not_found")]
@@ -46,9 +65,22 @@ public class FeatureToggleCommandsTests(
     {
         FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
 
-        HttpResponseMessage response = await Client.PutAsync(ToggleOrganization(FakeData.UnknownId, admin.OrganizationId, targetState: false), null);
+        HttpResponseMessage response = await Client.PutAsJsonAsync(OrganizationState(FakeData.UnknownId, admin.OrganizationId), new { Enabled = false });
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "feature.not_found", "Feature not found");
+    }
+
+    [Fact(DisplayName = "ToggleOrganizationFeatureCommand: an organization you aren't a member of returns 404 organization.not_found")]
+    public async Task ToggleOrganization_OtherOrganization_ReturnsNotFoundProblem()
+    {
+        FeatureAdmin other = await FeatureAdmin.SignUp(_factory.CreateClient(), _factory.Services);
+        await FeatureAdmin.SignUp(Client, _factory.Services);
+        FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetOrganizationFeatures");
+
+        HttpResponseMessage response = await Client.PutAsJsonAsync(OrganizationState(featureId, other.OrganizationId), new { Enabled = false });
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("organization.not_found");
     }
 
     [Fact(DisplayName = "ToggleOrganizationFeatureCommand: switching a feature off for an organization turns its endpoint into a 403 feature.disabled problem")]
@@ -57,14 +89,17 @@ public class FeatureToggleCommandsTests(
         FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
         FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetOrganizationFeatures");
 
-        HttpResponseMessage toggle = await Client.PutAsync(ToggleOrganization(featureId, admin.OrganizationId, targetState: false), null);
+        HttpResponseMessage toggle = await Client.PutAsJsonAsync(OrganizationState(featureId, admin.OrganizationId), new { Enabled = false });
 
         toggle.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await toggle.Content.ReadFromJsonAsync<string>()).Should().Be("Feature has been disabled for organization");
-        (await OverridesOf(featureId, admin)).Should().OnlyContain(featureOverride => featureOverride.IsEnabled == false);
+        JsonElement state = await toggle.Content.ReadFromJsonAsync<JsonElement>();
+        state.GetProperty("organizationId").GetString().Should().Be(admin.OrganizationId.ToString());
+        state.GetProperty("enabled").GetBoolean().Should().BeFalse();
+        state.TryGetProperty("userId", out _).Should().BeFalse(because: "null members are left out");
+        (await OverridesOf(featureId, FeatureScope.Organization, admin)).Should().OnlyContain(featureOverride => featureOverride.IsEnabled == false);
 
         // The gate caches what it decides, so this is the first time this user asks for the feature.
-        HttpResponseMessage response = await Client.GetAsync(Routes.Features.GetOrganization.Replace("{organizationId}", admin.OrganizationId));
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.Organization.Replace("{organizationId}", admin.OrganizationId));
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Forbidden, "feature.disabled", "This feature isn't enabled for you or your organization.");
     }
@@ -74,7 +109,7 @@ public class FeatureToggleCommandsTests(
     {
         FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
 
-        HttpResponseMessage response = await Client.PutAsync(ToggleUser(FakeData.UnknownId, admin.UserId, targetState: false), null);
+        HttpResponseMessage response = await Client.PutAsJsonAsync(UserState(FakeData.UnknownId, admin.UserId), new { Enabled = false });
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "feature.not_found", "Feature not found");
     }
@@ -85,40 +120,59 @@ public class FeatureToggleCommandsTests(
         FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
         FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetCurrentOrganizationFeatures");
 
-        HttpResponseMessage toggle = await Client.PutAsync(ToggleUser(featureId, admin.UserId, targetState: false), null);
+        HttpResponseMessage toggle = await Client.PutAsJsonAsync(UserState(featureId, admin.UserId), new { Enabled = false });
 
         toggle.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await toggle.Content.ReadFromJsonAsync<string>()).Should().Be("Feature has been disabled for user");
-        (await OverridesOf(featureId, admin)).Should().OnlyContain(featureOverride => featureOverride.IsEnabled == false);
+        JsonElement state = await toggle.Content.ReadFromJsonAsync<JsonElement>();
+        state.GetProperty("userId").GetString().Should().Be(admin.UserId.ToString());
+        state.GetProperty("enabled").GetBoolean().Should().BeFalse();
+        (await OverridesOf(featureId, FeatureScope.User, admin)).Should().ContainSingle().Which.IsEnabled.Should().BeFalse();
 
         // The gate caches what it decides, so this is the first time this user asks for the feature.
-        HttpResponseMessage response = await Client.GetAsync(Routes.Features.GetCurrentOrganization);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.CurrentOrganization);
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.Forbidden, "feature.disabled", "This feature isn't enabled for you or your organization.");
     }
 
-    [Fact(DisplayName = "ToggleUserFeatureCommand: switching a feature to the state it's in returns 200 and changes nothing")]
-    public async Task ToggleUser_SameState_ReturnsNoChange()
+    [Fact(DisplayName = "ToggleUserFeatureCommand: a user's state leaves their organization's override alone")]
+    public async Task ToggleUser_LeavesTheOrganizationOverride()
+    {
+        FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
+        FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetOrganizationFeatures");
+
+        (await Client.PutAsJsonAsync(UserState(featureId, admin.UserId), new { Enabled = false })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Was a bug: the user toggle updated every override with the user's ID, the organization's included.
+        (await OverridesOf(featureId, FeatureScope.Organization, admin)).Should().OnlyContain(featureOverride => featureOverride.IsEnabled == true);
+    }
+
+    [Fact(DisplayName = "ToggleUserFeatureCommand: setting the state a user has returns 200 with it, and saves nothing new")]
+    public async Task ToggleUser_SameState_ReturnsTheState()
     {
         FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
         FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetUserFeatures");
 
-        HttpResponseMessage response = await Client.PutAsync(ToggleUser(featureId, admin.UserId, targetState: true), null);
+        HttpResponseMessage first = await Client.PutAsJsonAsync(UserState(featureId, admin.UserId), new { Enabled = true });
+        HttpResponseMessage again = await Client.PutAsJsonAsync(UserState(featureId, admin.UserId), new { Enabled = true });
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<string>()).Should().Be("No change: feature already enabled.");
-        (await OverridesOf(featureId, admin)).Should().OnlyContain(featureOverride => featureOverride.IsEnabled == true);
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        again.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("enabled").GetBoolean().Should().BeTrue();
+        (await OverridesOf(featureId, FeatureScope.User, admin)).Should().ContainSingle().Which.IsEnabled.Should().BeTrue();
     }
 
-    private async Task<FeatureOverride[]> OverridesOf(FeatureId featureId, FeatureAdmin admin)
+    private async Task<FeatureOverride[]> OverridesOf(FeatureId featureId, FeatureScope scope, FeatureAdmin admin)
     {
-        using IServiceScope scope = _factory.Services.CreateScope();
-        IApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        using IServiceScope serviceScope = _factory.Services.CreateScope();
+        IApplicationDbContext dbContext = serviceScope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
 
         FeatureOverride[] overrides = await dbContext
             .GetQueryable<FeatureOverride>()
             .AsNoTracking()
-            .Where(featureOverride => featureOverride.FeatureId == featureId && featureOverride.UserId == admin.UserId)
+            .Where(featureOverride => featureOverride.FeatureId == featureId && featureOverride.Scope == scope)
+            .Where(featureOverride => scope == FeatureScope.User
+                ? featureOverride.UserId == admin.UserId
+                : featureOverride.OrganizationId == admin.OrganizationId)
             .ToArrayAsync();
 
         overrides.Should().NotBeEmpty();
@@ -126,12 +180,12 @@ public class FeatureToggleCommandsTests(
         return overrides;
     }
 
-    private static string KillSwitch(string featureId, bool targetState) =>
-        $"{Routes.Features.ToggleKillSwitch.Replace("{featureId}", featureId)}?targetState={targetState}";
+    private static string KillSwitch(string featureId) =>
+        Routes.Features.KillSwitch.Replace("{featureId}", featureId);
 
-    private static string ToggleOrganization(string featureId, string organizationId, bool targetState) =>
-        $"{Routes.Features.ToggleOrganization.Replace("{featureId}", featureId).Replace("{organizationId}", organizationId)}?targetState={targetState}";
+    private static string OrganizationState(string featureId, string organizationId) =>
+        Routes.Features.OrganizationState.Replace("{featureId}", featureId).Replace("{organizationId}", organizationId);
 
-    private static string ToggleUser(string featureId, string userId, bool targetState) =>
-        $"{Routes.Features.ToggleUser.Replace("{featureId}", featureId).Replace("{userId}", userId)}?targetState={targetState}";
+    private static string UserState(string featureId, string userId) =>
+        Routes.Features.UserState.Replace("{featureId}", featureId).Replace("{userId}", userId);
 }

@@ -1,6 +1,6 @@
 $kind: http-request
-method: PUT
-url: '{{baseUrl}}/api/users/permissions/{{permissionId}}/activate'
+method: POST
+url: '{{baseUrl}}/api/v1/permissions/{{permissionId}}/activate'
 order: 6000
 scripts:
   - type: afterResponse

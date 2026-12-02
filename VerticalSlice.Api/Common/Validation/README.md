@@ -220,77 +220,76 @@ public sealed record OrganizationCreateRequestDTO : IValidatable
 
 ## Checks the database decides: 404 and 409
 
-These go in the handler, after the request has passed its rules.
+These go in the handler, after the request has passed its rules. Both are errors returned as values, listed in the
+handler's outcome (see the [errors guide](../Errors/README.md)).
 
-**Missing record: 404.** Use `FirstOrDefaultAsync`, not `FirstAsync`. `FirstAsync` throws, and that's a 500.
+**Missing record: 404.** `FirstOrErrorAsync` returns the feature's not-found error when nothing matches.
+(`FirstOrDefaultAsync` is ET0012 in feature code, and `FirstAsync` is ET0010.)
 
 ```csharp
-var user = await dbContext.GetQueryable<ApplicationUser>()
-    .FirstOrDefaultAsync(user => user.Id == request.Id, cancellationToken);
+(ApplicationUser user, UserErrors.NotFound? error) = await dbContext.GetQueryable<ApplicationUser>()
+    .FirstOrErrorAsync(
+        predicate: existing => existing.Id == request.Id,
+        onMissing: () => new UserErrors.NotFound(request.Id),
+        cancellationToken: cancellationToken);
 
-if (user is null)
-{
-    return ApiResult.NotFound<UserViewModel>("User not found.");   // or ApiResult.NotFound<object>(...) in an IResult handler
-}
+if (error is UserErrors.NotFound)
+    return error;
 ```
 
-**Taken value: 409.** Ask for every unique value in one query, collect each clash, and return them together, so
-the client can fix all of them at once:
+**Taken value: 409.** Ask for every unique value in one query, collect each clash, and return them together in an
+error that implements `IHasFieldErrors`, so the client can fix all of them at once
+(`Features.UserManagement/Commands/SoloUserCreateCommand.cs`):
 
 ```csharp
-var email = request.User.Email.Trim().ToLower();
-var phoneNumber = request.User.PhoneNumber.Trim();
+string normalizedEmail = request.UserCreateRequestDTO.Email.Trim().ToLower();
+string phoneNumber = request.UserCreateRequestDTO.PhoneNumber.Trim();
 
 var taken = await dbContext.GetQueryable<ApplicationUser>()
-    .Where(existing => existing.Email.ToLower() == email || existing.PhoneNumber == phoneNumber)
-    .Select(existing => new { Email = existing.Email.ToLower() == email, PhoneNumber = existing.PhoneNumber == phoneNumber })
+    .Where(existing => existing.Email.ToLower() == normalizedEmail || existing.PhoneNumber == phoneNumber)
+    .Select(existing => new { Email = existing.Email.ToLower() == normalizedEmail, PhoneNumber = existing.PhoneNumber == phoneNumber })
     .ToListAsync(cancellationToken);
 
-var clashes = new Rules();
-if (taken.Any(existing => existing.Email)) clashes.Add(nameof(UserCreateRequestDTO.Email), "Email is already in use.");
-if (taken.Any(existing => existing.PhoneNumber)) clashes.Add(nameof(UserCreateRequestDTO.PhoneNumber), "Phone number is already in use.");
-if (!clashes.IsValid) return ApiResult.Conflict<UserViewModel>(clashes.Errors);
+Rules clashes = new Rules();
+if (taken.Any(existing => existing.Email))
+    clashes.Add(nameof(UserCreateRequestDTO.Email), "Email is already in use.");
+if (taken.Any(existing => existing.PhoneNumber))
+    clashes.Add(nameof(UserCreateRequestDTO.PhoneNumber), "Phone number is already in use.");
+if (!clashes.IsValid)
+    return new UserErrors.DetailsTaken(clashes.Errors);
 ```
 
 - **Keys match the 400's keys.** `clashes.Add` takes the C# path and turns it into the JSON key. For a nested member,
   give its path: `clashes.Add("NewUser.Email", ...)` is reported as `newUser.email`.
-- **One clash only?** `ApiResult.Conflict<object>(ValidationErrors.For("name", "A permission with this name already exists."))`.
-- **When the return type can't carry a 409**, as with `CreatedAtRoute<T>`, throw instead:
-  `throw new ConflictException(clashes.Errors);`. `ConflictExceptionHandler` sends the same response.
+- **One clash only?** Build the error from `ValidationErrors.For("name", "A permission with this name already exists.")`.
 - **Compare as you store.** Trim and normalize the same way the handler saves, or the check will miss.
 - **Updates exclude the record itself:** `.Where(other => other.Id != request.Id && ...)`, so users keep their own email.
-- A unique index on the column is still worth having. This check gives a clear message; the index stops two
-  simultaneous requests from both getting through.
+- **Keep a unique index on the column.** The check gives a clear message; the index stops two simultaneous requests
+  from both getting through. The save then returns `PersistenceErrors.Duplicate`, which the handler answers with the
+  same error, so a lost race looks to the client exactly like the check.
 
-The endpoint writer reads these returns and throws, so the 404 and 409 appear in OpenAPI without any attributes.
+The endpoint writer reads the handler's outcome, so the 404 and 409 appear in OpenAPI, each with its `code`, without
+any attributes.
 
 ## What clients receive
 
-Every failure is `application/problem+json` (RFC 9457). Field failures add `errors`, keyed by field.
-`success`, `message` and `timestamp` are extensions that all responses share.
+Every failure is `application/problem+json` (RFC 9457) with a stable `code` and a `traceId` that matches the
+`Request-Id` header. Field failures add `errors`, keyed by field.
 
 A broken rule, 400:
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "type": "/problems/request.invalid",
   "title": "One or more validation errors occurred.",
   "status": 400,
   "detail": "One or more validation errors occurred.",
   "errors": {
     "firstName": ["First name must not be empty."],
-    "email": ["Email must be a valid email address."],
-    "password": [
-      "Password must be 8 to 100 characters.",
-      "Password must contain an upper case letter.",
-      "Password must contain a number.",
-      "Password must contain a special character."
-    ]
+    "email": ["Email must be a valid email address."]
   },
-  "success": false,
-  "message": "One or more validation errors occurred.",
-  "timestamp": "2026-11-20T09:59:46.367347Z",
-  "traceId": "00-5bfd4bb54d09682c8d35c8a08ab3e241-a3739c544719299e-00"
+  "code": "request.invalid",
+  "traceId": "bf4a0eef6644bec8373f99945d151c4d"
 }
 ```
 
@@ -298,22 +297,23 @@ A taken value, 409, with the same shape:
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-  "title": "One or more validation errors occurred.",
+  "type": "/problems/user.details_taken",
+  "title": "The request conflicts with existing data.",
   "status": 409,
   "detail": "The request conflicts with existing data.",
   "errors": {
     "email": ["Email is already in use."],
     "phoneNumber": ["Phone number is already in use."]
   },
-  "success": false,
-  "message": "The request conflicts with existing data.",
-  "timestamp": "2026-11-20T09:59:46.3493Z",
-  "traceId": "00-9914fdadaf2ca99fdef72db6477599cc-11ac1ba7be7207b8-00"
+  "code": "user.details_taken",
+  "traceId": "3b1846154fabd98aeccbb730439e736a"
 }
 ```
 
-A 404 or other failure without fields is ProblemDetails with `detail` and the same extensions, and no `errors`.
+A 404 or another failure without fields has `detail` and no `errors`.
+
+A body that can't be read at all, such as a string where a number goes or a missing `required` member, is
+`request.malformed` (400). It names the member when it can.
 
 ## Extending it
 
@@ -426,7 +426,7 @@ and that each endpoint documents what its handler returns.
 | "X is required." for a value I made optional | The property is a non-nullable reference type. Make it `string?` (or `X?`) if it's optional. |
 | My rule fires on an empty optional value | A custom rule doesn't pass `null` or `""`. See [Extending it](#extending-it). |
 | A taken value comes back as 200 or 500 | The handler isn't checking it, or compares differently from how it stores (trim, case). |
-| A missing record comes back as 500 | The handler uses `FirstAsync`. Use `FirstOrDefaultAsync` and return a 404. |
+| A missing record comes back as 500 | Something on the path throws on a miss. Use `FirstOrErrorAsync` with the feature's not-found error (ET0010 and ET0012 catch the usual calls). |
 | I want to see the generated validator | Rider: `VerticalSlice.Api` → Dependencies → Source Generators → `Validators.g.cs`. |
 
 ## Coming from FluentValidation
@@ -459,6 +459,5 @@ and that each endpoint documents what its handler returns.
 | `PathNames.cs` | Turns C# expressions into JSON keys and readable labels |
 | `Validation.cs` | `Check` and `HasRules`, and where generated validators register |
 | `Common/Pipeline/Filters/ValidationFilter.cs`, `Common/Pipeline/Steps/ValidationStep.cs` | Run the checks for HTTP and in-process requests |
-| `Common/Exceptions/RequestValidationException.cs`, `ConflictException.cs` | Exceptions that become the 400 and 409 |
-| `Common/ApiResponse/ApiResult.cs` | `ValidationFailed`, `Conflict`, `NotFound` |
+| `Common/Errors/RequestErrors.cs` | `RequestErrors.Invalid`, the 400 a broken rule returns |
 | `VerticalSlice.Api.Generator/ValidatedTypes.cs`, `ValidatorsEmitter.cs` | Decide which types have rules and write their validators |

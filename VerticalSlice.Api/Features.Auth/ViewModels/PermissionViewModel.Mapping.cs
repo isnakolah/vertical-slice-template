@@ -3,6 +3,7 @@
 // Projection or From in the view model yourself, and this file leaves that member out.
 #nullable enable
 
+using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Auth.ViewModels;
@@ -20,6 +21,7 @@ partial record PermissionViewModel
             Name = from.Name,
             Description = from.Description,
             IsActive = from.IsActive,
+            Version = from.Version,
         };
 
     /// <summary>Maps a <see cref="Permission"/> already in memory. Navigations it reads must be loaded.</summary>
@@ -32,6 +34,7 @@ partial record PermissionViewModel
         Name = from.Name,
         Description = from.Description,
         IsActive = from.IsActive,
+        Version = from.Version,
     };
 }
 

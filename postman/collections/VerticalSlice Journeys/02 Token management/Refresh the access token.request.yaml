@@ -1,6 +1,6 @@
 $kind: http-request
-method: PUT
-url: '{{baseUrl}}/api/users/auth/refresh'
+method: POST
+url: '{{baseUrl}}/api/v1/auth/refresh'
 order: 4000
 headers:
   - key: Content-Type
@@ -20,7 +20,7 @@ scripts:
     language: text/javascript
     code: |-
       pm.test('200 OK', () => pm.response.to.have.status(200));
-      const tokens = pm.response.json().data;
+      const tokens = pm.response.json();
       pm.test('rotates the refresh token', () => pm.expect(tokens.refreshToken).to.not.eql(pm.collectionVariables.get('rotatedRefreshToken')));
       pm.collectionVariables.set('accessToken', tokens.accessToken);
       pm.collectionVariables.set('refreshToken', tokens.refreshToken);

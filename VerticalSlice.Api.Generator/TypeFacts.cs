@@ -62,7 +62,13 @@ namespace VerticalSlice.Api.Generator
     internal sealed record InterfaceFacts(string OpenName, string Display, string? FirstArgument, bool FirstArgumentIsSealed);
 
     /// <summary>What a route attribute says about a request type.</summary>
-    internal sealed record RouteFacts(string Verb, string Template, string Summary, string Description);
+    /// <param name="Verb">The method as ASP.NET's <c>Map{Verb}</c> names it: Get, Post, Put, Patch or Delete.</param>
+    /// <param name="Location">For a create, the route of the resource it creates, sent in <c>Location</c>; otherwise null.</param>
+    internal sealed record RouteFacts(string Verb, string Template, string Summary, string Description, string? Location = null)
+    {
+        /// <summary>Whether a success is a 201 naming the new resource, from <c>[CreateCommand]</c>.</summary>
+        public bool Creates => Location is not null;
+    }
 
     /// <summary>What <c>[FeatureMetadata]</c> says about a request type.</summary>
     internal sealed record FeatureFacts(string? Key, string? Group, bool EnabledByDefault);
@@ -107,16 +113,12 @@ namespace VerticalSlice.Api.Generator
         public const string CacheKeyBuilder = "VerticalSlice.Api.Common.Services.ICacheKeyBuilder`1";
         public const string ReadDTO = "VerticalSlice.Api.IViewModel`1";
 
-        public const string HttpRequest = "VerticalSlice.Api.IHttpRequest";
-        public const string HttpRequest1 = "VerticalSlice.Api.IHttpRequest`1";
+        public const string PagedRequest = "VerticalSlice.Api.IPagedRequest";
 
         /// <summary>Interfaces that mark a type as an HTTP request, which must therefore declare a route.</summary>
         public static readonly string[] HttpRequestInterfaces =
         [
-            HttpRequest,
-            HttpRequest1,
-            "VerticalSlice.Api.ICreateHttpRequest`1",
-            "VerticalSlice.Api.ISortedPaginatedHttpRequest`3",
+            PagedRequest,
         ];
 
         /// <summary>AutoMapper's assembly scan registered these with DI. Generated code doesn't.</summary>
@@ -131,8 +133,11 @@ namespace VerticalSlice.Api.Generator
 
         public const string QueryAttribute = "VerticalSlice.Api.QueryAttribute";
         public const string CreateCommandAttribute = "VerticalSlice.Api.CreateCommandAttribute";
+        public const string ActionCommandAttribute = "VerticalSlice.Api.ActionCommandAttribute";
         public const string UpdateCommandAttribute = "VerticalSlice.Api.UpdateCommandAttribute";
+        public const string PatchCommandAttribute = "VerticalSlice.Api.PatchCommandAttribute";
         public const string DeleteCommandAttribute = "VerticalSlice.Api.DeleteCommandAttribute";
+        public const string AppliesToMethodsAttribute = "VerticalSlice.Api.AppliesToMethodsAttribute";
         public const string OptionsAttribute = "VerticalSlice.Api.OptionsAttribute";
         public const string PasswordRateLimitedAttribute = "VerticalSlice.Api.PasswordRateLimitedAttribute";
         public const string FeatureMetadataAttribute = "VerticalSlice.Api.Features.FeatureManagement.Attributes.FeatureMetadataAttribute";
@@ -141,8 +146,7 @@ namespace VerticalSlice.Api.Generator
         public const string PipelineStepsAttribute = "VerticalSlice.Api.PipelineStepsAttribute";
         public const string PipelineStep2 = "VerticalSlice.Api.IPipelineStep`2";
         public const string RequestPipeline2 = "VerticalSlice.Api.IRequestPipeline`2";
-        public const string CustomResult1 = "VerticalSlice.Api.IResult`1";
-        public const string ApiResponse1 = "VerticalSlice.Api.ApiResponse`1";
+        public const string Done = "VerticalSlice.Api.Done";
         public const string ValidationFilter1 = "VerticalSlice.Api.ValidationFilter`1";
         public const string AppliesWhenValidatedAttribute = "VerticalSlice.Api.AppliesWhenValidatedAttribute";
         public const string Validatable = ValidatedTypes.Validatable;
@@ -157,10 +161,10 @@ namespace VerticalSlice.Api.Generator
         [
             RequestHandler2, NotificationHandler, Request, ExceptionHandler, CacheKeyBuilder, ReadDTO,
             ..HttpRequestInterfaces,
-            QueryAttribute, CreateCommandAttribute, UpdateCommandAttribute, DeleteCommandAttribute,
-            OptionsAttribute, PasswordRateLimitedAttribute, FeatureMetadataAttribute,
+            QueryAttribute, CreateCommandAttribute, ActionCommandAttribute, UpdateCommandAttribute, PatchCommandAttribute,
+            DeleteCommandAttribute, AppliesToMethodsAttribute, OptionsAttribute, PasswordRateLimitedAttribute, FeatureMetadataAttribute,
             AppliesWhenImplementedAttribute, EndpointFiltersAttribute, PipelineStepsAttribute,
-            PipelineStep2, RequestPipeline2, CustomResult1, ApiResponse1, ValidationFilter1, StrongId,
+            PipelineStep2, RequestPipeline2, Done, ValidationFilter1, StrongId,
             AppliesWhenValidatedAttribute, Validatable,
         ];
 
@@ -319,7 +323,9 @@ namespace VerticalSlice.Api.Generator
         [
             WellKnownNames.QueryAttribute,
             WellKnownNames.CreateCommandAttribute,
+            WellKnownNames.ActionCommandAttribute,
             WellKnownNames.UpdateCommandAttribute,
+            WellKnownNames.PatchCommandAttribute,
             WellKnownNames.DeleteCommandAttribute,
         ];
 
@@ -333,11 +339,14 @@ namespace VerticalSlice.Api.Generator
             if (attribute is null)
                 return null;
 
-            string verb = MatchedAttributeName(attribute, RouteAttributes) switch
+            string? name = MatchedAttributeName(attribute, RouteAttributes);
+
+            string verb = name switch
             {
                 WellKnownNames.QueryAttribute => "Get",
-                WellKnownNames.CreateCommandAttribute => "Post",
+                WellKnownNames.CreateCommandAttribute or WellKnownNames.ActionCommandAttribute => "Post",
                 WellKnownNames.UpdateCommandAttribute => "Put",
+                WellKnownNames.PatchCommandAttribute => "Patch",
                 _ => "Delete",
             };
 
@@ -345,7 +354,8 @@ namespace VerticalSlice.Api.Generator
                 verb,
                 ConstructorArgument(attribute, "route") as string ?? "",
                 ConstructorArgument(attribute, "summary") as string ?? "",
-                ConstructorArgument(attribute, "description") as string ?? "");
+                ConstructorArgument(attribute, "description") as string ?? "",
+                name == WellKnownNames.CreateCommandAttribute ? ConstructorArgument(attribute, "location") as string ?? "" : null);
         }
 
         private static string ReadOptionsSection(AttributeData attribute, INamedTypeSymbol type)

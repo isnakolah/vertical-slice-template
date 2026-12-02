@@ -3,14 +3,14 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
 using PermissionTypesOutcome = Outcome<
-    IEnumerable<string>,
+    Page<string>,
     ServerErrors.Unexpected>;
 
 [Authorize]
 [Query(
-    route: Routes.Users.PermissionTypes,
+    route: Routes.Permissions.Types,
     summary: "Get all permission types",
-    description: "Retrieves a list of all permission type names defined in the PermissionType enum."
+    description: "Returns every permission type name, as { data }. The list isn't paged."
 )]
 public sealed record PermissionTypesQuery;
 
@@ -21,6 +21,6 @@ public sealed class PermissionTypesQueryHandler
 {
     public Task<PermissionTypesOutcome> HandleAsync(PermissionTypesQuery request, CancellationToken cancellationToken)
     {
-        return Task.FromResult<PermissionTypesOutcome>(Enum.GetNames<PermissionType>().AsEnumerable());
+        return Task.FromResult<PermissionTypesOutcome>(Page.Of(Enum.GetNames<PermissionType>()));
     }
 }

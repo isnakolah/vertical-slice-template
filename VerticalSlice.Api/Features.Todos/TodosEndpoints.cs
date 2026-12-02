@@ -28,97 +28,113 @@ internal static class TodosEndpoints
                 .WithTags("Todos")
                 .AddEndpointFilter<ExceptionHandlingFilter>();
 
-            // GET /api/todos, from Routes.Todos.List
-            endpoints.MapGet("/api/todos", static async (
-                    [FromServices] IRequestPipeline<TodoGetListQuery, Outcome<PaginatedApiResponse<TodoViewModel>, PagingErrors.CursorNotFound>> pipeline,
+            // GET api/v1/todos, from Routes.Todos.Collection
+            endpoints.MapGet("api/v1/todos", static async (
+                    [FromServices] IRequestPipeline<TodoGetListQuery, Outcome<Page<TodoViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>> pipeline,
                     [AsParameters] TodoGetListQuery request,
                     CancellationToken cancellationToken) =>
-                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => value))
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("TodoGetListQuery")
                 .WithSummary("List todos")
-                .WithDescription("Returns a sortable, cursor-paginated list of todos in the current user's organizations. Optionally filters by completion status and a search term matching the start of the title.")
+                .WithDescription("Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by isCompleted and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20).")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<TodoGetListQuery>>()
+                .AddEndpointFilter<UnknownQueryParametersFilter<TodoGetListQuery>>()
+                .AddEndpointFilter<ValidationFilter<TodoGetListQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoGetListQuery>>()
-                .Produces<PaginatedApiResponse<TodoViewModel>>(StatusCodes.Status200OK)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<PaginatedApiResponse<TodoViewModel>, PagingErrors.CursorNotFound>>(typeof(FeatureErrors.Disabled));
+                .Produces<Page<TodoViewModel>>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<Page<TodoViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
-            // POST /api/todos, from Routes.Todos.Create
-            endpoints.MapPost("/api/todos", static async (
-                    [FromServices] IRequestPipeline<TodoCreateCommand, Outcome<CreatedAtRoute<ApiResponse<TodoViewModel>>, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+            // POST api/v1/todos, from Routes.Todos.Collection
+            endpoints.MapPost("api/v1/todos", static async (
+                    [FromServices] IRequestPipeline<TodoCreateCommand, Outcome<TodoViewModel, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] TodoCreateCommand request) =>
-                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Created($"/api/v1/todos/{Uri.EscapeDataString(value.Id.ToString()!)}", value)))
                 .WithName("TodoCreateCommand")
                 .WithSummary("Create a todo")
-                .WithDescription("Creates a todo in the current user's organization and returns it.")
+                .WithDescription("Creates a todo in the current user's organization and returns it, with its URL in Location. Send an Idempotency-Key to retry safely.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<TodoCreateCommand>>()
                 .AddEndpointFilter<ValidationFilter<TodoCreateCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoCreateCommand>>()
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<CreatedAtRoute<ApiResponse<TodoViewModel>>, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
+                .AddEndpointFilter<IdempotencyFilter<TodoCreateCommand>>()
+                .Produces<TodoViewModel>(StatusCodes.Status201Created)
+                .ProducesErrors<Outcome<TodoViewModel, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
-            // GET /api/todos/{id}, from Routes.Todos.GetById
-            endpoints.MapGet("/api/todos/{id}", static async (
+            // GET api/v1/todos/{id}, from Routes.Todos.Item
+            endpoints.MapGet("api/v1/todos/{id}", static async (
                     [FromServices] IRequestPipeline<TodoGetByIdQuery, Outcome<TodoViewModel, TodoErrors.NotFound>> pipeline,
                     [AsParameters] TodoGetByIdQuery request,
                     CancellationToken cancellationToken) =>
-                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResult.Ok(value)))
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("TodoGetByIdQuery")
                 .WithSummary("Get a todo by ID")
-                .WithDescription("Returns a todo from one of the current user's organizations.")
+                .WithDescription("Returns a todo from one of the current user's organizations, with its version in ETag. Send that ETag in If-None-Match to get 304 when it hasn't changed.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<TodoGetByIdQuery>>()
+                .AddEndpointFilter<UnknownQueryParametersFilter<TodoGetByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoGetByIdQuery>>()
-                .Produces<ApiResponse<TodoViewModel>>(StatusCodes.Status200OK)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound>>(typeof(FeatureErrors.Disabled));
+                .Produces<TodoViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
-            // PUT /api/todos/{id}, from Routes.Todos.Update
-            endpoints.MapPut("/api/todos/{id}", static async (
-                    [FromServices] IRequestPipeline<TodoUpdateCommand, Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+            // PUT api/v1/todos/{id}, from Routes.Todos.Item
+            endpoints.MapPut("api/v1/todos/{id}", static async (
+                    [FromServices] IRequestPipeline<TodoUpdateCommand, Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] TodoUpdateCommand request) =>
-                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResult.Ok(value)))
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("TodoUpdateCommand")
-                .WithSummary("Update a todo")
-                .WithDescription("Replaces the title and notes of a todo in one of the current user's organizations.")
+                .WithSummary("Replace a todo")
+                .WithDescription("Replaces the title and notes of a todo in one of the current user's organizations. Send its ETag in If-Match to update only the version you read.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<TodoUpdateCommand>>()
                 .AddEndpointFilter<ValidationFilter<TodoUpdateCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoUpdateCommand>>()
-                .Produces<ApiResponse<TodoViewModel>>(StatusCodes.Status200OK)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
+                .Produces<TodoViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
 
-            // DELETE /api/todos/{id}, from Routes.Todos.Delete
-            endpoints.MapDelete("/api/todos/{id}", static async (
-                    [FromServices] IRequestPipeline<TodoDeleteCommand, Outcome<Ok, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>> pipeline,
+            // PATCH api/v1/todos/{id}, from Routes.Todos.Item
+            endpoints.MapPatch("api/v1/todos/{id}", static async (
+                    [FromServices] IRequestPipeline<TodoPatchCommand, Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] TodoPatchCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("TodoPatchCommand")
+                .WithSummary("Update part of a todo")
+                .WithDescription("Applies a JSON Merge Patch (application/merge-patch+json) to a todo: only the members sent change, and \"notes\": null clears the notes. Send its ETag in If-Match to update only the version you read.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<TodoPatchCommand>>()
+                .AddEndpointFilter<ValidationFilter<TodoPatchCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<TodoPatchCommand>>()
+                .AddEndpointFilter<IdempotencyFilter<TodoPatchCommand>>()
+                .Produces<TodoViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+
+            // DELETE api/v1/todos/{id}, from Routes.Todos.Item
+            endpoints.MapDelete("api/v1/todos/{id}", static async (
+                    [FromServices] IRequestPipeline<TodoDeleteCommand, Outcome<Done, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>> pipeline,
                     [AsParameters] TodoDeleteCommand request) =>
-                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static _ => TypedResults.NoContent()))
                 .WithName("TodoDeleteCommand")
                 .WithSummary("Delete a todo")
-                .WithDescription("Soft-deletes a todo in one of the current user's organizations.")
+                .WithDescription("Soft-deletes a todo in one of the current user's organizations. A todo that's already deleted is a 404: a client retrying after a timeout should treat that as gone.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<TodoDeleteCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoDeleteCommand>>()
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<Ok, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Done, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
 
-            // PUT /api/todos/{id}/complete, from Routes.Todos.Complete
-            endpoints.MapPut("/api/todos/{id}/complete", static async (
-                    [FromServices] IRequestPipeline<TodoCompleteCommand, Outcome<TodoViewModel, TodoErrors.NotFound, TodoErrors.AlreadyCompleted, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>> pipeline,
+            // POST api/v1/todos/{id}/complete, from Routes.Todos.Complete
+            endpoints.MapPost("api/v1/todos/{id}/complete", static async (
+                    [FromServices] IRequestPipeline<TodoCompleteCommand, Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
                     [AsParameters] TodoCompleteCommand request) =>
-                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResult.Ok(value)))
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("TodoCompleteCommand")
                 .WithSummary("Complete a todo")
-                .WithDescription("Marks a todo in one of the current user's organizations as completed.")
+                .WithDescription("Marks a todo in one of the current user's organizations as completed and returns it. Completing a todo that's already completed succeeds and keeps its first completion time, so the call is safe to retry.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<TodoCompleteCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoCompleteCommand>>()
-                .Produces<ApiResponse<TodoViewModel>>(StatusCodes.Status200OK)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, TodoErrors.AlreadyCompleted, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(FeatureErrors.Disabled));
+                .AddEndpointFilter<IdempotencyFilter<TodoCompleteCommand>>()
+                .Produces<TodoViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             return app;
         }

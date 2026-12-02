@@ -1,38 +1,42 @@
 using System.Linq.Expressions;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
 using UserGetListOutcome = Outcome<
-    PaginatedApiResponse<UserViewModel>,
-    PagingErrors.CursorNotFound>;
-
-public enum UserSortBy {FirstName, LastName, Email, CreatedAt}
+    Page<UserViewModel>,
+    PagingErrors.InvalidCursor,
+    RequestErrors.Invalid>;
 
 [Authorize]
 [Query(
-    route: Routes.Users.List,
-    summary: "Retrieve a paginated list of users",
-    description: "Returns a sortable, paginated collection of users. Supports optional filters: active status, a search term matching the start of a first name, last name or email, and cursor-based pagination via LastId and PageSize."
+    route: Routes.Users.Collection,
+    summary: "List users",
+    description: "Returns a page of users as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by isActive and by q, which matches the start of a first name, last name or email. sort is createdAt, firstName, lastName or email, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20)."
 )]
 public sealed record UserGetListQuery(
-        [FromQuery] bool? IsActive,
-        [FromQuery] ApplicationUserId? LastId = null,
-        [FromQuery] int? PageSize = 10,
-        [FromQuery] string? SearchTerm = null,
-        [FromQuery] UserSortBy SortBy = UserSortBy.CreatedAt,
-        [FromQuery] bool SortDescending = true
-    ) : ISortedPaginatedHttpRequest<ApplicationUserId, UserSortBy, UserViewModel>
+        [FromQuery] bool? IsActive = null,
+        [FromQuery] string? Q = null,
+        [FromQuery] string? Cursor = null,
+        [FromQuery] int? Limit = null,
+        [FromQuery] string? Sort = null
+    ) : IPagedRequest, IValidatable
 {
-    public int? PageSize { get; } = Math.Clamp(PageSize ?? 0, 1, 100);
+    public static readonly string[] SortFields = ["createdAt", "firstName", "lastName", "email"];
+    public const string DefaultSort = "-createdAt";
+
+    public void Validate(Rules rules)
+    {
+        Paging.Validate(rules, Limit, Sort, SortFields);
+    }
 }
 
 public sealed class UserGetListQueryHandler(
-        IApplicationDbContext dbContext
+        IApplicationDbContext dbContext,
+        ICursorCodec cursors
     ) : IRequestHandler<UserGetListQuery, UserGetListOutcome>
 {
     public async Task<UserGetListOutcome> HandleAsync(UserGetListQuery request, CancellationToken cancellationToken)
@@ -42,33 +46,33 @@ public sealed class UserGetListQueryHandler(
                 condition: request.IsActive.HasValue,
                 predicate: user => user.IsActive == request.IsActive)
             .ConditionalWhere(
-                condition: !string.IsNullOrWhiteSpace(request.SearchTerm),
+                condition: !string.IsNullOrWhiteSpace(request.Q),
                 predicate: user =>
-                    user.FirstName.StartsWith(request.SearchTerm!)
-                    || user.LastName.StartsWith(request.SearchTerm!)
-                    || user.Email.StartsWith(request.SearchTerm!));
+                    user.FirstName.StartsWith(request.Q!)
+                    || user.LastName.StartsWith(request.Q!)
+                    || user.Email.StartsWith(request.Q!));
 
-        (IQueryable<ApplicationUser> page, PagingErrors.CursorNotFound? error) = await (request.SortBy switch
+        SortOrder sort = SortOrder.Parse(request.Sort, UserGetListQuery.DefaultSort);
+        string filter = DataProtectionCursorCodec.HashFilters(request.IsActive, request.Q);
+
+        (PageQuery<ApplicationUser> page, PagingErrors.InvalidCursor? error) = await (sort.Field switch
         {
-            UserSortBy.FirstName => Page(user => user.FirstName),
-            UserSortBy.LastName => Page(user => user.LastName),
-            UserSortBy.Email => Page(user => user.Email),
+            "firstName" => Page(user => user.FirstName),
+            "lastName" => Page(user => user.LastName),
+            "email" => Page(user => user.Email),
             _ => Page(user => user.CreatedOn),
         });
 
-        if (error is PagingErrors.CursorNotFound)
+        if (error is PagingErrors.InvalidCursor)
             return error;
 
-        UserViewModel[] users = await page
+        UserViewModel[] users = await page.Rows
             .ProjectToUserViewModel()
             .ToArrayAsync(cancellationToken);
 
-        int pageSize = IQueryableExtensions.ClampPageSize(request.PageSize);
-        string nextId = users.Length == pageSize ? users[^1].Id : string.Empty;
+        return page.ToPage(users, user => user.Id);
 
-        return ApiResult.Ok(users, request.LastId.GetValueOrDefault(), nextId, pageSize);
-
-        Task<Outcome<IQueryable<ApplicationUser>, PagingErrors.CursorNotFound>> Page<TKey>(Expression<Func<ApplicationUser, TKey>> sortKey) =>
-            query.PageAsync(sortKey, request.SortDescending, user => user.Id, request.LastId, request.PageSize, cancellationToken);
+        Task<Outcome<PageQuery<ApplicationUser>, PagingErrors.InvalidCursor>> Page<TKey>(Expression<Func<ApplicationUser, TKey>> sortKey) =>
+            query.PageAsync(request, sort, filter, cursors, sortKey, user => user.Id, cancellationToken);
     }
 }

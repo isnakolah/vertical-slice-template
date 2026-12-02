@@ -1,6 +1,6 @@
 $kind: http-request
 method: POST
-url: '{{baseUrl}}/api/todos'
+url: '{{baseUrl}}/api/v1/todos'
 order: 10000
 headers:
   - key: Content-Type

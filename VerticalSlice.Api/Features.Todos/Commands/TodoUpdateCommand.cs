@@ -1,27 +1,30 @@
 using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.Todos.Entities;
+using VerticalSlice.Api.Features.Todos.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
-using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Features.Todos.Commands;
 
 using TodoUpdateOutcome = Outcome<
     TodoViewModel,
     TodoErrors.NotFound,
+    RequestErrors.PreconditionFailed,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
 [Authorize]
 [UpdateCommand(
-    route: Routes.Todos.Update,
-    summary: "Update a todo",
-    description: "Replaces the title and notes of a todo in one of the current user's organizations."
+    route: Routes.Todos.Item,
+    summary: "Replace a todo",
+    description: "Replaces the title and notes of a todo in one of the current user's organizations. Send its ETag in If-Match to update only the version you read."
 )]
 public sealed record TodoUpdateCommand(
         [FromRoute] TodoId Id,
-        [FromBody] TodoCreateDTO Todo
+        [FromBody] TodoCreateDTO Todo,
+        [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : IValidatable
 {
     // The body's rules come from TodoCreateDTO.
@@ -41,7 +44,13 @@ public sealed class TodoUpdateCommandHandler(
             .GetQueryable<Todo>()
             .FirstOrErrorAsync(existing => existing.Id == request.Id, () => new TodoErrors.NotFound(request.Id), cancellationToken);
 
-        if (error is TodoErrors.NotFound) return error;
+        if (error is TodoErrors.NotFound)
+            return error;
+
+        RequestErrors.PreconditionFailed? stale = ETag.Check(request.IfMatch, todo.Version);
+
+        if (stale is RequestErrors.PreconditionFailed)
+            return stale;
 
         todo.Update(request.Todo.Title, request.Todo.Notes);
 
@@ -52,8 +61,8 @@ public sealed class TodoUpdateCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Todos have no concurrency token, so a change since the read means the todo was deleted.
-                PersistenceErrors.Changed => new TodoErrors.NotFound(request.Id),
+                // Changed or deleted by another request since the read: the version is the concurrency token.
+                PersistenceErrors.Changed changed => changed,
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 

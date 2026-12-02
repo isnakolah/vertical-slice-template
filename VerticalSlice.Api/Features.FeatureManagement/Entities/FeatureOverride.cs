@@ -6,7 +6,7 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Entities;
 
 [StrongId] public readonly partial record struct FeatureOverrideId;
 
-public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideId>
+public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideId>, IVersioned
 {
     private FeatureOverride()
     {
@@ -22,6 +22,9 @@ public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideId>
     public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
+
+    /// <summary>Counts saves; the concurrency token, and the resource's ETag. Set by the database context.</summary>
+    public long Version { get; init; }
 
     #endregion
 
@@ -40,7 +43,6 @@ public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideId>
     public int? RolloutPercentage { get; init; }
     public DateTime? StartsOnUtc { get; init; }
     public DateTime? EndsOnUtc { get; init; }
-    public byte[] RowVersion { get; private set; } = [];
     
     public static FeatureOverride Create(
         FeatureId featureId,

@@ -1,13 +1,12 @@
 using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.Todos.Entities;
-using VerticalSlice.Api.Features.Todos.Queries;
+using VerticalSlice.Api.Features.Todos.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
-using VerticalSlice.Api.Features.Todos.ViewModels;
 namespace VerticalSlice.Api.Features.Todos.Commands;
 
 using TodoCreateOutcome = Outcome<
-    CreatedAtRoute<ApiResponse<TodoViewModel>>,
+    TodoViewModel,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.Changed,
@@ -16,9 +15,10 @@ using TodoCreateOutcome = Outcome<
 
 [Authorize]
 [CreateCommand(
-    route: Routes.Todos.Create,
+    route: Routes.Todos.Collection,
     summary: "Create a todo",
-    description: "Creates a todo in the current user's organization and returns it."
+    description: "Creates a todo in the current user's organization and returns it, with its URL in Location. Send an Idempotency-Key to retry safely.",
+    location: Routes.Todos.Item
 )]
 public sealed record TodoCreateCommand([FromBody] TodoCreateDTO Todo);
 
@@ -47,8 +47,6 @@ public sealed class TodoCreateCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return ApiResult.CreatedAt<TodoGetByIdQuery, TodoViewModel>(
-            id: todo.Id,
-            data: todo.ToTodoViewModel());
+        return todo.ToTodoViewModel();
     }
 }

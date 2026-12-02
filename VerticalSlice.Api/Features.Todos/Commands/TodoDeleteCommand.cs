@@ -4,20 +4,22 @@ using Microsoft.AspNetCore.Mvc;
 namespace VerticalSlice.Api.Features.Todos.Commands;
 
 using TodoDeleteOutcome = Outcome<
-    Ok,
+    Done,
     TodoErrors.NotFound,
+    RequestErrors.PreconditionFailed,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
 [Authorize]
 [DeleteCommand(
-    route: Routes.Todos.Delete,
+    route: Routes.Todos.Item,
     summary: "Delete a todo",
-    description: "Soft-deletes a todo in one of the current user's organizations."
+    description: "Soft-deletes a todo in one of the current user's organizations. A todo that's already deleted is a 404: a client retrying after a timeout should treat that as gone."
 )]
 public sealed record TodoDeleteCommand(
-        [FromRoute] TodoId Id
+        [FromRoute] TodoId Id,
+        [FromHeader(Name = "If-Match")] string? IfMatch = null
     );
 
 public sealed class TodoDeleteCommandHandler(
@@ -30,7 +32,13 @@ public sealed class TodoDeleteCommandHandler(
             .GetQueryable<Todo>()
             .FirstOrErrorAsync(existing => existing.Id == request.Id, () => new TodoErrors.NotFound(request.Id), cancellationToken);
 
-        if (error is TodoErrors.NotFound) return error;
+        if (error is TodoErrors.NotFound)
+            return error;
+
+        RequestErrors.PreconditionFailed? stale = ETag.Check(request.IfMatch, todo.Version);
+
+        if (stale is RequestErrors.PreconditionFailed)
+            return stale;
 
         dbContext.Delete(todo);
 
@@ -41,11 +49,11 @@ public sealed class TodoDeleteCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Deleted by someone else in between: gone either way, but say so rather than claim the delete.
+                // Changed or deleted by someone else in between: say so rather than claim the delete.
                 PersistenceErrors.Changed => new TodoErrors.NotFound(request.Id),
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.Ok();
+        return Done.Value;
     }
 }

@@ -1,6 +1,6 @@
 $kind: http-request
 method: POST
-url: '{{baseUrl}}/api/users/register'
+url: '{{baseUrl}}/api/v1/auth/register'
 order: 1000
 headers:
   - key: Content-Type
@@ -30,6 +30,6 @@ scripts:
     language: text/javascript
     code: |-
       pm.test('201 Created', () => pm.response.to.have.status(201));
-      const user = pm.response.json().data;
+      const user = pm.response.json();
       pm.test('returns the new user with a string ID', () => pm.expect(user.id).to.be.a('string').and.not.empty);
       pm.collectionVariables.set('userId', user.id);

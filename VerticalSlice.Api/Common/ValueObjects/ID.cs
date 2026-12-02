@@ -45,10 +45,11 @@ public readonly record struct Id(int Value) : IStronglyTypedId
         if (string.IsNullOrWhiteSpace(hash))
             return default;
 
+        // Hashids decodes some strings that it would never produce (other casings, extra characters, several numbers),
+        // so one ID could have many spellings. Only the encoding of exactly one positive number is accepted.
         int[] decoded = Hashids.Decode(hash);
-        int value = decoded.FirstOrDefault();
 
-        return value > 0
+        return decoded is [> 0 and int value] && Hashids.Encode(value) == hash
             ? new Id(value)
             : default;
     }

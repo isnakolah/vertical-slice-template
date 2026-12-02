@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
 [StrongId] public readonly partial record struct RoleId;
 
-public sealed record Role : IAuditableEntity<RoleId>
+public sealed record Role : IAuditableEntity<RoleId>, IVersioned
 {
     private Role()
     {
@@ -20,6 +20,9 @@ public sealed record Role : IAuditableEntity<RoleId>
     public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
+
+    /// <summary>Counts saves; the concurrency token, and the resource's ETag. Set by the database context.</summary>
+    public long Version { get; init; }
 
     #endregion
 

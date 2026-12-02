@@ -22,19 +22,19 @@ public class UserDeleteCommandTests(
         // Get target user ID
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
-        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         
         // Act as admin
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         HttpResponseMessage response = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", targetUserProfile!.Id.ToString())
+            Routes.Users.Item.Replace("{id}", targetUserProfile!.Id.ToString())
         );
         
         // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.Forbidden);
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.NoContent, HttpStatusCode.Forbidden);
     }
     
     [Fact(DisplayName = "UserDeleteCommand: User can delete themselves")]
@@ -47,16 +47,16 @@ public class UserDeleteCommandTests(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
-        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
 
         // Act
         HttpResponseMessage response = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", userProfile!.Id.ToString())
+            Routes.Users.Item.Replace("{id}", userProfile!.Id.ToString())
         );
         
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
     
     [Fact(DisplayName = "UserDeleteCommand: Delete non-existent user returns not found")]
@@ -73,7 +73,7 @@ public class UserDeleteCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", nonExistentUserId.ToString())
+            Routes.Users.Item.Replace("{id}", nonExistentUserId.ToString())
         );
         
         // Assert
@@ -89,14 +89,14 @@ public class UserDeleteCommandTests(
 
         string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
         Client.SetBearerToken(await Client.CreateSoloUser(targetCredentials.Email, targetCredentials.Password));
-        UserViewModel? target = await (await Client.GetAsync(Routes.Users.GetCurrent)).Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? target = await (await Client.GetAsync(Routes.Users.Current)).Content.ReadResourceAsync<UserViewModel>();
 
         Client.SetBearerToken(adminToken);
-        (await Client.DeleteAsync(Routes.Users.Delete.Replace("{id}", target!.Id))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.DeleteAsync(Routes.Users.Item.Replace("{id}", target!.Id))).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         // Act
-        HttpResponseMessage read = await Client.GetAsync(Routes.Users.GetById.Replace("{id}", target.Id));
-        HttpResponseMessage deleteAgain = await Client.DeleteAsync(Routes.Users.Delete.Replace("{id}", target.Id));
+        HttpResponseMessage read = await Client.GetAsync(Routes.Users.Item.Replace("{id}", target.Id));
+        HttpResponseMessage deleteAgain = await Client.DeleteAsync(Routes.Users.Item.Replace("{id}", target.Id));
 
         // Assert
         await read.ShouldBeUserNotFound();

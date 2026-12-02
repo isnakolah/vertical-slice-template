@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 
 namespace VerticalSlice.Api.Tests.Integration.Errors;
 
-/// <summary>ET0007–ET0012: failure stays a value on a request's path, only adapters catch, and no lookup hides a miss as null.</summary>
+/// <summary>ET0007–ET0013: failure stays a value on a request's path, only adapters catch, no lookup hides a miss as null, and no feature builds an HTTP result.</summary>
 public class ErrorsAsValuesAnalyzerTests
 {
     private const string Usings = """
@@ -250,6 +250,46 @@ public class ErrorsAsValuesAnalyzerTests
     public async Task ValidatedWithInvalid_IsAccepted()
     {
         ImmutableArray<Diagnostic> diagnostics = await Analyze(Validated("Outcome<string, TodoErrors.NotFound, RequestErrors.Invalid>"));
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "ET0013: TypedResults in a handler is an error: handlers return values, the route decides the status")]
+    public async Task TypedResultsInHandler_IsReported()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await Analyze(Handler("""
+            Microsoft.AspNetCore.Http.IResult result = Microsoft.AspNetCore.Http.TypedResults.Ok("done");
+            return Task.FromResult<Outcome<string, TodoErrors.NotFound>>(result.ToString()!);
+            """));
+
+        diagnostics.Should().ContainSingle().Which.Should().Match<Diagnostic>(d => d.Id == "ET0013" && d.GetMessage().Contains("TypedResults.Ok"));
+    }
+
+    [Fact(DisplayName = "ET0013: Results in feature code off the request path is an error too")]
+    public async Task ResultsInFeatureService_IsReported()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await Analyze("""
+            namespace VerticalSlice.Api.Features.Orders
+            {
+                public static class Responses
+                {
+                    public static Microsoft.AspNetCore.Http.IResult Gone() => Microsoft.AspNetCore.Http.Results.NoContent();
+                }
+            }
+            """);
+
+        diagnostics.Should().ContainSingle().Which.Id.Should().Be("ET0013");
+    }
+
+    [Fact(DisplayName = "ET0013: Common code outside features, such as the endpoint plumbing, may build HTTP results")]
+    public async Task ResultsOutsideFeatures_IsAccepted()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await Analyze("""
+            public static class Plumbing
+            {
+                public static Microsoft.AspNetCore.Http.IResult Gone() => Microsoft.AspNetCore.Http.TypedResults.NoContent();
+            }
+            """);
 
         diagnostics.Should().BeEmpty();
     }

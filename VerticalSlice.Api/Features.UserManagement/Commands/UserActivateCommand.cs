@@ -1,10 +1,12 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
 using UserActivateOutcome = Outcome<
-    Ok,
+    UserViewModel,
     UserErrors.NotFound,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
@@ -12,10 +14,10 @@ using UserActivateOutcome = Outcome<
     RequestErrors.Invalid>;
 
 [Authorize]
-[CreateCommand(
+[ActionCommand(
     route: Routes.Users.Activate,
     summary: "Activate a user account",
-    description: "Accepts a user ID as a route parameter, finds and activates the corresponding user in the database, and returns an OK result."
+    description: "Activates the user and returns them. Activating a user who is already active succeeds without a change, so the call is safe to retry."
 )]
 public sealed record UserActivateCommand(
         [FromRoute] ApplicationUserId Id
@@ -32,6 +34,8 @@ public sealed class UserActivateCommandHandler(
     {
         (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
             .GetQueryable<ApplicationUser>()
+            .Include(user => user.Roles)
+                .ThenInclude(userRole => userRole.Role)
             .FirstOrErrorAsync(
                 predicate: existing => existing.Id == request.Id,
                 onMissing: () => new UserErrors.NotFound(request.Id),
@@ -39,6 +43,10 @@ public sealed class UserActivateCommandHandler(
 
         if (error is UserErrors.NotFound)
             return error;
+
+        // The target state already holds: answer as an activation would, without sending the activation email again.
+        if (user.IsActive)
+            return user.ToUserViewModel();
 
         user.Activate();
 
@@ -49,11 +57,11 @@ public sealed class UserActivateCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Users have no concurrency token, so a change since the read means the user was deleted.
+                // Changed or deleted by another request since the read.
                 PersistenceErrors.Changed => new UserErrors.NotFound(request.Id),
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.Ok();
+        return user.ToUserViewModel();
     }
 }

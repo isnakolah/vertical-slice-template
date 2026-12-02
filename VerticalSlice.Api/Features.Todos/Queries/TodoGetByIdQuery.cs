@@ -11,9 +11,9 @@ using TodoGetByIdOutcome = Outcome<
 
 [Authorize]
 [Query(
-    route: Routes.Todos.GetById,
+    route: Routes.Todos.Item,
     summary: "Get a todo by ID",
-    description: "Returns a todo from one of the current user's organizations."
+    description: "Returns a todo from one of the current user's organizations, with its version in ETag. Send that ETag in If-None-Match to get 304 when it hasn't changed."
 )]
 public sealed record TodoGetByIdQuery(
         [FromRoute] TodoId Id

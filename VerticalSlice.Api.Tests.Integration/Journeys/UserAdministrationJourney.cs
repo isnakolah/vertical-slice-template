@@ -30,7 +30,7 @@ public class UserAdministrationJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
-        HttpResponseMessage userListResponse = await Client.GetAsync(Routes.Users.List);
+        HttpResponseMessage userListResponse = await Client.GetAsync(Routes.Users.Collection);
         // Note: This might require special admin permissions
         userListResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
         
@@ -44,14 +44,14 @@ public class UserAdministrationJourney(
         // Step 2: Get user IDs for detailed operations
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
-        UserViewModel? user1Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? user1Profile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string user1Id = user1Profile!.Id;
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string user2Id = user2Profile!.Id;
         
         // Step 3: Admin views individual user details
@@ -59,7 +59,7 @@ public class UserAdministrationJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         HttpResponseMessage user1DetailsResponse = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", user1Id.ToString())
+            Routes.Users.Item.Replace("{id}", user1Id.ToString())
         );
         user1DetailsResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
 
@@ -74,7 +74,7 @@ public class UserAdministrationJourney(
         };
 
         HttpResponseMessage updateResponse = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", user1Id.ToString()),
+            Routes.Users.Item.Replace("{id}", user1Id.ToString()),
             updateRequest
         );
         updateResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
@@ -84,19 +84,19 @@ public class UserAdministrationJourney(
             Routes.Users.Activate.Replace("{id}", user2Id.ToString()),
             null
         );
-        activateResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.Forbidden);
+        activateResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
 
         // Step 6: Admin deactivates/deletes user account
         HttpResponseMessage deleteResponse = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", user2Id.ToString())
+            Routes.Users.Item.Replace("{id}", user2Id.ToString())
         );
-        deleteResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.Forbidden);
+        deleteResponse.StatusCode.Should().BeOneOf(HttpStatusCode.NoContent, HttpStatusCode.Forbidden);
         
         // Step 7: Verify deleted user cannot access resources
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
 
-        HttpResponseMessage deletedUserAccessResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage deletedUserAccessResponse = await Client.GetAsync(Routes.Users.Current);
         if (deleteResponse.StatusCode == HttpStatusCode.OK || deleteResponse.StatusCode == HttpStatusCode.NoContent)
         {
             deletedUserAccessResponse.StatusCode.Should().Be(HttpStatusCode.NotFound); // The token outlives the user: it's /me that finds no one.
@@ -124,7 +124,7 @@ public class UserAdministrationJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         // Test 1: Get all users (no filter)
-        HttpResponseMessage allUsersResponse = await Client.GetAsync(Routes.Users.List);
+        HttpResponseMessage allUsersResponse = await Client.GetAsync(Routes.Users.Collection);
         allUsersResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
         
         if (allUsersResponse.StatusCode == HttpStatusCode.OK)
@@ -134,15 +134,15 @@ public class UserAdministrationJourney(
         }
 
         // Test 2: Search by email (if supported by API)
-        HttpResponseMessage emailSearchResponse = await Client.GetAsync($"{Routes.Users.List}?email={johnCredentials.Email}");
+        HttpResponseMessage emailSearchResponse = await Client.GetAsync($"{Routes.Users.Collection}?email={johnCredentials.Email}");
         emailSearchResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
 
         // Test 3: Filter by name (if supported by API)
-        HttpResponseMessage nameSearchResponse = await Client.GetAsync($"{Routes.Users.List}?name=John");
+        HttpResponseMessage nameSearchResponse = await Client.GetAsync($"{Routes.Users.Collection}?name=John");
         nameSearchResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
 
         // Test 4: Pagination (if supported by API)
-        HttpResponseMessage paginatedResponse = await Client.GetAsync($"{Routes.Users.List}?page=1&size=2");
+        HttpResponseMessage paginatedResponse = await Client.GetAsync($"{Routes.Users.Collection}?page=1&size=2");
         paginatedResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
     }
     
@@ -168,8 +168,8 @@ public class UserAdministrationJourney(
         {
             Client.DefaultRequestHeaders.Authorization = 
                 new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            UserViewModel? profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-                .Content.ReadDataAsync<UserViewModel>();
+            UserViewModel? profile = await (await Client.GetAsync(Routes.Users.Current))
+                .Content.ReadResourceAsync<UserViewModel>();
             userIds.Add(profile!.Id);
         }
         
@@ -190,7 +190,7 @@ public class UserAdministrationJourney(
         
         // All activations should succeed or be forbidden (depending on permissions)
         activationResults.Should().AllSatisfy(status => 
-            status.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.Forbidden)
+            status.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden)
         );
 
         // Test 2: Bulk deactivate users
@@ -198,13 +198,13 @@ public class UserAdministrationJourney(
         foreach (Id userId in userIds.Take(2)) // Deactivate only first 2 users
         {
             HttpResponseMessage deleteResponse = await Client.DeleteAsync(
-                Routes.Users.Delete.Replace("{id}", userId.ToString())
+                Routes.Users.Item.Replace("{id}", userId.ToString())
             );
             deactivationResults.Add(deleteResponse.StatusCode);
         }
         
         deactivationResults.Should().AllSatisfy(status => 
-            status.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.Forbidden)
+            status.Should().BeOneOf(HttpStatusCode.NoContent, HttpStatusCode.Forbidden)
         );
     }
     
@@ -221,8 +221,8 @@ public class UserAdministrationJourney(
         // Get user ID
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
-        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
         
         // Act as admin
@@ -231,7 +231,7 @@ public class UserAdministrationJourney(
 
         // Test 1: Admin views user permissions
         HttpResponseMessage userPermissionsResponse = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", userId.ToString())
+            Routes.Users.Permissions.Replace("{userId}", userId.ToString())
         );
         userPermissionsResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
 
@@ -245,13 +245,13 @@ public class UserAdministrationJourney(
         };
 
         HttpResponseMessage createPermissionResponse = await Client.PostAsJsonAsync(
-            Routes.Users.CreatePermission,
+            Routes.Permissions.Collection,
             permissionCreateRequest
         );
-        createPermissionResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.OK, HttpStatusCode.Forbidden);
+        createPermissionResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.Forbidden);
 
         // Test 3: Admin can view available permission types
-        HttpResponseMessage permissionTypesResponse = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage permissionTypesResponse = await Client.GetAsync(Routes.Permissions.Types);
         permissionTypesResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
         string permissionTypes = await permissionTypesResponse.Content.ReadAsStringAsync();
@@ -271,8 +271,8 @@ public class UserAdministrationJourney(
         // Get target user ID
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
-        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string targetUserId = targetUserProfile!.Id;
         
         // Act as regular user attempting admin operations
@@ -280,7 +280,7 @@ public class UserAdministrationJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", regularUserToken);
 
         // Test 1: Regular user cannot list all users
-        HttpResponseMessage listUsersResponse = await Client.GetAsync(Routes.Users.List);
+        HttpResponseMessage listUsersResponse = await Client.GetAsync(Routes.Users.Collection);
         listUsersResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
 
         // Test 2: Regular user cannot activate other users
@@ -292,7 +292,7 @@ public class UserAdministrationJourney(
 
         // Test 3: Regular user cannot delete other users
         HttpResponseMessage deleteResponse = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", targetUserId.ToString())
+            Routes.Users.Item.Replace("{id}", targetUserId.ToString())
         );
         deleteResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
 
@@ -306,7 +306,7 @@ public class UserAdministrationJourney(
         };
 
         HttpResponseMessage createPermissionResponse = await Client.PostAsJsonAsync(
-            Routes.Users.CreatePermission,
+            Routes.Permissions.Collection,
             permissionCreateRequest
         );
         createPermissionResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);

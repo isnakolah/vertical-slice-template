@@ -17,9 +17,10 @@ using PermissionCreateOutcome = Outcome<
 
 [Authorize]
 [CreateCommand(
-    route: Routes.Users.CreatePermission,
-    summary: "Create a new permission",
-    description: "Creates a permission with its name, description, optional role assignment, and specified permission types."
+    route: Routes.Permissions.Collection,
+    summary: "Create a permission",
+    description: "Creates a permission with its name, description, optional role and permission types, and returns it with its URL in Location. A 409 names a name that's already taken.",
+    location: Routes.Permissions.Item
 )]
 public sealed record PermissionCreateCommand(
         [FromBody] PermissionCreateRequestDTO NewPermission

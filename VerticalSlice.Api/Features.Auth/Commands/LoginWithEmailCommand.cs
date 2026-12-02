@@ -3,8 +3,8 @@ using VerticalSlice.Api.Events;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
-
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
+
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using LoginWithEmailOutcome = Outcome<
@@ -16,10 +16,10 @@ using LoginWithEmailOutcome = Outcome<
 
 [AllowAnonymous]
 [PasswordRateLimited]
-[CreateCommand(
-    route: Routes.Users.LoginWithEmail,
-    summary: "Authenticates a user via email and password, returning auth and refresh tokens alongside user details.",
-    description: "Processes a LoginRequestDTO and returns an AuthResponseDTO containing a JWT, refresh token (with expiry), and mapped user information."
+[ActionCommand(
+    route: Routes.Auth.Login,
+    summary: "Sign in with email and password",
+    description: "Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist."
 )]
 public sealed record LoginWithEmailCommand(
         [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDTO

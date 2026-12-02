@@ -16,7 +16,7 @@ public class TodoValidationResponseTests(
         LoginWithEmailPasswordRequestDTO credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         Client.SetBearerToken(await Client.CreateSoloUser(credentials.Email, credentials.Password));
 
-        HttpResponseMessage response = await Client.PostAsJsonAsync(Routes.Todos.Create, new TodoCreateDTO { Title = "" });
+        HttpResponseMessage response = await Client.PostAsJsonAsync(Routes.Todos.Collection, new TodoCreateDTO { Title = "" });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
@@ -25,8 +25,8 @@ public class TodoValidationResponseTests(
         JsonElement root = body.RootElement;
 
         root.GetProperty("status").GetInt32().Should().Be(400);
-        root.GetProperty("success").GetBoolean().Should().BeFalse();
-        root.GetProperty("message").GetString().Should().NotBeNullOrWhiteSpace();
+        root.TryGetProperty("success", out _).Should().BeFalse(because: "problem details carry no envelope fields");
+        root.GetProperty("title").GetString().Should().NotBeNullOrWhiteSpace();
         root.GetProperty("errors").GetProperty("title")[0].GetString().Should().Be("Title must not be empty.");
     }
 }

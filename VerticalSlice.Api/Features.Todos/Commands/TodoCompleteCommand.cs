@@ -7,16 +7,16 @@ namespace VerticalSlice.Api.Features.Todos.Commands;
 using TodoCompleteOutcome = Outcome<
     TodoViewModel,
     TodoErrors.NotFound,
-    TodoErrors.AlreadyCompleted,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed>;
 
 [Authorize]
-[UpdateCommand(
+[ActionCommand(
     route: Routes.Todos.Complete,
     summary: "Complete a todo",
-    description: "Marks a todo in one of the current user's organizations as completed."
+    description: "Marks a todo in one of the current user's organizations as completed and returns it. Completing a todo that's already completed succeeds and keeps its first completion time, so the call is safe to retry."
 )]
 public sealed record TodoCompleteCommand(
         [FromRoute] TodoId Id
@@ -33,17 +33,18 @@ public sealed class TodoCompleteCommandHandler(
         (Todo todo, TodoErrors.NotFound? error) = await dbContext
             .GetQueryable<Todo>()
             .FirstOrErrorAsync(
-                predicate: existing => existing.Id == request.Id, 
-                onMissing: () => new TodoErrors.NotFound(request.Id), 
+                predicate: existing => existing.Id == request.Id,
+                onMissing: () => new TodoErrors.NotFound(request.Id),
                 cancellationToken: cancellationToken);
 
-        if (error is TodoErrors.NotFound) 
+        if (error is TodoErrors.NotFound)
             return error;
 
         (Todo completed, TodoErrors.AlreadyCompleted? completeError) = todo.Complete(dateTime.UtcNow);
 
-        if (completeError is TodoErrors.AlreadyCompleted) 
-            return completeError;
+        // The target state already holds: answer as a completion would, with nothing to save.
+        if (completeError is TodoErrors.AlreadyCompleted)
+            return todo.ToTodoViewModel();
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
@@ -52,8 +53,7 @@ public sealed class TodoCompleteCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Todos have no concurrency token, so a change since the read means the todo was deleted.
-                PersistenceErrors.Changed => new TodoErrors.NotFound(request.Id),
+                PersistenceErrors.Changed changed => changed,
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 

@@ -95,13 +95,11 @@ internal static class Diagnostics
         }
     }
 
-    // Non-generic IHttpRequest was always checked at startup, whatever the accessibility. Public
-    // classes of any request shape are now checked too. Internal ones stay exempt because they can
-    // be sent in-process through their pipeline without being endpoints, as SoloUserCreateCommand is. Structs of the
-    // other shapes stay exempt because route attributes can only go on classes.
+    // Public classes of an HTTP-only shape (a paged list request) must have a route. Internal ones stay exempt because
+    // they can be sent in-process through their pipeline without being endpoints. Structs stay exempt because route
+    // attributes can only go on classes.
     private static bool NeedsRoute(TypeFacts type) =>
-        type.Implementing(WellKnownNames.HttpRequest).Any()
-        || type is { IsClass: true, IsConcrete: true, IsExported: true } && type.Implementing(WellKnownNames.HttpRequestInterfaces).Any();
+        type is { IsClass: true, IsConcrete: true, IsExported: true } && type.Implementing(WellKnownNames.HttpRequestInterfaces).Any();
 
     // Follows each old scanner's own rules, so that types they never looked at aren't flagged:
     // DTO mappings only covered exported types, and EF, [Options] and request handlers skipped open generics.
@@ -118,14 +116,14 @@ internal static class Diagnostics
             || type.Implementing(
                 WellKnownNames.RequestHandler2, WellKnownNames.NotificationHandler,
                 WellKnownNames.ExceptionHandler, WellKnownNames.CacheKeyBuilder,
-                WellKnownNames.Request, WellKnownNames.HttpRequest1).Any();
+                WellKnownNames.Request).Any();
 
         if (scannedWhateverItsAccessibility && !type.IsReferenceable)
             return true;
 
         bool scannedWhenOpenGeneric = type.Implementing(
             WellKnownNames.NotificationHandler, WellKnownNames.ExceptionHandler, WellKnownNames.CacheKeyBuilder,
-            WellKnownNames.Request, WellKnownNames.HttpRequest1).Any();
+            WellKnownNames.Request).Any();
 
         if (scannedWhenOpenGeneric && type.IsOpenGeneric)
             return true;

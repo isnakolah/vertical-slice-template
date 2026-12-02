@@ -20,12 +20,12 @@ public class PermissionManagementJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Get current user profile to get user ID
-        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        UserViewModel? userProfile = await profileResponse.Content.ReadDataAsync<UserViewModel>();
+        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? userProfile = await profileResponse.Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
 
         // Step 1: Get available permission types
-        HttpResponseMessage permissionTypesResponse = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage permissionTypesResponse = await Client.GetAsync(Routes.Permissions.Types);
         permissionTypesResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         
         // Step 2: Create a custom role (if endpoint exists)
@@ -36,7 +36,7 @@ public class PermissionManagementJourney(
         };
 
         HttpResponseMessage roleResponse = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.CreateRole,
+            requestUri: Routes.Roles.Collection,
             value: roleCreateRequest
         );
 
@@ -53,19 +53,19 @@ public class PermissionManagementJourney(
         };
 
         HttpResponseMessage permissionResponse = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.CreatePermission,
+            requestUri: Routes.Permissions.Collection,
             value: permissionCreateRequest
         );
 
         // Step 4: Get user permissions to verify assignment
         HttpResponseMessage userPermissionsResponse = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", userId.ToString())
+            Routes.Users.Permissions.Replace("{userId}", userId.ToString())
         );
         
         userPermissionsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Step 5: Test that user can still access their profile (basic permission test)
-        HttpResponseMessage accessTestResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage accessTestResponse = await Client.GetAsync(Routes.Users.Current);
         accessTestResponse.StatusCode.Should().Be(HttpStatusCode.OK);
     }
     
@@ -89,7 +89,7 @@ public class PermissionManagementJourney(
         };
 
         HttpResponseMessage permissionResponse = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.CreatePermission,
+            requestUri: Routes.Permissions.Collection,
             value: permissionCreateRequest
         );
 
@@ -98,14 +98,14 @@ public class PermissionManagementJourney(
 
         // Step 2: Deactivate permission (using a mock permission ID for now)
         string mockPermissionId = FakeData.UnknownId;
-        HttpResponseMessage deactivateResponse = await Client.PutAsync(
-            Routes.Users.DeactivatePermission.Replace("{id}", mockPermissionId.ToString()),
+        HttpResponseMessage deactivateResponse = await Client.PostAsync(
+            Routes.Permissions.Deactivate.Replace("{id}", mockPermissionId.ToString()),
             null
         );
 
         // Step 3: Activate permission
-        HttpResponseMessage activateResponse = await Client.PutAsync(
-            Routes.Users.ActivatePermission.Replace("{id}", mockPermissionId.ToString()),
+        HttpResponseMessage activateResponse = await Client.PostAsync(
+            Routes.Permissions.Activate.Replace("{id}", mockPermissionId.ToString()),
             null
         );
         
@@ -133,7 +133,7 @@ public class PermissionManagementJourney(
         };
 
         HttpResponseMessage createResponse = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.CreatePermission,
+            requestUri: Routes.Permissions.Collection,
             value: permissionCreateRequest
         );
 
@@ -147,7 +147,7 @@ public class PermissionManagementJourney(
         };
 
         HttpResponseMessage updateResponse = await Client.PutAsJsonAsync(
-            Routes.Users.UpdatePermission.Replace("{id}", mockPermissionId.ToString()),
+            Routes.Permissions.Item.Replace("{id}", mockPermissionId.ToString()),
             updateRequest
         );
         
@@ -174,7 +174,7 @@ public class PermissionManagementJourney(
         };
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.CreatePermission,
+            requestUri: Routes.Permissions.Collection,
             value: invalidPermissionRequest
         );
         
@@ -193,13 +193,13 @@ public class PermissionManagementJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Get user ID
-        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        UserViewModel? userProfile = await profileResponse.Content.ReadDataAsync<UserViewModel>();
+        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? userProfile = await profileResponse.Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
 
         // Act: Get user permissions
         HttpResponseMessage permissionsResponse = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", userId)
+            Routes.Users.Permissions.Replace("{userId}", userId)
         );
         
         // Assert

@@ -21,21 +21,21 @@ public class UserGetByIdQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Get the user ID from current profile
-        HttpResponseMessage currentUserResponse = await Client.GetAsync(Routes.Users.GetCurrent);
-        ApiResponse<UserViewModel>? currentUserPayload = await currentUserResponse.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel currentUser = currentUserPayload!.Data;
+        HttpResponseMessage currentUserResponse = await Client.GetAsync(Routes.Users.Current);
+        UserViewModel? currentUserPayload = await currentUserResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel currentUser = currentUserPayload!;
         string userId = currentUser.Id;
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", userId.ToString())
+            Routes.Users.Item.Replace("{id}", userId.ToString())
         );
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        ApiResponse<UserViewModel>? payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel userProfile = payload!.Data;
+        UserViewModel? payload = await response.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel userProfile = payload!;
         userProfile.Should().NotBeNull();
         userProfile.Id.Should().Be(userId);
         userProfile.Email.Should().Be(userCredentials.Email);
@@ -56,7 +56,7 @@ public class UserGetByIdQueryTests(
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", nonExistentUserId.ToString())
+            Routes.Users.Item.Replace("{id}", nonExistentUserId.ToString())
         );
         
         // Assert
@@ -77,7 +77,7 @@ public class UserGetByIdQueryTests(
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", invalidGuid)
+            Routes.Users.Item.Replace("{id}", invalidGuid)
         );
         
         // Assert
@@ -92,7 +92,7 @@ public class UserGetByIdQueryTests(
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", userId.ToString())
+            Routes.Users.Item.Replace("{id}", userId.ToString())
         );
         
         // Assert

@@ -7,9 +7,6 @@ namespace VerticalSlice.Api;
 
 public static class IQueryableExtensions
 {
-    private const int DefaultPageSize = 10;
-    private const int MaxPageSize = 100;
-
     extension<T>(IQueryable<T> query)
     {
         public IQueryable<T> ConditionalWhere(bool condition, Expression<Func<T, bool>> predicate)
@@ -20,38 +17,43 @@ public static class IQueryableExtensions
         }
     }
 
-    public static int ClampPageSize(int? pageSize)
-    {
-        return Math.Clamp(pageSize ?? DefaultPageSize, 1, MaxPageSize);
-    }
-
     extension<T>(IQueryable<T> query)
         where T : class
     {
         /// <summary>
-        /// Orders by the sort key, with the ID breaking ties, and returns the page after <paramref name="lastId"/>.
-        /// The cursor stays a plain ID: this looks up that row's sort key, then seeks past it, so the cost
-        /// doesn't grow with how far through the list the caller is.
+        /// Orders by the sort key, with the ID breaking ties, and selects the page after the request's cursor, one row
+        /// more than the limit so the page knows whether another follows. The cursor is opaque to the client but names a
+        /// row: this looks up that row's sort key, then seeks past it, so the cost doesn't grow with how far through the
+        /// list the caller is. A cursor issued for another sort or other filters is <see cref="PagingErrors.InvalidCursor"/>.
         /// </summary>
-        public async Task<Outcome<IQueryable<T>, PagingErrors.CursorNotFound>> PageAsync<TKey, TId>(
+        /// <param name="filter">A hash of the request's filters, from <see cref="DataProtectionCursorCodec.HashFilters"/>.</param>
+        public async Task<Outcome<PageQuery<T>, PagingErrors.InvalidCursor>> PageAsync<TKey, TId>(
+            IPagedRequest request,
+            SortOrder sort,
+            string filter,
+            ICursorCodec cursors,
             Expression<Func<T, TKey>> sortKey,
-            bool descending,
             Expression<Func<T, TId>> idSelector,
-            TId? lastId,
-            int? pageSize,
             CancellationToken cancellationToken)
             where TId : struct, IStronglyTypedId
         {
-            int size = ClampPageSize(pageSize);
+            int limit = Paging.LimitOf(request.Limit);
+            PageCursor next = new PageCursor(LastId: "", Sort: sort.ToString(), Filter: filter);
 
-            IOrderedQueryable<T> ordered = descending
+            IOrderedQueryable<T> ordered = sort.Descending
                 ? query.OrderByDescending(sortKey).ThenByDescending(idSelector)
                 : query.OrderBy(sortKey).ThenBy(idSelector);
 
-            if (lastId is not { HasValue: true } last)
-            {
-                return ordered.Take(size);
-            }
+            if (string.IsNullOrEmpty(request.Cursor))
+                return new PageQuery<T>(ordered.Take(limit + 1), limit, next, cursors);
+
+            (PageCursor cursor, PagingErrors.InvalidCursor? invalid) = cursors.Decode(request.Cursor);
+
+            if (invalid is PagingErrors.InvalidCursor)
+                return invalid;
+
+            if (cursor.Sort != next.Sort || cursor.Filter != filter || ParseId<TId>(cursor.LastId) is not { } last)
+                return new PagingErrors.InvalidCursor();
 
             ParameterExpression parameter = Expression.Parameter(typeof(T), "row");
             Expression id = Replace(idSelector, parameter);
@@ -67,23 +69,32 @@ public static class IQueryableExtensions
                 .ToListAsync(cancellationToken);
 
             if (lastKeys.Count == 0)
-            {
-                return new PagingErrors.CursorNotFound(last.ToString()!);
-            }
+                return new PagingErrors.InvalidCursor();
 
             Expression key = Replace(sortKey, parameter);
             MemberExpression lastKeyValue = Parameterized(lastKeys[0]);
 
             BinaryExpression after = Expression.OrElse(
-                IsAfter(key, lastKeyValue, descending),
+                IsAfter(key, lastKeyValue, sort.Descending),
                 Expression.AndAlso(
                     Expression.Equal(key, lastKeyValue),
-                    descending ? Expression.LessThan(id, lastIdValue) : Expression.GreaterThan(id, lastIdValue)));
+                    sort.Descending ? Expression.LessThan(id, lastIdValue) : Expression.GreaterThan(id, lastIdValue)));
 
-            return ordered
+            IQueryable<T> rows = ordered
                 .Where(Expression.Lambda<Func<T, bool>>(after, parameter))
-                .Take(size);
+                .Take(limit + 1);
+
+            return new PageQuery<T>(rows, limit, next, cursors);
         }
+    }
+
+    // Every strongly typed ID has a TypeConverter from its hashid string; an unknown or non-canonical one is default.
+    private static TId? ParseId<TId>(string value)
+        where TId : struct, IStronglyTypedId
+    {
+        return System.ComponentModel.TypeDescriptor.GetConverter(typeof(TId)).ConvertFromInvariantString(value) is TId { HasValue: true } id
+            ? id
+            : null;
     }
 
     private static Expression IsAfter(Expression key, Expression lastKey, bool descending)

@@ -22,7 +22,7 @@ internal static class EndpointsEmitter
     // Always imported, so the endpoint code reads as it would by hand.
     private static readonly string[] BaseUsings = ["Microsoft.AspNetCore.Builder", "Microsoft.AspNetCore.Http", "Microsoft.AspNetCore.Mvc"];
 
-    private static readonly string[] VerbOrder = ["Get", "Post", "Put", "Delete"];
+    private static readonly string[] VerbOrder = ["Get", "Post", "Put", "Patch", "Delete"];
 
     public static bool IsWrittenByEndpointWriter(string source) =>
         source.AsSpan(0, Math.Min(source.Length, 200)).Contains(Marker.AsSpan(), StringComparison.Ordinal);
@@ -149,28 +149,25 @@ internal static class EndpointsEmitter
         bool isRead = route.Verb == "Get";
         string token = isRead ? "cancellationToken" : "global::System.Threading.CancellationToken.None";
 
-        // An outcome comes from the handler's declaration. On success its value is sent as it is when it's already a
-        // result (CreatedAtRoute<...>, PaginatedApiResponse<T>, ...) and as ApiResponse<T> otherwise; on failure, as
-        // its error's problem details. It's written out in full, so the error list can be read here too.
-        string? declaredResponse = outcome?.Type ?? type.Implementing(WellKnownNames.Request).FirstOrDefault()?.FirstArgument;
-
-        // No handler declares what it returns: ResponseAnalyzer has already reported it, so the build fails there.
-        if (declaredResponse is null)
+        // No handler declares an Outcome: ResponseAnalyzer has already reported it, so the build fails there.
+        if (outcome is null)
             return;
+
+        // The outcome comes from the handler's declaration, written out in full so the error list can be read here too.
+        // On failure it's sent as its error's problem details; on success, bare, with the status the route calls for.
+        string declaredResponse = outcome.Type;
 
         // The route is written as a literal, not the Routes constant it comes from: Rider's Endpoints window
         // only discovers literal routes. It's re-read from the constant on every build, so they can't drift.
         source.AppendLine($"        // {route.Verb.ToUpperInvariant()} {route.Template}{(routeConstant is null ? "" : $", from {routeConstant}")}");
-        source.AppendLine($"        endpoints.Map{route.Verb}({Literal(route.Template)}, static {(outcome is null ? "" : "async ")}(");
+        source.AppendLine($"        endpoints.Map{route.Verb}({Literal(route.Template)}, static async (");
         source.AppendLine($"                [FromServices] global::VerticalSlice.Api.IRequestPipeline<{type.Display}, {declaredResponse}> pipeline,");
         source.AppendLine($"                [AsParameters] {type.Display} request{(isRead ? "," : ") =>")}");
 
         if (isRead)
             source.AppendLine("                global::System.Threading.CancellationToken cancellationToken) =>");
 
-        source.AppendLine(outcome is null
-            ? $"                pipeline.SendAsync(request, {token}))"
-            : $"                (await pipeline.SendAsync(request, {token})).ToHttpResult(static value => {(outcome.SuccessIsResult ? "value" : "global::VerticalSlice.Api.ApiResult.Ok(value)")}))");
+        source.AppendLine($"                (await pipeline.SendAsync(request, {token})).ToHttpResult({SuccessResult(outcome, route)}))");
 
         // What it is, who may call it, what wraps it, and what it returns.
         source.AppendLine($"            .WithName({Literal(type.Name)})");
@@ -186,7 +183,9 @@ internal static class EndpointsEmitter
         foreach (string filter in filters)
             source.AppendLine($"            .AddEndpointFilter<{filter}>()");
 
-        foreach (ProducedResponse response in responses)
+        // A 204 is documented by TypedResults.NoContent itself: Results<NoContent, ProblemHttpResult> adds its metadata,
+        // so writing it here too would list the response twice.
+        foreach (ProducedResponse response in responses.Where(response => response.Status != 204))
         {
             string produces = response switch
             {
@@ -201,13 +200,39 @@ internal static class EndpointsEmitter
 
         // Each error's status, description and code, read at startup from the outcome's error list and the errors
         // its filters declare with [FailsWith].
-        if (outcome is not null)
-            source.AppendLine($"            .ProducesErrors<{outcome.Type}>({string.Join(", ", filterErrors.Select(error => $"typeof({error})"))})");
+        source.AppendLine($"            .ProducesErrors<{outcome.Type}>({string.Join(", ", filterErrors.Select(error => $"typeof({error})"))})");
 
         // Ends the statement on the last call rather than a line of its own.
         source.Length -= Environment.NewLine.Length;
         source.AppendLine(";");
         source.AppendLine();
+    }
+
+    // How a success is sent: 204 for Done, 201 with Location for a create, 200 otherwise. The location's {name}
+    // placeholders become the success value's properties, so a misspelt one fails to compile in the generated file.
+    private static string SuccessResult(HandlerOutcome outcome, RouteFacts route) => outcome.Success switch
+    {
+        SuccessKind.NoContent => "static _ => global::Microsoft.AspNetCore.Http.TypedResults.NoContent()",
+        SuccessKind.Created => $"static value => global::VerticalSlice.Api.ApiResults.Created({LocationOf(route.Location!)}, value)",
+        _ => "static value => global::VerticalSlice.Api.ApiResults.Ok(value)",
+    };
+
+    private static readonly Regex Placeholder = new(@"\{(?<name>[A-Za-z_]\w*)(?::[^}]*)?\}", RegexOptions.Compiled);
+
+    // "api/v1/todos/{id}" becomes $"/api/v1/todos/{global::System.Uri.EscapeDataString(value.Id.ToString())}".
+    private static string LocationOf(string template)
+    {
+        string path = "/" + template.TrimStart('/');
+        string escaped = path.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        string interpolated = Placeholder.Replace(escaped, match =>
+        {
+            string name = match.Groups["name"].Value;
+            string property = char.ToUpperInvariant(name[0]) + name[1..];
+
+            return $"{{global::System.Uri.EscapeDataString(value.{property}.ToString()!)}}";
+        });
+
+        return "$\"" + interpolated + "\"";
     }
 
     private static void AppendHeader(StringBuilder source, IEnumerable<string> usings)

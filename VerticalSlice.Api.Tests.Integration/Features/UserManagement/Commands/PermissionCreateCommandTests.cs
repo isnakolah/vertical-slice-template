@@ -30,15 +30,15 @@ public class PermissionCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Users.CreatePermission,
+            Routes.Permissions.Collection,
             permissionCreateRequest
         );
         
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("success").GetBoolean().Should().BeTrue();
-        body.GetProperty("data").GetProperty("name").GetString().Should().Be(permissionCreateRequest.Name);
+        response.Headers.Location!.OriginalString.Should().Be($"/api/v1/permissions/{body.GetProperty("id").GetString()}");
+        body.GetProperty("name").GetString().Should().Be(permissionCreateRequest.Name);
     }
     
     [Fact(DisplayName = "PermissionCreateCommand: Invalid data returns bad request")]
@@ -61,7 +61,7 @@ public class PermissionCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Users.CreatePermission,
+            Routes.Permissions.Collection,
             invalidPermissionRequest
         );
         
@@ -83,7 +83,7 @@ public class PermissionCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Users.CreatePermission,
+            Routes.Permissions.Collection,
             permissionCreateRequest
         );
         
@@ -106,9 +106,9 @@ public class PermissionCreateCommandTests(
             PermissionTypes = ["RoleBased"]
         };
 
-        (await Client.PostAsJsonAsync(Routes.Users.CreatePermission, first)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PostAsJsonAsync(Routes.Permissions.Collection, first)).StatusCode.Should().Be(HttpStatusCode.Created);
 
-        HttpResponseMessage response = await Client.PostAsJsonAsync(Routes.Users.CreatePermission, first with { Name = $"  {name.ToUpperInvariant()} " });
+        HttpResponseMessage response = await Client.PostAsJsonAsync(Routes.Permissions.Collection, first with { Name = $"  {name.ToUpperInvariant()} " });
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Conflict, "auth.permission_name_taken");
         problem.GetProperty("errors").GetProperty("name")[0].GetString().Should().Be("A permission with this name already exists.");
@@ -121,7 +121,7 @@ public class PermissionCreateCommandTests(
         Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Users.CreatePermission,
+            Routes.Permissions.Collection,
             new
             {
                 Name = $"TestPermission_{Guid.NewGuid():N}",

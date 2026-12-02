@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Entities;
 
 [StrongId] public readonly partial record struct FeatureId;
 
-public sealed record Feature : IAuditableEntity<FeatureId>
+public sealed record Feature : IAuditableEntity<FeatureId>, IVersioned
 {
     private Feature()
     {
@@ -20,6 +20,9 @@ public sealed record Feature : IAuditableEntity<FeatureId>
     public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
+
+    /// <summary>Counts saves; the concurrency token, and the resource's ETag. Set by the database context.</summary>
+    public long Version { get; init; }
 
     #endregion
 

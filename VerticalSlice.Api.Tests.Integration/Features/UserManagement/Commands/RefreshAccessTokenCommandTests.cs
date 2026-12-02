@@ -22,24 +22,24 @@ public class RefreshAccessTokenCommandTests(
 
         // Login to get refresh token
         HttpResponseMessage loginResponse = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: userCredentials
         );
-        LoginResponseDTO? authResponse = await loginResponse.Content.ReadDataAsync<LoginResponseDTO>();
+        LoginResponseDTO? authResponse = await loginResponse.Content.ReadResourceAsync<LoginResponseDTO>();
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authResponse!.AccessToken);
 
         // Act
-        HttpResponseMessage refreshResponse = await Client.PutAsJsonAsync(
-            requestUri: Routes.Users.RefreshAccessToken,
+        HttpResponseMessage refreshResponse = await Client.PostAsJsonAsync(
+            requestUri: Routes.Auth.Refresh,
             value: new { RefreshToken = authResponse.RefreshToken }
         );
         
         // Assert
         refreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        LoginResponseDTO? newAuthResponse = await refreshResponse.Content.ReadDataAsync<LoginResponseDTO>();
+        LoginResponseDTO? newAuthResponse = await refreshResponse.Content.ReadResourceAsync<LoginResponseDTO>();
         newAuthResponse.Should().NotBeNull();
         newAuthResponse!.AccessToken.Should().NotBeNullOrWhiteSpace();
         newAuthResponse.RefreshToken.Should().NotBeNullOrWhiteSpace();
@@ -75,8 +75,8 @@ public class RefreshAccessTokenCommandTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        HttpResponseMessage refreshResponse = await Client.PutAsJsonAsync(
-            requestUri: Routes.Users.RefreshAccessToken,
+        HttpResponseMessage refreshResponse = await Client.PostAsJsonAsync(
+            requestUri: Routes.Auth.Refresh,
             value: new { RefreshToken = "invalid-refresh-token" }
         );
         
@@ -94,8 +94,8 @@ public class RefreshAccessTokenCommandTests(
         LoginResponseDTO authResponse = await Client.LoginWithDetailsAsync(userCredentials.Email, userCredentials.Password);
         Client.SetBearerToken(authResponse.AccessToken);
 
-        HttpResponseMessage first = await Client.PutAsJsonAsync(Routes.Users.RefreshAccessToken, new { RefreshToken = authResponse.RefreshToken });
-        HttpResponseMessage reuse = await Client.PutAsJsonAsync(Routes.Users.RefreshAccessToken, new { RefreshToken = authResponse.RefreshToken });
+        HttpResponseMessage first = await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = authResponse.RefreshToken });
+        HttpResponseMessage reuse = await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = authResponse.RefreshToken });
 
         first.StatusCode.Should().Be(HttpStatusCode.OK);
         await reuse.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.refresh_token_invalid");
@@ -112,7 +112,7 @@ public class RefreshAccessTokenCommandTests(
         LoginWithEmailPasswordRequestDTO otherCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         other.SetBearerToken(await other.CreateSoloUser(otherCredentials.Email, otherCredentials.Password));
 
-        HttpResponseMessage response = await other.PutAsJsonAsync(Routes.Users.RefreshAccessToken, new { RefreshToken = ownerSession.RefreshToken });
+        HttpResponseMessage response = await other.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = ownerSession.RefreshToken });
 
         await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.refresh_token_invalid");
     }

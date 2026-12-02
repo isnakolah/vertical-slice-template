@@ -1,6 +1,6 @@
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
-/// <summary>A profile update. Whether the email or phone number belongs to someone else is checked by the handler, as a 409.</summary>
+/// <summary>A profile replacement (PUT). Whether the email or phone number belongs to someone else is checked by the handler, as a 409.</summary>
 public sealed record UserUpdateRequestDTO : IValidatable
 {
     public string FirstName { get; init; } = string.Empty;
@@ -16,5 +16,32 @@ public sealed record UserUpdateRequestDTO : IValidatable
         rules.For(Email).NotEmpty().Email().MaxLength(100);
         rules.For(PhoneNumber).NotEmpty().MaxLength(15).PhoneNumber();
         rules.For(ProfileImageUrl).NotEmpty().Url();
+    }
+}
+
+/// <summary>
+/// The JSON Merge Patch body for a profile: only the members sent change. None of them can be cleared, so each one
+/// sent must hold a valid value.
+/// </summary>
+public sealed record UserPatchRequestDTO : IValidatable
+{
+    public Optional<string> FirstName { get; init; }
+    public Optional<string> LastName { get; init; }
+    public Optional<string> Email { get; init; }
+    public Optional<string> PhoneNumber { get; init; }
+
+    public void Validate(Rules rules)
+    {
+        if (FirstName.IsSet)
+            rules.For(FirstName.Value, path: nameof(FirstName)).NotEmpty().MaxLength(50);
+
+        if (LastName.IsSet)
+            rules.For(LastName.Value, path: nameof(LastName)).NotEmpty().MaxLength(50);
+
+        if (Email.IsSet)
+            rules.For(Email.Value, path: nameof(Email)).NotEmpty().Email().MaxLength(100);
+
+        if (PhoneNumber.IsSet)
+            rules.For(PhoneNumber.Value, path: nameof(PhoneNumber)).NotEmpty().MaxLength(15).PhoneNumber();
     }
 }

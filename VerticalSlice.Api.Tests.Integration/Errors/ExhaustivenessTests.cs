@@ -24,6 +24,10 @@ public class ExhaustivenessTests
                     ForbiddenError => 403,
                     NotFoundError => 404,
                     ConflictError => 409,
+                    PreconditionFailedError => 412,
+                    UnsupportedMediaTypeError => 415,
+                    UnprocessableError => 422,
+                    TooManyRequestsError => 429,
                     UnexpectedError => 500,
                 };
             }

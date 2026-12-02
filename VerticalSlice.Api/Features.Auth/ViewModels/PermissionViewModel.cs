@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Auth.ViewModels;
 
-public sealed partial record PermissionViewModel : IViewModel<Permission>
+/// <summary>A permission as clients see it. Its <see cref="Version"/> is sent as the <c>ETag</c> header, not in the body.</summary>
+public sealed partial record PermissionViewModel : IViewModel<Permission>, IVersioned
 {
     public PermissionId Id { get; init; }
     public DateTime CreatedAt { get; init; }
@@ -19,6 +21,9 @@ public sealed partial record PermissionViewModel : IViewModel<Permission>
     /// <summary>Permission types aren't stored yet, so this is always empty.</summary>
     [MapIgnore]
     public IEnumerable<string> Types { get; init; } = [];
+
+    [JsonIgnore]
+    public long Version { get; init; }
 
     // Name, Description and IsActive map by name. See PermissionViewModel.Mapping.cs.
     Mapping<Permission, PermissionViewModel> Mapping => from => new()

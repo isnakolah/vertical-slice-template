@@ -22,8 +22,8 @@ using RefreshAccessTokenOutcome = Outcome<
 
 [Authorize]
 [PasswordRateLimited]
-[UpdateCommand(
-    route: Routes.Users.RefreshAccessToken,
+[ActionCommand(
+    route: Routes.Auth.Refresh,
     summary: "Refresh JWT and refresh token",
     description: "Redeems a valid refresh token (internal or OAuth provider) to issue a new access token and rotated refresh token."
 )]

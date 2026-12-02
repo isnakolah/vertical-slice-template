@@ -1,6 +1,6 @@
 $kind: http-request
 method: PUT
-url: '{{baseUrl}}/api/users/{{userId}}'
+url: '{{baseUrl}}/api/v1/users/{{userId}}'
 order: 5000
 headers:
   - key: Content-Type

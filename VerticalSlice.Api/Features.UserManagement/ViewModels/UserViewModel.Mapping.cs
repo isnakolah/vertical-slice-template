@@ -3,6 +3,7 @@
 // Projection or From in the view model yourself, and this file leaves that member out.
 #nullable enable
 
+using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.UserManagement.ViewModels;
@@ -14,28 +15,44 @@ partial record UserViewModel
         from => new UserViewModel
         {
             Id = (string)from.Id,
-            CreatedOn = from.CreatedOn,
             FirstName = from.FirstName,
             LastName = from.LastName,
             Email = from.Email,
             PhoneNumber = from.PhoneNumber,
             IsActive = from.IsActive,
-            Role = from.Roles.OrderBy(userRole => userRole.CreatedOn).Select(userRole => userRole.Role.Name).FirstOrDefault() ?? string.Empty,
-            RoleId = from.Roles.OrderBy(userRole => userRole.CreatedOn).Select(userRole => (string?)userRole.RoleId).FirstOrDefault() ?? string.Empty,
+            Role = from.Roles
+                .OrderBy(userRole => userRole.CreatedOn)
+                .Select(userRole => userRole.Role.Name)
+                .FirstOrDefault() ?? string.Empty,
+            RoleId = from.Roles
+                .OrderBy(userRole => userRole.CreatedOn)
+                .Select(userRole => (string?)userRole.RoleId)
+                .FirstOrDefault() ?? string.Empty,
+            CreatedAt = from.CreatedOn,
+            UpdatedAt = from.LastUpdatedOn,
+            Version = from.Version,
         };
 
     /// <summary>Maps a <see cref="ApplicationUser"/> already in memory. Navigations it reads must be loaded.</summary>
     public static UserViewModel From(ApplicationUser from) => new()
     {
         Id = (string)from.Id,
-        CreatedOn = from.CreatedOn,
         FirstName = from.FirstName,
         LastName = from.LastName,
         Email = from.Email,
         PhoneNumber = from.PhoneNumber,
         IsActive = from.IsActive,
-        Role = from.Roles.OrderBy(userRole => userRole.CreatedOn).Select(userRole => userRole.Role.Name).FirstOrDefault() ?? string.Empty,
-        RoleId = from.Roles.OrderBy(userRole => userRole.CreatedOn).Select(userRole => (string?)userRole.RoleId).FirstOrDefault() ?? string.Empty,
+        Role = from.Roles
+            .OrderBy(userRole => userRole.CreatedOn)
+            .Select(userRole => userRole.Role.Name)
+            .FirstOrDefault() ?? string.Empty,
+        RoleId = from.Roles
+            .OrderBy(userRole => userRole.CreatedOn)
+            .Select(userRole => (string?)userRole.RoleId)
+            .FirstOrDefault() ?? string.Empty,
+        CreatedAt = from.CreatedOn,
+        UpdatedAt = from.LastUpdatedOn,
+        Version = from.Version,
     };
 }
 

@@ -1,9 +1,9 @@
 $kind: http-request
 method: GET
-url: '{{baseUrl}}/api/todos?PageSize=10'
+url: '{{baseUrl}}/api/v1/todos?limit=10'
 order: 6000
 queryParams:
-  - key: PageSize
+  - key: limit
     value: '10'
 scripts:
   - type: afterResponse

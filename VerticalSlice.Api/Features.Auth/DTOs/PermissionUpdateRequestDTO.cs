@@ -19,3 +19,15 @@ public sealed record PermissionUpdateRequestDTO : IValidatable
         }
     }
 }
+
+/// <summary>The JSON Merge Patch body for a permission: only the members sent change. The description can't be cleared.</summary>
+public sealed record PermissionPatchRequestDTO : IValidatable
+{
+    public Optional<string> Description { get; init; }
+
+    public void Validate(Rules rules)
+    {
+        if (Description.IsSet)
+            rules.For(Description.Value, path: nameof(Description)).NotEmpty();
+    }
+}

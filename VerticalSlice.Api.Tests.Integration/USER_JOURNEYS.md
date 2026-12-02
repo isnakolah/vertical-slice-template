@@ -1,6 +1,6 @@
 # User Journey Test Documentation
 
-This document outlines comprehensive user journeys that can be tested in the VerticalSlice.Api integration test suite. Each journey represents a real-world user flow through the application's features.
+Routes are as of the `/api/v1` contract (see "API contract" in the root README). This document outlines comprehensive user journeys that can be tested in the VerticalSlice.Api integration test suite. Each journey represents a real-world user flow through the application's features.
 
 ## 🔐 Authentication & Authorization Journeys
 
@@ -18,9 +18,9 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 ### 2. Token Management Journey
 - **Path**: Login → Access Resources → Refresh Token → Continue Access → Logout
 - **Endpoints**: 
-  - `POST /api/users/auth/login/email`
-  - `POST /api/users/auth/refresh`
-  - `POST /api/users/auth/logout`
+  - `POST /api/v1/auth/login`
+  - `POST /api/v1/auth/refresh`
+  - `POST /api/v1/auth/logout` (204)
 - **Scenarios**:
   - User logs in and receives access + refresh tokens
   - User accesses protected resources with valid token
@@ -31,7 +31,7 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 
 ### 3. Social Login Journey
 - **Path**: OAuth Provider Login → Account Creation/Link → Access Resources
-- **Endpoints**: `POST /api/users/login/provider/{provider}`
+- **Endpoints**: `POST /api/v1/auth/login/{provider}`
 - **Scenarios**:
   - First-time social login creates new account
   - Returning social login user accesses existing account
@@ -43,10 +43,10 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 ### 4. User Profile CRUD Journey
 - **Path**: Create User → Read Profile → Update Profile → Access Updated Profile
 - **Endpoints**:
-  - `POST /api/users/solo`
-  - `GET /api/users/me`
-  - `GET /api/users/{id}`
-  - `PUT /api/users/{id}`
+  - `POST /api/v1/auth/register` (201)
+  - `GET /api/v1/users/me`
+  - `GET /api/v1/users/{id}`
+  - `PUT /api/v1/users/{id}`, `PATCH /api/v1/users/{id}`
 - **Scenarios**:
   - User creates account and views own profile
   - User updates profile information successfully
@@ -57,9 +57,9 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 ### 5. User Account Lifecycle Journey
 - **Path**: Create → Activate → Use → Deactivate → Attempt Access
 - **Endpoints**:
-  - `POST /api/users/solo`
-  - `POST /api/users/{id}/activate`
-  - `DELETE /api/users/{id}`
+  - `POST /api/v1/auth/register` (201)
+  - `POST /api/v1/users/{id}/activate`
+  - `DELETE /api/v1/users/{id}` (204)
 - **Scenarios**:
   - User account is created in pending state
   - Admin activates user account
@@ -72,9 +72,9 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 ### 6. Solo User to Organization Journey
 - **Path**: Create Solo Account → Create Organization → Invite Users → Manage Team
 - **Endpoints**:
-  - `POST /api/users/solo`
-  - `POST /api/organizations` (inferred)
-  - `POST /api/organizations/users` (inferred)
+  - `POST /api/v1/auth/register` (201)
+  - `POST /api/v1/organizations` (201)
+  - `POST /api/v1/organizations/{organizationId}/members` (201)
 - **Scenarios**:
   - Solo user creates personal organization
   - User invites team members to organization
@@ -84,8 +84,8 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 ### 7. Organization User Creation Journey
 - **Path**: Create Organization → Add Users → Assign Roles → Collaborate
 - **Endpoints**:
-  - `POST /api/organizations/users`
-  - `GET /api/organizations/{id}`
+  - `POST /api/v1/organizations/{organizationId}/members` (201)
+  - `GET /api/v1/organizations/{id}`
 - **Scenarios**:
   - Admin creates organization user accounts
   - Users receive invitation and activate accounts
@@ -97,12 +97,12 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 ### 8. Permission Management Journey
 - **Path**: Create Role → Create Permissions → Assign to User → Test Access
 - **Endpoints**:
-  - `POST /api/users/role`
-  - `POST /api/users/permissions`
-  - `GET /api/users/{userId}/permissions`
-  - `POST /api/users/permissions/{id}/activate`
-  - `POST /api/users/permissions/{id}/deactivate`
-  - `PUT /api/users/permissions/{id}`
+  - `POST /api/v1/roles` (201)
+  - `POST /api/v1/permissions` (201)
+  - `GET /api/v1/users/{userId}/permissions`
+  - `POST /api/v1/permissions/{id}/activate`
+  - `POST /api/v1/permissions/{id}/deactivate`
+  - `PUT /api/v1/permissions/{id}`, `PATCH /api/v1/permissions/{id}`
 - **Scenarios**:
   - Admin creates custom roles and permissions
   - Admin assigns permissions to users
@@ -114,7 +114,7 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 ### 9. Role-Based Access Control Journey
 - **Path**: Create Users with Different Roles → Test Access Boundaries
 - **Endpoints**:
-  - `GET /api/users/permission-types`
+  - `GET /api/v1/permissions/types`
   - Various protected endpoints
 - **Scenarios**:
   - Create users with different role levels
@@ -127,10 +127,10 @@ This document outlines comprehensive user journeys that can be tested in the Ver
 ### 10. User Administration Journey
 - **Path**: Admin Login → List Users → View Details → Manage Accounts
 - **Endpoints**:
-  - `GET /api/users`
-  - `GET /api/users/{id}`
-  - `PUT /api/users/{id}`
-  - `DELETE /api/users/{id}`
+  - `GET /api/v1/users` (`q`, `sort`, `limit`, `cursor`)
+  - `GET /api/v1/users/{id}`
+  - `PUT /api/v1/users/{id}`
+  - `DELETE /api/v1/users/{id}` (204)
 - **Scenarios**:
   - Admin views all users in system
   - Admin searches/filters user list

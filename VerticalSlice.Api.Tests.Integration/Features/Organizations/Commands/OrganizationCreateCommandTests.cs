@@ -29,7 +29,7 @@ public class OrganizationCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Organizations.Create,
+            Routes.Organizations.Collection,
             organizationCreateRequest
         );
         
@@ -57,7 +57,7 @@ public class OrganizationCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Organizations.Create,
+            Routes.Organizations.Collection,
             invalidOrganizationRequest
         );
         
@@ -77,7 +77,7 @@ public class OrganizationCreateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Organizations.Create,
+            Routes.Organizations.Collection,
             organizationCreateRequest
         );
         
@@ -102,7 +102,7 @@ public class OrganizationCreateCommandTests(
         };
         
         // Create first organization
-        await Client.PostAsJsonAsync(Routes.Organizations.Create, organizationCreateRequest);
+        await Client.PostAsJsonAsync(Routes.Organizations.Collection, organizationCreateRequest);
         
         // Act - Try to create organization with same name
         var duplicateRequest = new
@@ -112,7 +112,7 @@ public class OrganizationCreateCommandTests(
         };
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            Routes.Organizations.Create,
+            Routes.Organizations.Collection,
             duplicateRequest
         );
         

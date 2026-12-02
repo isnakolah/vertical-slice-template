@@ -29,21 +29,21 @@ public class RoleBasedAccessControlJourney(
         // Get user IDs for testing
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", regularUserToken);
-        UserViewModel? regularUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? regularUserProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string regularUserId = regularUserProfile!.Id;
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", guestUserToken);
-        UserViewModel? guestUserProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? guestUserProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string guestUserId = guestUserProfile!.Id;
         
         // Test 1: Admin should be able to view user list
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
-        HttpResponseMessage adminUserListResponse = await Client.GetAsync(Routes.Users.List);
+        HttpResponseMessage adminUserListResponse = await Client.GetAsync(Routes.Users.Collection);
         // Admin might have access to user list (depends on implementation)
         adminUserListResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
         
@@ -51,12 +51,12 @@ public class RoleBasedAccessControlJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", regularUserToken);
 
-        HttpResponseMessage regularUserSelfResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage regularUserSelfResponse = await Client.GetAsync(Routes.Users.Current);
         regularUserSelfResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Test 3: Regular user should NOT be able to view another user's detailed profile
         HttpResponseMessage regularUserViewOtherResponse = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", guestUserId.ToString())
+            Routes.Users.Item.Replace("{id}", guestUserId.ToString())
         );
         regularUserViewOtherResponse.StatusCode.Should().BeOneOf(
             HttpStatusCode.Forbidden, 
@@ -68,11 +68,11 @@ public class RoleBasedAccessControlJourney(
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", guestUserToken);
 
-        HttpResponseMessage guestUserSelfResponse = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage guestUserSelfResponse = await Client.GetAsync(Routes.Users.Current);
         guestUserSelfResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Test 5: Guest user should NOT be able to access admin functions
-        HttpResponseMessage guestUserAdminResponse = await Client.GetAsync(Routes.Users.List);
+        HttpResponseMessage guestUserAdminResponse = await Client.GetAsync(Routes.Users.Collection);
         guestUserAdminResponse.StatusCode.Should().BeOneOf(
             HttpStatusCode.Forbidden, 
             HttpStatusCode.Unauthorized
@@ -90,19 +90,19 @@ public class RoleBasedAccessControlJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
         // Step 1: Get available permission types
-        HttpResponseMessage permissionTypesResponse = await Client.GetAsync(Routes.Users.PermissionTypes);
+        HttpResponseMessage permissionTypesResponse = await Client.GetAsync(Routes.Permissions.Types);
         permissionTypesResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
         string permissionTypesContent = await permissionTypesResponse.Content.ReadAsStringAsync();
         permissionTypesContent.Should().NotBeNullOrEmpty();
 
         // Step 2: User should be able to read their own permissions
-        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
 
         HttpResponseMessage userPermissionsResponse = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", userId.ToString())
+            Routes.Users.Permissions.Replace("{userId}", userId.ToString())
         );
         userPermissionsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -117,7 +117,7 @@ public class RoleBasedAccessControlJourney(
         };
 
         HttpResponseMessage updateResponse = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", userId.ToString()),
+            Routes.Users.Item.Replace("{id}", userId.ToString()),
             updateRequest
         );
         updateResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
@@ -132,7 +132,7 @@ public class RoleBasedAccessControlJourney(
         };
 
         HttpResponseMessage createPermissionResponse = await Client.PostAsJsonAsync(
-            Routes.Users.CreatePermission,
+            Routes.Permissions.Collection,
             permissionCreateRequest
         );
         createPermissionResponse.StatusCode.Should().BeOneOf(
@@ -154,8 +154,8 @@ public class RoleBasedAccessControlJourney(
         // Get user2's ID
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string user2Id = user2Profile!.Id;
         
         // Act as user1 and attempt to access user2's resources
@@ -173,7 +173,7 @@ public class RoleBasedAccessControlJourney(
         };
 
         HttpResponseMessage updateResponse = await Client.PutAsJsonAsync(
-            Routes.Users.Update.Replace("{id}", user2Id.ToString()),
+            Routes.Users.Item.Replace("{id}", user2Id.ToString()),
             updateRequest
         );
         updateResponse.StatusCode.Should().BeOneOf(
@@ -183,7 +183,7 @@ public class RoleBasedAccessControlJourney(
 
         // Test 2: User1 should NOT be able to delete user2
         HttpResponseMessage deleteResponse = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", user2Id.ToString())
+            Routes.Users.Item.Replace("{id}", user2Id.ToString())
         );
         deleteResponse.StatusCode.Should().BeOneOf(
             HttpStatusCode.Forbidden, 
@@ -202,7 +202,7 @@ public class RoleBasedAccessControlJourney(
 
         // Test 4: User1 should NOT be able to manage user2's permissions
         HttpResponseMessage permissionsResponse = await Client.GetAsync(
-            Routes.Users.GetPermissions.Replace("{userId}", user2Id.ToString())
+            Routes.Users.Permissions.Replace("{userId}", user2Id.ToString())
         );
         permissionsResponse.StatusCode.Should().BeOneOf(
             HttpStatusCode.Forbidden, 
@@ -226,14 +226,14 @@ public class RoleBasedAccessControlJourney(
         // Get user IDs
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-        UserViewModel? adminProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? adminProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string adminId = adminProfile!.Id;
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
-        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.GetCurrent))
-            .Content.ReadDataAsync<UserViewModel>();
+        UserViewModel? userProfile = await (await Client.GetAsync(Routes.Users.Current))
+            .Content.ReadResourceAsync<UserViewModel>();
         string userId = userProfile!.Id;
         
         // Test 1: SuperAdmin should be able to manage Admin
@@ -241,7 +241,7 @@ public class RoleBasedAccessControlJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", superAdminToken);
 
         HttpResponseMessage superAdminManageAdminResponse = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", adminId.ToString())
+            Routes.Users.Item.Replace("{id}", adminId.ToString())
         );
         superAdminManageAdminResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
         
@@ -250,7 +250,7 @@ public class RoleBasedAccessControlJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         HttpResponseMessage adminManageUserResponse = await Client.GetAsync(
-            Routes.Users.GetById.Replace("{id}", userId.ToString())
+            Routes.Users.Item.Replace("{id}", userId.ToString())
         );
         adminManageUserResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
         
@@ -259,7 +259,7 @@ public class RoleBasedAccessControlJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
         HttpResponseMessage userManageAdminResponse = await Client.DeleteAsync(
-            Routes.Users.Delete.Replace("{id}", adminId.ToString())
+            Routes.Users.Item.Replace("{id}", adminId.ToString())
         );
         userManageAdminResponse.StatusCode.Should().BeOneOf(
             HttpStatusCode.Forbidden, 

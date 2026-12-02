@@ -28,53 +28,55 @@ internal static class OrganizationsEndpoints
                 .WithTags("Organizations")
                 .AddEndpointFilter<ExceptionHandlingFilter>();
 
-            // GET api/organization/{id}, from Routes.Organizations.GetById
-            endpoints.MapGet("api/organization/{id}", static async (
+            // POST api/v1/organizations, from Routes.Organizations.Collection
+            endpoints.MapPost("api/v1/organizations", static async (
+                    [FromServices] IRequestPipeline<OrganizationCreateCommand, Outcome<OrganizationViewModel, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] OrganizationCreateCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Created($"/api/v1/organizations/{Uri.EscapeDataString(value.Id.ToString()!)}", value)))
+                .WithName("OrganizationCreateCommand")
+                .WithSummary("Create an organization")
+                .WithDescription("Creates an organization with the caller as its admin, and returns it with its URL in Location. A 409 names each of the slug, contact email and contact phone that another organization already uses.")
+                .RequireAuthorization()
+                .AddEndpointFilter<RequestLoggingFilter<OrganizationCreateCommand>>()
+                .AddEndpointFilter<ValidationFilter<OrganizationCreateCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<OrganizationCreateCommand>>()
+                .AddEndpointFilter<IdempotencyFilter<OrganizationCreateCommand>>()
+                .Produces<OrganizationViewModel>(StatusCodes.Status201Created)
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+
+            // GET api/v1/organizations/{id}, from Routes.Organizations.Item
+            endpoints.MapGet("api/v1/organizations/{id}", static async (
                     [FromServices] IRequestPipeline<GetOrganizationByIdQuery, Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>> pipeline,
                     [AsParameters] GetOrganizationByIdQuery request,
                     CancellationToken cancellationToken) =>
-                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResult.Ok(value)))
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("GetOrganizationByIdQuery")
                 .WithSummary("Get organization by ID")
                 .WithDescription("Retrieves the organization details for the specified ID.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<GetOrganizationByIdQuery>>()
+                .AddEndpointFilter<UnknownQueryParametersFilter<GetOrganizationByIdQuery>>()
                 .AddEndpointFilter<ValidationFilter<GetOrganizationByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetOrganizationByIdQuery>>()
-                .Produces<ApiResponse<OrganizationViewModel>>(StatusCodes.Status200OK)
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
+                .Produces<OrganizationViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
-            // POST api/organization/{organizationId}/user, from Routes.Organizations.CreateUser
-            endpoints.MapPost("api/organization/{organizationId}/user", static async (
-                    [FromServices] IRequestPipeline<OrganizationUserCreateCommand, Outcome<Ok, OrganizationErrors.NotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+            // POST api/v1/organizations/{organizationId}/members, from Routes.Organizations.Members
+            endpoints.MapPost("api/v1/organizations/{organizationId}/members", static async (
+                    [FromServices] IRequestPipeline<OrganizationUserCreateCommand, Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] OrganizationUserCreateCommand request) =>
-                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Created($"/api/v1/users/{Uri.EscapeDataString(value.UserId.ToString()!)}", value)))
                 .WithName("OrganizationUserCreateCommand")
-                .WithSummary("Add a user to an organization")
-                .WithDescription("Creates an association between the specified user and organization, including organization contact details.")
+                .WithSummary("Add a member to an organization")
+                .WithDescription("Creates a user as a member of the organization, with the organization's own contact details for them, and returns the membership with the new user's URL in Location. Another organization is a 404, as one that doesn't exist.")
                 .RequireAuthorization()
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<RequestLoggingFilter<OrganizationUserCreateCommand>>()
                 .AddEndpointFilter<ValidationFilter<OrganizationUserCreateCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<OrganizationUserCreateCommand>>()
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<Ok, OrganizationErrors.NotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
-
-            // POST organizations, from Routes.Organizations.Create
-            endpoints.MapPost("organizations", static async (
-                    [FromServices] IRequestPipeline<OrganizationCreateCommand, Outcome<CreatedAtRoute<OrganizationViewModel>, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>> pipeline,
-                    [AsParameters] OrganizationCreateCommand request) =>
-                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => value))
-                .WithName("OrganizationCreateCommand")
-                .WithSummary("Create a new organization")
-                .WithDescription("An optional brief summary describing the organization’s purpose or activities; trimmed and set to null if blank.")
-                .RequireAuthorization()
-                .AddEndpointFilter<RequestLoggingFilter<OrganizationCreateCommand>>()
-                .AddEndpointFilter<ValidationFilter<OrganizationCreateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<OrganizationCreateCommand>>()
-                .Produces(StatusCodes.Status401Unauthorized)
-                .ProducesErrors<Outcome<CreatedAtRoute<OrganizationViewModel>, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
+                .AddEndpointFilter<IdempotencyFilter<OrganizationUserCreateCommand>>()
+                .Produces<OrganizationMemberViewModel>(StatusCodes.Status201Created)
+                .ProducesErrors<Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             return app;
         }

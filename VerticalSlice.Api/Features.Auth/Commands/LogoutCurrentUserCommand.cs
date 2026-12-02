@@ -4,18 +4,17 @@ using Microsoft.EntityFrameworkCore;
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using LogoutCurrentUserOutcome = Outcome<
-    Ok,
-    AuthErrors.NoActiveSession,
+    Done,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
 [Authorize]
 [PasswordRateLimited]
-[CreateCommand(
-    route: Routes.Users.Logout,
-    summary: "Log out the current user",
-    description: "Revokes all of the current user's refresh tokens. Access tokens already issued keep working until they expire."
+[ActionCommand(
+    route: Routes.Auth.Logout,
+    summary: "Sign out the current user",
+    description: "Revokes all of the current user's refresh tokens and answers 204, also when there was nothing left to revoke, so the call is safe to retry. Access tokens already issued keep working until they expire."
 )]
 public sealed record LogoutCurrentUserCommand;
 
@@ -38,8 +37,9 @@ public sealed class LogoutCommandHandler(
                 && appRefreshToken.ExpiresAt > dateTimeService.UtcNow)
             .ToArrayAsync(cancellationToken);
 
+        // Already signed out: the state the caller asked for holds.
         if (activeRefreshTokens.Length == 0)
-            return new AuthErrors.NoActiveSession();
+            return Done.Value;
 
         foreach (ApplicationUserRefreshToken refreshToken in activeRefreshTokens)
             refreshToken.Revoke(dateTimeService.UtcNow);
@@ -51,13 +51,13 @@ public sealed class LogoutCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Refresh tokens have no concurrency token, so a change since the read means they were deleted.
-                PersistenceErrors.Changed => new AuthErrors.NoActiveSession(),
+                // Refresh tokens have no concurrency token, so a change since the read means they were deleted: signed out.
+                PersistenceErrors.Changed => Done.Value,
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
         logger.LogInformation("User {UserId} logged out successfully at {Time}", currentUserService.UserId, dateTimeService.UtcNow);
 
-        return TypedResults.Ok();
+        return Done.Value;
     }
 }

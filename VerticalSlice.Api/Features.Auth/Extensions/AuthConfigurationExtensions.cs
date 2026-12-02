@@ -66,6 +66,21 @@ public static class AuthConfigurationExtensions
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.FromSeconds(30)
                 };
+
+                // Every 401 and 403 is a problem body like any other error, and a 401 keeps the Bearer challenge.
+                options.Events = new JwtBearerEvents
+                {
+                    OnChallenge = async context =>
+                    {
+                        context.HandleResponse();
+                        context.Response.Headers.WWWAuthenticate = context.AuthenticateFailure is null
+                            ? "Bearer"
+                            : "Bearer error=\"invalid_token\"";
+
+                        await new RequestErrors.Unauthenticated().ToProblem().ExecuteAsync(context.HttpContext);
+                    },
+                    OnForbidden = context => new RequestErrors.Forbidden().ToProblem().ExecuteAsync(context.HttpContext),
+                };
             });
     }
 

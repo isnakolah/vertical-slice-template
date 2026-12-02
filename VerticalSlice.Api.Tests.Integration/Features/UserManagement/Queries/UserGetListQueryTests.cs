@@ -29,7 +29,7 @@ public class UserGetListQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.List);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Collection);
         
         // Assert
         response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
@@ -52,7 +52,7 @@ public class UserGetListQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.List);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Collection);
         
         // Assert
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
@@ -64,7 +64,7 @@ public class UserGetListQueryTests(
         // Arrange - No authentication
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.List);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Collection);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -81,7 +81,7 @@ public class UserGetListQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync($"{Routes.Users.List}?page=1&size=10");
+        HttpResponseMessage response = await Client.GetAsync($"{Routes.Users.Collection}?page=1&size=10");
         
         // Assert
         response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
@@ -110,9 +110,9 @@ public class UserGetListQueryTests(
         }
 
         // Act
-        string[] inactiveOnly = await ListEmails($"{Routes.Users.List}?isActive=false&searchTerm={firstName}");
-        string[] activeOnly = await ListEmails($"{Routes.Users.List}?isActive=true&searchTerm={firstName}");
-        string[] either = await ListEmails($"{Routes.Users.List}?searchTerm={firstName}");
+        string[] inactiveOnly = await ListEmails($"{Routes.Users.Collection}?isActive=false&q={firstName}");
+        string[] activeOnly = await ListEmails($"{Routes.Users.Collection}?isActive=true&q={firstName}");
+        string[] either = await ListEmails($"{Routes.Users.Collection}?q={firstName}");
 
         // Assert
         inactiveOnly.Should().Equal(inactiveEmail);

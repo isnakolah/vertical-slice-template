@@ -24,38 +24,36 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: userCredentials
         );
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        ApiResponse<LoginResponseDTO>? authResponse = await response.Content
-            .ReadFromJsonAsync<ApiResponse<LoginResponseDTO>>(options: JsonSerializerOptions.Web);
+        LoginResponseDTO? authResponse = await response.Content
+            .ReadFromJsonAsync<LoginResponseDTO>(options: JsonSerializerOptions.Web);
 
         testOutputHelper.WriteLine(
             $"Response: {JsonSerializer.Serialize(authResponse, JsonSerializerOptions.Web)}"
         );
 
-        authResponse.Should().NotBeNull();
-        authResponse.Success.Should().BeTrue();
-        authResponse.Message.Should().NotBeNullOrWhiteSpace();
-        authResponse.Errors.Should().BeEmpty();
-        authResponse.Timestamp.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        JsonElement body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        body.TryGetProperty("success", out _).Should().BeFalse(because: "a success body is the tokens themselves, with no envelope");
+        body.TryGetProperty("data", out _).Should().BeFalse();
 
         // Validate LoginResponseDTO structure and content
-        authResponse.Data.Should().NotBeNull();
-        authResponse.Data.AccessToken.Should().NotBeNullOrWhiteSpace();
-        authResponse.Data.RefreshToken.Should().NotBeNullOrWhiteSpace();
-        authResponse.Data.AuthTokenExpiry.Should().BeAfter(DateTime.UtcNow);
-        authResponse.Data.RefreshTokenExpiry.Should().BeAfter(DateTime.UtcNow);
-        authResponse.Data.RefreshTokenExpiry.Should().BeAfter(authResponse.Data.AuthTokenExpiry);
+        authResponse!.Should().NotBeNull();
+        authResponse!.AccessToken.Should().NotBeNullOrWhiteSpace();
+        authResponse!.RefreshToken.Should().NotBeNullOrWhiteSpace();
+        authResponse!.AuthTokenExpiry.Should().BeAfter(DateTime.UtcNow);
+        authResponse!.RefreshTokenExpiry.Should().BeAfter(DateTime.UtcNow);
+        authResponse!.RefreshTokenExpiry.Should().BeAfter(authResponse!.AuthTokenExpiry);
         
         // Validate User information
-        authResponse.Data.User.Should().NotBeNull();
-        authResponse.Data.User.Email.Should().Be(userCredentials.Email);
-        authResponse.Data.User.Id.Should().NotBeEmpty();
+        authResponse!.User.Should().NotBeNull();
+        authResponse!.User.Email.Should().Be(userCredentials.Email);
+        authResponse!.User.Id.Should().NotBeEmpty();
     }
 
     [Fact(DisplayName = "LoginWithEmailCommand: an unknown email returns a 401 problem, auth.invalid_credentials")]
@@ -70,14 +68,14 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: invalidCredentials
         );
 
         // Assert
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
 
-        problem.GetProperty("message").GetString().Should().Be("Invalid email or password");
+        problem.GetProperty("title").GetString().Should().Be("Invalid email or password");
         problem.GetProperty("detail").GetString().Should().Be("Invalid email or password");
         problem.TryGetProperty("data", out JsonElement _).Should().BeFalse();
     }
@@ -103,12 +101,12 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage wrongPassword = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: wrongPasswordCredentials
         );
 
         HttpResponseMessage unknownEmail = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: unknownEmailCredentials
         );
 
@@ -116,8 +114,8 @@ public class LoginWithEmailCommandTests(
         JsonElement wrongPasswordProblem = await wrongPassword.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
         JsonElement unknownEmailProblem = await unknownEmail.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
 
-        wrongPasswordProblem.GetProperty("message").GetString().Should().Be("Invalid email or password");
-        unknownEmailProblem.GetProperty("message").GetString().Should().Be(wrongPasswordProblem.GetProperty("message").GetString());
+        wrongPasswordProblem.GetProperty("title").GetString().Should().Be("Invalid email or password");
+        unknownEmailProblem.GetProperty("title").GetString().Should().Be(wrongPasswordProblem.GetProperty("title").GetString());
         unknownEmailProblem.GetProperty("detail").GetString().Should().Be(wrongPasswordProblem.GetProperty("detail").GetString());
     }
     
@@ -133,7 +131,7 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: emptyCredentials
         );
 
@@ -145,7 +143,7 @@ public class LoginWithEmailCommandTests(
         problem.Errors.Should().HaveCount(2);
         problem.Errors["email"].Should().Equal("Email must not be empty.");
         problem.Errors["password"].Should().Equal("Password must not be empty.");
-        problem.Extensions["success"]!.ToString().Should().Be("False");
+        problem.Extensions.Should().NotContainKey("success", because: "problem details carry no envelope fields");
         problem.Extensions["code"]!.ToString().Should().Be("request.invalid");
     }
 
@@ -161,7 +159,7 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: credentialsWithNullEmail
         );
         
@@ -186,7 +184,7 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: credentialsWithEmptyPassword
         );
         
@@ -218,7 +216,7 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: invalidCredentials
         );
         
@@ -244,7 +242,7 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: invalidCredentials
         );
         
@@ -273,7 +271,7 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: credentialsWithWhitespace
         );
         
@@ -285,7 +283,7 @@ public class LoginWithEmailCommandTests(
         {
             JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
 
-            problem.GetProperty("message").GetString().Should().Be("Invalid email or password");
+            problem.GetProperty("title").GetString().Should().Be("Invalid email or password");
         }
     }
 
@@ -308,7 +306,7 @@ public class LoginWithEmailCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            requestUri: Routes.Users.LoginWithEmail,
+            requestUri: Routes.Auth.Login,
             value: upperCaseEmailCredentials
         );
 

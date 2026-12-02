@@ -6,7 +6,7 @@ namespace VerticalSlice.Api.Features.Organizations.Entities;
 
 [StrongId] public readonly partial record struct OrganizationId;
 
-public sealed record Organization : IAuditableEntity<OrganizationId>, IHasDomainEvent
+public sealed record Organization : IAuditableEntity<OrganizationId>, IVersioned, IHasDomainEvent
 {
     private Organization()
     {
@@ -22,6 +22,9 @@ public sealed record Organization : IAuditableEntity<OrganizationId>, IHasDomain
     public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
+
+    /// <summary>Counts saves; the concurrency token, and the resource's ETag. Set by the database context.</summary>
+    public long Version { get; init; }
 
     #endregion
 

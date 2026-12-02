@@ -31,7 +31,7 @@ public class PermissionUpdateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.UpdatePermission.Replace("{id}", mockPermissionId.ToString()),
+            Routes.Permissions.Item.Replace("{id}", mockPermissionId.ToString()),
             updateRequest
         );
         
@@ -59,7 +59,7 @@ public class PermissionUpdateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.UpdatePermission.Replace("{id}", mockPermissionId.ToString()),
+            Routes.Permissions.Item.Replace("{id}", mockPermissionId.ToString()),
             invalidUpdateRequest
         );
         
@@ -84,7 +84,7 @@ public class PermissionUpdateCommandTests(
 
         // Act
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.UpdatePermission.Replace("{id}", mockPermissionId.ToString()),
+            Routes.Permissions.Item.Replace("{id}", mockPermissionId.ToString()),
             updateRequest
         );
         
@@ -99,11 +99,11 @@ public class PermissionUpdateCommandTests(
         Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
 
         HttpResponseMessage response = await Client.PutAsJsonAsync(
-            Routes.Users.UpdatePermission.Replace("{id}", FakeData.UnknownId),
+            Routes.Permissions.Item.Replace("{id}", FakeData.UnknownId),
             new { Description = "Updated description" }
         );
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.NotFound, "auth.permission_not_found");
-        problem.GetProperty("message").GetString().Should().Be("Permission not found.");
+        problem.GetProperty("title").GetString().Should().Be("Permission not found.");
     }
 }

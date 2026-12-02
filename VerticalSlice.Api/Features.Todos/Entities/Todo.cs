@@ -10,7 +10,7 @@ namespace VerticalSlice.Api.Features.Todos.Entities;
 /// A todo belongs to an organization, which shows the tenancy pattern every slice should follow: implementing
 /// <see cref="IOrganizationOwned"/> scopes it to the signed-in user's organizations on every query.
 /// </summary>
-public sealed record Todo : IAuditableEntity<TodoId>, IOrganizationOwned
+public sealed record Todo : IAuditableEntity<TodoId>, IVersioned, IOrganizationOwned
 {
     private Todo()
     {
@@ -26,6 +26,9 @@ public sealed record Todo : IAuditableEntity<TodoId>, IOrganizationOwned
     public ApplicationUserId? DeletedById { get; init; }
     public DateTime? DeletedOn { get; init; }
     public bool IsDeleted { get; init; }
+
+    /// <summary>Counts saves; the concurrency token, and the resource's ETag. Set by the database context.</summary>
+    public long Version { get; init; }
 
     #endregion
 

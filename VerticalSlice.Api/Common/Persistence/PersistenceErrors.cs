@@ -55,8 +55,9 @@ public static class PersistenceErrors
         : ConflictError(Prefix + "reference_missing", "The request refers to data that doesn't exist.");
 
     /// <summary>
-    /// A row the save changes was changed or deleted since it was read. Without a concurrency token on the entity, only
-    /// a deletion causes this, so a handler usually answers with its not-found error.
+    /// A row the save changes was changed or deleted since it was read. On an <see cref="IVersioned"/> entity the
+    /// version is a concurrency token, so another request's update in between causes this too. Without one only a
+    /// deletion does, and a handler usually answers with its not-found error.
     /// </summary>
     public sealed record Changed()
         : ConflictError(Prefix + "changed", "The data was changed or deleted by someone else. Reload it and try again.");

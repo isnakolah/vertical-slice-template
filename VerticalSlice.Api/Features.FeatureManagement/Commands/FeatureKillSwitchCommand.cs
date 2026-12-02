@@ -1,29 +1,30 @@
 using VerticalSlice.Api.Features.Caching.Events;
+using VerticalSlice.Api.Features.FeatureManagement.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
-using Microsoft.AspNetCore.Http.HttpResults;
+using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Commands;
 
 using FeatureKillSwitchOutcome = Outcome<
-    Ok<string>,
+    FeatureSwitchState,
     FeatureErrors.NotFound,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.Changed,
-    PersistenceErrors.SaveFailed>;
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
 
 [Authorize]
 [UpdateCommand(
-    route: Routes.Features.ToggleKillSwitch,
-    summary: "Globally toggles a feature's enabled state.",
-    description: "Enables or disables a feature across the entire system. Optionally propagates the new state to all overrides when ForceOverridesState is true."
+    route: Routes.Features.KillSwitch,
+    summary: "Set a feature's global state",
+    description: "Turns the feature on or off across the system with { \"enabled\": bool }, and returns its global state. With \"forceOverrides\": true, every organization and user override is set to the same state, so nothing overrides it. Setting the state it already has succeeds, so the call is safe to retry."
 )]
 public sealed record FeatureKillSwitchCommand(
         [FromRoute] FeatureId FeatureId,
-        [FromQuery] bool TargetState,
-        [FromQuery] bool ForceOverridesState = false
+        [FromBody] FeatureSwitchDTO State
     );
 
 public sealed class FeatureKillSwitchCommandHandler(
@@ -34,6 +35,8 @@ public sealed class FeatureKillSwitchCommandHandler(
     public async Task<FeatureKillSwitchOutcome> HandleAsync(
         FeatureKillSwitchCommand request, CancellationToken cancellationToken)
     {
+        bool enabled = request.State.Enabled.GetValueOrDefault();
+
         (Feature feature, FeatureErrors.NotFound? error) = await dbContext
             .GetQueryable<Feature>()
             .FirstOrErrorAsync(
@@ -44,23 +47,24 @@ public sealed class FeatureKillSwitchCommandHandler(
         if (error is FeatureErrors.NotFound)
             return error;
 
-        if (feature.IsEnabled == request.TargetState)
-            return TypedResults.Ok($"No change: feature already {(feature.IsEnabled ? "enabled" : "disabled")}.");
+        // The target state already holds and no override is to be forced: nothing to save.
+        if (feature.IsEnabled == enabled && !request.State.ForceOverrides)
+            return SwitchOf(feature);
 
-        feature.SetEnabled(request.TargetState);
+        feature.SetEnabled(enabled);
 
-        if (request.ForceOverridesState)
+        if (request.State.ForceOverrides)
         {
             // Loaded and saved with the feature, so the switch and its overrides change together or not at all.
             FeatureOverride[] overrides = await dbContext
                 .GetQueryable<FeatureOverride>()
                 .Where(featureOverride =>
                     featureOverride.FeatureId == request.FeatureId
-                    && featureOverride.IsEnabled != request.TargetState)
+                    && featureOverride.IsEnabled != enabled)
                 .ToArrayAsync(cancellationToken);
 
             foreach (FeatureOverride featureOverride in overrides)
-                featureOverride.SetEnabled(request.TargetState);
+                featureOverride.SetEnabled(enabled);
         }
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
@@ -70,13 +74,20 @@ public sealed class FeatureKillSwitchCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Overrides carry a row version: one was changed by another request since it was read.
+                // The feature or an override was changed by another request since it was read.
                 PersistenceErrors.Changed changed => changed,
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
         await publisher.Publish(new InvalidateSystemWideCacheEvent(), cancellationToken);
 
-        return TypedResults.Ok($"Feature has been {(request.TargetState ? "enabled" : "disabled")}{(request.ForceOverridesState ? " everywhere" : string.Empty)}.");
+        return SwitchOf(feature);
     }
+
+    private static FeatureSwitchState SwitchOf(Feature feature) => new()
+    {
+        FeatureId = feature.Id,
+        Enabled = feature.IsEnabled,
+        UpdatedAt = feature.LastUpdatedOn ?? feature.CreatedOn,
+    };
 }

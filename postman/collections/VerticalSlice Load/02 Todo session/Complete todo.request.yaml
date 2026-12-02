@@ -1,6 +1,6 @@
 $kind: http-request
-method: PUT
-url: '{{baseUrl}}/api/todos/{{todoId}}/complete'
+method: POST
+url: '{{baseUrl}}/api/v1/todos/{{todoId}}/complete'
 order: 5000
 scripts:
   - type: afterResponse

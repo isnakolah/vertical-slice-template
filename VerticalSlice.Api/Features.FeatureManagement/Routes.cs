@@ -4,12 +4,12 @@ public partial class Routes
 {
     public static class Features
     {
-        public const string GetCurrentOrganization = "api/features/organization/me";
-        public const string GetCurrentUser = "api/features/me";
-        public const string GetOrganization = "api/features/organization/{organizationId}";
-        public const string GetUser = "api/features/user/{userId}";
-        public const string ToggleOrganization = "api/features/{featureId}/organization/{organizationId}/toggle";
-        public const string ToggleUser = "api/features/{featureId}/user/{userId}/toggle";
-        public const string ToggleKillSwitch = "api/features/{featureId}/kill-switch/toggle";
+        public const string CurrentUser         = "api/v1/features/me";
+        public const string CurrentOrganization = "api/v1/features/organizations/me";
+        public const string Organization        = "api/v1/features/organizations/{organizationId}";
+        public const string User                = "api/v1/features/users/{userId}";
+        public const string OrganizationState   = "api/v1/features/{featureId}/organizations/{organizationId}";
+        public const string UserState           = "api/v1/features/{featureId}/users/{userId}";
+        public const string KillSwitch          = "api/v1/features/{featureId}/kill-switch";
     }
 }

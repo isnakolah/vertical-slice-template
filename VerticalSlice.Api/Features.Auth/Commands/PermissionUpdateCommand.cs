@@ -1,3 +1,4 @@
+using VerticalSlice.Api.Features.Auth.ViewModels;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -5,8 +6,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using PermissionUpdateOutcome = Outcome<
-    Ok,
+    PermissionViewModel,
     AuthErrors.PermissionNotFound,
+    RequestErrors.PreconditionFailed,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed,
@@ -14,13 +16,14 @@ using PermissionUpdateOutcome = Outcome<
 
 [Authorize]
 [UpdateCommand(
-    route: Routes.Users.UpdatePermission,
-    summary: "Update an existing permission",
-    description: "Updates a permission’s description and toggles the specified permission type flag."
+    route: Routes.Permissions.Item,
+    summary: "Replace a permission's description",
+    description: "Replaces the permission's description and returns it. Send its ETag in If-Match to update only the version you read."
 )]
 public sealed record PermissionUpdateCommand(
         [FromRoute] PermissionId Id,
-        [FromBody] PermissionUpdateRequestDTO PermissionUpdateRequestDTO
+        [FromBody] PermissionUpdateRequestDTO PermissionUpdateRequestDTO,
+        [FromHeader(Name = "If-Match")] string? IfMatch = null
     );
 
 public sealed class PermissionUpdateCommandHandler(
@@ -40,7 +43,12 @@ public sealed class PermissionUpdateCommandHandler(
         if (error is AuthErrors.PermissionNotFound)
             return error;
 
-        // The request's rules require a description and check each toggle's type. Toggles aren't stored yet.
+        RequestErrors.PreconditionFailed? stale = ETag.Check(request.IfMatch, permission.Version);
+
+        if (stale is RequestErrors.PreconditionFailed)
+            return stale;
+
+        // The request's rules check the description and each permission type. Permission types aren't stored yet.
         permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description);
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
@@ -50,11 +58,11 @@ public sealed class PermissionUpdateCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Permissions have no concurrency token, so a change since the read means it was deleted.
+                // Changed or deleted by another request since the read.
                 PersistenceErrors.Changed => new AuthErrors.PermissionNotFound(request.Id),
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.Ok();
+        return permission.ToPermissionViewModel();
     }
 }

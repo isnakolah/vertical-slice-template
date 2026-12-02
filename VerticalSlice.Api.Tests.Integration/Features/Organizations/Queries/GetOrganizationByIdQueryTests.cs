@@ -23,7 +23,7 @@ public class GetOrganizationByIdQueryTests(
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Organizations.GetById.Replace("{id}", mockOrganizationId.ToString()) // Assuming this is the route
+            Routes.Organizations.Item.Replace("{id}", mockOrganizationId.ToString()) // Assuming this is the route
         );
 
         // Assert
@@ -45,11 +45,11 @@ public class GetOrganizationByIdQueryTests(
 
         string organizationId = await Client.CreateOrganization();
 
-        HttpResponseMessage response = await Client.GetAsync(Routes.Organizations.GetById.Replace("{id}", organizationId));
+        HttpResponseMessage response = await Client.GetAsync(Routes.Organizations.Item.Replace("{id}", organizationId));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        OrganizationViewModel? organization = await response.Content.ReadDataAsync<OrganizationViewModel>();
+        OrganizationViewModel? organization = await response.Content.ReadResourceAsync<OrganizationViewModel>();
 
         organization.Should().NotBeNull();
         organization!.Id.Should().Be(organizationId);
@@ -81,7 +81,7 @@ public class GetOrganizationByIdQueryTests(
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Organizations.GetById.Replace("{id}", nonExistentOrganizationId.ToString())
+            Routes.Organizations.Item.Replace("{id}", nonExistentOrganizationId.ToString())
         );
 
         // Assert
@@ -102,7 +102,7 @@ public class GetOrganizationByIdQueryTests(
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Organizations.GetById.Replace("{id}", invalidGuid.ToString())
+            Routes.Organizations.Item.Replace("{id}", invalidGuid.ToString())
         );
 
         // Assert
@@ -117,7 +117,7 @@ public class GetOrganizationByIdQueryTests(
 
         // Act
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Organizations.GetById.Replace("{id}", organizationId.ToString())
+            Routes.Organizations.Item.Replace("{id}", organizationId.ToString())
         );
 
         // Assert
@@ -144,7 +144,7 @@ public class GetOrganizationByIdQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
 
         HttpResponseMessage response = await Client.GetAsync(
-            Routes.Organizations.GetById.Replace("{id}", otherOrganizationId.ToString())
+            Routes.Organizations.Item.Replace("{id}", otherOrganizationId.ToString())
         );
 
         // Assert

@@ -39,10 +39,10 @@ internal sealed class ErrorResponsesOperationFilter : IOperationFilter
     {
         Dictionary<string, IOpenApiSchema> properties = new Dictionary<string, IOpenApiSchema>
         {
-            ["type"] = Text(),
-            ["title"] = Text(),
+            ["type"] = Text("A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."),
+            ["title"] = Text("A sentence for people, the same for every occurrence of the error; don't branch on it."),
             ["status"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Enum = [JsonValue.Create(error.StatusCode)] },
-            ["detail"] = Text("The error's message, the same as `message`."),
+            ["detail"] = Text("A sentence for people about this occurrence."),
             ["instance"] = Text(),
             ["code"] = new OpenApiSchema
             {
@@ -50,13 +50,10 @@ internal sealed class ErrorResponsesOperationFilter : IOperationFilter
                 Description = "Which error this is; stable, for clients to branch on.",
                 Enum = error.Codes.Select(code => (JsonNode)JsonValue.Create(code)).ToList(),
             },
-            ["success"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Enum = [JsonValue.Create(false)] },
-            ["message"] = Text("A sentence for people; may change, so don't branch on it."),
-            ["timestamp"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" },
-            ["traceId"] = Text(),
+            ["traceId"] = Text("The request's ID, the same as the Request-Id header: quote it when reporting a problem."),
         };
 
-        List<string> required = ["status", "code", "success", "message", "timestamp"];
+        List<string> required = ["type", "title", "status", "detail", "code", "traceId"];
 
         if (error.HasFieldErrors)
         {

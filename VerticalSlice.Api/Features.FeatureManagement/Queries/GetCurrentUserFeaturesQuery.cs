@@ -9,7 +9,7 @@ using GetCurrentUserFeaturesOutcome = Outcome<
 
 [Authorize]
 [Query(
-    route: Routes.Features.GetCurrentUser,
+    route: Routes.Features.CurrentUser,
     summary: "Get current user's active features.",
     description: "Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name."
 )]

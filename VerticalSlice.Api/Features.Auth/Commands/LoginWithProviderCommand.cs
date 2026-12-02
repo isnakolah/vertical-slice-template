@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
+
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using LoginWithProviderOutcome = Outcome<
@@ -19,17 +20,13 @@ using LoginWithProviderOutcome = Outcome<
     AuthErrors.TokenSigningFailed,
     AuthErrors.SessionNotSaved,
     RequestErrors.Invalid>;
-using AccountOutcome = Outcome<
-    ApplicationUser,
-    AuthErrors.AccountInactive,
-    AuthErrors.ProviderProfileIncomplete>;
 
 [AllowAnonymous]
 [PasswordRateLimited]
-[CreateCommand(
-    route: Routes.Users.LoginWithProvider,
-    summary: "Authenticate a user via an external provider",
-    description: "Accepts an OAuthProvider as a route parameter, initiates the external provider login flow, and returns a LoginResponseDTO with authentication tokens on success."
+[ActionCommand(
+    route: Routes.Auth.LoginWithProvider,
+    summary: "Sign in with an external provider",
+    description: "Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns an access token, a refresh token and the user."
 )]
 public sealed record LoginWithProviderCommand(
         [FromRoute] OAuthProvider Provider,
@@ -140,7 +137,7 @@ public sealed class LoginWithProviderCommandHandler(
     /// The account the provider's email belongs to, or a new one (added, not saved) on a first sign-in. Deleted
     /// accounts are found too: the email is still theirs (it's unique), so a new account can't take it.
     /// </summary>
-    private async Task<AccountOutcome> FindOrCreateAccountAsync(
+    private async Task<Outcome<ApplicationUser, AuthErrors.AccountInactive, AuthErrors.ProviderProfileIncomplete>> FindOrCreateAccountAsync(
         string email, OAuthUserInfo profile, OAuthProvider provider, CancellationToken cancellationToken)
     {
         (ApplicationUser existing, AuthErrors.AccountNotFound? lookupError) = await context
@@ -162,7 +159,7 @@ public sealed class LoginWithProviderCommandHandler(
         return existing;
     }
 
-    private AccountOutcome CreateAccount(string email, OAuthUserInfo profile, OAuthProvider provider)
+    private Outcome<ApplicationUser, AuthErrors.AccountInactive, AuthErrors.ProviderProfileIncomplete> CreateAccount(string email, OAuthUserInfo profile, OAuthProvider provider)
     {
         if (string.IsNullOrWhiteSpace(profile.FirstName) || string.IsNullOrWhiteSpace(profile.LastName))
         {

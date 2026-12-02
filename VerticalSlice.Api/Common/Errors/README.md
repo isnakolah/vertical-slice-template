@@ -4,16 +4,23 @@ Expected failures (a missing todo, a todo that's already completed) are **return
 
 Needs C# 15 (`union`, `closed`), so the solution targets .NET 11. Every warning is an error (`Directory.Build.props`); the one that matters most here is **CS8509**, a switch expression that misses a case.
 
-So far one endpoint uses it: `PUT /api/todos/{id}/complete` (`Features.Todos/Commands/TodoCompleteCommand.cs`). Every other endpoint still returns `ApiResponse<T>`, and the two styles work side by side.
+Every endpoint works this way. The worked example below is `POST /api/v1/todos/{id}/complete` (`Features.Todos/Commands/TodoCompleteCommand.cs`).
 
 ## The model
 
 ```
-Error                        closed: its only direct children are the kinds
-├── ValidationError          400, carries the offending field
-├── NotFoundError            404
-└── ConflictError            409
-      └── sealed records     one per failure, nested in the feature's XxxErrors class
+Error                          closed: its only direct children are the kinds
+├── ValidationError            400, carries the offending field, if there is one
+├── UnauthorizedError          401
+├── ForbiddenError             403
+├── NotFoundError              404
+├── ConflictError              409
+├── PreconditionFailedError    412, an If-Match that no longer names the current version
+├── UnsupportedMediaTypeError  415
+├── UnprocessableError         422, a well-formed request that can't be applied as sent
+├── TooManyRequestsError       429
+└── UnexpectedError            500, its message never says why
+      └── sealed records       one per failure, nested in the feature's XxxErrors class
 ```
 
 - **Kinds** (`Error.cs`) map to HTTP statuses in one place, `OutcomeHttpExtensions.ToStatusCode`. Add a kind only for a new status; the build fails there until it's mapped.
@@ -37,26 +44,38 @@ Error                        closed: its only direct children are the kinds
 The **handler's declaration is the single source of truth** for what an operation can return. The request is a plain record carrying only its route attribute:
 
 ```csharp
-[UpdateCommand(route: Routes.Todos.Complete, summary: "...", description: "...")]
+using TodoCompleteOutcome = Outcome<
+    TodoViewModel,
+    TodoErrors.NotFound,
+    PersistenceErrors.Duplicate,
+    PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
+    PersistenceErrors.SaveFailed>;
+
+[Authorize]
+[ActionCommand(route: Routes.Todos.Complete, summary: "...", description: "...")]
 public sealed record TodoCompleteCommand([FromRoute] TodoId Id);
 
-public sealed class TodoCompleteCommandHandler(...)
-    : IRequestHandler<TodoCompleteCommand, Outcome<TodoViewModel, TodoErrors.NotFound, TodoErrors.AlreadyCompleted,
-        PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing>>
+public sealed class TodoCompleteCommandHandler(IApplicationDbContext dbContext, IDateTimeService dateTime)
+    : IRequestHandler<TodoCompleteCommand, TodoCompleteOutcome>
 {
-    public async Task<Outcome<TodoViewModel, TodoErrors.NotFound, TodoErrors.AlreadyCompleted,
-        PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing>> HandleAsync(
-        TodoCompleteCommand request, CancellationToken cancellationToken)
+    public async Task<TodoCompleteOutcome> HandleAsync(TodoCompleteCommand request, CancellationToken cancellationToken)
     {
         (Todo todo, TodoErrors.NotFound? error) = await dbContext
             .GetQueryable<Todo>()
-            .FirstOrErrorAsync(existing => existing.Id == request.Id, () => new TodoErrors.NotFound(request.Id), cancellationToken);
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == request.Id,
+                onMissing: () => new TodoErrors.NotFound(request.Id),
+                cancellationToken: cancellationToken);
 
-        if (error is TodoErrors.NotFound) return error;   // an error converts implicitly
+        if (error is TodoErrors.NotFound)
+            return error;                                   // an error converts implicitly
 
         (Todo completed, TodoErrors.AlreadyCompleted? completeError) = todo.Complete(dateTime.UtcNow);
 
-        if (completeError is TodoErrors.AlreadyCompleted) return completeError;
+        // An action is idempotent: the target state already holds, so answer as a completion would.
+        if (completeError is TodoErrors.AlreadyCompleted)
+            return todo.ToTodoViewModel();
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
@@ -65,10 +84,11 @@ public sealed class TodoCompleteCommandHandler(...)
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed => new TodoErrors.NotFound(request.Id),   // no concurrency token: it was deleted
+                PersistenceErrors.Changed changed => changed,
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return mapper.Map<TodoViewModel>(completed);         // so does the value
+        return completed.ToTodoViewModel();                 // so does the value
     }
 }
 ```
@@ -79,7 +99,7 @@ From that one declaration:
 |---|---|---|
 | The request's pipeline and DI registration | `RegistrationsGenerator` (`PipelineModel`) | generated `Pipelines.g.cs` |
 | `TodoCompleteCommandOutcome` alias, for callers | `RegistrationsGenerator` | generated `Outcomes.g.cs` |
-| The endpoint: `ApiResponse<T>` on success, the error's problem details otherwise | endpoint writer | `Features.Todos/TodosEndpoints.cs` |
+| The endpoint: the value itself as the body, with the status its route attribute sets (see [On the wire](#on-the-wire)), or the error's problem details | endpoint writer | `Features.Todos/TodosEndpoints.cs` |
 | One documented problem response per status, described by its errors | `ProducesErrors<TOutcome>()` + `ErrorResponsesOperationFilter` | OpenAPI / Swagger |
 
 The handler's own declaration can't use the alias, because the generator needs that declaration to create it. Everywhere else it works.
@@ -121,7 +141,7 @@ Write explicit types everywhere, outcome deconstructions included (`.editorconfi
 |---|---|
 | `PersistenceErrors.Duplicate` | a unique index refuses the save, such as a slug another request took between the handler's check and its insert. It names each column at fault in `errors`, the way a handler's own clash check does |
 | `PersistenceErrors.ReferenceMissing` | a foreign key refuses it: the row it refers to doesn't exist, or was deleted in between |
-| `PersistenceErrors.Changed` | a row it changes was changed or deleted since it was read. Without a concurrency token only a deletion causes this, so handlers usually answer with their not-found error |
+| `PersistenceErrors.Changed` | a row it changes was changed or deleted since it was read. An `IVersioned` entity's `Version` is its concurrency token, so another request's update in between causes it too; on an entity without one only a deletion does, and handlers usually answer with their not-found error |
 
 A handler passes each one on, listing it in its outcome, or swaps in its feature's error where the client needs a specific code. The switch that names each one is where that happens:
 
@@ -142,23 +162,48 @@ Anything else the database throws, such as a lost connection, a value too long f
 
 ## On the wire
 
-Success is unchanged: `200` with the usual `ApiResponse<T>` envelope. A failure is `application/problem+json` (RFC 9457):
+A success is the value itself, with no envelope. The route attribute sets the status:
+
+| Attribute | Success |
+|---|---|
+| `[Query]`, `[UpdateCommand]` (PUT), `[PatchCommand]`, `[ActionCommand]` (a POST that changes state, safe to repeat) | `200` with the value |
+| `[CreateCommand(location: ...)]` | `201` with the value and `Location` |
+| any whose outcome's value is `Done`: every `[DeleteCommand]`, and logout | `204`, no body |
+| a list query returning `Page<T>` | `200` with `{ "data": [...], "nextCursor": "..." }`; `nextCursor` is left out on the last page |
+
+A value that implements `IVersioned` is sent with its `ETag`. Handlers return values only: building an HTTP result in feature code is **ET0013**.
+
+A failure is `application/problem+json` (RFC 9457), and `traceId` is the same as the `Request-Id` response header:
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
-  "title": "Not Found",
+  "type": "/problems/todo.not_found",
+  "title": "Todo not found",
   "status": 404,
   "detail": "Todo not found",
   "code": "todo.not_found",
-  "success": false,
-  "message": "Todo not found",
-  "timestamp": "2026-12-01T10:00:00Z",
-  "traceId": "00-..."
+  "traceId": "6f0c2b1d9a8e4f3b8c7d6e5f4a3b2c1d"
 }
 ```
 
-`success`, `message` and `timestamp` match what `ApiResponse<T>` failures send, so clients read every error the same way. A `ValidationError` becomes a validation problem, with its message under `errors[field]`.
+`code` is the error's `Code`, and clients branch on it. `type` is built from it, so it is stable too. An error with fields (a `ValidationError`, or one that implements `IHasFieldErrors`) adds `errors`, which maps each field to its messages:
+
+```json
+{
+  "type": "/problems/user.details_taken",
+  "title": "The request conflicts with existing data.",
+  "status": 409,
+  "detail": "The request conflicts with existing data.",
+  "errors": {
+    "email": ["Email is already in use."],
+    "phoneNumber": ["Phone number is already in use."]
+  },
+  "code": "user.details_taken",
+  "traceId": "3b1846154fabd98aeccbb730439e736a"
+}
+```
+
+Failures ASP.NET produces before a handler runs use the same shape: a missing or invalid token (`request.unauthenticated`, 401), an unknown route (`request.route_not_found`, 404), a method the route doesn't take (`request.method_not_allowed`, 405), a body in another content type (`request.unsupported_media_type`, 415) and the rate limiter (`request.rate_limited`, 429, with `Retry-After`).
 
 ## Adding an endpoint this way
 
@@ -173,7 +218,7 @@ Success is unchanged: `200` with the usual `ApiResponse<T>` envelope. A failure 
        TodoErrors.NotFound,
        TodoErrors.AlreadyCompleted>;
    ```
-   Then write the handler as `IRequestHandler<TRequest, TodoCompleteOutcome>`, returning `Task<TodoCompleteOutcome>`. After `namespace` the alias sees the file's `using`s, so nothing needs its full name; without the suffix it can't clash with the generator's global `TodoCompleteCommandOutcome`, which the handler can't use because it's generated from this declaration. `TValue` must be a class: it's sent as `ApiResponse<TValue>`, unless it's already a result (`CreatedAtRoute<...>`, `Ok`, `PaginatedApiResponse<T>`), which is sent as it is. If the request has rules, list `RequestErrors.Invalid` (ET0011). A handler that can only fail by fault lists `ServerErrors.Unexpected`: every endpoint already documents it, so the outcome states the truth and the contract doesn't change.
+   Then write the handler as `IRequestHandler<TRequest, TodoCompleteOutcome>`, returning `Task<TodoCompleteOutcome>`. After `namespace` the alias sees the file's `using`s, so nothing needs its full name; without the suffix it can't clash with the generator's global `TodoCompleteCommandOutcome`, which the handler can't use because it's generated from this declaration. `TValue` must be a class: a view model, `Page<T>` for a list, or `Done` when there's nothing to send back. It's the whole response body. If the request has rules, list `RequestErrors.Invalid` (ET0011). A handler that can only fail by fault lists `ServerErrors.Unexpected`: every endpoint already documents it, so the outcome states the truth and the contract doesn't change.
 4. `dotnet build`, and commit the regenerated `<Feature>Endpoints.cs`.
 
 Nothing in `Common/` or `Program.cs` changes.
@@ -224,6 +269,7 @@ An endpoint filter that can answer instead of the handler returns the error's `T
 | Call `SaveChanges(Async)`, `First(Async)`, `Single(Async)`, `Last(Async)` or `ElementAt` where errors are values | **ET0010**, naming the adapter to call | the call |
 | Give a request rules without listing `RequestErrors.Invalid` in its handler's outcome | **ET0011** | the handler class |
 | Call `FirstOrDefault`, `SingleOrDefault`, `LastOrDefault`, `ElementAtOrDefault` (or their `Async` forms), `Find` or `FindAsync` in feature code or on a request's path | **ET0012**, naming the `FirstOrError` to call | the call |
+| Build an HTTP result (`TypedResults.*`, `Results.*`) in feature code. Return the value, or `Done` for no body, and the route attribute decides the status | **ET0013** | the call |
 
 ET0005 belonged to an earlier attribute-based design and is retired; don't reuse the ID.
 
@@ -239,7 +285,7 @@ ET0005 belonged to an earlier attribute-based design and is retired; don't reuse
 | OpenAPI descriptions and per-status `code` enums | `Common/OpenApi/ErrorResponsesOperationFilter.cs` |
 | `Outcome`/`Errors` unions (post-initialization output) | `VerticalSlice.Api.Generator/OutcomeArities.cs` |
 | ET0001–ET0006 | `VerticalSlice.Api.Generator/ErrorHandlingAnalyzer.cs` |
-| ET0007–ET0012 | `VerticalSlice.Api.Generator/ErrorsAsValuesAnalyzer.cs` |
+| ET0007–ET0013 | `VerticalSlice.Api.Generator/ErrorsAsValuesAnalyzer.cs` |
 | `[ErrorAdapter]`, `[FailsWith]`, `OutcomeFailure` | `Common/Errors/` |
 | `ServerErrors`, `RequestErrors`, `PagingErrors`, `CurrentUserErrors` | `Common/Errors/` |
 | `HttpExceptionAdapter` (ASP.NET's exceptions as values) | `Common/Exceptions/HttpExceptionAdapter.cs` |

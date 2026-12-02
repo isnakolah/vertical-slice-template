@@ -14,7 +14,10 @@ public static class TodoErrors
     public sealed record NotFound(TodoId Id)
         : NotFoundError(Prefix + "not_found", "Todo not found");
 
-    /// <summary>The todo was completed before; completing it again would move its completion time.</summary>
+    /// <summary>
+    /// The todo was completed before. <see cref="Todo.Complete"/> reports it so the first completion time is kept; the
+    /// complete endpoint handles it as success, so a client that sends it twice gets the todo back both times.
+    /// </summary>
     public sealed record AlreadyCompleted(TodoId Id, DateTime CompletedOn)
-        : ConflictError(Prefix + "already_completed", $"The todo was already completed at {CompletedOn:O}.");
+        : ConflictError(Prefix + "already_completed", "The todo was already completed.");
 }

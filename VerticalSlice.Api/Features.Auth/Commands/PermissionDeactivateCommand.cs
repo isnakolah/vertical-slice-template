@@ -1,20 +1,21 @@
+using VerticalSlice.Api.Features.Auth.ViewModels;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using PermissionDeactivateOutcome = Outcome<
-    Ok,
+    PermissionViewModel,
     AuthErrors.PermissionNotFound,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
 [Authorize]
-[UpdateCommand(
-    route: Routes.Users.DeactivatePermission,
-    summary: "Deactivate an existing permission",
-    description: "Deactivates the permission with the specified ID."
+[ActionCommand(
+    route: Routes.Permissions.Deactivate,
+    summary: "Deactivate a permission",
+    description: "Deactivates the permission and returns it. A permission that's already inactive is returned unchanged, so the call is safe to retry."
 )]
 public sealed record PermissionDeactivateCommand(
         [FromRoute] PermissionId Id
@@ -37,6 +38,10 @@ public sealed class PermissionDeactivateCommandHandler(
         if (error is AuthErrors.PermissionNotFound)
             return error;
 
+        // The target state already holds: nothing to save.
+        if (!permission.IsActive)
+            return permission.ToPermissionViewModel();
+
         permission.Deactivate();
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
@@ -46,11 +51,11 @@ public sealed class PermissionDeactivateCommandHandler(
             {
                 PersistenceErrors.Duplicate duplicate => duplicate,
                 PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Permissions have no concurrency token, so a change since the read means it was deleted.
+                // Changed or deleted by another request since the read.
                 PersistenceErrors.Changed => new AuthErrors.PermissionNotFound(request.Id),
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        return TypedResults.Ok();
+        return permission.ToPermissionViewModel();
     }
 }

@@ -21,13 +21,13 @@ public class UserGetCurrentQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Current);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        ApiResponse<UserViewModel>? payload = await response.Content.ReadFromJsonAsync<ApiResponse<UserViewModel>>(JsonSerializerOptions.Web);
-        UserViewModel userProfile = payload!.Data;
+        UserViewModel? payload = await response.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
+        UserViewModel userProfile = payload!;
         userProfile.Should().NotBeNull();
         userProfile.Email.Should().Be(userCredentials.Email);
         userProfile.PhoneNumber.Should().NotBeNullOrWhiteSpace();
@@ -40,7 +40,7 @@ public class UserGetCurrentQueryTests(
         // Arrange - No authentication header
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Current);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -54,7 +54,7 @@ public class UserGetCurrentQueryTests(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "invalid-token");
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Current);
         
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -67,11 +67,11 @@ public class UserGetCurrentQueryTests(
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
         Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
 
-        UserViewModel? me = await (await Client.GetAsync(Routes.Users.GetCurrent)).Content.ReadDataAsync<UserViewModel>();
-        (await Client.DeleteAsync(Routes.Users.Delete.Replace("{id}", me!.Id))).StatusCode.Should().Be(HttpStatusCode.OK);
+        UserViewModel? me = await (await Client.GetAsync(Routes.Users.Current)).Content.ReadResourceAsync<UserViewModel>();
+        (await Client.DeleteAsync(Routes.Users.Item.Replace("{id}", me!.Id))).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.GetCurrent);
+        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Current);
 
         // Assert
         await response.ShouldBeUserNotFound();
