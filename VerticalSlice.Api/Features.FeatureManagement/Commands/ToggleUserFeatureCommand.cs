@@ -2,6 +2,7 @@ using VerticalSlice.Api.Features.Caching.Events;
 using VerticalSlice.Api.Features.FeatureManagement.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Enums;
+using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 using VerticalSlice.Api.Features.UserManagement;
 using VerticalSlice.Api.Features.UserManagement.Entities;
@@ -14,6 +15,7 @@ using ToggleUserFeatureOutcome = Outcome<
     FeatureOverrideState,
     FeatureErrors.NotFound,
     UserErrors.NotFound,
+    RequestErrors.Forbidden,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.Changed,
@@ -24,7 +26,7 @@ using ToggleUserFeatureOutcome = Outcome<
 [UpdateCommand(
     route: Routes.Features.UserState,
     summary: "Set a feature's state for a user",
-    description: "Turns the feature on or off for one user with { \"enabled\": bool }, overriding the global and organization state for them, and returns the user's state. Setting the state the user already has succeeds, so the call is safe to retry."
+    description: "Turns the feature on or off for one user with { \"enabled\": bool }, overriding the global and organization state for them, and returns the user's state. Needs an admin of an organization they belong to, or a system admin: a user you can see but don't manage is a 403, anyone else a 404. Setting the state the user already has succeeds, so the call is safe to retry."
 )]
 public sealed record ToggleUserFeatureCommand(
         [FromRoute] FeatureId FeatureId,
@@ -34,7 +36,9 @@ public sealed record ToggleUserFeatureCommand(
 
 public sealed class ToggleUserFeatureCommandHandler(
         IApplicationDbContext dbContext,
+        ICurrentUserAccess access,
         IDateTimeService clock,
+        IFeatureEvaluator featureEvaluator,
         IEventPublisher publisher
     ) : IRequestHandler<ToggleUserFeatureCommand, ToggleUserFeatureOutcome>
 {
@@ -53,12 +57,18 @@ public sealed class ToggleUserFeatureCommandHandler(
         if (error is FeatureErrors.NotFound)
             return error;
 
-        bool userExists = await dbContext
-            .GetQueryable<ApplicationUser>()
+        bool userVisible = await access
+            .VisibleUsers()
             .AnyAsync(user => user.Id == request.UserId, cancellationToken);
 
-        if (!userExists)
+        if (!userVisible)
             return new UserErrors.NotFound(request.UserId);
+
+        // Not even for yourself: a member could otherwise switch on what their organization has off.
+        RequestErrors.Forbidden? forbidden = await access.RequireAdminOfAsync(request.UserId, cancellationToken);
+
+        if (forbidden is RequestErrors.Forbidden)
+            return forbidden;
 
         FeatureOverride[] overrides = await dbContext
             .GetQueryable<FeatureOverride>()
@@ -86,6 +96,8 @@ public sealed class ToggleUserFeatureCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
+        // The gate's kept answers are out of date: the new state applies from the next request, on every server.
+        await featureEvaluator.InvalidateAsync(cancellationToken);
         await publisher.Publish(new InvalidateUserCacheEvent(request.UserId), cancellationToken);
 
         return new FeatureOverrideState

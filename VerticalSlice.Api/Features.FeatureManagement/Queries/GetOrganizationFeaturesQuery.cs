@@ -12,12 +12,11 @@ using GetOrganizationFeaturesOutcome = Outcome<
     IDictionary<string, IEnumerable<FeatureViewModel>>,
     OrganizationErrors.NotFound>;
 
-// TODO: Only system admin can pull this information
 [Authorize]
 [Query(
     route: Routes.Features.Organization,
-    summary: "Retrieve an organization's active feature set for the current user.",
-    description: "Fetches all currently active and enabled feature overrides associated with the specified organization and logged-in user. The results are grouped by feature category for easier consumption by clients."
+    summary: "Get an organization's active features",
+    description: "Returns the organization's enabled, in-date feature overrides, grouped by feature area. An organization you're not a member of is a 404, the same as one that doesn't exist; a system admin can read any."
 )]
 public sealed record GetOrganizationFeaturesQuery(
         [FromRoute] OrganizationId OrganizationId
@@ -25,12 +24,20 @@ public sealed record GetOrganizationFeaturesQuery(
 
 public sealed class GetOrganizationFeaturesQueryHandler(
         IApplicationDbContext dbContext,
+        ICurrentUserAccess access,
         IDateTimeService dateTimeService
     ) : IRequestHandler<GetOrganizationFeaturesQuery, GetOrganizationFeaturesOutcome>
 {
     public async Task<GetOrganizationFeaturesOutcome> HandleAsync(
         GetOrganizationFeaturesQuery request, CancellationToken cancellationToken)
     {
+        bool organizationVisible = await access
+            .VisibleOrganizations()
+            .AnyAsync(organization => organization.Id == request.OrganizationId, cancellationToken);
+
+        if (!organizationVisible)
+            return new OrganizationErrors.NotFound(request.OrganizationId);
+
         // The organization's overrides are kept on its first member, its admin. No member means no organization:
         // without this check it would look like one with no features.
         (ApplicationUser admin, OrganizationErrors.NotFound? error) = await dbContext

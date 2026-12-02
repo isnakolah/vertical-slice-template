@@ -19,12 +19,12 @@ using PermissionCreateOutcome = Outcome<
 [CreateCommand(
     route: Routes.Permissions.Collection,
     summary: "Create a permission",
-    description: "Creates a permission with its name, description, optional role and permission types, and returns it with its URL in Location. A 409 names a name that's already taken.",
+    description: "Creates a permission with its name, description, optional role and permission types, and returns it with its URL in Location. A 409 names a name that's already taken. Only a system admin can; anyone else gets a 403.",
     location: Routes.Permissions.Item
 )]
 public sealed record PermissionCreateCommand(
         [FromBody] PermissionCreateRequestDTO NewPermission
-    );
+    ) : ISystemAdminRequest;
 
 public sealed class PermissionCreateCommandHandler(
         IApplicationDbContext dbContext

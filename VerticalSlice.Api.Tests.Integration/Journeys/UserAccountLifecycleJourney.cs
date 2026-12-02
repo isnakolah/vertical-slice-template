@@ -9,66 +9,26 @@ public class UserAccountLifecycleJourney(
     CustomWebApplicationFactory factory
 ) : IntegrationTestBase(factory)
 {
-    [Fact(DisplayName = "Lifecycle journey: Create → Activate → Use → Deactivate → Access Denied")]
+    private readonly CustomWebApplicationFactory _factory = factory;
+
+    [Fact(DisplayName = "Lifecycle journey: Added to an organization → Activated → Use → Delete own account → Access denied")]
     public async Task UserAccountLifecycle_CompleteFlow_ShouldSucceed()
     {
-        // Arrange - Create admin user to manage other accounts
-        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
+        TestAccount admin = await TestAccount.SignUpAsync(_factory);
 
-        // Create target user account
-        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
-        
-        // Step 1: Get user details to get their ID
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
+        // Adds them, activates them and signs them in.
+        TestAccount member = await admin.AddMemberAsync(_factory);
+        string uri = Routes.Users.Item.Replace("{id}", member.UserId);
 
-        HttpResponseMessage profileResponse = await Client.GetAsync(Routes.Users.Current);
-        profileResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await member.Client.GetAsync(Routes.Users.Current)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await admin.Client.GetAsync(uri)).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        UserViewModel? userProfile = await profileResponse.Content.ReadResourceAsync<UserViewModel>();
-        string userId = userProfile!.Id;
+        // The account is theirs: their admin can't delete it.
+        (await admin.Client.DeleteAsync(uri)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await member.Client.DeleteAsync(uri)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        // Step 2: User should be able to access resources (assuming auto-activated)
-        HttpResponseMessage initialAccessResponse = await Client.GetAsync(Routes.Users.Current);
-        initialAccessResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        
-        // Step 3: Admin activates user account (explicit activation)
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-        HttpResponseMessage activateResponse = await Client.PostAsync(
-            Routes.Users.Activate.Replace("{id}", userId.ToString()),
-            null
-        );
-        
-        // Note: This might return 200 OK even if user was already active
-        activateResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        
-        // Step 4: User continues to access resources after activation
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
-
-        HttpResponseMessage postActivationResponse = await Client.GetAsync(Routes.Users.Current);
-        postActivationResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        
-        // Step 5: Admin deactivates user account (soft delete)
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-        HttpResponseMessage deleteResponse = await Client.DeleteAsync(
-            Routes.Users.Item.Replace("{id}", userId.ToString())
-        );
-        
-        deleteResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        
-        // Step 6: Deactivated user should not be able to access resources
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
-
-        HttpResponseMessage deniedAccessResponse = await Client.GetAsync(Routes.Users.Current);
-        deniedAccessResponse.StatusCode.Should().Be(HttpStatusCode.NotFound); // The token outlives the user: it's /me that finds no one.
+        (await admin.Client.GetAsync(uri)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await member.Client.GetAsync(Routes.Users.Current)).StatusCode.Should().Be(HttpStatusCode.NotFound); // The token outlives the user: it's /me that finds no one.
     }
     
     [Fact(DisplayName = "Lifecycle journey: User can activate their own account")]
@@ -120,67 +80,17 @@ public class UserAccountLifecycleJourney(
         selfDeleteResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
     
-    [Fact(DisplayName = "Lifecycle journey: Admin can manage multiple user accounts")]
+    [Fact(DisplayName = "Lifecycle journey: One member leaving doesn't affect the others")]
     public async Task UserAccountLifecycle_MultipleUserManagement_ShouldSucceed()
     {
-        // Arrange - Create admin and multiple users
-        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
+        TestAccount admin = await TestAccount.SignUpAsync(_factory);
+        TestAccount leaver = await admin.AddMemberAsync(_factory);
+        TestAccount stayer = await admin.AddMemberAsync(_factory);
 
-        LoginWithEmailPasswordRequestDTO user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
+        (await leaver.Client.DeleteAsync(Routes.Users.Item.Replace("{id}", leaver.UserId))).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        LoginWithEmailPasswordRequestDTO user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
-        
-        // Get user IDs
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
-        UserViewModel? user1Profile = await (await Client.GetAsync(Routes.Users.Current))
-            .Content.ReadResourceAsync<UserViewModel>();
-        string user1Id = user1Profile!.Id;
-        
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.Current))
-            .Content.ReadResourceAsync<UserViewModel>();
-        string user2Id = user2Profile!.Id;
-        
-        // Act as admin
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Step 1: Admin activates both users
-        HttpResponseMessage activate1Response = await Client.PostAsync(
-            Routes.Users.Activate.Replace("{id}", user1Id.ToString()),
-            null
-        );
-
-        HttpResponseMessage activate2Response = await Client.PostAsync(
-            Routes.Users.Activate.Replace("{id}", user2Id.ToString()),
-            null
-        );
-
-        // Step 2: Admin deactivates user1 but keeps user2 active
-        HttpResponseMessage delete1Response = await Client.DeleteAsync(
-            Routes.Users.Item.Replace("{id}", user1Id.ToString())
-        );
-        
-        delete1Response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        
-        // Step 3: Verify user1 cannot access resources
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
-
-        HttpResponseMessage user1AccessResponse = await Client.GetAsync(Routes.Users.Current);
-        user1AccessResponse.StatusCode.Should().Be(HttpStatusCode.NotFound); // The token outlives the user: it's /me that finds no one.
-        
-        // Step 4: Verify user2 can still access resources
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-
-        HttpResponseMessage user2AccessResponse = await Client.GetAsync(Routes.Users.Current);
-        user2AccessResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await leaver.Client.GetAsync(Routes.Users.Current)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await stayer.Client.GetAsync(Routes.Users.Current)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
     
     [Fact(DisplayName = "Lifecycle journey: Cannot activate non-existent user")]

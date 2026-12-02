@@ -1,4 +1,5 @@
 using VerticalSlice.Api.Features.Organizations.Entities;
+using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations;
 
@@ -14,6 +15,10 @@ public static class OrganizationErrors
     /// <summary>No organization has the ID, or the caller isn't a member of it: the tenant filter hides those.</summary>
     public sealed record NotFound(OrganizationId Id)
         : NotFoundError(Prefix + "not_found", "Organization not found");
+
+    /// <summary>The role a new member is to have isn't one of the organization's. A 400 on <c>roleId</c>.</summary>
+    public sealed record RoleNotFound(RoleId Id)
+        : ValidationError(Prefix + "role_not_found", "The organization has no role with this ID.", "roleId");
 
     /// <summary>The slug, contact email or contact phone belongs to another organization; each one taken is named.</summary>
     public sealed record DetailsTaken(ValidationErrors FieldErrors)

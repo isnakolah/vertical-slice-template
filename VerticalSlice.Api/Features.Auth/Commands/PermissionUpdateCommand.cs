@@ -18,13 +18,13 @@ using PermissionUpdateOutcome = Outcome<
 [UpdateCommand(
     route: Routes.Permissions.Item,
     summary: "Replace a permission's description",
-    description: "Replaces the permission's description and returns it. Send its ETag in If-Match to update only the version you read."
+    description: "Replaces the permission's description and returns it. Send its ETag in If-Match to update only the version you read. Only a system admin can; anyone else gets a 403."
 )]
 public sealed record PermissionUpdateCommand(
         [FromRoute] PermissionId Id,
         [FromBody] PermissionUpdateRequestDTO PermissionUpdateRequestDTO,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    );
+    ) : ISystemAdminRequest;
 
 public sealed class PermissionUpdateCommandHandler(
         IApplicationDbContext dbContext

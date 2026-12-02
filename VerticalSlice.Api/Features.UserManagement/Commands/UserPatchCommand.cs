@@ -9,6 +9,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 using UserPatchOutcome = Outcome<
     UserViewModel,
     UserErrors.NotFound,
+    RequestErrors.Forbidden,
     UserErrors.DetailsTaken,
     RequestErrors.PreconditionFailed,
     PersistenceErrors.ReferenceMissing,
@@ -19,8 +20,8 @@ using UserPatchOutcome = Outcome<
 [Authorize]
 [PatchCommand(
     route: Routes.Users.Item,
-    summary: "Update part of a user's profile",
-    description: "Applies a JSON Merge Patch (application/merge-patch+json) to the user's profile: only the members sent change. A 409 names each of the email and phone number that belongs to someone else. Send the user's ETag in If-Match to update only the version you read."
+    summary: "Update part of your profile",
+    description: "Applies a JSON Merge Patch (application/merge-patch+json) to your profile: only the members sent change. Only you can change your profile: someone you can see is a 403, anyone else a 404. A 409 names each of the email and phone number that belongs to someone else. Send the user's ETag in If-Match to update only the version you read."
 )]
 public sealed record UserPatchCommand(
         [FromRoute] ApplicationUserId Id,
@@ -33,13 +34,15 @@ public sealed record UserPatchCommand(
 
 public sealed class UserPatchCommandHandler(
         IApplicationDbContext dbContext,
+        ICurrentUserAccess access,
+        ICurrentUserService currentUser,
         IEventPublisher publisher
     ) : IRequestHandler<UserPatchCommand, UserPatchOutcome>
 {
     public async Task<UserPatchOutcome> HandleAsync(UserPatchCommand request, CancellationToken cancellationToken)
     {
-        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
-            .GetQueryable<ApplicationUser>()
+        (ApplicationUser user, UserErrors.NotFound? error) = await access
+            .VisibleUsers()
             // Its roles, for the response's Role and RoleId.
             .Include(user => user.Roles)
                 .ThenInclude(userRole => userRole.Role)
@@ -50,6 +53,10 @@ public sealed class UserPatchCommandHandler(
 
         if (error is UserErrors.NotFound)
             return error;
+
+        // A profile, its email above all, is its owner's alone: changing someone's email would hand over their account.
+        if (user.Id != currentUser.UserId)
+            return new RequestErrors.Forbidden();
 
         RequestErrors.PreconditionFailed? stale = ETag.Check(request.IfMatch, user.Version);
 

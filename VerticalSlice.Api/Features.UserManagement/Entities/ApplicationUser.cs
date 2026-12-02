@@ -36,6 +36,13 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IVer
     public string ProfileImageUrl { get; private set; } = string.Empty;
     public string PasswordHash { get; init; } = null!;
     public bool IsActive { get; private set; }
+
+    /// <summary>
+    /// Whether they manage the whole system: roles, permissions and kill switches. No endpoint sets it; an operator does,
+    /// with the <c>grant-system-admin</c> command. See <see cref="ICurrentUserAccess"/>.
+    /// </summary>
+    public bool IsSystemAdmin { get; private set; }
+
     public string? ProviderName { get; private set; }
 
     public ICollection<UserRole> Roles { get; init; } = [];
@@ -110,4 +117,8 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IVer
     }
 
     public void Deactivate() => IsActive = false;
+
+    public void GrantSystemAdmin() => IsSystemAdmin = true;
+
+    public void RevokeSystemAdmin() => IsSystemAdmin = false;
 }

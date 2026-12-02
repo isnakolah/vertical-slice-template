@@ -2,6 +2,7 @@ using VerticalSlice.Api.Features.Caching.Events;
 using VerticalSlice.Api.Features.FeatureManagement.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Enums;
+using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 using VerticalSlice.Api.Features.Organizations;
 using VerticalSlice.Api.Features.Organizations.Entities;
@@ -14,6 +15,7 @@ using ToggleOrganizationFeatureOutcome = Outcome<
     FeatureOverrideState,
     FeatureErrors.NotFound,
     OrganizationErrors.NotFound,
+    RequestErrors.Forbidden,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.Changed,
@@ -24,7 +26,7 @@ using ToggleOrganizationFeatureOutcome = Outcome<
 [UpdateCommand(
     route: Routes.Features.OrganizationState,
     summary: "Set a feature's state for an organization",
-    description: "Turns the feature on or off for one organization with { \"enabled\": bool }, overriding the global state for its members (a user's own override still wins), and returns the organization's state. An organization you're not a member of is a 404. Setting the state it already has succeeds, so the call is safe to retry."
+    description: "Turns the feature on or off for one organization with { \"enabled\": bool }, overriding the global state for its members (a user's own override still wins), and returns the organization's state. Needs an admin of the organization, or a system admin: another member gets a 403, and an organization you're not a member of is a 404. Setting the state it already has succeeds, so the call is safe to retry."
 )]
 public sealed record ToggleOrganizationFeatureCommand(
         [FromRoute] FeatureId FeatureId,
@@ -34,7 +36,9 @@ public sealed record ToggleOrganizationFeatureCommand(
 
 public sealed class ToggleOrganizationFeatureCommandHandler(
         IApplicationDbContext dbContext,
+        ICurrentUserAccess access,
         IDateTimeService clock,
+        IFeatureEvaluator featureEvaluator,
         IEventPublisher publisher
     ) : IRequestHandler<ToggleOrganizationFeatureCommand, ToggleOrganizationFeatureOutcome>
 {
@@ -53,13 +57,18 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
         if (error is FeatureErrors.NotFound)
             return error;
 
-        // The tenant filter hides organizations the caller isn't a member of: the same 404 as one that doesn't exist.
-        bool organizationVisible = await dbContext
-            .GetQueryable<Organization>()
+        // An organization the caller isn't a member of: the same 404 as one that doesn't exist.
+        bool organizationVisible = await access
+            .VisibleOrganizations()
             .AnyAsync(organization => organization.Id == request.OrganizationId, cancellationToken);
 
         if (!organizationVisible)
             return new OrganizationErrors.NotFound(request.OrganizationId);
+
+        RequestErrors.Forbidden? forbidden = await access.RequireAdminOfAsync(request.OrganizationId, cancellationToken);
+
+        if (forbidden is RequestErrors.Forbidden)
+            return forbidden;
 
         // Every organization-scoped override of the organization, whoever it was set up for, decides its state.
         FeatureOverride[] overrides = await dbContext
@@ -88,6 +97,8 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
+        // The gate's kept answers are out of date: the new state applies from the next request, on every server.
+        await featureEvaluator.InvalidateAsync(cancellationToken);
         await publisher.Publish(new InvalidateOrganizationCacheEvent(request.OrganizationId), cancellationToken);
 
         return new FeatureOverrideState

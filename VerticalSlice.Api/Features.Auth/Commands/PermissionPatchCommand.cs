@@ -18,13 +18,13 @@ using PermissionPatchOutcome = Outcome<
 [PatchCommand(
     route: Routes.Permissions.Item,
     summary: "Update part of a permission",
-    description: "Applies a JSON Merge Patch (application/merge-patch+json) to the permission: only the members sent change. Send its ETag in If-Match to update only the version you read."
+    description: "Applies a JSON Merge Patch (application/merge-patch+json) to the permission: only the members sent change. Send its ETag in If-Match to update only the version you read. Only a system admin can; anyone else gets a 403."
 )]
 public sealed record PermissionPatchCommand(
         [FromRoute] PermissionId Id,
         [FromBody] PermissionPatchRequestDTO PermissionPatchRequestDTO,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    );
+    ) : ISystemAdminRequest;
 
 public sealed class PermissionPatchCommandHandler(
         IApplicationDbContext dbContext

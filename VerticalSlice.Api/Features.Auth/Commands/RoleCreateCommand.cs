@@ -21,27 +21,29 @@ using RoleCreateOutcome = Outcome<
 [CreateCommand(
     route: Routes.Roles.Collection,
     summary: "Create a role",
-    description: "Creates a role in the current user's organization and returns it with its URL in Location. A 409 names a name the organization already uses.",
+    description: "Creates a role in an organization (organizationId, or the one you're signed in to) and returns it with its URL in Location. A 409 names a name the organization already uses. Only a system admin can create roles; anyone else gets a 403.",
     location: Routes.Roles.Item
 )]
 public sealed record RoleCreateCommand(
         [FromBody] RoleCreateDTO RoleCreateDTO
-    );
+    ) : ISystemAdminRequest;
 
 public sealed class RoleCreateCommandHandler(
         IApplicationDbContext dbContext,
+        ICurrentUserAccess access,
         ICurrentUserService currentUserService
     ) : IRequestHandler<RoleCreateCommand, RoleCreateOutcome>
 {
     public async Task<RoleCreateOutcome> HandleAsync(
         RoleCreateCommand request, CancellationToken cancellationToken)
     {
-        // The tenant filter hides organizations the caller isn't an active member of.
-        (Organization organization, AuthErrors.OrganizationNotFound? error) = await dbContext
-            .GetQueryable<Organization>()
+        OrganizationId organizationId = request.RoleCreateDTO.OrganizationId ?? currentUserService.OrganizationId;
+
+        (Organization organization, AuthErrors.OrganizationNotFound? error) = await access
+            .VisibleOrganizations()
             .FirstOrErrorAsync(
-                predicate: existing => existing.Id == currentUserService.OrganizationId,
-                onMissing: () => new AuthErrors.OrganizationNotFound(currentUserService.OrganizationId),
+                predicate: existing => existing.Id == organizationId,
+                onMissing: () => new AuthErrors.OrganizationNotFound(organizationId),
                 cancellationToken: cancellationToken);
 
         if (error is AuthErrors.OrganizationNotFound)

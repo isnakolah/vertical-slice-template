@@ -14,7 +14,7 @@ public class PermissionActivateCommandTests(
     {
         // Arrange
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        string token = await CreateSystemAdmin(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -36,7 +36,7 @@ public class PermissionActivateCommandTests(
     {
         // Arrange
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        string token = await CreateSystemAdmin(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);

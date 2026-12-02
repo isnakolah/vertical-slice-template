@@ -5,3 +5,13 @@ values:
     enabled: true
     type: default
     description: The API started by scripts/start-app.sh or dotnet run (launchSettings.json).
+  - key: adminEmail
+    value: ''
+    enabled: true
+    type: default
+    description: A system admin's email, for the journeys only they can do. run-journeys.sh sets it.
+  - key: adminPassword
+    value: ''
+    enabled: true
+    type: secret
+    description: That system admin's password. Set it locally; never commit one.

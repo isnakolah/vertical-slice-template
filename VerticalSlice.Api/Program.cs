@@ -57,6 +57,7 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<IDateTimeService, UtcNowService>();
 builder.Services.AddTransient<IEmailService, EmailService>();
 builder.Services.AddTransient<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<ICurrentUserAccess, CurrentUserAccess>();
 
 builder.Services.AddAuthConfiguration(builder.Configuration);
 string[]? frontendAllowedOrigins = builder.Configuration
@@ -155,9 +156,20 @@ using (IServiceScope scope = app.Services.CreateScope())
     Console.WriteLine("[startup] Database migrations completed");
 }
 
+// `dotnet VerticalSlice.Api.dll grant-system-admin <email>`: changes the database and exits, without serving requests.
+if (SystemAdminCommand.IsRequested(args))
+{
+    Environment.ExitCode = await SystemAdminCommand.RunAsync(args, app.Services);
+    return;
+}
+
 Console.WriteLine("[startup] Syncing feature registry");
 await app.UseFeatureManagementConfiguration();
 Console.WriteLine("[startup] Feature registry sync completed");
+
+// Only for the in-memory database, which the command above can't reach: it lives and dies with this process.
+if (useInMemoryDatabase)
+    await SystemAdminCommand.SeedForInMemoryDatabaseAsync(builder.Configuration, app.Services);
 
 if (app.Environment.IsDevelopment())
 {

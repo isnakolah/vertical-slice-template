@@ -14,7 +14,7 @@ public class PermissionUpdateCommandTests(
     {
         // Arrange
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        string token = await CreateSystemAdmin(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -44,7 +44,7 @@ public class PermissionUpdateCommandTests(
     {
         // Arrange
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        string token = await CreateSystemAdmin(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -96,7 +96,7 @@ public class PermissionUpdateCommandTests(
     public async Task PermissionUpdate_UnknownPermission_ReturnsNotFoundProblem()
     {
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
+        Client.SetBearerToken(await CreateSystemAdmin(userCredentials.Email, userCredentials.Password));
 
         HttpResponseMessage response = await Client.PutAsJsonAsync(
             Routes.Permissions.Item.Replace("{id}", FakeData.UnknownId),

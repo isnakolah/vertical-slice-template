@@ -4,11 +4,14 @@
 #
 #   start_test_api <port> <build configuration> <ASPNETCORE_ENVIRONMENT>
 #
-# Sets test_api_base to the URL it listens on. Needs repo_root set by the caller.
+# Sets test_api_base to the URL it listens on, and test_api_admin_email and test_api_admin_password to a system
+# admin that exists only in that run. Needs repo_root set by the caller.
 
 test_api_pid=""
 test_api_build_output=""
 test_api_work_dir=""
+test_api_admin_email="system-admin@example.com"
+test_api_admin_password="Aa1!$(openssl rand -hex 16)"
 
 stop_test_api() {
     if [ -n "$test_api_pid" ]; then
@@ -44,6 +47,8 @@ start_test_api() {
         ASPNETCORE_URLS="$test_api_base" \
         DevDatabase__Provider=inmemory \
         DevDatabase__Name=test-api \
+        DevDatabase__SystemAdmin__Email="$test_api_admin_email" \
+        DevDatabase__SystemAdmin__Password="$test_api_admin_password" \
         HASHIDS_SALT="$(openssl rand -hex 16)" \
         JwtSettings__Secret="$(openssl rand -hex 32)" \
         JwtSettings__Issuer=test-api \

@@ -13,16 +13,15 @@ using GetUserFeaturesOutcome = Outcome<
     IDictionary<string, IEnumerable<FeatureViewModel>>,
     UserErrors.NotFound>;
 
-// TODO: Only system admin can pull this information
 [Authorize]
 [Query(
     route: Routes.Features.User,
-    summary: "Get user's with id active features.",
-    description: "Returns enabled, in-date feature overrides for the user's id, grouped by feature name."
+    summary: "Get a user's active features",
+    description: "Returns the user's enabled, in-date feature overrides, grouped by feature area. You can read your own, as /features/me does; someone else's needs an admin of an organization they belong to, or a system admin. A user you can see but don't manage is a 403, anyone else a 404."
 )]
 public sealed record GetUserFeaturesQuery(
         [FromRoute] ApplicationUserId UserId
-    );
+    ) : ISelfOrAdminRequest;
 
 public sealed class GetUserFeaturesQueryHandler(
         IDateTimeService dateTimeService,

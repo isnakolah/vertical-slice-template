@@ -1,0 +1,22 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/v1/permissions'
+order: 2300
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Journey_{{$timestamp}}",
+      "description": "Created by the Postman journey",
+      "roleId": null,
+      "permissionTypes": ["RoleBased", "FeatureLock"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('403 Forbidden', () => pm.response.to.have.status(403));
+      pm.test('says why', () => pm.expect(pm.response.json().code).to.eql('request.forbidden'));

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using VerticalSlice.Api.Features.Organizations.Entities;
 
 namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 
@@ -7,6 +8,9 @@ public sealed record RoleCreateDTO : IValidatable
 {
     [Required] public required string Name { get; init; }
     [Required] public required string Description { get; init; }
+
+    /// <summary>The organization the role is for. Optional: without it, the one you're signed in to.</summary>
+    public OrganizationId? OrganizationId { get; init; }
 
     public void Validate(Rules rules)
     {

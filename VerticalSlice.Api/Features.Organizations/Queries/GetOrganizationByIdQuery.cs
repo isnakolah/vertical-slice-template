@@ -13,7 +13,7 @@ using GetOrganizationByIdOutcome = Outcome<
 [Authorize]
 [Query(Routes.Organizations.Item,
     summary: "Get organization by ID",
-    description: "Retrieves the organization details for the specified ID."
+    description: "Returns an organization you belong to, with its version in ETag; a system admin can read any. Another organization is a 404, the same as one that doesn't exist."
 )]
 public sealed record GetOrganizationByIdQuery(
         [FromRoute] OrganizationId Id
@@ -23,13 +23,13 @@ public sealed record GetOrganizationByIdQuery(
 }
 
 public sealed class GetOrganizationByIdQueryHandler(
-        IApplicationDbContext dbContext
+        ICurrentUserAccess access
     ) : IRequestHandler<GetOrganizationByIdQuery, GetOrganizationByIdOutcome>
 {
     public async Task<GetOrganizationByIdOutcome> HandleAsync(GetOrganizationByIdQuery request, CancellationToken cancellationToken)
     {
-        (OrganizationViewModel organization, OrganizationErrors.NotFound? error) = await dbContext
-            .GetQueryable<Organization>()
+        (OrganizationViewModel organization, OrganizationErrors.NotFound? error) = await access
+            .VisibleOrganizations()
             .Where(organization => organization.Id == request.Id)
             .ProjectToOrganizationViewModel()
             .FirstOrErrorAsync(

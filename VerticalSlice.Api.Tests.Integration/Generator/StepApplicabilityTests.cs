@@ -23,6 +23,9 @@ public class StepApplicabilityTests
             [AttributeUsage(AttributeTargets.Class)]
             public sealed class AppliesWhenImplementedAttribute(Type openGeneric) : Attribute { }
 
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class SkipsWhenImplementedAttribute(Type marker) : Attribute { }
+
             [AttributeUsage(AttributeTargets.Assembly)]
             public sealed class PipelineStepsAttribute(params Type[] steps) : Attribute { }
         }
@@ -105,6 +108,18 @@ public class StepApplicabilityTests
             public sealed record Other : IRequest<string>;
             public sealed class OtherValidator : IValidator<Other> { }
             """).Should().BeFalse();
+    }
+
+    [Fact]
+    public void SkipsWhenImplemented_LeavesOutOnlyRequestsWithTheMarker()
+    {
+        const string step = """
+            [SkipsWhenImplemented(typeof(IMarker))]
+            public sealed class Step<TRequest, TResponse> { }
+            """;
+
+        Applies(step, "public sealed record Request : IRequest<string>;").Should().BeTrue();
+        Applies(step, "public sealed record Request : IRequest<string>, IMarker;").Should().BeFalse();
     }
 
     [Fact]

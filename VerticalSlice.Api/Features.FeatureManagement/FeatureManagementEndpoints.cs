@@ -68,8 +68,8 @@ internal static class FeatureManagementEndpoints
                     CancellationToken cancellationToken) =>
                     (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("GetOrganizationFeaturesQuery")
-                .WithSummary("Retrieve an organization's active feature set for the current user.")
-                .WithDescription("Fetches all currently active and enabled feature overrides associated with the specified organization and logged-in user. The results are grouped by feature category for easier consumption by clients.")
+                .WithSummary("Get an organization's active features")
+                .WithDescription("Returns the organization's enabled, in-date feature overrides, grouped by feature area. An organization you're not a member of is a 404, the same as one that doesn't exist; a system admin can read any.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<GetOrganizationFeaturesQuery>>()
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetOrganizationFeaturesQuery>>()
@@ -84,59 +84,60 @@ internal static class FeatureManagementEndpoints
                     CancellationToken cancellationToken) =>
                     (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("GetUserFeaturesQuery")
-                .WithSummary("Get user's with id active features.")
-                .WithDescription("Returns enabled, in-date feature overrides for the user's id, grouped by feature name.")
+                .WithSummary("Get a user's active features")
+                .WithDescription("Returns the user's enabled, in-date feature overrides, grouped by feature area. You can read your own, as /features/me does; someone else's needs an admin of an organization they belong to, or a system admin. A user you can see but don't manage is a 403, anyone else a 404.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<GetUserFeaturesQuery>>()
+                .AddEndpointFilter<SelfOrAdminFilter<GetUserFeaturesQuery>>()
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetUserFeaturesQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetUserFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/features/{featureId}/kill-switch, from Routes.Features.KillSwitch
             endpoints.MapPut("api/v1/features/{featureId}/kill-switch", static async (
-                    [FromServices] IRequestPipeline<FeatureKillSwitchCommand, Outcome<FeatureSwitchState, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<FeatureKillSwitchCommand, Outcome<FeatureKillSwitchState, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] FeatureKillSwitchCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("FeatureKillSwitchCommand")
-                .WithSummary("Set a feature's global state")
-                .WithDescription("Turns the feature on or off across the system with { \"enabled\": bool }, and returns its global state. With \"forceOverrides\": true, every organization and user override is set to the same state, so nothing overrides it. Setting the state it already has succeeds, so the call is safe to retry.")
+                .WithSummary("Set a feature's kill switch")
+                .WithDescription("With { \"active\": true }, turns the feature off for everyone at once, whatever any organization's or user's state says. With false, what they say applies again: the switch never changes them. Returns the switch's state. Only a system admin can use it; anyone else gets a 403. Setting the state it already has succeeds, so the call is safe to retry.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<FeatureKillSwitchCommand>>()
+                .AddEndpointFilter<SystemAdminFilter<FeatureKillSwitchCommand>>()
                 .AddEndpointFilter<ValidationFilter<FeatureKillSwitchCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<FeatureKillSwitchCommand>>()
-                .Produces<FeatureSwitchState>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<FeatureSwitchState, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
+                .Produces<FeatureKillSwitchState>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<FeatureKillSwitchState, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Forbidden));
 
             // PUT api/v1/features/{featureId}/organizations/{organizationId}, from Routes.Features.OrganizationState
             endpoints.MapPut("api/v1/features/{featureId}/organizations/{organizationId}", static async (
-                    [FromServices] IRequestPipeline<ToggleOrganizationFeatureCommand, Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<ToggleOrganizationFeatureCommand, Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] ToggleOrganizationFeatureCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("ToggleOrganizationFeatureCommand")
                 .WithSummary("Set a feature's state for an organization")
-                .WithDescription("Turns the feature on or off for one organization with { \"enabled\": bool }, overriding the global state for its members (a user's own override still wins), and returns the organization's state. An organization you're not a member of is a 404. Setting the state it already has succeeds, so the call is safe to retry.")
+                .WithDescription("Turns the feature on or off for one organization with { \"enabled\": bool }, overriding the global state for its members (a user's own override still wins), and returns the organization's state. Needs an admin of the organization, or a system admin: another member gets a 403, and an organization you're not a member of is a 404. Setting the state it already has succeeds, so the call is safe to retry.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<ToggleOrganizationFeatureCommand>>()
                 .AddEndpointFilter<ValidationFilter<ToggleOrganizationFeatureCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<ToggleOrganizationFeatureCommand>>()
                 .Produces<FeatureOverrideState>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/features/{featureId}/users/{userId}, from Routes.Features.UserState
             endpoints.MapPut("api/v1/features/{featureId}/users/{userId}", static async (
-                    [FromServices] IRequestPipeline<ToggleUserFeatureCommand, Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<ToggleUserFeatureCommand, Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] ToggleUserFeatureCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("ToggleUserFeatureCommand")
                 .WithSummary("Set a feature's state for a user")
-                .WithDescription("Turns the feature on or off for one user with { \"enabled\": bool }, overriding the global and organization state for them, and returns the user's state. Setting the state the user already has succeeds, so the call is safe to retry.")
+                .WithDescription("Turns the feature on or off for one user with { \"enabled\": bool }, overriding the global and organization state for them, and returns the user's state. Needs an admin of an organization they belong to, or a system admin: a user you can see but don't manage is a 403, anyone else a 404. Setting the state the user already has succeeds, so the call is safe to retry.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<ToggleUserFeatureCommand>>()
                 .AddEndpointFilter<ValidationFilter<ToggleUserFeatureCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<ToggleUserFeatureCommand>>()
                 .Produces<FeatureOverrideState>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
 
             return app;
         }

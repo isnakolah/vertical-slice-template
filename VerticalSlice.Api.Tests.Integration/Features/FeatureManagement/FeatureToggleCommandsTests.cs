@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
+using VerticalSlice.Api.Features.UserManagement.Entities;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.FeatureManagement;
@@ -25,39 +27,62 @@ public class FeatureToggleCommandsTests(
     [Fact(DisplayName = "FeatureKillSwitchCommand: an unknown feature returns a 404 problem with feature.not_found")]
     public async Task KillSwitch_UnknownFeature_ReturnsNotFoundProblem()
     {
-        await FeatureAdmin.SignUp(Client, _factory.Services);
+        TestAccount admin = await TestAccount.SignUpSystemAdminAsync(_factory);
 
-        HttpResponseMessage response = await Client.PutAsJsonAsync(KillSwitch(FakeData.UnknownId), new { Enabled = false });
+        HttpResponseMessage response = await admin.Client.PutAsJsonAsync(KillSwitch(FakeData.UnknownId), new { Active = true });
 
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "feature.not_found", "Feature not found");
     }
 
-    [Fact(DisplayName = "FeatureKillSwitchCommand: setting the state a feature is in returns 200 with that state")]
-    public async Task KillSwitch_SameState_ReturnsTheState()
+    [Fact(DisplayName = "FeatureKillSwitchCommand: it closes the feature to everyone from the next request, and opens it again")]
+    public async Task KillSwitch_AppliesFromTheNextRequest_AndCanBeSwitchedBack()
     {
-        await FeatureAdmin.SignUp(Client, _factory.Services);
-        FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetUserFeatures");
+        // A database of its own: the other tests share one, and would lose the feature too.
+        await using WebApplicationFactory<Program> host = _factory.WithWebHostBuilder(
+            builder => builder.UseSetting("DevDatabase:Name", $"kill-switch-{Guid.NewGuid():N}"));
+        HttpClient client = host.CreateClient();
+        FeatureAdmin admin = await FeatureAdmin.SignUp(client, host.Services);
+        await GrantSystemAdmin(host.Services, admin);
+        FeatureId featureId = await FeatureAdmin.FeatureIdOf(host.Services, "Features.FeatureManagement.GetCurrentOrganizationFeatures");
 
-        HttpResponseMessage response = await Client.PutAsJsonAsync(KillSwitch(featureId), new { Enabled = true });
+        // Asked first, so the gate already holds an answer that the switch has to replace.
+        (await client.GetAsync(Routes.Features.CurrentOrganization)).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        JsonElement state = await response.Content.ReadFromJsonAsync<JsonElement>();
-        state.GetProperty("featureId").GetString().Should().Be(featureId.ToString());
-        state.GetProperty("enabled").GetBoolean().Should().BeTrue();
-        state.GetProperty("updatedAt").ValueKind.Should().Be(JsonValueKind.String);
+        (await Switch(active: true)).GetProperty("active").GetBoolean().Should().BeTrue();
+        HttpResponseMessage closed = await client.GetAsync(Routes.Features.CurrentOrganization);
+
+        JsonElement again = await Switch(active: true);
+        JsonElement reopened = await Switch(active: false);
+        HttpResponseMessage open = await client.GetAsync(Routes.Features.CurrentOrganization);
+
+        closed.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await closed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("feature.disabled");
+        again.GetProperty("active").GetBoolean().Should().BeTrue(because: "setting the state it has succeeds");
+        reopened.GetProperty("featureId").GetString().Should().Be(featureId.ToString());
+        reopened.GetProperty("active").GetBoolean().Should().BeFalse();
+        reopened.GetProperty("updatedAt").ValueKind.Should().Be(JsonValueKind.String);
+        open.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        async Task<JsonElement> Switch(bool active)
+        {
+            HttpResponseMessage response = await client.PutAsJsonAsync(KillSwitch(featureId), new { Active = active });
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+
+            return await response.Content.ReadFromJsonAsync<JsonElement>();
+        }
     }
 
-    [Fact(DisplayName = "FeatureKillSwitchCommand: a body without enabled is a 400 naming enabled")]
-    public async Task KillSwitch_MissingEnabled_IsInvalid()
+    [Fact(DisplayName = "FeatureKillSwitchCommand: a body without active is a 400 naming active")]
+    public async Task KillSwitch_MissingActive_IsInvalid()
     {
-        await FeatureAdmin.SignUp(Client, _factory.Services);
+        TestAccount admin = await TestAccount.SignUpSystemAdminAsync(_factory);
         FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, "Features.FeatureManagement.GetUserFeatures");
 
-        HttpResponseMessage response = await Client.PutAsJsonAsync(KillSwitch(featureId), new { ForceOverrides = true });
+        HttpResponseMessage response = await admin.Client.PutAsJsonAsync(KillSwitch(featureId), new { });
 
         HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        problem.Errors.Keys.Should().ContainSingle(key => key.EndsWith("enabled", StringComparison.Ordinal));
+        problem.Errors.Keys.Should().ContainSingle(key => key.EndsWith("active", StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "ToggleOrganizationFeatureCommand: an unknown feature returns a 404 problem with feature.not_found")]
@@ -159,6 +184,18 @@ public class FeatureToggleCommandsTests(
         again.StatusCode.Should().Be(HttpStatusCode.OK);
         (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("enabled").GetBoolean().Should().BeTrue();
         (await OverridesOf(featureId, FeatureScope.User, admin)).Should().ContainSingle().Which.IsEnabled.Should().BeTrue();
+    }
+
+    private static async Task GrantSystemAdmin(IServiceProvider services, FeatureAdmin admin)
+    {
+        using IServiceScope scope = services.CreateScope();
+        string email = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>()
+            .GetQueryable<ApplicationUser>()
+            .Where(user => user.Id == admin.UserId)
+            .Select(user => user.Email)
+            .SingleAsync();
+
+        (await SystemAdminCommand.RunAsync(["grant-system-admin", email], services)).Should().Be(0);
     }
 
     private async Task<FeatureOverride[]> OverridesOf(FeatureId featureId, FeatureScope scope, FeatureAdmin admin)

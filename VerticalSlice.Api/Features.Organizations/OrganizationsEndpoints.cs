@@ -52,7 +52,7 @@ internal static class OrganizationsEndpoints
                     (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("GetOrganizationByIdQuery")
                 .WithSummary("Get organization by ID")
-                .WithDescription("Retrieves the organization details for the specified ID.")
+                .WithDescription("Returns an organization you belong to, with its version in ETag; a system admin can read any. Another organization is a 404, the same as one that doesn't exist.")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<GetOrganizationByIdQuery>>()
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetOrganizationByIdQuery>>()
@@ -63,12 +63,12 @@ internal static class OrganizationsEndpoints
 
             // POST api/v1/organizations/{organizationId}/members, from Routes.Organizations.Members
             endpoints.MapPost("api/v1/organizations/{organizationId}/members", static async (
-                    [FromServices] IRequestPipeline<OrganizationUserCreateCommand, Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<OrganizationUserCreateCommand, Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RoleNotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] OrganizationUserCreateCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Created($"/api/v1/users/{Uri.EscapeDataString(value.UserId.ToString()!)}", value)))
                 .WithName("OrganizationUserCreateCommand")
                 .WithSummary("Add a member to an organization")
-                .WithDescription("Creates a user as a member of the organization, with the organization's own contact details for them, and returns the membership with the new user's URL in Location. Another organization is a 404, as one that doesn't exist.")
+                .WithDescription("Creates a user as a member of the organization, with the organization's own contact details for them and an optional role, and returns the membership with the new user's URL in Location. The user and the membership start inactive: activate them with POST /users/{id}/activate. Needs an admin of the organization, or a system admin: another member gets a 403. Another organization is a 404, as one that doesn't exist.")
                 .RequireAuthorization()
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<RequestLoggingFilter<OrganizationUserCreateCommand>>()
@@ -76,7 +76,7 @@ internal static class OrganizationsEndpoints
                 .AddEndpointFilter<FeatureGateFilter<OrganizationUserCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<OrganizationUserCreateCommand>>()
                 .Produces<OrganizationMemberViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RoleNotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             return app;
         }

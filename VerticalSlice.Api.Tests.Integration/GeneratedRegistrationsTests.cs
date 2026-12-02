@@ -142,7 +142,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             ["UserDeleteCommand"] = [(204, typeof(void)), (403, problem), (404, problem), (409, fieldProblem), (412, problem)],
 
             // [UpdateCommand] setting explicit state, returned as it now is.
-            ["FeatureKillSwitchCommand"] = [(200, typeof(FeatureSwitchState)), (403, problem), (404, problem), (409, fieldProblem)],
+            ["FeatureKillSwitchCommand"] = [(200, typeof(FeatureKillSwitchState)), (403, problem), (404, problem), (409, fieldProblem)],
 
             // Queries: the resource, a page of them, or a map.
             ["TodoGetByIdQuery"] = [(200, typeof(TodoViewModel)), (403, problem), (404, problem)],
@@ -348,7 +348,9 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             string block = mappings[request.Name];
             HasFilter(block, "ValidationFilter", request).Should().Be(HasRules(request), because: $"{request.Name} is validated only if it or a member is IValidatable");
             HasFilter(block, "RequestLoggingFilter", request).Should().BeTrue(because: $"{request.Name} is logged");
-            HasFilter(block, "FeatureGateFilter", request).Should().BeTrue(because: $"{request.Name} is behind its feature flag");
+            HasFilter(block, "FeatureGateFilter", request).Should().Be(!request.IsAssignableTo(typeof(IUngatedRequest)), because: $"{request.Name} is behind its feature flag unless it's ungated");
+            HasFilter(block, "SystemAdminFilter", request).Should().Be(request.IsAssignableTo(typeof(ISystemAdminRequest)), because: $"{request.Name} is checked when only a system admin may send it");
+            HasFilter(block, "SelfOrAdminFilter", request).Should().Be(request.IsAssignableTo(typeof(ISelfOrAdminRequest)), because: $"{request.Name} is checked when it's private to one user");
         }
 
         // ExceptionHandlingFilter must stay outermost, so filter exceptions become documented responses:

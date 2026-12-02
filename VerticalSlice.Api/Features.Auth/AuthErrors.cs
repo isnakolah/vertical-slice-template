@@ -111,13 +111,13 @@ public static class AuthErrors
     public sealed record RoleNotFound(RoleId Id)
         : ValidationError(Prefix + "role_not_found", "Role not found.", "roleId");
 
-    /// <summary>No role in the caller's organization has the ID.</summary>
+    /// <summary>No role in an organization the caller can see has the ID.</summary>
     public sealed record NoSuchRole(RoleId Id)
         : NotFoundError(Prefix + "no_such_role", "Role not found.");
 
-    /// <summary>The caller's organization, from their token, doesn't exist or they're no longer an active member of it.</summary>
+    /// <summary>The organization a role is for, named in the request or taken from the caller's token, doesn't exist. A 400 on <c>organizationId</c>.</summary>
     public sealed record OrganizationNotFound(OrganizationId Id)
-        : ValidationError(Prefix + "organization_not_found", "Organization not found.");
+        : ValidationError(Prefix + "organization_not_found", "Organization not found.", "organizationId");
 
     /// <summary>The caller's organization already has a role with the name, compared case-insensitively; the field is named.</summary>
     public sealed record RoleNameTaken(ValidationErrors FieldErrors)

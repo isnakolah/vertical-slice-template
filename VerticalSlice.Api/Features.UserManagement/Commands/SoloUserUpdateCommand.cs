@@ -9,6 +9,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 using SoloUserUpdateOutcome = Outcome<
     UserViewModel,
     UserErrors.NotFound,
+    RequestErrors.Forbidden,
     UserErrors.DetailsTaken,
     RequestErrors.PreconditionFailed,
     PersistenceErrors.ReferenceMissing,
@@ -19,8 +20,8 @@ using SoloUserUpdateOutcome = Outcome<
 [Authorize]
 [UpdateCommand(
     route: Routes.Users.Item,
-    summary: "Replace a user's profile",
-    description: "Replaces the user's first name, last name, email and phone number, and returns the user. A 409 names each of the email and phone number that belongs to someone else. Send the user's ETag in If-Match to update only the version you read."
+    summary: "Replace your profile",
+    description: "Replaces your first name, last name, email and phone number, and returns the user. Only you can change your profile: someone you can see is a 403, anyone else a 404. A 409 names each of the email and phone number that belongs to someone else. Send the user's ETag in If-Match to update only the version you read."
 )]
 public sealed record SoloUserUpdateCommand(
         [FromRoute] ApplicationUserId Id,
@@ -33,13 +34,15 @@ public sealed record SoloUserUpdateCommand(
 
 public sealed class SoloUserUpdateCommandHandler(
         IApplicationDbContext dbContext,
+        ICurrentUserAccess access,
+        ICurrentUserService currentUser,
         IEventPublisher publisher
     ) : IRequestHandler<SoloUserUpdateCommand, SoloUserUpdateOutcome>
 {
     public async Task<SoloUserUpdateOutcome> HandleAsync(SoloUserUpdateCommand request, CancellationToken cancellationToken)
     {
-        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
-            .GetQueryable<ApplicationUser>()
+        (ApplicationUser user, UserErrors.NotFound? error) = await access
+            .VisibleUsers()
             // Its roles, for the response's Role and RoleId.
             .Include(user => user.Roles)
                 .ThenInclude(userRole => userRole.Role)
@@ -50,6 +53,10 @@ public sealed class SoloUserUpdateCommandHandler(
 
         if (error is UserErrors.NotFound)
             return error;
+
+        // A profile, its email above all, is its owner's alone: changing someone's email would hand over their account.
+        if (user.Id != currentUser.UserId)
+            return new RequestErrors.Forbidden();
 
         RequestErrors.PreconditionFailed? stale = ETag.Check(request.IfMatch, user.Version);
 

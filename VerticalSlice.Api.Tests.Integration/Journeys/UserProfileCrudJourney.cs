@@ -78,50 +78,7 @@ public class UserProfileCrudJourney(
         verifiedProfile.Email.Should().BeEquivalentTo(userCredentials.Email);
         verifiedProfile.PhoneNumber.Should().Be("+254700123456");
     }
-    
-    [Fact(Skip = Skips.NoAdminRole, DisplayName = "Profile journey: User cannot update another user's profile")]
-    public async Task UserProfileCrud_UpdateAnotherUser_ShouldFail()
-    {
-        // Arrange - Create two users
-        LoginWithEmailPasswordRequestDTO user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        LoginWithEmailPasswordRequestDTO user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
 
-        // Create first user
-        string user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
-
-        // Create second user
-        string user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
-        
-        // Login as user2 and get their profile to get their ID
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-
-        HttpResponseMessage user2ProfileResponse = await Client.GetAsync(Routes.Users.Current);
-        UserViewModel? user2Payload = await user2ProfileResponse.Content.ReadFromJsonAsync<UserViewModel>(JsonSerializerOptions.Web);
-        UserViewModel user2Profile = user2Payload!;
-        string user2Id = user2Profile.Id;
-        
-        // Act: Login as user1 and attempt to update user2's profile
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
-
-        UserUpdateRequestDTO updateRequest = new UserUpdateRequestDTO
-        {
-            FirstName = "Hacker",
-            LastName = "Attempt",
-            Email = user2Credentials.Email,
-            PhoneNumber = "+254711111111",
-            ProfileImageUrl = "https://example.com/avatar.png"
-        };
-
-        HttpResponseMessage updateResponse = await Client.PutAsJsonAsync(
-            requestUri: Routes.Users.Item.Replace("{id}", user2Id.ToString()),
-            value: updateRequest
-        );
-        
-        // Assert: Should be forbidden or unauthorized
-        updateResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
-    }
     
     [Fact(DisplayName = "Profile journey: Update with invalid data should fail")]
     public async Task UserProfileCrud_UpdateWithInvalidData_ShouldFail()

@@ -15,6 +15,7 @@ namespace VerticalSlice.Api.Generator
         public const string EndpointFiltersAttribute = WellKnownNames.EndpointFiltersAttribute;
         public const string PipelineStepsAttribute = WellKnownNames.PipelineStepsAttribute;
         private const string AppliesWhenImplementedAttribute = WellKnownNames.AppliesWhenImplementedAttribute;
+        private const string SkipsWhenImplementedAttribute = WellKnownNames.SkipsWhenImplementedAttribute;
         private const string AppliesWhenValidatedAttribute = WellKnownNames.AppliesWhenValidatedAttribute;
 
         private readonly Compilation _compilation;
@@ -71,6 +72,11 @@ namespace VerticalSlice.Api.Generator
                 string? name = attribute.AttributeClass?.ToDisplayString();
 
                 if (name == AppliesWhenValidatedAttribute && !Validated.IsValidated(typeArguments[0]))
+                    return false;
+
+                if (name == SkipsWhenImplementedAttribute
+                    && attribute.ConstructorArguments.FirstOrDefault().Value is INamedTypeSymbol marker
+                    && IsOrDerivesFrom(typeArguments[0], marker))
                     return false;
 
                 if (name != AppliesWhenImplementedAttribute)

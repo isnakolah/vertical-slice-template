@@ -22,6 +22,9 @@ public sealed record OrganizationUser : IAuditableEntity<OrganizationUserId>
 
     public OrganizationUserStatus Status { get; set; }
 
+    /// <summary>Whether they manage the organization's members and features. See <see cref="ICurrentUserAccess"/>.</summary>
+    public bool IsAdmin { get; set; }
+
     public required string OrganizationEmail { get; init; }
     public required string OrganizationPhone { get; init; }
     
@@ -41,5 +44,6 @@ public sealed record OrganizationUser : IAuditableEntity<OrganizationUserId>
             OrganizationPhone = organizationPhone
         };
     }
-    
+
+    public void Activate() => Status = OrganizationUserStatus.Active;
 }

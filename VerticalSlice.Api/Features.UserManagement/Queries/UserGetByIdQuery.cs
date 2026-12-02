@@ -12,20 +12,20 @@ using UserGetByIdOutcome = Outcome<
 [Query(
     route: Routes.Users.Item,
     summary: "Get a user by ID",
-    description: "Returns the user with the ID, with its version in ETag. Send that ETag in If-None-Match to get 304 when it hasn't changed."
+    description: "Returns yourself, or someone in an organization you belong to, with their version in ETag. Anyone else is a 404, the same as an ID that doesn't exist. Send that ETag in If-None-Match to get 304 when it hasn't changed."
 )]
 public sealed record UserGetByIdQuery(
         [FromRoute] ApplicationUserId Id
     );
 
 public sealed class UserGetByIdQueryHandler(
-        IApplicationDbContext context
+        ICurrentUserAccess access
     ) : IRequestHandler<UserGetByIdQuery, UserGetByIdOutcome>
 {
     public async Task<UserGetByIdOutcome> HandleAsync(UserGetByIdQuery request, CancellationToken cancellationToken)
     {
-        (UserViewModel user, UserErrors.NotFound? error) = await context
-            .GetQueryable<ApplicationUser>()
+        (UserViewModel user, UserErrors.NotFound? error) = await access
+            .VisibleUsers()
             .Where(user => user.Id == request.Id)
             .ProjectToUserViewModel()
             .FirstOrErrorAsync(

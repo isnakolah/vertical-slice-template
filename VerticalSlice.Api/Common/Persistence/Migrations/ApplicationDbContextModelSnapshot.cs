@@ -8,1091 +8,1096 @@ using VerticalSlice.Api;
 
 #nullable disable
 
-namespace VerticalSlice.Api.Common.Persistence.Migrations
+namespace VerticalSlice.Api.Common.Persistence.Migrations;
+
+[DbContext(typeof(ApplicationDbContext))]
+partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(ApplicationDbContext))]
-    partial class ApplicationDbContextModelSnapshot : ModelSnapshot
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261202065559_AdminRoles";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        // If you encounter a merge conflict in the line below, it means you need to
-        // discard one of the migration branches and recreate its migrations on top of
-        // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-        public override string LastMigrationId => "20261201211157_ResourceVersions";
-
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasAnnotation("ProductVersion", "11.0.0")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+        modelBuilder
+            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+        SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(1024)
-                        .HasColumnType("nvarchar(1024)");
+                b.Property<string>("Description")
+                    .HasMaxLength(1024)
+                    .HasColumnType("nvarchar(1024)");
 
-                    b.Property<string>("Group")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
+                b.Property<string>("Group")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<bool>("IsDeprecated")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsDeprecated")
+                    .HasColumnType("bit");
 
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("bit");
 
-                    b.Property<bool>("IsKillSwitch")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsKillSwitch")
+                    .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
 
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("IsEnabled");
+                b.HasIndex("IsEnabled");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
+                b.HasIndex("Name")
+                    .IsUnique();
 
-                    b.ToTable("Feature");
-                });
+                b.ToTable("Feature");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureOverride", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureOverride", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("EndsOnUtc")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("EndsOnUtc")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int>("FeatureId")
-                        .HasColumnType("int");
+                b.Property<int>("FeatureId")
+                    .HasColumnType("int");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<bool?>("IsEnabled")
-                        .HasColumnType("bit");
+                b.Property<bool?>("IsEnabled")
+                    .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("OrganizationId")
-                        .HasColumnType("int");
+                b.Property<int?>("OrganizationId")
+                    .HasColumnType("int");
 
-                    b.Property<int?>("RolloutPercentage")
-                        .HasColumnType("int");
+                b.Property<int?>("RolloutPercentage")
+                    .HasColumnType("int");
 
-                    b.Property<string>("Scope")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                b.Property<string>("Scope")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(450)");
 
-                    b.Property<DateTime?>("StartsOnUtc")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("StartsOnUtc")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("UserId")
-                        .HasColumnType("int");
+                b.Property<int?>("UserId")
+                    .HasColumnType("int");
 
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("OrganizationId");
+                b.HasIndex("OrganizationId");
 
-                    b.HasIndex("UserId");
+                b.HasIndex("UserId");
 
-                    var index = b.HasIndex("FeatureId", "IsEnabled");
+                var index = b.HasIndex("FeatureId", "IsEnabled");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "LastUpdatedOn", "LastUpdatedById" });
+                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "LastUpdatedOn", "LastUpdatedById" });
 
-                    b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
-                        .IsUnique()
-                        .HasFilter("[OrganizationId] IS NOT NULL AND [UserId] IS NOT NULL");
+                b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
+                    .IsUnique()
+                    .HasFilter("[OrganizationId] IS NOT NULL AND [UserId] IS NOT NULL");
 
-                    b.ToTable("FeatureOverride");
-                });
+                b.ToTable("FeatureOverride");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.Organization", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.Organization", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<string>("ContactEmail")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                b.Property<string>("ContactEmail")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("ContactPhone")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                b.Property<string>("ContactPhone")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("LogoUrl")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                b.Property<string>("LogoUrl")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("Slug")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
 
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
 
-                    b.Property<string>("WebsiteUrl")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                b.Property<string>("WebsiteUrl")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("Slug")
-                        .IsUnique();
+                b.HasIndex("Slug")
+                    .IsUnique();
 
-                    b.ToTable("Organization");
-                });
+                b.ToTable("Organization");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.OrganizationUser", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.OrganizationUser", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsAdmin")
+                    .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<string>("OrganizationEmail")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int>("OrganizationId")
-                        .HasColumnType("int");
+                b.Property<string>("OrganizationEmail")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("OrganizationPhone")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                b.Property<int>("OrganizationId")
+                    .HasColumnType("int");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                b.Property<string>("OrganizationPhone")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
 
-                    b.HasKey("Id");
+                b.Property<int>("UserId")
+                    .HasColumnType("int");
 
-                    b.HasIndex("OrganizationId");
+                b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                b.HasIndex("OrganizationId");
 
-                    b.ToTable("OrganizationUser");
-                });
+                b.HasIndex("UserId");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.Todos.Entities.Todo", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.ToTable("OrganizationUser");
+            });
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+        modelBuilder.Entity("VerticalSlice.Api.Features.Todos.Entities.Todo", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("CompletedOn")
-                        .HasColumnType("datetime2");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+                b.Property<DateTime?>("CompletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<bool>("IsCompleted")
-                        .HasColumnType("bit");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsCompleted")
+                    .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<string>("Notes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int>("OrganizationId")
-                        .HasColumnType("int");
+                b.Property<string>("Notes")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
 
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                b.Property<int>("OrganizationId")
+                    .HasColumnType("int");
 
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
-                    b.HasKey("Id");
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
 
-                    b.HasIndex("OrganizationId", "CreatedOn");
+                b.HasKey("Id");
 
-                    b.ToTable("Todo");
-                });
+                b.HasIndex("OrganizationId", "CreatedOn");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.ToTable("Todo");
+            });
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("FirstName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                b.Property<string>("FirstName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
 
-                    b.Property<bool>("IsEmailVerified")
-                        .HasColumnType("bit");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<string>("LastName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                b.Property<bool>("IsEmailVerified")
+                    .HasColumnType("bit");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<bool>("IsSystemAdmin")
+                    .HasColumnType("bit");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<string>("LastName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("PasswordHash")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<string>("PhoneNumber")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("ProfileImageUrl")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                b.Property<string>("PasswordHash")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("ProviderName")
-                        .HasColumnType("nvarchar(max)");
+                b.Property<string>("PhoneNumber")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
+                b.Property<string>("ProfileImageUrl")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
 
-                    b.HasKey("Id");
+                b.Property<string>("ProviderName")
+                    .HasColumnType("nvarchar(max)");
 
-                    var index = b.HasIndex("CreatedOn");
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "FirstName", "LastName", "Email", "IsActive", "IsDeleted" });
+                b.HasKey("Id");
 
-                    b.HasIndex("Email")
-                        .IsUnique();
+                var index = b.HasIndex("CreatedOn");
 
-                    b.HasIndex("FirstName");
+                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "FirstName", "LastName", "Email", "IsActive", "IsDeleted" });
 
-                    b.HasIndex("LastName");
+                b.HasIndex("Email")
+                    .IsUnique();
 
-                    b.HasIndex("PhoneNumber");
+                b.HasIndex("FirstName");
 
-                    b.ToTable("ApplicationUser");
-                });
+                b.HasIndex("LastName");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.HasIndex("PhoneNumber");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.ToTable("ApplicationUser");
+            });
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<string>("Provider")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<int?>("ReplacedByTokenId")
-                        .HasColumnType("int");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("RevokedAt")
-                        .HasColumnType("datetime2");
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("Scope")
-                        .HasColumnType("nvarchar(max)");
+                b.Property<int?>("ReplacedByTokenId")
+                    .HasColumnType("int");
 
-                    b.Property<string>("TokenHash")
-                        .IsRequired()
-                        .HasMaxLength(512)
-                        .HasColumnType("nvarchar(512)");
+                b.Property<DateTime?>("RevokedAt")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
+                b.Property<string>("Scope")
+                    .HasColumnType("nvarchar(max)");
 
-                    b.HasKey("Id");
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)");
 
-                    b.HasIndex("ReplacedByTokenId");
+                b.Property<int>("UserId")
+                    .HasColumnType("int");
 
-                    b.HasIndex("UserId", "Provider")
-                        .IsUnique();
+                b.HasKey("Id");
 
-                    b.ToTable("ApplicationUserOAuthRefreshToken");
-                });
+                b.HasIndex("ReplacedByTokenId");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.HasIndex("UserId", "Provider")
+                    .IsUnique();
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.ToTable("ApplicationUserOAuthRefreshToken");
+            });
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<int?>("ReplacedByTokenId")
-                        .HasColumnType("int");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("RevokedAt")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("TokenHash")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                b.Property<int?>("ReplacedByTokenId")
+                    .HasColumnType("int");
 
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
+                b.Property<DateTime?>("RevokedAt")
+                    .HasColumnType("datetime2");
 
-                    b.HasKey("Id");
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
-                    b.HasIndex("ReplacedByTokenId")
-                        .IsUnique()
-                        .HasFilter("[ReplacedByTokenId] IS NOT NULL");
+                b.Property<int>("UserId")
+                    .HasColumnType("int");
 
-                    b.HasIndex("TokenHash")
-                        .IsUnique();
+                b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                b.HasIndex("ReplacedByTokenId")
+                    .IsUnique()
+                    .HasFilter("[ReplacedByTokenId] IS NOT NULL");
 
-                    b.ToTable("ApplicationUserRefreshToken");
-                });
+                b.HasIndex("TokenHash")
+                    .IsUnique();
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Permission", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.HasIndex("UserId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.ToTable("ApplicationUserRefreshToken");
+            });
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Permission", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(250)
+                    .HasColumnType("nvarchar(250)");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.HasKey("Id");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
-                    b.ToTable("Permission");
-                });
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.HasKey("Id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.ToTable("Permission");
+            });
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("ExpiresOn")
-                        .HasColumnType("datetime2");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<DateTime?>("ExpiresOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<int>("PermissionId")
-                        .HasColumnType("int");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<string>("SettingsType")
-                        .IsRequired()
-                        .HasMaxLength(34)
-                        .HasColumnType("nvarchar(34)");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.HasKey("Id");
+                b.Property<int>("PermissionId")
+                    .HasColumnType("int");
 
-                    b.HasIndex("PermissionId");
+                b.Property<string>("SettingsType")
+                    .IsRequired()
+                    .HasMaxLength(34)
+                    .HasColumnType("nvarchar(34)");
 
-                    b.ToTable("PermissionFeatureSettings");
+                b.HasKey("Id");
 
-                    b.HasDiscriminator<string>("SettingsType").HasValue("PermissionFeatureSettings");
+                b.HasIndex("PermissionId");
 
-                    b.UseTphMappingStrategy();
-                });
+                b.ToTable("PermissionFeatureSettings");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Role", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.HasDiscriminator<string>("SettingsType").HasValue("PermissionFeatureSettings");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.UseTphMappingStrategy();
+            });
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Role", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(250)
+                    .HasColumnType("nvarchar(250)");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<int>("OrganizationId")
-                        .HasColumnType("int");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
-                    b.HasKey("Id");
+                b.Property<int>("OrganizationId")
+                    .HasColumnType("int");
 
-                    b.HasIndex("OrganizationId");
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
 
-                    b.ToTable("Role");
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.RolePermission", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.HasIndex("OrganizationId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.ToTable("Role");
+            });
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.RolePermission", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<int>("PermissionId")
-                        .HasColumnType("int");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.Property<int>("RoleId")
-                        .HasColumnType("int");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.HasKey("Id");
+                b.Property<int>("PermissionId")
+                    .HasColumnType("int");
 
-                    b.HasIndex("PermissionId");
+                b.Property<int>("RoleId")
+                    .HasColumnType("int");
 
-                    b.HasIndex("RoleId");
+                b.HasKey("Id");
 
-                    b.ToTable("RolePermission");
-                });
+                b.HasIndex("PermissionId");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.UserRole", b =>
-                {
-                    var id = b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                b.HasIndex("RoleId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.ToTable("RolePermission");
+            });
 
-                    b.Property<int>("ApplicationUserId")
-                        .HasColumnType("int");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.UserRole", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
 
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("int");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                    b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<int>("ApplicationUserId")
+                    .HasColumnType("int");
 
-                    b.Property<int?>("DeletedById")
-                        .HasColumnType("int");
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
 
-                    b.Property<DateTime?>("DeletedOn")
-                        .HasColumnType("datetime2");
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
 
-                    b.Property<int?>("LastUpdatedById")
-                        .HasColumnType("int");
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("LastUpdatedOn")
-                        .HasColumnType("datetime2");
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
-                    b.Property<int>("RoleId")
-                        .HasColumnType("int");
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
 
-                    b.HasKey("Id");
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
 
-                    b.HasIndex("ApplicationUserId");
+                b.Property<int>("RoleId")
+                    .HasColumnType("int");
 
-                    b.HasIndex("RoleId");
+                b.HasKey("Id");
 
-                    b.ToTable("UserRole");
-                });
+                b.HasIndex("ApplicationUserId");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.AbTestSettings", b =>
-                {
-                    b.HasBaseType("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings");
+                b.HasIndex("RoleId");
 
-                    b.HasDiscriminator().HasValue("AbTest");
-                });
+                b.ToTable("UserRole");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.PaywallSettings", b =>
-                {
-                    b.HasBaseType("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.AbTestSettings", b =>
+            {
+                b.HasBaseType("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings");
 
-                    b.HasDiscriminator().HasValue("Paywall");
-                });
+                b.HasDiscriminator().HasValue("AbTest");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureOverride", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", "Feature")
-                        .WithMany("FeatureOverrides")
-                        .HasForeignKey("FeatureId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.PaywallSettings", b =>
+            {
+                b.HasBaseType("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings");
 
-                    b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
-                        .WithMany()
-                        .HasForeignKey("OrganizationId");
+                b.HasDiscriminator().HasValue("Paywall");
+            });
 
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId");
+        modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureOverride", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", "Feature")
+                    .WithMany("FeatureOverrides")
+                    .HasForeignKey("FeatureId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("Feature");
+                b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
+                    .WithMany()
+                    .HasForeignKey("OrganizationId");
 
-                    b.Navigation("Organization");
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId");
 
-                    b.Navigation("User");
-                });
+                b.Navigation("Feature");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.Organization", b =>
-                {
-                    b.OwnsMany("VerticalSlice.Api.Features.Organizations.Entities.Address", "Addresses", b1 =>
-                        {
-                            var id = b1.Property<int>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("int");
+                b.Navigation("Organization");
 
-                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                b.Navigation("User");
+            });
 
-                            b1.Property<string>("City")
-                                .IsRequired()
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
+        modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.Organization", b =>
+            {
+                b.OwnsMany("VerticalSlice.Api.Features.Organizations.Entities.Address", "Addresses", b1 =>
+                    {
+                        var id = b1.Property<int>("Id")
+                            .ValueGeneratedOnAdd()
+                            .HasColumnType("int");
 
-                            b1.Property<string>("Country")
-                                .IsRequired()
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
+                        SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                            b1.Property<int?>("CreatedById")
-                                .HasColumnType("int");
+                        b1.Property<string>("City")
+                            .IsRequired()
+                            .HasMaxLength(100)
+                            .HasColumnType("nvarchar(100)");
 
-                            b1.Property<DateTime>("CreatedOn")
-                                .HasColumnType("datetime2");
+                        b1.Property<string>("Country")
+                            .IsRequired()
+                            .HasMaxLength(100)
+                            .HasColumnType("nvarchar(100)");
 
-                            b1.Property<int?>("DeletedById")
-                                .HasColumnType("int");
+                        b1.Property<int?>("CreatedById")
+                            .HasColumnType("int");
 
-                            b1.Property<DateTime?>("DeletedOn")
-                                .HasColumnType("datetime2");
+                        b1.Property<DateTime>("CreatedOn")
+                            .HasColumnType("datetime2");
 
-                            b1.Property<bool>("IsDeleted")
-                                .HasColumnType("bit");
+                        b1.Property<int?>("DeletedById")
+                            .HasColumnType("int");
 
-                            b1.Property<bool>("IsPrimary")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("bit")
-                                .HasDefaultValue(false);
+                        b1.Property<DateTime?>("DeletedOn")
+                            .HasColumnType("datetime2");
 
-                            b1.Property<int?>("LastUpdatedById")
-                                .HasColumnType("int");
+                        b1.Property<bool>("IsDeleted")
+                            .HasColumnType("bit");
 
-                            b1.Property<DateTime?>("LastUpdatedOn")
-                                .HasColumnType("datetime2");
+                        b1.Property<bool>("IsPrimary")
+                            .ValueGeneratedOnAdd()
+                            .HasColumnType("bit")
+                            .HasDefaultValue(false);
 
-                            b1.Property<int>("OrganizationId")
-                                .HasColumnType("int");
+                        b1.Property<int?>("LastUpdatedById")
+                            .HasColumnType("int");
 
-                            b1.Property<string>("PostalCode")
-                                .IsRequired()
-                                .HasMaxLength(20)
-                                .HasColumnType("nvarchar(20)");
+                        b1.Property<DateTime?>("LastUpdatedOn")
+                            .HasColumnType("datetime2");
 
-                            b1.Property<string>("State")
-                                .IsRequired()
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
+                        b1.Property<int>("OrganizationId")
+                            .HasColumnType("int");
 
-                            b1.Property<string>("Street")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)");
+                        b1.Property<string>("PostalCode")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("nvarchar(20)");
 
-                            b1.Property<string>("Type")
-                                .IsRequired()
-                                .HasMaxLength(50)
-                                .HasColumnType("nvarchar(50)");
+                        b1.Property<string>("State")
+                            .IsRequired()
+                            .HasMaxLength(100)
+                            .HasColumnType("nvarchar(100)");
 
-                            b1.HasKey("Id");
+                        b1.Property<string>("Street")
+                            .IsRequired()
+                            .HasMaxLength(200)
+                            .HasColumnType("nvarchar(200)");
 
-                            b1.HasIndex("OrganizationId");
+                        b1.Property<string>("Type")
+                            .IsRequired()
+                            .HasMaxLength(50)
+                            .HasColumnType("nvarchar(50)");
 
-                            b1.ToTable("OrganizationAddresses");
+                        b1.HasKey("Id");
 
-                            b1.WithOwner()
-                                .HasForeignKey("OrganizationId");
-                        });
+                        b1.HasIndex("OrganizationId");
 
-                    b.Navigation("Addresses");
-                });
+                        b1.ToTable("OrganizationAddresses");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.OrganizationUser", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
-                        .WithMany("OrganizationUsers")
-                        .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        b1.WithOwner()
+                            .HasForeignKey("OrganizationId");
+                    });
 
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("Addresses");
+            });
 
-                    b.Navigation("Organization");
+        modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.OrganizationUser", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
+                    .WithMany("OrganizationUsers")
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("User");
-                });
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.Todos.Entities.Todo", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", null)
-                        .WithMany()
-                        .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
+                b.Navigation("Organization");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", "ReplacedByToken")
-                        .WithMany()
-                        .HasForeignKey("ReplacedByTokenId");
+                b.Navigation("User");
+            });
 
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
-                        .WithMany("OAuthRefreshTokens")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("VerticalSlice.Api.Features.Todos.Entities.Todo", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
 
-                    b.Navigation("ReplacedByToken");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", "ReplacedByToken")
+                    .WithMany()
+                    .HasForeignKey("ReplacedByTokenId");
 
-                    b.Navigation("User");
-                });
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
+                    .WithMany("OAuthRefreshTokens")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", "ReplacedByToken")
-                        .WithOne()
-                        .HasForeignKey("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", "ReplacedByTokenId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                b.Navigation("ReplacedByToken");
 
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
-                        .WithMany("RefreshTokens")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("User");
+            });
 
-                    b.Navigation("ReplacedByToken");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", "ReplacedByToken")
+                    .WithOne()
+                    .HasForeignKey("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserRefreshToken", "ReplacedByTokenId")
+                    .OnDelete(DeleteBehavior.Restrict);
 
-                    b.Navigation("User");
-                });
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
+                    .WithMany("RefreshTokens")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Permission", "Permission")
-                        .WithMany("FeatureSettings")
-                        .HasForeignKey("PermissionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("ReplacedByToken");
 
-                    b.Navigation("Permission");
-                });
+                b.Navigation("User");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Role", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
-                        .WithMany("Roles")
-                        .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.PermissionFeatureSettings", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Permission", "Permission")
+                    .WithMany("FeatureSettings")
+                    .HasForeignKey("PermissionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("Organization");
-                });
+                b.Navigation("Permission");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.RolePermission", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Permission", "Permission")
-                        .WithMany("RolePermissions")
-                        .HasForeignKey("PermissionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Role", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.Organizations.Entities.Organization", "Organization")
+                    .WithMany("Roles")
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Role", "Role")
-                        .WithMany("Permissions")
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("Organization");
+            });
 
-                    b.Navigation("Permission");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.RolePermission", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Permission", "Permission")
+                    .WithMany("RolePermissions")
+                    .HasForeignKey("PermissionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("Role");
-                });
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Role", "Role")
+                    .WithMany("Permissions")
+                    .HasForeignKey("RoleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.UserRole", b =>
-                {
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "ApplicationUser")
-                        .WithMany("Roles")
-                        .HasForeignKey("ApplicationUserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("Permission");
 
-                    b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Role", "Role")
-                        .WithMany("UserRoles")
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("Role");
+            });
 
-                    b.Navigation("ApplicationUser");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.UserRole", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "ApplicationUser")
+                    .WithMany("Roles")
+                    .HasForeignKey("ApplicationUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("Role");
-                });
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.Role", "Role")
+                    .WithMany("UserRoles")
+                    .HasForeignKey("RoleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", b =>
-                {
-                    b.Navigation("FeatureOverrides");
-                });
+                b.Navigation("ApplicationUser");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.Organization", b =>
-                {
-                    b.Navigation("OrganizationUsers");
+                b.Navigation("Role");
+            });
 
-                    b.Navigation("Roles");
-                });
+        modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", b =>
+            {
+                b.Navigation("FeatureOverrides");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", b =>
-                {
-                    b.Navigation("OAuthRefreshTokens");
+        modelBuilder.Entity("VerticalSlice.Api.Features.Organizations.Entities.Organization", b =>
+            {
+                b.Navigation("OrganizationUsers");
 
-                    b.Navigation("RefreshTokens");
+                b.Navigation("Roles");
+            });
 
-                    b.Navigation("Roles");
-                });
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", b =>
+            {
+                b.Navigation("OAuthRefreshTokens");
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Permission", b =>
-                {
-                    b.Navigation("FeatureSettings");
+                b.Navigation("RefreshTokens");
 
-                    b.Navigation("RolePermissions");
-                });
+                b.Navigation("Roles");
+            });
 
-            modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Role", b =>
-                {
-                    b.Navigation("Permissions");
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Permission", b =>
+            {
+                b.Navigation("FeatureSettings");
 
-                    b.Navigation("UserRoles");
-                });
+                b.Navigation("RolePermissions");
+            });
+
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.Role", b =>
+            {
+                b.Navigation("Permissions");
+
+                b.Navigation("UserRoles");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

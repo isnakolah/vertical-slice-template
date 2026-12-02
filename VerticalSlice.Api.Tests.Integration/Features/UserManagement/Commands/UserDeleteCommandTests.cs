@@ -9,33 +9,8 @@ public class UserDeleteCommandTests(
     CustomWebApplicationFactory factory
 ) : IntegrationTestBase(factory)
 {
-    [Fact(DisplayName = "UserDeleteCommand: Admin can delete user")]
-    public async Task UserDelete_AdminUser_Succeeds()
-    {
-        // Arrange
-        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        LoginWithEmailPasswordRequestDTO targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+    private readonly CustomWebApplicationFactory _factory = factory;
 
-        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
-        string targetUserToken = await Client.CreateSoloUser(targetUserCredentials.Email, targetUserCredentials.Password);
-        
-        // Get target user ID
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
-        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.Current))
-            .Content.ReadResourceAsync<UserViewModel>();
-        
-        // Act as admin
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-        HttpResponseMessage response = await Client.DeleteAsync(
-            Routes.Users.Item.Replace("{id}", targetUserProfile!.Id.ToString())
-        );
-        
-        // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.NoContent, HttpStatusCode.Forbidden);
-    }
     
     [Fact(DisplayName = "UserDeleteCommand: User can delete themselves")]
     public async Task UserDelete_SelfDeletion_ReturnsForbidden()
@@ -83,23 +58,16 @@ public class UserDeleteCommandTests(
     [Fact(DisplayName = "UserDeleteCommand: A deleted user is gone, and deleting it again returns user.not_found")]
     public async Task UserDelete_DeletedUser_IsGone()
     {
-        // Arrange
-        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        LoginWithEmailPasswordRequestDTO targetCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        // Arrange: the admin sees everyone, so a 404 means the user is gone and not just hidden.
+        TestAccount admin = await TestAccount.SignUpSystemAdminAsync(_factory);
+        TestAccount target = await TestAccount.SignUpAsync(_factory);
+        string uri = Routes.Users.Item.Replace("{id}", target.UserId);
 
-        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
-        Client.SetBearerToken(await Client.CreateSoloUser(targetCredentials.Email, targetCredentials.Password));
-        UserViewModel? target = await (await Client.GetAsync(Routes.Users.Current)).Content.ReadResourceAsync<UserViewModel>();
+        (await target.Client.DeleteAsync(uri)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        Client.SetBearerToken(adminToken);
-        (await Client.DeleteAsync(Routes.Users.Item.Replace("{id}", target!.Id))).StatusCode.Should().Be(HttpStatusCode.NoContent);
-
-        // Act
-        HttpResponseMessage read = await Client.GetAsync(Routes.Users.Item.Replace("{id}", target.Id));
-        HttpResponseMessage deleteAgain = await Client.DeleteAsync(Routes.Users.Item.Replace("{id}", target.Id));
-
-        // Assert
-        await read.ShouldBeUserNotFound();
-        await deleteAgain.ShouldBeUserNotFound();
+        // Act and assert
+        await (await admin.Client.GetAsync(uri)).ShouldBeUserNotFound();
+        await (await admin.Client.DeleteAsync(uri)).ShouldBeUserNotFound();
+        await (await target.Client.DeleteAsync(uri)).ShouldBeUserNotFound();
     }
 }

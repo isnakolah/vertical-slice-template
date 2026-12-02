@@ -1,3 +1,5 @@
+using VerticalSlice.Api.Features.Organizations.Entities;
+using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +10,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 using UserActivateOutcome = Outcome<
     UserViewModel,
     UserErrors.NotFound,
+    RequestErrors.Forbidden,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed,
@@ -16,8 +19,8 @@ using UserActivateOutcome = Outcome<
 [Authorize]
 [ActionCommand(
     route: Routes.Users.Activate,
-    summary: "Activate a user account",
-    description: "Activates the user and returns them. Activating a user who is already active succeeds without a change, so the call is safe to retry."
+    summary: "Activate a member's account",
+    description: "Activates the user, and their pending membership of each organization you manage, and returns them. Needs an admin of an organization they belong to, or a system admin: a user you can see but don't manage is a 403, anyone else a 404. Activating a user who is already active succeeds without a change, so the call is safe to retry."
 )]
 public sealed record UserActivateCommand(
         [FromRoute] ApplicationUserId Id
@@ -27,13 +30,14 @@ public sealed record UserActivateCommand(
 }
 
 public sealed class UserActivateCommandHandler(
-        IApplicationDbContext dbContext
+        IApplicationDbContext dbContext,
+        ICurrentUserAccess access
     ) : IRequestHandler<UserActivateCommand, UserActivateOutcome>
 {
     public async Task<UserActivateOutcome> HandleAsync(UserActivateCommand request, CancellationToken cancellationToken)
     {
-        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
-            .GetQueryable<ApplicationUser>()
+        (ApplicationUser user, UserErrors.NotFound? error) = await access
+            .VisibleUsers()
             .Include(user => user.Roles)
                 .ThenInclude(userRole => userRole.Role)
             .FirstOrErrorAsync(
@@ -44,11 +48,26 @@ public sealed class UserActivateCommandHandler(
         if (error is UserErrors.NotFound)
             return error;
 
+        RequestErrors.Forbidden? forbidden = await access.RequireAdminOfAsync(user.Id, cancellationToken);
+
+        if (forbidden is RequestErrors.Forbidden)
+            return forbidden;
+
+        // A new member's membership waits for this too, and until it's active they can't see their organization.
+        OrganizationUser[] pending = await access
+            .ManagedMemberships()
+            .Where(membership => membership.UserId == user.Id && membership.Status == OrganizationUserStatus.Pending)
+            .ToArrayAsync(cancellationToken);
+
         // The target state already holds: answer as an activation would, without sending the activation email again.
-        if (user.IsActive)
+        if (user.IsActive && pending.Length == 0)
             return user.ToUserViewModel();
 
-        user.Activate();
+        if (!user.IsActive)
+            user.Activate();
+
+        foreach (OrganizationUser membership in pending)
+            membership.Activate();
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 

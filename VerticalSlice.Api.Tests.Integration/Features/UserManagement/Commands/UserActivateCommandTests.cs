@@ -9,34 +9,7 @@ public class UserActivateCommandTests(
     CustomWebApplicationFactory factory
 ) : IntegrationTestBase(factory)
 {
-    [Fact(DisplayName = "UserActivateCommand: Admin can activate user")]
-    public async Task UserActivate_AdminUser_Succeeds()
-    {
-        // Arrange
-        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        LoginWithEmailPasswordRequestDTO targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
 
-        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
-        string targetUserToken = await Client.CreateSoloUser(targetUserCredentials.Email, targetUserCredentials.Password);
-        
-        // Get target user ID
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
-        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.Current))
-            .Content.ReadResourceAsync<UserViewModel>();
-        
-        // Act as admin
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-        HttpResponseMessage response = await Client.PostAsync(
-            Routes.Users.Activate.Replace("{id}", targetUserProfile!.Id.ToString()),
-            null
-        );
-        
-        // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.Forbidden);
-    }
     
     [Fact(DisplayName = "UserActivateCommand: User can activate themselves")]
     public async Task UserActivate_SelfActivation_ReturnsForbidden()

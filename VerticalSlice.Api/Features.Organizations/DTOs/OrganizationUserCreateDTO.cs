@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
+using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.DTOs;
 
@@ -11,7 +12,10 @@ namespace VerticalSlice.Api.Features.Organizations.DTOs;
 public sealed partial record OrganizationUserCreateDTO : IValidatable
 {
     [Required] public required string OrganizationEmail { get; init; }
-    [Required] public required string RoleId { get; init; }
+
+    /// <summary>The role to give them, one of the organization's. Optional: without it they start with none.</summary>
+    public RoleId? RoleId { get; init; }
+
     [Required] public required string OrganizationPhone { get; init; }
     [Required] public required UserCreateRequestDTO NewUser { get; init; }
 

@@ -30,7 +30,10 @@ public sealed record Feature : IAuditableEntity<FeatureId>, IVersioned
     public string Name { get; private init; } = string.Empty;
     public string? Description { get; private set; }
     public bool IsEnabled { get; private set; }
-    public bool IsKillSwitch { get; private init; }
+
+    /// <summary>Whether the kill switch is active: the feature is off for everyone, whatever else says it's on.</summary>
+    public bool IsKillSwitch { get; private set; }
+
     public bool IsDeprecated { get; private set; }
     public ICollection<FeatureOverride> FeatureOverrides { get; private init; } = new List<FeatureOverride>();
     
@@ -65,7 +68,7 @@ public sealed record Feature : IAuditableEntity<FeatureId>, IVersioned
     public void Enable() => IsEnabled = true;
     public void Disable() => IsEnabled = false;
 
-    /// <summary>Switches the feature on or off for everyone, before overrides apply.</summary>
-    public void SetEnabled(bool isEnabled) => IsEnabled = isEnabled;
+    /// <summary>Stops the feature for everyone, or lets its state and overrides decide again. Changes neither of them.</summary>
+    public void SetKillSwitch(bool active) => IsKillSwitch = active;
 }
 

@@ -15,7 +15,7 @@ public class PermissionCreateCommandTests(
     {
         // Arrange
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        string token = await CreateSystemAdmin(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -46,7 +46,7 @@ public class PermissionCreateCommandTests(
     {
         // Arrange
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        string token = await CreateSystemAdmin(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -95,7 +95,7 @@ public class PermissionCreateCommandTests(
     public async Task PermissionCreate_NameTaken_ReturnsConflictProblem()
     {
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
+        Client.SetBearerToken(await CreateSystemAdmin(userCredentials.Email, userCredentials.Password));
 
         string name = $"TestPermission_{Guid.NewGuid():N}";
         PermissionCreateRequestDTO first = new PermissionCreateRequestDTO
@@ -118,7 +118,7 @@ public class PermissionCreateCommandTests(
     public async Task PermissionCreate_UnknownRole_ReturnsBadRequestProblem()
     {
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
+        Client.SetBearerToken(await CreateSystemAdmin(userCredentials.Email, userCredentials.Password));
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Permissions.Collection,

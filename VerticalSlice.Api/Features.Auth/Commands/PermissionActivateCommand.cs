@@ -15,11 +15,11 @@ using PermissionActivateOutcome = Outcome<
 [ActionCommand(
     route: Routes.Permissions.Activate,
     summary: "Activate a permission",
-    description: "Activates the permission and returns it. A permission that's already active is returned unchanged, so the call is safe to retry."
+    description: "Activates the permission and returns it. A permission that's already active is returned unchanged, so the call is safe to retry. Only a system admin can; anyone else gets a 403."
 )]
 public sealed record PermissionActivateCommand(
         [FromRoute] PermissionId Id
-    );
+    ) : ISystemAdminRequest;
 
 public sealed class PermissionActivateCommandHandler(
         IApplicationDbContext dbContext

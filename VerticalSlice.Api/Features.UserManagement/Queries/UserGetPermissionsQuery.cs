@@ -1,7 +1,6 @@
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 using VerticalSlice.Api.Features.Auth.ViewModels;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
@@ -14,15 +13,14 @@ using UserGetPermissionsOutcome = Outcome<
 [Query(
     route: Routes.Users.Permissions,
     summary: "Get permissions for a user",
-    description: "Returns the permissions the user holds through their roles, as { data }. The list isn't paged."
+    description: "Returns the permissions the user holds through their roles, as { data }. The list isn't paged. You can read your own; someone else's needs an admin of an organization they belong to, or a system admin. A user you can see but don't manage is a 403, anyone else a 404."
 )]
 public sealed record UserGetPermissionsQuery(
         [FromRoute] ApplicationUserId UserId
-    );
+    ) : ISelfOrAdminRequest;
 
 public sealed class UserGetPermissionQueryHandler(
-        IApplicationDbContext dbContext,
-        IMemoryCache cache
+        IApplicationDbContext dbContext
     ) : IRequestHandler<UserGetPermissionsQuery, UserGetPermissionsOutcome>
 {
     public async Task<UserGetPermissionsOutcome> HandleAsync(UserGetPermissionsQuery request, CancellationToken cancellationToken)
@@ -35,12 +33,8 @@ public sealed class UserGetPermissionQueryHandler(
         if (!isActiveUser)
             return new UserErrors.NotFound(request.UserId);
 
-        string key = $"{request.UserId}-user-permissions";
-
-        if (cache.TryGetValue<PermissionViewModel[]>(key, out PermissionViewModel[]? userPermissions) && userPermissions is {Length: >0})
-            return Page.Of(userPermissions);
-
-        userPermissions = await dbContext
+        // Read each time: a permission taken away must be gone from the next answer.
+        PermissionViewModel[] userPermissions = await dbContext
             .GetQueryable<UserRole>()
             .Include(userRole => userRole.Role)
                 .ThenInclude(role => role.Permissions)
@@ -50,8 +44,6 @@ public sealed class UserGetPermissionQueryHandler(
             .Select(rolePermission => rolePermission.Permission)
             .ProjectToPermissionViewModel()
             .ToArrayAsync(cancellationToken);
-
-        cache.Set(key, userPermissions);
 
         return Page.Of(userPermissions);
     }

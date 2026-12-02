@@ -6,6 +6,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Commands;
 using UserDeleteOutcome = Outcome<
     Done,
     UserErrors.NotFound,
+    RequestErrors.Forbidden,
     RequestErrors.PreconditionFailed,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
@@ -14,8 +15,8 @@ using UserDeleteOutcome = Outcome<
 [Authorize]
 [DeleteCommand(
     route: Routes.Users.Item,
-    summary: "Delete a user account",
-    description: "Soft-deletes the user and frees their email for a new account. A user who is already deleted is a 404: a client retrying after a timeout should treat that as gone."
+    summary: "Delete your account",
+    description: "Soft-deletes your account and frees its email for a new one. Only you can delete your account: someone you can see is a 403, anyone else a 404. An account that is already deleted is a 404: a client retrying after a timeout should treat that as gone."
 )]
 public sealed record UserDeleteCommand(
         [FromRoute] ApplicationUserId Id,
@@ -23,13 +24,15 @@ public sealed record UserDeleteCommand(
     );
 
 public sealed class UserDeleteCommandHandler(
-        IApplicationDbContext dbContext
+        IApplicationDbContext dbContext,
+        ICurrentUserAccess access,
+        ICurrentUserService currentUser
     ) : IRequestHandler<UserDeleteCommand, UserDeleteOutcome>
 {
     public async Task<UserDeleteOutcome> HandleAsync(UserDeleteCommand request, CancellationToken cancellationToken)
     {
-        (ApplicationUser user, UserErrors.NotFound? error) = await dbContext
-            .GetQueryable<ApplicationUser>()
+        (ApplicationUser user, UserErrors.NotFound? error) = await access
+            .VisibleUsers()
             .FirstOrErrorAsync(
                 predicate: existing => existing.Id == request.Id,
                 onMissing: () => new UserErrors.NotFound(request.Id),
@@ -37,6 +40,10 @@ public sealed class UserDeleteCommandHandler(
 
         if (error is UserErrors.NotFound)
             return error;
+
+        // An account is its owner's alone to delete.
+        if (user.Id != currentUser.UserId)
+            return new RequestErrors.Forbidden();
 
         RequestErrors.PreconditionFailed? stale = ETag.Check(request.IfMatch, user.Version);
 

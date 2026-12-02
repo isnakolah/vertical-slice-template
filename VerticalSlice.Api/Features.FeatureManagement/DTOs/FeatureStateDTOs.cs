@@ -9,13 +9,12 @@ public sealed record FeatureStateDTO : IValidatable
 }
 
 /// <summary>
-/// The global state to set: <c>{ "enabled": false, "forceOverrides": true }</c>. With <c>forceOverrides</c>, every
-/// organization and user override is set to the same state, so the feature is on or off for everyone.
+/// The kill switch's state: <c>{ "active": true }</c> turns the feature off for everyone, whatever its overrides say, and
+/// <c>false</c> puts back what they say.
 /// </summary>
-public sealed record FeatureSwitchDTO : IValidatable
+public sealed record FeatureKillSwitchDTO : IValidatable
 {
-    public bool? Enabled { get; init; }
-    public bool ForceOverrides { get; init; }
+    public bool? Active { get; init; }
 
-    public void Validate(Rules rules) => rules.For(Enabled).Required();
+    public void Validate(Rules rules) => rules.For(Active).Required();
 }

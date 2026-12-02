@@ -15,11 +15,11 @@ using PermissionDeactivateOutcome = Outcome<
 [ActionCommand(
     route: Routes.Permissions.Deactivate,
     summary: "Deactivate a permission",
-    description: "Deactivates the permission and returns it. A permission that's already inactive is returned unchanged, so the call is safe to retry."
+    description: "Deactivates the permission and returns it. A permission that's already inactive is returned unchanged, so the call is safe to retry. Only a system admin can; anyone else gets a 403."
 )]
 public sealed record PermissionDeactivateCommand(
         [FromRoute] PermissionId Id
-    );
+    ) : ISystemAdminRequest;
 
 public sealed class PermissionDeactivateCommandHandler(
         IApplicationDbContext dbContext

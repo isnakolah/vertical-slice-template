@@ -13,10 +13,10 @@ public sealed record FeatureOverrideState
     public DateTime UpdatedAt { get; init; }
 }
 
-/// <summary>A feature's global state, computed rather than read from one entity, so it isn't a view model. Overrides refine it: <c>{ featureId, enabled, updatedAt }</c>.</summary>
-public sealed record FeatureSwitchState
+/// <summary>A feature's kill switch, after a PUT set it: <c>{ featureId, active, updatedAt }</c>. While it's active the feature is off for everyone.</summary>
+public sealed record FeatureKillSwitchState
 {
     public string FeatureId { get; init; } = string.Empty;
-    public bool Enabled { get; init; }
+    public bool Active { get; init; }
     public DateTime UpdatedAt { get; init; }
 }

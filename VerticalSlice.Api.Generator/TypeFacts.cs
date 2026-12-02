@@ -142,6 +142,7 @@ namespace VerticalSlice.Api.Generator
         public const string PasswordRateLimitedAttribute = "VerticalSlice.Api.PasswordRateLimitedAttribute";
         public const string FeatureMetadataAttribute = "VerticalSlice.Api.Features.FeatureManagement.Attributes.FeatureMetadataAttribute";
         public const string AppliesWhenImplementedAttribute = "VerticalSlice.Api.AppliesWhenImplementedAttribute";
+        public const string SkipsWhenImplementedAttribute = "VerticalSlice.Api.SkipsWhenImplementedAttribute";
         public const string EndpointFiltersAttribute = "VerticalSlice.Api.EndpointFiltersAttribute";
         public const string PipelineStepsAttribute = "VerticalSlice.Api.PipelineStepsAttribute";
         public const string PipelineStep2 = "VerticalSlice.Api.IPipelineStep`2";
@@ -163,7 +164,7 @@ namespace VerticalSlice.Api.Generator
             ..HttpRequestInterfaces,
             QueryAttribute, CreateCommandAttribute, ActionCommandAttribute, UpdateCommandAttribute, PatchCommandAttribute,
             DeleteCommandAttribute, AppliesToMethodsAttribute, OptionsAttribute, PasswordRateLimitedAttribute, FeatureMetadataAttribute,
-            AppliesWhenImplementedAttribute, EndpointFiltersAttribute, PipelineStepsAttribute,
+            AppliesWhenImplementedAttribute, SkipsWhenImplementedAttribute, EndpointFiltersAttribute, PipelineStepsAttribute,
             PipelineStep2, RequestPipeline2, Done, ValidationFilter1, StrongId,
             AppliesWhenValidatedAttribute, Validatable,
         ];

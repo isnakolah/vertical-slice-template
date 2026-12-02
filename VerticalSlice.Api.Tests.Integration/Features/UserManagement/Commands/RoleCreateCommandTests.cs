@@ -9,10 +9,10 @@ public class RoleCreateCommandTests(
     CustomWebApplicationFactory factory
 ) : IntegrationTestBase(factory)
 {
-    [Fact(DisplayName = "RoleCreateCommand: a member of an organization creates a role, 200")]
+    [Fact(DisplayName = "RoleCreateCommand: a system admin creates a role in their organization, 201")]
     public async Task RoleCreate_ValidRequest_Succeeds()
     {
-        await SignInAsOrganizationMember();
+        await SignInAsSystemAdmin();
 
         HttpResponseMessage response = await Client.PostAsJsonAsync(
             Routes.Roles.Collection,
@@ -25,7 +25,7 @@ public class RoleCreateCommandTests(
     [Fact(DisplayName = "RoleCreateCommand: a name the organization already has, in any case, returns a 409 problem naming the name")]
     public async Task RoleCreate_DuplicateName_ReturnsConflict()
     {
-        await SignInAsOrganizationMember();
+        await SignInAsSystemAdmin();
 
         (await Client.PostAsJsonAsync(Routes.Roles.Collection, new { Name = "DuplicateRole", Description = "First role" }))
             .StatusCode.Should().Be(HttpStatusCode.Created);
@@ -44,7 +44,7 @@ public class RoleCreateCommandTests(
     {
         // Arrange
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string token = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
+        string token = await CreateSystemAdmin(userCredentials.Email, userCredentials.Password);
         
         Client.DefaultRequestHeaders.Authorization = 
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -65,11 +65,11 @@ public class RoleCreateCommandTests(
         await response.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "request.invalid");
     }
 
-    // Creating an organization makes its creator an admin; signing in again puts it in the token.
-    private async Task SignInAsOrganizationMember()
+    // The role goes to the organization in the token, so signing in again puts the new organization there.
+    private async Task SignInAsSystemAdmin()
     {
         LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        Client.SetBearerToken(await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password));
+        Client.SetBearerToken(await CreateSystemAdmin(userCredentials.Email, userCredentials.Password));
         await Client.CreateOrganization();
         Client.SetBearerToken(await Client.LoginAsync(userCredentials.Email, userCredentials.Password));
     }

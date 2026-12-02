@@ -21,12 +21,16 @@ public class UserSearchTests(CustomWebApplicationFactory factory) : IClassFixtur
         IServiceProvider services = scope.ServiceProvider;
         ApplicationDbContext dbContext = services.GetRequiredService<ApplicationDbContext>();
 
-        dbContext.Add(ApplicationUser.Create(firstName, lastName, email, "+254700000000", "hash"));
+        ApplicationUser user = ApplicationUser.Create(firstName, lastName, email, "+254700000000", "hash");
+        dbContext.Add(user);
 
         // The base method: nothing here needs the audit fields or domain events.
         await ((DbContext)dbContext).SaveChangesAsync();
 
-        UserGetListQueryHandler handler = new UserGetListQueryHandler(dbContext, new DataProtectionCursorCodec(new EphemeralDataProtectionProvider()));
+        UserGetListQueryHandler handler = new UserGetListQueryHandler(
+            // Searching as themselves: everyone can see that much.
+            new CurrentUserAccess(dbContext, new TestUser(user.Id)),
+            new DataProtectionCursorCodec(new EphemeralDataProtectionProvider()));
 
         async Task<int> Search(string term)
         {

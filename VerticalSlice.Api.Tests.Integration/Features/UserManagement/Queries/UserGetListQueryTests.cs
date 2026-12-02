@@ -13,50 +13,6 @@ public class UserGetListQueryTests(
 {
     private readonly CustomWebApplicationFactory _factory = factory;
 
-    [Fact(DisplayName = "UserGetListQuery: Admin can get user list")]
-    public async Task GetUserList_AdminUser_ReturnsUserList()
-    {
-        // Arrange
-        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        LoginWithEmailPasswordRequestDTO user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        LoginWithEmailPasswordRequestDTO user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-
-        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
-        await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
-        await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
-        
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Collection);
-        
-        // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
-        
-        if (response.StatusCode == HttpStatusCode.OK)
-        {
-            string content = await response.Content.ReadAsStringAsync();
-            content.Should().NotBeNullOrEmpty();
-        }
-    }
-    
-    [Fact(Skip = Skips.NoAdminRole, DisplayName = "UserGetListQuery: Regular user cannot get user list")]
-    public async Task GetUserList_RegularUser_ReturnsForbidden()
-    {
-        // Arrange
-        LoginWithEmailPasswordRequestDTO userCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        string userToken = await Client.CreateSoloUser(userCredentials.Email, userCredentials.Password);
-        
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", userToken);
-
-        // Act
-        HttpResponseMessage response = await Client.GetAsync(Routes.Users.Collection);
-        
-        // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
-    }
     
     [Fact(DisplayName = "UserGetListQuery: Unauthenticated request returns unauthorized")]
     public async Task GetUserList_Unauthenticated_ReturnsUnauthorized()
@@ -96,6 +52,7 @@ public class UserGetListQueryTests(
         // Registering activates the user.
         UserCreateRequestDTO active = FakeData.FakeUserCreateRequestDTO.Generate() with { FirstName = firstName };
         (await Client.PostCreateUser(active)).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await SystemAdminCommand.RunAsync(["grant-system-admin", active.Email.Value], _factory.Services)).Should().Be(0);
         Client.SetBearerToken(await Client.LoginAsync(active.Email.Value, active.Password.Value));
 
         // Nothing over HTTP leaves a user inactive, so this one is stored directly.

@@ -35,64 +35,7 @@ public class UserGetPermissionsQueryTests(
         string permissions = await response.Content.ReadAsStringAsync();
         permissions.Should().NotBeNull();
     }
-    
-    [Fact(DisplayName = "UserGetPermissionsQuery: Admin can get other user permissions")]
-    public async Task GetUserPermissions_AdminViewingOther_ReturnsPermissions()
-    {
-        // Arrange
-        LoginWithEmailPasswordRequestDTO adminCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        LoginWithEmailPasswordRequestDTO targetUserCredentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
 
-        string adminToken = await Client.CreateSoloUser(adminCredentials.Email, adminCredentials.Password);
-        string targetUserToken = await Client.CreateSoloUser(targetUserCredentials.Email, targetUserCredentials.Password);
-        
-        // Get target user ID
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", targetUserToken);
-        UserViewModel? targetUserProfile = await (await Client.GetAsync(Routes.Users.Current))
-            .Content.ReadResourceAsync<UserViewModel>();
-        string targetUserId = targetUserProfile!.Id;
-        
-        // Act as admin
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-        HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.Permissions.Replace("{userId}", targetUserId.ToString())
-        );
-        
-        // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
-    }
-    
-    [Fact(Skip = Skips.NoAdminRole, DisplayName = "UserGetPermissionsQuery: Regular user cannot view other user permissions")]
-    public async Task GetUserPermissions_RegularUserViewingOther_ReturnsForbidden()
-    {
-        // Arrange
-        LoginWithEmailPasswordRequestDTO user1Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-        LoginWithEmailPasswordRequestDTO user2Credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
-
-        string user1Token = await Client.CreateSoloUser(user1Credentials.Email, user1Credentials.Password);
-        string user2Token = await Client.CreateSoloUser(user2Credentials.Email, user2Credentials.Password);
-        
-        // Get user2 ID
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user2Token);
-        UserViewModel? user2Profile = await (await Client.GetAsync(Routes.Users.Current))
-            .Content.ReadResourceAsync<UserViewModel>();
-        string user2Id = user2Profile!.Id;
-        
-        // Act as user1 trying to view user2's permissions
-        Client.DefaultRequestHeaders.Authorization = 
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", user1Token);
-
-        HttpResponseMessage response = await Client.GetAsync(
-            Routes.Users.Permissions.Replace("{userId}", user2Id.ToString())
-        );
-        
-        // Assert
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.Unauthorized);
-    }
     
     [Fact(DisplayName = "UserGetPermissionsQuery: Non-existent user returns not found")]
     public async Task GetUserPermissions_NonExistentUser_ReturnsNotFound()

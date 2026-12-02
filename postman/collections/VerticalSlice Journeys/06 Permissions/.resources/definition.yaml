@@ -1,5 +1,5 @@
 $kind: collection
 name: '06 Permissions'
 description: |-
-  List permission types → create a permission → deactivate and reactivate it → read your permissions. Invalid permissions are refused. Mirrors PermissionManagementJourney.
+  A regular user is refused → a system admin lists permission types, creates a permission, deactivates and reactivates it, and reads the user's permissions. Invalid permissions are refused. Needs adminEmail and adminPassword in the environment. Mirrors PermissionManagementJourney.
 order: 6000

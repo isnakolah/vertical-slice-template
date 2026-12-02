@@ -15,11 +15,12 @@ internal sealed class FeatureEvaluator(
         IMemoryCache memCache
     ) : IFeatureEvaluator
 {
+    private const string VersionKey = "features:version";
     private static readonly TimeSpan TimeToLive = TimeSpan.FromMinutes(2);
 
     public async Task<bool> IsEnabledAsync(string featureName, OrganizationId? orgId, ApplicationUserId? userId, CancellationToken cancellationToken = default)
     {
-        int version = await GetVersionAsync(cancellationToken);
+        string version = await GetVersionAsync(cancellationToken);
 
         string cacheKey = $"f:{version}:{featureName}:{orgId}:{userId}";
 
@@ -78,18 +79,13 @@ internal sealed class FeatureEvaluator(
                 featureEnabled = featureOverride.IsEnabled.Value;
         }
     }
-    private async Task<int> GetVersionAsync(CancellationToken ct)
-    {
-        if (distCache is null) 
-            return 0;
+    /// <inheritdoc />
+    public Task InvalidateAsync(CancellationToken cancellationToken) =>
+        distCache?.SetStringAsync(VersionKey, Guid.NewGuid().ToString("N"), cancellationToken) ?? Task.CompletedTask;
 
-        byte[]? b = await distCache.GetAsync("features:v", ct);
-
-        // Anything shorter than an int isn't a version BumpAsync wrote; reading it would throw.
-        return b is { Length: >= sizeof(int) }
-            ? BitConverter.ToInt32(b, 0)
-            : 0;
-    }
+    // Part of every answer's key. Read from the cache all servers share, so a change on one clears the answers of all.
+    private async Task<string> GetVersionAsync(CancellationToken cancellationToken) =>
+        distCache is null ? "0" : await distCache.GetStringAsync(VersionKey, cancellationToken) ?? "0";
 
     private bool CacheDisabled(string cacheKey)
     {

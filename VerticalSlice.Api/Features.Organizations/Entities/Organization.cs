@@ -125,7 +125,8 @@ public sealed record Organization : IAuditableEntity<OrganizationId>, IVersioned
             organizationEmail: organizationEmail.Trim(), 
             organizationPhone: organizationPhone.Trim());
 
-        orgUser.Status = OrganizationUserStatus.Active;
+        orgUser.Activate();
+        orgUser.IsAdmin = true;
 
         OrganizationUsers.Add(orgUser);
         

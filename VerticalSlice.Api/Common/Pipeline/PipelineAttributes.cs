@@ -32,6 +32,16 @@ public sealed class AppliesWhenImplementedAttribute(Type openGeneric) : Attribut
 }
 
 /// <summary>
+/// The opposite: leaves out requests that implement <paramref name="marker"/>, and their OpenAPI operations with it, such
+/// as the kill switch, which the feature gate must never close.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class SkipsWhenImplementedAttribute(Type marker) : Attribute
+{
+    public Type Marker { get; } = marker;
+}
+
+/// <summary>
 /// Applies a filter or step only to requests with rules: ones that are <see cref="IValidatable"/>, or hold a
 /// member (or a collection of them) that is, at any depth. The generator and endpoint writer share the check.
 /// </summary>

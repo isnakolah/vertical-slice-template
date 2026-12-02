@@ -8,8 +8,10 @@
 # Usage: run-journeys.sh [postman collection run options]
 #   run-journeys.sh                        every journey
 #   run-journeys.sh -i "04 Todos"          one folder
-# Env:   JOURNEYS_BASE_URL  API to test instead of starting one
-#        JOURNEYS_PORT      port to start the API on (default: 5918)
+# Env:   JOURNEYS_BASE_URL        API to test instead of starting one
+#        JOURNEYS_ADMIN_EMAIL     with JOURNEYS_BASE_URL, a system admin's sign-in for "06 Permissions", which
+#        JOURNEYS_ADMIN_PASSWORD  fails without one: dotnet run -- grant-system-admin <email> makes one
+#        JOURNEYS_PORT            port to start the API on (default: 5918)
 
 set -euo pipefail
 
@@ -26,9 +28,13 @@ source "$repo_root/VerticalSlice.Api/scripts/lib/test-api.sh"
 
 if [ -n "${JOURNEYS_BASE_URL:-}" ]; then
     base=$JOURNEYS_BASE_URL
+    admin_email=${JOURNEYS_ADMIN_EMAIL:-}
+    admin_password=${JOURNEYS_ADMIN_PASSWORD:-}
 else
     start_test_api "${JOURNEYS_PORT:-5918}" Debug Development
     base=$test_api_base
+    admin_email=$test_api_admin_email
+    admin_password=$test_api_admin_password
 fi
 
 echo "Running the journeys against $base" >&2
@@ -37,5 +43,7 @@ echo "Running the journeys against $base" >&2
 postman collection run "$collection" \
     --environment "$environment" \
     --env-var "baseUrl=$base" \
+    --env-var "adminEmail=$admin_email" \
+    --env-var "adminPassword=$admin_password" \
     --insecure \
     "$@"

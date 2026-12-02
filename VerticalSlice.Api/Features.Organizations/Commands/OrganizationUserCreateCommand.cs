@@ -13,6 +13,8 @@ namespace VerticalSlice.Api.Features.Organizations.Commands;
 using OrganizationUserCreateOutcome = Outcome<
     OrganizationMemberViewModel,
     OrganizationErrors.NotFound,
+    RequestErrors.Forbidden,
+    OrganizationErrors.RoleNotFound,
     OrganizationErrors.MemberDetailsTaken,
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.Changed,
@@ -24,7 +26,7 @@ using OrganizationUserCreateOutcome = Outcome<
 [CreateCommand(
     route: Routes.Organizations.Members,
     summary: "Add a member to an organization",
-    description: "Creates a user as a member of the organization, with the organization's own contact details for them, and returns the membership with the new user's URL in Location. Another organization is a 404, as one that doesn't exist.",
+    description: "Creates a user as a member of the organization, with the organization's own contact details for them and an optional role, and returns the membership with the new user's URL in Location. The user and the membership start inactive: activate them with POST /users/{id}/activate. Needs an admin of the organization, or a system admin: another member gets a 403. Another organization is a 404, as one that doesn't exist.",
     location: Routes.Organizations.MemberUser
 )]
 public sealed record OrganizationUserCreateCommand(
@@ -34,18 +36,27 @@ public sealed record OrganizationUserCreateCommand(
 
 public sealed class OrganizationUserCreateCommandHandler(
         IPasswordHasherService passwordHasher,
-        IApplicationDbContext dbContext
+        IApplicationDbContext dbContext,
+        ICurrentUserAccess access
     ) : IRequestHandler<OrganizationUserCreateCommand, OrganizationUserCreateOutcome>
 {
     public async Task<OrganizationUserCreateOutcome> HandleAsync(OrganizationUserCreateCommand request, CancellationToken cancellationToken)
     {
-        // The tenant filter hides organizations you're not a member of: the same 404 as one that doesn't exist.
-        (Organization organization, OrganizationErrors.NotFound? error) = await dbContext
-            .GetQueryable<Organization>()
-            .FirstOrErrorAsync(existing => existing.Id == request.OrganizationId, () => new OrganizationErrors.NotFound(request.OrganizationId), cancellationToken);
+        // An organization you're not a member of: the same 404 as one that doesn't exist.
+        (Organization organization, OrganizationErrors.NotFound? error) = await access
+            .VisibleOrganizations()
+            .FirstOrErrorAsync(
+                predicate: existing => existing.Id == request.OrganizationId,
+                onMissing: () => new OrganizationErrors.NotFound(request.OrganizationId),
+                cancellationToken: cancellationToken);
 
         if (error is OrganizationErrors.NotFound)
             return error;
+
+        RequestErrors.Forbidden? forbidden = await access.RequireAdminOfAsync(request.OrganizationId, cancellationToken);
+
+        if (forbidden is RequestErrors.Forbidden)
+            return forbidden;
 
         Rules clashes = new Rules();
         UserCreateRequestDTO newUser = request.NewOrganizationUser.NewUser;
@@ -83,6 +94,21 @@ public sealed class OrganizationUserCreateCommandHandler(
             phoneNumber: request.NewOrganizationUser.NewUser.PhoneNumber.Value.Trim(),
             passwordHash: passwordHasher.HashPassword(request.NewOrganizationUser.NewUser.Password.Value.Trim())
         );
+
+        if (request.NewOrganizationUser.RoleId is RoleId roleId)
+        {
+            (Role role, OrganizationErrors.RoleNotFound? roleError) = await dbContext
+                .GetQueryable<Role>()
+                .FirstOrErrorAsync(
+                    predicate: existing => existing.Id == roleId && existing.OrganizationId == request.OrganizationId,
+                    onMissing: () => new OrganizationErrors.RoleNotFound(roleId),
+                    cancellationToken: cancellationToken);
+
+            if (roleError is OrganizationErrors.RoleNotFound)
+                return roleError;
+
+            user.Roles.Add(UserRole.Create(role: role, user: user));
+        }
 
         OrganizationUser newOrganizationUser = OrganizationUser.Create(
             user: user,
