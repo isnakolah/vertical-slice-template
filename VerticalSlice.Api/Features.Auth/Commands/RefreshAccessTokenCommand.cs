@@ -21,7 +21,7 @@ using RefreshAccessTokenOutcome = Outcome<
 )]
 public sealed record RefreshAccessTokenCommand(
         [FromBody] RefreshTokenRequestDTO RefreshTokenRequest
-    );
+    ) : INotReplayableRequest;
 
 public sealed class RefreshAccessTokenCommandHandler(
         ITokenGeneratorService tokenGeneratorService,

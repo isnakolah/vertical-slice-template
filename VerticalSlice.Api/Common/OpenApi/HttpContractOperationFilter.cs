@@ -11,7 +11,7 @@ namespace VerticalSlice.Api;
 /// <item><c>Request-Id</c> on every response (<see cref="ApiHeadersMiddleware"/>).</item>
 /// <item><c>Location</c> on a 201, and <c>ETag</c> on any success whose body has a version (<see cref="IVersioned"/>).</item>
 /// <item>For a GET of a versioned resource, <c>If-None-Match</c> and the 304 it can answer with.</item>
-/// <item>For a POST or PATCH, the optional <c>Idempotency-Key</c> and the <c>Idempotent-Replayed</c> header on a replay
+/// <item>For a POST or PATCH that takes one, the optional <c>Idempotency-Key</c> and the <c>Idempotent-Replayed</c> header on a replay
 /// (<see cref="IdempotencyFilter{TRequest}"/>).</item>
 /// <item>For a PATCH, the <c>application/merge-patch+json</c> body (RFC 7396) in place of <c>application/json</c>.</item>
 /// <item>For a rate-limited endpoint, the 429 problem and its <c>Retry-After</c>.</item>
@@ -28,7 +28,12 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
         bool versioned = context.ApiDescription.SupportedResponseTypes
             .Any(response => response.StatusCode is >= 200 and < 300 && response.Type?.IsAssignableTo(typeof(IVersioned)) == true);
 
-        if (method is "POST" or "PATCH")
+        // Where IdempotencyFilter runs, its errors are documented.
+        bool idempotent = context.ApiDescription.ActionDescriptor.EndpointMetadata
+            .OfType<ErrorResponseMetadata>()
+            .Any(error => error.Codes.Contains(new IdempotencyErrors.KeyReused().Code));
+
+        if (idempotent)
             AddHeaderParameter(operation, IdempotencyFilter<object>.HeaderName,
                 "Optional. A unique value, such as a UUID, that makes the request safe to retry: a retry with the same key and body within 24 hours gets the first response back, with Idempotent-Replayed: true, and changes nothing. 1 to 255 characters.");
 
@@ -61,7 +66,7 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
             if (code is >= 200 and < 300 && versioned)
                 concrete.Headers["ETag"] = Header("The resource's version, a strong ETag such as \"3\". Send it in If-Match to update only this version, or in If-None-Match to read it only if it changed.");
 
-            if (code is >= 200 and < 300 && method is "POST" or "PATCH")
+            if (code is >= 200 and < 300 && idempotent)
                 concrete.Headers[IdempotencyFilter<object>.ReplayedHeaderName] = Header("\"true\" when this response is a replay of the first one sent for the request's Idempotency-Key.");
         }
     }

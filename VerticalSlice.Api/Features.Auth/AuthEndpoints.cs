@@ -41,9 +41,8 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<RequestLoggingFilter<LoginWithEmailCommand>>()
                 .AddEndpointFilter<ValidationFilter<LoginWithEmailCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<LoginWithEmailCommand>>()
-                .AddEndpointFilter<IdempotencyFilter<LoginWithEmailCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
             // POST api/v1/auth/login/{provider}, from Routes.Auth.LoginWithProvider
             endpoints.MapPost("api/v1/auth/login/{provider}", static async (
@@ -57,9 +56,8 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<RequestLoggingFilter<LoginWithProviderCommand>>()
                 .AddEndpointFilter<ValidationFilter<LoginWithProviderCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<LoginWithProviderCommand>>()
-                .AddEndpointFilter<IdempotencyFilter<LoginWithProviderCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.ProviderProfileIncomplete, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.ProviderProfileIncomplete, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
             // POST api/v1/auth/logout, from Routes.Auth.Logout
             endpoints.MapPost("api/v1/auth/logout", static async (
@@ -88,9 +86,8 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<RequestLoggingFilter<RefreshAccessTokenCommand>>()
                 .AddEndpointFilter<ValidationFilter<RefreshAccessTokenCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<RefreshAccessTokenCommand>>()
-                .AddEndpointFilter<IdempotencyFilter<RefreshAccessTokenCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
             // POST api/v1/permissions, from Routes.Permissions.Collection
             endpoints.MapPost("api/v1/permissions", static async (

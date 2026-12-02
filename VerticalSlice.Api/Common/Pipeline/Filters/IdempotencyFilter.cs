@@ -14,10 +14,18 @@ namespace VerticalSlice.Api;
 /// different request gets 422 <see cref="IdempotencyErrors.KeyReused"/>. Without the header nothing changes.
 /// </summary>
 /// <remarks>
-/// Keys are scoped by organization and user, so one caller can never see another's stored response. It runs inside
-/// validation, so a request that breaks its rules isn't stored and can be fixed and resent with the same key. Stored
-/// responses live in the distributed cache; the in-flight check is per instance.
+/// Keys are scoped by organization and user, so one caller can never see another's stored response. Anonymous callers
+/// can't be told apart, and the responses they get are often tokens, which mustn't be stored: those requests are
+/// <see cref="INotReplayableRequest"/>s, and have no <c>Idempotency-Key</c>. It runs inside validation, so a request that
+/// breaks its rules isn't stored and can be fixed and resent with the same key.
+/// <para>
+/// Claims and responses live in the distributed cache. Within one instance a key runs once. Behind a load balancer, with a
+/// shared cache, a retry that reaches another instance while the first is running is refused too, except when both arrive
+/// within the moment it takes to write the claim, because the cache has no atomic "add if missing". Where that matters,
+/// keep a unique index on what mustn't be duplicated, as the rest of the app does.
+/// </para>
 /// </remarks>
+[SkipsWhenImplemented(typeof(INotReplayableRequest))]
 [AppliesToMethods("Post", "Patch")]
 [FailsWith(typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused))]
 public sealed class IdempotencyFilter<TRequest>(
@@ -30,6 +38,9 @@ public sealed class IdempotencyFilter<TRequest>(
     public const string ReplayedHeaderName = "Idempotent-Replayed";
     private const int MaxKeyLength = 255;
     private static readonly TimeSpan Retention = TimeSpan.FromHours(24);
+
+    // How long a claim outlives an instance that stopped before it could store a response or take the claim back.
+    private static readonly TimeSpan ClaimLifetime = TimeSpan.FromMinutes(2);
     private static readonly ConcurrentDictionary<string, byte> InFlight = new();
 
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
@@ -47,20 +58,21 @@ public sealed class IdempotencyFilter<TRequest>(
         string scope = $"idempotency:{currentUser.OrganizationId}:{currentUser.UserId}:{key}";
         string fingerprint = Fingerprint(http, context.Request<TRequest>());
 
-        if (await cache.GetStringAsync(scope, http.RequestAborted) is { } stored)
-        {
-            StoredResponse response = JsonSerializer.Deserialize<StoredResponse>(stored)!;
-
-            return response.Fingerprint == fingerprint
-                ? new ReplayResult(response)
-                : new IdempotencyErrors.KeyReused().ToProblem();
-        }
-
+        // Claimed before the stored response is read. The other way around, a first request that finished in between
+        // would be missed, and the retry would run it again.
         if (!InFlight.TryAdd(scope, 0))
             return new IdempotencyErrors.InProgress().ToProblem();
 
+        bool claimed = false;
+
         try
         {
+            if (await cache.GetStringAsync(scope, http.RequestAborted) is { } stored)
+                return AnswerFrom(JsonSerializer.Deserialize<StoredResponse>(stored)!, fingerprint);
+
+            await StoreAsync(scope, StoredResponse.Claim(fingerprint), ClaimLifetime);
+            claimed = true;
+
             object? result = await next(context);
 
             if (result is not IResult executable)
@@ -68,16 +80,34 @@ public sealed class IdempotencyFilter<TRequest>(
 
             StoredResponse captured = await CaptureAsync(http, executable, fingerprint);
 
-            // Not the request's token: once the handler has run, its response is kept even if the client went away.
-            await cache.SetStringAsync(scope, JsonSerializer.Serialize(captured), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = Retention }, CancellationToken.None);
+            await StoreAsync(scope, captured, Retention);
+            claimed = false;
 
             return new ReplayResult(captured, isReplay: false);
         }
         finally
         {
+            // Nothing was stored, so the request can be retried with the same key at once.
+            if (claimed)
+                await cache.RemoveAsync(scope, CancellationToken.None);
+
             InFlight.TryRemove(scope, out _);
         }
     }
+
+    private static IResult AnswerFrom(StoredResponse stored, string fingerprint)
+    {
+        if (stored.Fingerprint != fingerprint)
+            return new IdempotencyErrors.KeyReused().ToProblem();
+
+        return stored.IsClaim
+            ? new IdempotencyErrors.InProgress().ToProblem()
+            : new ReplayResult(stored);
+    }
+
+    // Not the request's token: once the handler runs, its response is kept even if the client goes away.
+    private Task StoreAsync(string scope, StoredResponse response, TimeSpan lifetime) =>
+        cache.SetStringAsync(scope, JsonSerializer.Serialize(response), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lifetime }, CancellationToken.None);
 
     // The method, path and bound request (route values and body), so the same key on another request is caught.
     private static string Fingerprint(HttpContext http, TRequest request)
@@ -112,7 +142,14 @@ public sealed class IdempotencyFilter<TRequest>(
             buffer.ToArray());
     }
 
-    private sealed record StoredResponse(string Fingerprint, int Status, string? ContentType, string? Location, string? ETag, byte[] Body);
+    /// <summary>The first response for a key, or, with no status yet, the claim of the request that's producing it.</summary>
+    private sealed record StoredResponse(string Fingerprint, int Status, string? ContentType, string? Location, string? ETag, byte[] Body)
+    {
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool IsClaim => Status == 0;
+
+        public static StoredResponse Claim(string fingerprint) => new(fingerprint, Status: 0, ContentType: null, Location: null, ETag: null, Body: []);
+    }
 
     private sealed class ReplayResult(StoredResponse response, bool isReplay = true) : IResult
     {
@@ -137,3 +174,10 @@ public sealed class IdempotencyFilter<TRequest>(
         }
     }
 }
+
+/// <summary>
+/// A request whose response is never kept for an <c>Idempotency-Key</c>: it holds tokens, or its callers are anonymous, so
+/// one's key could be answered with another's response. Retrying is safe without one: signing in again only makes another
+/// session, and registering again is a 409.
+/// </summary>
+public interface INotReplayableRequest;

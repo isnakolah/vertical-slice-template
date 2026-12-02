@@ -134,8 +134,8 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             // [ActionCommand]: 200 with the resource it acted on; a repeat returns it unchanged.
             ["PermissionActivateCommand"] = [(200, typeof(PermissionViewModel)), (403, problem), (404, problem), (409, fieldProblem)],
             ["UserActivateCommand"] = [(200, typeof(UserViewModel)), (403, problem), (404, problem), (409, fieldProblem)],
-            ["LoginWithEmailCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem), (409, problem)],
-            ["RefreshAccessTokenCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem), (409, problem)],
+            ["LoginWithEmailCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem)],
+            ["RefreshAccessTokenCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem)],
 
             // Done: 204 with no body.
             ["LogoutCurrentUserCommand"] = [(204, typeof(void)), (403, problem), (409, fieldProblem)],
@@ -246,7 +246,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     {
         List<(int, Type)> shared = [(500, typeof(ProblemDetails))];
         string verb = RouteOf(request)!.Value.Verb;
-        bool idempotencyKeyed = verb is "POST" or "PATCH";
+        bool idempotencyKeyed = verb is "POST" or "PATCH" && !request.IsAssignableTo(typeof(INotReplayableRequest));
 
         // ValidationFilter (RequestErrors.Invalid), UnknownQueryParametersFilter on GET and IdempotencyFilter on
         // POST and PATCH (IdempotencyErrors.KeyInvalid) all answer 400 with field errors.
@@ -351,6 +351,14 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             HasFilter(block, "FeatureGateFilter", request).Should().Be(!request.IsAssignableTo(typeof(IUngatedRequest)), because: $"{request.Name} is behind its feature flag unless it's ungated");
             HasFilter(block, "SystemAdminFilter", request).Should().Be(request.IsAssignableTo(typeof(ISystemAdminRequest)), because: $"{request.Name} is checked when only a system admin may send it");
             HasFilter(block, "SelfOrAdminFilter", request).Should().Be(request.IsAssignableTo(typeof(ISelfOrAdminRequest)), because: $"{request.Name} is checked when it's private to one user");
+        }
+
+        // An anonymous caller can't be told from another, so none may be answered with a stored response.
+        foreach (Type request in routed.Where(request => RouteOf(request)!.Value.Verb is "POST" or "PATCH"))
+        {
+            bool anonymous = request.GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>() is null;
+
+            HasFilter(mappings[request.Name], "IdempotencyFilter", request).Should().Be(!anonymous, because: $"{request.Name} is {(anonymous ? "anonymous: mark it INotReplayableRequest" : "scoped to its caller")}");
         }
 
         // ExceptionHandlingFilter must stay outermost, so filter exceptions become documented responses:

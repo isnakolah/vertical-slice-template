@@ -24,7 +24,7 @@ public static class ServiceRegistrationExtensions
             {
                 Title = "VerticalSlice API",
                 Version = "v1",
-                Description = "Every route is under /api/v1. Success bodies are the resource itself, lists are { data, nextCursor }, and every error is application/problem+json with a stable code. Responses carry Request-Id; versioned resources carry an ETag for If-Match and If-None-Match; POST and PATCH take an optional Idempotency-Key.",
+                Description = "Every route is under /api/v1. Success bodies are the resource itself, lists are { data, nextCursor }, and every error is application/problem+json with a stable code. Responses carry Request-Id; versioned resources carry an ETag for If-Match and If-None-Match; POST and PATCH take an optional Idempotency-Key, except when signing in or registering.",
             });
 
             genOptions.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme

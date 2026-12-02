@@ -41,9 +41,8 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<RequestLoggingFilter<SoloUserCreateCommand>>()
                 .AddEndpointFilter<ValidationFilter<SoloUserCreateCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<SoloUserCreateCommand>>()
-                .AddEndpointFilter<IdempotencyFilter<SoloUserCreateCommand>>()
                 .Produces<UserViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled));
 
             // GET api/v1/permissions/types, from Routes.Permissions.Types
             endpoints.MapGet("api/v1/permissions/types", static async (

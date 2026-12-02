@@ -26,7 +26,7 @@ using SoloUserCreateOutcome = Outcome<
 )]
 public sealed record SoloUserCreateCommand(
         [FromBody] UserCreateRequestDTO UserCreateRequestDTO
-    );
+    ) : INotReplayableRequest;
 
 public sealed class SoloUserCreateCommandHandler(
         IApplicationDbContext dbContext,

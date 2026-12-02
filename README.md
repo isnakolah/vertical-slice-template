@@ -75,7 +75,7 @@ Field failures add `errors`, which maps each field to its messages. Every respon
 | `Request-Id` | response, always | The request's trace ID. Quote it when reporting a problem |
 | `ETag` / `If-Match` | response / request | A resource's version (`"3"`). `PUT`, `PATCH` and `DELETE` take an optional `If-Match`; a version that's no longer current is a 412 |
 | `If-None-Match` | request | On `GET`, answered with 304 when the resource hasn't changed |
-| `Idempotency-Key` | request, `POST` and `PATCH` | Optional, 1 to 255 characters. A retry with the same key and body within 24 hours gets the first response back with `Idempotent-Replayed: true`, and changes nothing. The same key with a different body is a 422. Keys are scoped to the caller |
+| `Idempotency-Key` | request, `POST` and `PATCH`, except sign-in, refresh and registration | Optional, 1 to 255 characters. A retry with the same key and body within 24 hours gets the first response back with `Idempotent-Replayed: true`, and changes nothing. The same key with a different body is a 422. Keys are scoped to the caller |
 | `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` | response, always | API responses are never cached |
 
 **Tenancy** comes from the token, not the URL: every query is limited to the signed-in user's organizations.
