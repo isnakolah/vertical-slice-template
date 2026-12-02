@@ -57,7 +57,7 @@ public class GetOrganizationByIdQueryTests(
         organization.Status.Should().Be("Active");
         organization.Addresses.Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
-            IsPrimary = true,
+            Primary = true,
             Type = "Office",
             Street = "1 Main Street",
             City = "Springfield",

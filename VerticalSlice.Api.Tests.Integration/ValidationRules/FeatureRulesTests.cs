@@ -26,9 +26,9 @@ public class FeatureRulesTests
         PhoneNumber = phoneNumber,
     };
 
-    private static AddressCreateDTO Address(bool isPrimary = true, string postalCode = "12345") => new()
+    private static AddressCreateDTO Address(bool primary = true, string postalCode = "12345") => new()
     {
-        IsPrimary = isPrimary,
+        Primary = primary,
         Type = "Office",
         Street = "1 Main St",
         City = "Springfield",
@@ -131,7 +131,7 @@ public class FeatureRulesTests
     [Fact(DisplayName = "Organizations: each address is checked, and keyed by its position")]
     public void Organization_AddressKeys()
     {
-        ValidationErrors errors = Validation.Check(new OrganizationCreateCommand(NewOrganization(Address(), Address(isPrimary: false, postalCode: "ABC"))));
+        ValidationErrors errors = Validation.Check(new OrganizationCreateCommand(NewOrganization(Address(), Address(primary: false, postalCode: "ABC"))));
 
         errors.ShouldHaveError("addresses[1].postalCode", "Postal code must be a valid postal code, such as 12345 or 12345-6789.");
         errors.ShouldHaveNoErrorFor("addresses[0].postalCode");

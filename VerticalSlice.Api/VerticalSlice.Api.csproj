@@ -162,6 +162,9 @@
       <Compile Update="Features.UserManagement\Events\SendActivationRequestWhenUserCreatedEventHandler.cs">
         <DependentUpon>UserCreatedEvent.cs</DependentUpon>
       </Compile>
+      <Compile Update="Features.Auth\ViewModels\RoleViewModel.Mapping.cs">
+        <DependentUpon>RoleViewModel.cs</DependentUpon>
+      </Compile>
     </ItemGroup>
 
     <ItemGroup>

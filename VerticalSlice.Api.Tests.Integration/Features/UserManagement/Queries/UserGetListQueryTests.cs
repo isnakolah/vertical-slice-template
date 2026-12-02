@@ -43,8 +43,8 @@ public class UserGetListQueryTests(
         response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
     }
 
-    [Fact(DisplayName = "UserGetListQuery: isActive filters by the value sent, so isActive=false lists only inactive users")]
-    public async Task GetUserList_IsActiveFilter_MatchesTheRequestedValue()
+    [Fact(DisplayName = "UserGetListQuery: active filters by the value sent, so active=false lists only inactive users")]
+    public async Task GetUserList_ActiveFilter_MatchesTheRequestedValue()
     {
         // Arrange: two users sharing a unique first name, because the tests share an in-memory database.
         string firstName = $"F{Guid.NewGuid():N}";
@@ -67,8 +67,8 @@ public class UserGetListQueryTests(
         }
 
         // Act
-        string[] inactiveOnly = await ListEmails($"{Routes.Users.Collection}?isActive=false&q={firstName}");
-        string[] activeOnly = await ListEmails($"{Routes.Users.Collection}?isActive=true&q={firstName}");
+        string[] inactiveOnly = await ListEmails($"{Routes.Users.Collection}?active=false&q={firstName}");
+        string[] activeOnly = await ListEmails($"{Routes.Users.Collection}?active=true&q={firstName}");
         string[] either = await ListEmails($"{Routes.Users.Collection}?q={firstName}");
 
         // Assert

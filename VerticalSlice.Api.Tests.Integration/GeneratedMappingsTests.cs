@@ -70,7 +70,7 @@ public class GeneratedMappingsTests
         inMemory.Addresses.Should().ContainSingle().Which.Should().BeEquivalentTo(new
         {
             Type = "Office",
-            IsPrimary = true,
+            Primary = true,
             Street = "1 Main Street",
             City = "Springfield",
             State = "Oregon",

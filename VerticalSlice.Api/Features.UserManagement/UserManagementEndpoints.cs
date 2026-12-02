@@ -68,7 +68,7 @@ internal static class UserManagementEndpoints
                     (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("UserGetListQuery")
                 .WithSummary("List users")
-                .WithDescription("Returns a page of the users you can see (yourself, and the people in your organizations; everyone, for a system admin) as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by isActive and by q, which matches the start of a first name, last name or email. sort is createdAt, firstName, lastName or email, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20).")
+                .WithDescription("Returns a page of the users you can see (yourself, and the people in your organizations; everyone, for a system admin) as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by active and by q, which matches the start of a first name, last name or email. sort is createdAt, firstName, lastName or email, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20).")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<UserGetListQuery>>()
                 .AddEndpointFilter<UnknownQueryParametersFilter<UserGetListQuery>>()

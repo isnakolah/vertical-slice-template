@@ -15,10 +15,10 @@ using TodoGetListOutcome = Outcome<
 [Query(
     route: Routes.Todos.Collection,
     summary: "List todos",
-    description: "Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by isCompleted and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20)."
+    description: "Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by completed and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20)."
 )]
 public sealed record TodoGetListQuery(
-        [FromQuery] bool? IsCompleted = null,
+        [FromQuery] bool? Completed = null,
         [FromQuery] string? Q = null,
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,
@@ -44,14 +44,14 @@ public sealed class TodoGetListQueryHandler(
         IQueryable<Todo> query = dbContext
             .GetQueryable<Todo>()
             .ConditionalWhere(
-                condition: request.IsCompleted.HasValue,
-                predicate: todo => todo.IsCompleted == request.IsCompleted)
+                condition: request.Completed.HasValue,
+                predicate: todo => todo.IsCompleted == request.Completed)
             .ConditionalWhere(
                 condition: !string.IsNullOrWhiteSpace(request.Q),
                 predicate: todo => todo.Title.StartsWith(request.Q!));
 
         SortOrder sort = SortOrder.Parse(request.Sort, TodoGetListQuery.DefaultSort);
-        string filter = DataProtectionCursorCodec.HashFilters(request.IsCompleted, request.Q);
+        string filter = DataProtectionCursorCodec.HashFilters(request.Completed, request.Q);
 
         (PageQuery<Todo> page, PagingErrors.InvalidCursor? error) = await (sort.Field switch
         {

@@ -7,4 +7,4 @@ scripts:
     language: text/javascript
     code: |-
       pm.test('200 OK', () => pm.response.to.have.status(200));
-      pm.test('is completed', () => pm.expect(pm.response.json().isCompleted).to.eql(true));
+      pm.test('is completed', () => pm.expect(pm.response.json().completed).to.eql(true));

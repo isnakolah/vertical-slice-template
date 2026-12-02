@@ -20,7 +20,7 @@ partial record PermissionViewModel
             DeletedAt = from.DeletedOn,
             Name = from.Name,
             Description = from.Description,
-            IsActive = from.IsActive,
+            Active = from.IsActive,
             Version = from.Version,
         };
 
@@ -33,7 +33,7 @@ partial record PermissionViewModel
         DeletedAt = from.DeletedOn,
         Name = from.Name,
         Description = from.Description,
-        IsActive = from.IsActive,
+        Active = from.IsActive,
         Version = from.Version,
     };
 }

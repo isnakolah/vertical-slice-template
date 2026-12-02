@@ -36,7 +36,7 @@ internal static class TodosEndpoints
                     (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("TodoGetListQuery")
                 .WithSummary("List todos")
-                .WithDescription("Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by isCompleted and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20).")
+                .WithDescription("Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by completed and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20).")
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<TodoGetListQuery>>()
                 .AddEndpointFilter<UnknownQueryParametersFilter<TodoGetListQuery>>()

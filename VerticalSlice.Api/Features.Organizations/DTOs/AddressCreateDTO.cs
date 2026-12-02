@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Features.Organizations.DTOs;
 
 public sealed partial record AddressCreateDTO : IValidatable
 {
-    public bool IsPrimary { get; init; }
+    public bool Primary { get; init; }
     public string Type { get; init; } = string.Empty;
     public required string Street { get; init; } = string.Empty;
     public required string City { get; init; } = string.Empty;

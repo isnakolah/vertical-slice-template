@@ -26,7 +26,7 @@ public class TodoCrudTests(
         TodoViewModel? todo = await response.Content.ReadResourceAsync<TodoViewModel>();
         todo!.Id.Should().NotBeNullOrWhiteSpace();
         todo.Title.Should().Be("Write the first slice");
-        todo.IsCompleted.Should().BeFalse();
+        todo.Completed.Should().BeFalse();
     }
 
     [Theory(DisplayName = "Todos: Create with an invalid title returns 400")]
@@ -105,7 +105,7 @@ public class TodoCrudTests(
         await CreateTodo(Client, "Open");
         (await Client.PostAsync(ById(Routes.Todos.Complete, done.Id), null)).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        TodoViewModel[] completed = await ReadList(Client, $"{Routes.Todos.Collection}?isCompleted=true");
+        TodoViewModel[] completed = await ReadList(Client, $"{Routes.Todos.Collection}?completed=true");
 
         completed.Select(t => t.Title).Should().Equal("Done");
     }
@@ -134,7 +134,7 @@ public class TodoCrudTests(
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         TodoViewModel? completed = await response.Content.ReadResourceAsync<TodoViewModel>();
-        completed!.IsCompleted.Should().BeTrue();
+        completed!.Completed.Should().BeTrue();
         completed.CompletedAt.Should().NotBeNull();
     }
 

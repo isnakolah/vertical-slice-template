@@ -12,7 +12,7 @@ public sealed partial record PermissionViewModel : IViewModel<Permission>, IVers
     public DateTime? DeletedAt { get; init; }
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
-    public bool IsActive { get; init; }
+    public bool Active { get; init; }
 
     /// <summary>The role the permission was created for, when it was; a permission can belong to many roles.</summary>
     [MapIgnore]
@@ -25,9 +25,10 @@ public sealed partial record PermissionViewModel : IViewModel<Permission>, IVers
     [JsonIgnore]
     public long Version { get; init; }
 
-    // Name, Description and IsActive map by name. See PermissionViewModel.Mapping.cs.
+    // Name and Description map by name. See PermissionViewModel.Mapping.cs.
     Mapping<Permission, PermissionViewModel> Mapping => from => new()
     {
+        Active = from.IsActive,
         CreatedAt = from.CreatedOn,
         UpdatedAt = from.LastUpdatedOn,
         DeletedAt = from.DeletedOn,

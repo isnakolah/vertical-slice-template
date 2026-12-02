@@ -86,7 +86,7 @@ public sealed class OrganizationCreateCommandHandler(
                     state: address.State,
                     postalCode: address.PostalCode,
                     country: address.Country,
-                    isPrimary: address.IsPrimary,
+                    isPrimary: address.Primary,
                     street: address.Street
                 )
             );

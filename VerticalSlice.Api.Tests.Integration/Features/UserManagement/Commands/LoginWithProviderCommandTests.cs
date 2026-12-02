@@ -54,7 +54,7 @@ public class LoginWithProviderCommandTests(
         firstSession.RefreshToken.Should().NotBeNullOrWhiteSpace();
         firstSession.User.Email.Should().Be(email);
         firstSession.User.FirstName.Should().Be("Ada");
-        firstSession.User.IsActive.Should().BeTrue();
+        firstSession.User.Active.Should().BeTrue();
         secondSession!.User.Id.Should().Be(firstSession.User.Id, because: "a returning user signs in to their account, not a new one");
 
         // However they signed in, the session is this server's, so its refresh token renews it.

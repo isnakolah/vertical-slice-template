@@ -15,7 +15,7 @@ partial record AddressViewModel
         {
             Id = (string)from.Id,
             Type = from.Type,
-            IsPrimary = from.IsPrimary,
+            Primary = from.IsPrimary,
             Street = from.Street,
             City = from.City,
             State = from.State,
@@ -28,7 +28,7 @@ partial record AddressViewModel
     {
         Id = (string)from.Id,
         Type = from.Type,
-        IsPrimary = from.IsPrimary,
+        Primary = from.IsPrimary,
         Street = from.Street,
         City = from.City,
         State = from.State,

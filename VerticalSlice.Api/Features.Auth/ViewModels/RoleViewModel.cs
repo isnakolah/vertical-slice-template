@@ -9,16 +9,17 @@ public sealed partial record RoleViewModel : IViewModel<Role>, IVersioned
     public RoleId Id { get; init; }
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
-    public bool IsActive { get; init; }
+    public bool Active { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
 
     [JsonIgnore]
     public long Version { get; init; }
 
-    // Name, Description and IsActive map by name. See RoleViewModel.Mapping.cs.
+    // Name and Description map by name. See RoleViewModel.Mapping.cs.
     Mapping<Role, RoleViewModel> Mapping => from => new()
     {
+        Active = from.IsActive,
         CreatedAt = from.CreatedOn,
         UpdatedAt = from.LastUpdatedOn,
     };

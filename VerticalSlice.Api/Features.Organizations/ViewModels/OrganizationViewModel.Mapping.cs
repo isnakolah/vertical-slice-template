@@ -30,7 +30,7 @@ partial record OrganizationViewModel
             {
                 Id = (string)address.Id,
                 Type = address.Type,
-                IsPrimary = address.IsPrimary,
+                Primary = address.IsPrimary,
                 Street = address.Street,
                 City = address.City,
                 State = address.State,

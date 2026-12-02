@@ -9,7 +9,7 @@ public sealed partial record TodoViewModel : IViewModel<Todo>, IVersioned
     public string Id { get; init; } = string.Empty;
     public string Title { get; init; } = "";
     public string? Notes { get; init; }
-    public bool IsCompleted { get; init; }
+    public bool Completed { get; init; }
     public DateTime? CompletedAt { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
@@ -19,6 +19,7 @@ public sealed partial record TodoViewModel : IViewModel<Todo>, IVersioned
 
     private static Mapping<Todo, TodoViewModel> Mapping => from => new()
     {
+        Completed = from.IsCompleted,
         CompletedAt = from.CompletedOn,
         CreatedAt = from.CreatedOn,
         UpdatedAt = from.LastUpdatedOn,

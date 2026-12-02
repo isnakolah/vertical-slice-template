@@ -1,9 +1,9 @@
 $kind: http-request
 method: GET
-url: '{{baseUrl}}/api/v1/todos?IsCompleted=true&limit=10'
+url: '{{baseUrl}}/api/v1/todos?completed=true&limit=10'
 order: 6000
 queryParams:
-  - key: IsCompleted
+  - key: completed
     value: 'true'
   - key: limit
     value: '10'

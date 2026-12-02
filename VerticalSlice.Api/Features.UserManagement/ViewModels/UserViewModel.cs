@@ -11,7 +11,7 @@ public sealed partial record UserViewModel : IViewModel<ApplicationUser>, IVersi
     public string LastName { get; init; } = string.Empty;
     public string Email { get; init; } = string.Empty;
     public string PhoneNumber { get; init; } = string.Empty;
-    public bool IsActive { get; init; }
+    public bool Active { get; init; }
     public string Role { get; init; } = string.Empty;
     public string RoleId { get; init; } = string.Empty;
     public DateTime CreatedAt { get; init; }
@@ -33,6 +33,7 @@ public sealed partial record UserViewModel : IViewModel<ApplicationUser>, IVersi
             .OrderBy(userRole => userRole.CreatedOn)
             .Select(userRole => (string?)userRole.RoleId)
             .FirstOrDefault() ?? string.Empty,
+        Active = from.IsActive,
         CreatedAt = from.CreatedOn,
         UpdatedAt = from.LastUpdatedOn,
     };

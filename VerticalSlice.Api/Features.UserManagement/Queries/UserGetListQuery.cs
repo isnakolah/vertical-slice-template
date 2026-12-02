@@ -15,10 +15,10 @@ using UserGetListOutcome = Outcome<
 [Query(
     route: Routes.Users.Collection,
     summary: "List users",
-    description: "Returns a page of the users you can see (yourself, and the people in your organizations; everyone, for a system admin) as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by isActive and by q, which matches the start of a first name, last name or email. sort is createdAt, firstName, lastName or email, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20)."
+    description: "Returns a page of the users you can see (yourself, and the people in your organizations; everyone, for a system admin) as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by active and by q, which matches the start of a first name, last name or email. sort is createdAt, firstName, lastName or email, with a leading '-' for descending (default -createdAt). limit is 1 to 100 (default 20)."
 )]
 public sealed record UserGetListQuery(
-        [FromQuery] bool? IsActive = null,
+        [FromQuery] bool? Active = null,
         [FromQuery] string? Q = null,
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,
@@ -43,8 +43,8 @@ public sealed class UserGetListQueryHandler(
     {
         IQueryable<ApplicationUser> query = access.VisibleUsers()
             .ConditionalWhere(
-                condition: request.IsActive.HasValue,
-                predicate: user => user.IsActive == request.IsActive)
+                condition: request.Active.HasValue,
+                predicate: user => user.IsActive == request.Active)
             .ConditionalWhere(
                 condition: !string.IsNullOrWhiteSpace(request.Q),
                 predicate: user =>
@@ -53,7 +53,7 @@ public sealed class UserGetListQueryHandler(
                     || user.Email.StartsWith(request.Q!));
 
         SortOrder sort = SortOrder.Parse(request.Sort, UserGetListQuery.DefaultSort);
-        string filter = DataProtectionCursorCodec.HashFilters(request.IsActive, request.Q);
+        string filter = DataProtectionCursorCodec.HashFilters(request.Active, request.Q);
 
         (PageQuery<ApplicationUser> page, PagingErrors.InvalidCursor? error) = await (sort.Field switch
         {

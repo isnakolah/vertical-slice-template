@@ -32,7 +32,7 @@ public sealed partial record OrganizationCreateRequestDTO : IValidatable
         rules.For(ContactEmail).Email().MaxLength(100);
         rules.For(ContactPhone).MaxLength(20).Matches(ContactPhonePattern(), "must be a valid phone number");
         rules.For(Addresses).Must(
-            Addresses.Count(address => address is { IsPrimary: true }) == 1,
+            Addresses.Count(address => address is { Primary: true }) == 1,
             "must have exactly one primary address",
             "Exactly one address must be marked as primary.");
     }

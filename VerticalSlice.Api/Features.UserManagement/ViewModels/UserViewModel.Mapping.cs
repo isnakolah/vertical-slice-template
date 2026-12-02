@@ -19,7 +19,7 @@ partial record UserViewModel
             LastName = from.LastName,
             Email = from.Email,
             PhoneNumber = from.PhoneNumber,
-            IsActive = from.IsActive,
+            Active = from.IsActive,
             Role = from.Roles
                 .OrderBy(userRole => userRole.CreatedOn)
                 .Select(userRole => userRole.Role.Name)
@@ -41,7 +41,7 @@ partial record UserViewModel
         LastName = from.LastName,
         Email = from.Email,
         PhoneNumber = from.PhoneNumber,
-        IsActive = from.IsActive,
+        Active = from.IsActive,
         Role = from.Roles
             .OrderBy(userRole => userRole.CreatedOn)
             .Select(userRole => userRole.Role.Name)

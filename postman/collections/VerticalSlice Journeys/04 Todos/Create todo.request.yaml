@@ -18,5 +18,5 @@ scripts:
     code: |-
       pm.test('201 Created', () => pm.response.to.have.status(201));
       const todo = pm.response.json();
-      pm.test('is open', () => pm.expect(todo.isCompleted).to.eql(false));
+      pm.test('is open', () => pm.expect(todo.completed).to.eql(false));
       pm.collectionVariables.set('todoId', todo.id);

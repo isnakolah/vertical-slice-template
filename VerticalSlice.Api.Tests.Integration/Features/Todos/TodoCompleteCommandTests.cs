@@ -34,7 +34,7 @@ public class TodoCompleteCommandTests(
         JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
         body.TryGetProperty("success", out _).Should().BeFalse(because: "a success body is the resource, with no envelope");
         body.GetProperty("id").GetString().Should().Be(todo.Id);
-        body.GetProperty("isCompleted").GetBoolean().Should().BeTrue();
+        body.GetProperty("completed").GetBoolean().Should().BeTrue();
         body.GetProperty("completedAt").ValueKind.Should().Be(JsonValueKind.String);
         response.Headers.ETag.Should().NotBeNull(because: "a todo carries its version");
     }

@@ -9,7 +9,7 @@ public static class FakeData
 {
     public static object[] FakeOrganizationAddresses() =>
     [
-        new { IsPrimary = true, Type = "Office", Street = "1 Main Street", City = "Springfield", State = "State", PostalCode = "00000", Country = "Country" }
+        new { Primary = true, Type = "Office", Street = "1 Main Street", City = "Springfield", State = "State", PostalCode = "00000", Country = "Country" }
     ];
 
     public static string UniquePhoneNumber => $"+2547{Random.Shared.Next(10_000_000, 99_999_999)}";
