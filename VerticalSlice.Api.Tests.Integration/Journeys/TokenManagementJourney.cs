@@ -75,7 +75,7 @@ public class TokenManagementJourney(
             requestUri: Routes.Auth.Refresh,
             value: new { RefreshToken = newAuthResponse.RefreshToken }
         );
-        refreshAfterLogoutResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        refreshAfterLogoutResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         HttpResponseMessage profileAfterLogoutResponse = await Client.GetAsync(Routes.Users.Current);
         profileAfterLogoutResponse.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -102,7 +102,7 @@ public class TokenManagementJourney(
         );
         
         // Assert
-        refreshResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        refreshResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
     
     [Fact(DisplayName = "Token journey: Old refresh token cannot be reused after rotation")]
@@ -140,6 +140,6 @@ public class TokenManagementJourney(
         );
         
         // Assert: Old refresh token should be rejected
-        reuseResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        reuseResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 }

@@ -11,6 +11,8 @@ body:
     {
       "refreshToken": "{{refreshToken}}"
     }
+auth:
+  type: noauth
 scripts:
   - type: beforeRequest
     language: text/javascript
@@ -21,6 +23,10 @@ scripts:
     code: |-
       pm.test('200 OK', () => pm.response.to.have.status(200));
       const tokens = pm.response.json();
+      pm.test('is a Bearer token that says when it expires', () => {
+        pm.expect(tokens.tokenType).to.eql('Bearer');
+        pm.expect(tokens.expiresIn).to.be.a('number').above(0);
+      });
       pm.test('rotates the refresh token', () => pm.expect(tokens.refreshToken).to.not.eql(pm.collectionVariables.get('rotatedRefreshToken')));
       pm.collectionVariables.set('accessToken', tokens.accessToken);
       pm.collectionVariables.set('refreshToken', tokens.refreshToken);

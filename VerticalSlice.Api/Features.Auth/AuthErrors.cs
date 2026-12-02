@@ -28,19 +28,18 @@ public static class AuthErrors
         : UnauthorizedError(Prefix + "invalid_credentials", "Invalid email or password");
 
     /// <summary>
-    /// The account the provider's profile belongs to is deactivated or deleted. Only reachable after the provider has
-    /// proven the caller owns the email, so naming the state reveals nothing to a stranger.
+    /// The account is deactivated, deleted, or waiting for an admin of its organization to activate it. Only reachable
+    /// once the password or the provider has proven the caller owns it, so naming the state tells a stranger nothing.
     /// </summary>
     public sealed record AccountInactive()
-        : UnauthorizedError(Prefix + "account_inactive", "Invalid provider or user information");
+        : UnauthorizedError(Prefix + "account_inactive", "This account isn't active. Ask an admin of your organization to activate it.");
 
     /// <summary>
-    /// The refresh token isn't one this user was issued, or it's expired, revoked or already rotated: the client must
-    /// sign in again. A 400 on the request's <c>refreshToken</c>, as before errors were values.
+    /// The refresh token isn't one this server issued, or it's expired, revoked or already used, or its user is gone or
+    /// inactive. One 401 for all of them, because the client does the same for each: sign in again.
     /// </summary>
-    // TODO(human): keep this a 400 ValidationError on `refreshToken`, or make it a 401 UnauthorizedError.
     public sealed record RefreshTokenInvalid()
-        : ValidationError(Prefix + "refresh_token_invalid", "Invalid or expired refresh token.", "refreshToken");
+        : UnauthorizedError(Prefix + "invalid_refresh_token", "The refresh token is invalid, expired or already used. Sign in again.");
 
     /// <summary>
     /// The provider isn't one this server signs in with: it's <see cref="OAuthProvider.Unknown"/>, has no service

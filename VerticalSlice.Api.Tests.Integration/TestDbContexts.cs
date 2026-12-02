@@ -1,6 +1,5 @@
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using VerticalSlice.Api.Features.UserManagement.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Tests.Integration;
@@ -33,6 +32,4 @@ internal sealed class TestUser(ApplicationUserId userId) : ICurrentUserService
     public string Email => "test@example.com";
     public OrganizationId OrganizationId => default;
     public IEnumerable<RoleId> RolesIDs => [];
-    public bool IsOAuthBased => false;
-    public OAuthProvider? OAuthProvider => null;
 }

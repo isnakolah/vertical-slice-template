@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using VerticalSlice.Api.Features.Auth;
 using VerticalSlice.Api.Features.UserManagement.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace VerticalSlice.Api;
@@ -21,31 +22,35 @@ public sealed class RefreshTokenService(
     }
 
     /// <inheritdoc />
-    public async Task<Outcome<IssuedRefreshToken, AuthErrors.RefreshTokenInvalid>> RotateRefreshTokenAsync(
-        string token, ApplicationUser user, CancellationToken cancellationToken)
+    public async Task<Outcome<RotatedRefreshToken, AuthErrors.RefreshTokenInvalid>> RotateRefreshTokenAsync(
+        string token, CancellationToken cancellationToken)
     {
         string hash = ComputeSha256Hash(rawData: token);
 
         (ApplicationUserRefreshToken existing, AuthErrors.RefreshTokenInvalid? error) = await dbContext
             .GetQueryable<ApplicationUserRefreshToken>()
+            .Include(refreshToken => refreshToken.User)
+                .ThenInclude(user => user.Roles)
+                    .ThenInclude(userRole => userRole.Role)
             .FirstOrErrorAsync(
-                predicate: refreshToken => refreshToken.UserId == user.Id && refreshToken.TokenHash == hash,
+                // The hash is unique, and the token is random: having it is the proof of whose session this is.
+                predicate: refreshToken => refreshToken.TokenHash == hash && !refreshToken.User.IsDeleted,
                 onMissing: () => new AuthErrors.RefreshTokenInvalid(),
                 cancellationToken: cancellationToken);
 
         if (error is AuthErrors.RefreshTokenInvalid)
             return error;
 
-        if (existing.ExpiresAt <= dateTimeService.UtcNow || existing.RevokedAt != null)
+        if (existing.ExpiresAt <= dateTimeService.UtcNow || existing.RevokedAt != null || !existing.User.IsActive)
             return new AuthErrors.RefreshTokenInvalid();
 
         existing.Revoke(dateRevoked: dateTimeService.UtcNow);
 
-        (ApplicationUserRefreshToken replacement, IssuedRefreshToken issued) = Issue(user);
+        (ApplicationUserRefreshToken replacement, IssuedRefreshToken issued) = Issue(existing.User);
 
         existing.Replace(replacement);
 
-        return issued;
+        return new RotatedRefreshToken(existing.User, issued);
     }
 
     private (ApplicationUserRefreshToken Stored, IssuedRefreshToken Issued) Issue(ApplicationUser user)

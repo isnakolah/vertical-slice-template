@@ -56,6 +56,22 @@ public class LoginWithEmailCommandTests(
         authResponse!.User.Id.Should().NotBeEmpty();
     }
 
+    [Fact(DisplayName = "LoginWithEmailCommand: an account that isn't active yet is a 401 auth.account_inactive, and only to its own password")]
+    public async Task LoginWithEmail_InactiveAccount_IsRefused()
+    {
+        TestAccount admin = await TestAccount.SignUpAsync(_factory);
+        (string userId, string email, string password) = await admin.AddPendingMemberAsync();
+
+        HttpResponseMessage pending = await Client.PostAsJsonAsync(Routes.Auth.Login, new { Email = email, Password = password });
+        HttpResponseMessage guessed = await Client.PostAsJsonAsync(Routes.Auth.Login, new { Email = email, Password = "Wr0ng-Passw0rd!" });
+
+        await pending.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.account_inactive");
+        await guessed.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_credentials");
+
+        (await admin.Client.PostAsync(Routes.Users.Activate.Replace("{id}", userId), null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PostAsJsonAsync(Routes.Auth.Login, new { Email = email, Password = password })).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Fact(DisplayName = "LoginWithEmailCommand: an unknown email returns a 401 problem, auth.invalid_credentials")]
     public async Task LoginWithEmail_InvalidCredentials_ReturnsUnauthorizedWithSpecificError()
     {

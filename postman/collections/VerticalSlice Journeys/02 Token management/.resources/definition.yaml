@@ -1,5 +1,5 @@
 $kind: collection
 name: '02 Token management'
 description: |-
-  Log in → use the API → refresh the access token → log out. A rotated or logged-out refresh token is refused. Mirrors TokenManagementJourney.
+  Log in → use the API → refresh the access token, with no access token sent → log out. A rotated or logged-out refresh token is refused. Mirrors TokenManagementJourney.
 order: 2000

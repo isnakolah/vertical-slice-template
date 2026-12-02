@@ -31,19 +31,19 @@ internal static class AuthEndpoints
 
             // POST api/v1/auth/login, from Routes.Auth.Login
             endpoints.MapPost("api/v1/auth/login", static async (
-                    [FromServices] IRequestPipeline<LoginWithEmailCommand, Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<LoginWithEmailCommand, Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
                     [AsParameters] LoginWithEmailCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("LoginWithEmailCommand")
                 .WithSummary("Sign in with email and password")
-                .WithDescription("Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist.")
+                .WithDescription("Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist. The right password for an account that isn't active is a 401 auth.account_inactive.")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<RequestLoggingFilter<LoginWithEmailCommand>>()
                 .AddEndpointFilter<ValidationFilter<LoginWithEmailCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<LoginWithEmailCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<LoginWithEmailCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // POST api/v1/auth/login/{provider}, from Routes.Auth.LoginWithProvider
             endpoints.MapPost("api/v1/auth/login/{provider}", static async (
@@ -78,20 +78,19 @@ internal static class AuthEndpoints
 
             // POST api/v1/auth/refresh, from Routes.Auth.Refresh
             endpoints.MapPost("api/v1/auth/refresh", static async (
-                    [FromServices] IRequestPipeline<RefreshAccessTokenCommand, Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, CurrentUserErrors.NotFound, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<RefreshAccessTokenCommand, Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
                     [AsParameters] RefreshAccessTokenCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("RefreshAccessTokenCommand")
-                .WithSummary("Refresh JWT and refresh token")
-                .WithDescription("Redeems a valid refresh token (internal or OAuth provider) to issue a new access token and rotated refresh token.")
-                .RequireAuthorization()
+                .WithSummary("Refresh the access token")
+                .WithDescription("Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again.")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<RequestLoggingFilter<RefreshAccessTokenCommand>>()
                 .AddEndpointFilter<ValidationFilter<RefreshAccessTokenCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<RefreshAccessTokenCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<RefreshAccessTokenCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, CurrentUserErrors.NotFound, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // POST api/v1/permissions, from Routes.Permissions.Collection
             endpoints.MapPost("api/v1/permissions", static async (

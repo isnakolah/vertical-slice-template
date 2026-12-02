@@ -23,7 +23,8 @@ public interface IOAuthProviderService
         string accessToken, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Gets new tokens with the provider's refresh token. A provider that can't refresh answers
+    /// Gets new tokens with the provider's refresh token, for calling the provider on the user's behalf. Not part of
+    /// <c>/auth/refresh</c>, which renews this server's own session however the user signed in. A provider that can't refresh answers
     /// <see cref="AuthErrors.ProviderRejected"/>: the client has to sign in with it again.
     /// </summary>
     Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(

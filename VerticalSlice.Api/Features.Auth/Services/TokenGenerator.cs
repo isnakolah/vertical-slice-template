@@ -84,14 +84,15 @@ public sealed class TokenGenerator(
             new Claim(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
         ];
 
-        DateTime expiresAt = DateTime.UtcNow.AddMinutes(jwtSettings.Value.ExpiryMinutes);
+        TimeSpan lifetime = TimeSpan.FromMinutes(jwtSettings.Value.ExpiryMinutes);
+        DateTime expiresAt = DateTime.UtcNow.Add(lifetime);
 
         (string token, AuthErrors.TokenSigningFailed? error) = Sign(claims, expiresAt);
 
         if (error is AuthErrors.TokenSigningFailed)
             return error;
 
-        return new IssuedAccessToken(token, expiresAt);
+        return new IssuedAccessToken(token, lifetime, expiresAt);
     }
 
     /// <summary>

@@ -123,14 +123,7 @@ public sealed class LoginWithProviderCommandHandler(
         if (signError is AuthErrors.TokenSigningFailed)
             return signError;
 
-        return new LoginResponseDTO
-        {
-            AccessToken = accessToken.Token,
-            AuthTokenExpiry = accessToken.ExpiresAt,
-            RefreshToken = refreshToken.Token,
-            RefreshTokenExpiry = refreshToken.ExpiresAt,
-            User = user.ToUserViewModel()
-        };
+        return LoginResponseDTO.For(user, accessToken, refreshToken);
     }
 
     /// <summary>

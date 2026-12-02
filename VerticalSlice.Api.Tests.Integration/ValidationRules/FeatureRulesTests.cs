@@ -173,10 +173,13 @@ public class FeatureRulesTests
         Validation.Check(new LoginWithProviderCommand((OAuthProvider)99, new LoginWithProviderRequestDTO { Code = "code", RedirectUri = "https://app.example/callback" }))
             .ShouldHaveError("provider", "OAuth provider must be one of the allowed values.");
 
-    [Fact(DisplayName = "Auth: a refresh token too short to be one is refused before any lookup")]
-    public void RefreshToken_TooShort() =>
-        Validation.Check(new RefreshAccessTokenCommand(new RefreshTokenRequestDTO { RefreshToken = "abc" }))
-            .ShouldHaveError("refreshToken", "Refresh token must be at least 10 characters.");
+    [Fact(DisplayName = "Auth: a missing refresh token is refused before any lookup; a malformed one isn't, it's a 401 like any other that doesn't work")]
+    public void RefreshToken_Missing()
+    {
+        Validation.Check(new RefreshAccessTokenCommand(new RefreshTokenRequestDTO { RefreshToken = "" }))
+            .ShouldHaveError("refreshToken", "Refresh token must not be empty.");
+        Validation.Check(new RefreshAccessTokenCommand(new RefreshTokenRequestDTO { RefreshToken = "abc" })).ShouldBeValid();
+    }
 
     [Fact(DisplayName = "Auth: each unknown permission type is reported by position")]
     public void PermissionCreate_TypesByPosition()

@@ -18,7 +18,7 @@ public class LogoutCurrentUserCommandTests(
         HttpResponseMessage refresh = await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = session.RefreshToken });
 
         logout.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await refresh.ShouldBeAuthProblemAsync(HttpStatusCode.BadRequest, "auth.refresh_token_invalid");
+        await refresh.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_refresh_token");
     }
 
     [Fact(DisplayName = "LogoutCurrentUserCommand: signing out again is idempotent, 204 with nothing left to revoke")]

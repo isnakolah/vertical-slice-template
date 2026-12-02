@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api;
 
@@ -32,11 +31,4 @@ public sealed class CurrentUserService(
             .FindAll(ClaimTypes.Role)
             .Select(claim => (RoleId) claim.Value)
         ?? [];
-
-    public bool IsOAuthBased => OAuthProvider.HasValue;
-
-    public OAuthProvider? OAuthProvider => Enum.TryParse(
-        User?.FindFirst("authProvider")?.Value,
-        out OAuthProvider provider
-    ) ? provider : null;
 }

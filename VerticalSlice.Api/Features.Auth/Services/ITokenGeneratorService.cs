@@ -5,7 +5,7 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 namespace VerticalSlice.Api;
 
 /// <summary>An access token (a JWT) as the client receives it.</summary>
-public sealed record IssuedAccessToken(string Token, DateTime ExpiresAt);
+public sealed record IssuedAccessToken(string Token, TimeSpan Lifetime, DateTime ExpiresAt);
 
 public interface ITokenGeneratorService
 {

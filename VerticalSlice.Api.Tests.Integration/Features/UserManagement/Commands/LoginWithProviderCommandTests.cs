@@ -56,6 +56,11 @@ public class LoginWithProviderCommandTests(
         firstSession.User.FirstName.Should().Be("Ada");
         firstSession.User.IsActive.Should().BeTrue();
         secondSession!.User.Id.Should().Be(firstSession.User.Id, because: "a returning user signs in to their account, not a new one");
+
+        // However they signed in, the session is this server's, so its refresh token renews it.
+        HttpResponseMessage refreshed = await client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = secondSession.RefreshToken });
+        refreshed.StatusCode.Should().Be(HttpStatusCode.OK, because: await refreshed.Content.ReadAsStringAsync());
+        (await refreshed.Content.ReadResourceAsync<LoginResponseDTO>())!.User.Id.Should().Be(firstSession.User.Id);
     }
 
     [Fact(DisplayName = "LoginWithProviderCommand: the token request carries the code and the app's credentials, and the profile request the provider's token")]
@@ -165,7 +170,7 @@ public class LoginWithProviderCommandTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(Login(OAuthProvider.Google), ValidRequest);
 
         JsonElement problem = await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.account_inactive");
-        problem.GetProperty("title").GetString().Should().Be("Invalid provider or user information");
+        problem.GetProperty("detail").GetString().Should().Be("This account isn't active. Ask an admin of your organization to activate it.");
     }
 
     [Fact(DisplayName = "LoginWithProviderCommand: a deleted account's email returns auth.account_inactive, not a second account")]

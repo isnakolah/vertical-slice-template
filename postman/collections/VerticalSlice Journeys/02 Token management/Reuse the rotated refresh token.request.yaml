@@ -11,8 +11,11 @@ body:
     {
       "refreshToken": "{{rotatedRefreshToken}}"
     }
+auth:
+  type: noauth
 scripts:
   - type: afterResponse
     language: text/javascript
     code: |-
-      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+      pm.test('401 Unauthorized', () => pm.response.to.have.status(401));
+      pm.test('says to sign in again', () => pm.expect(pm.response.json().code).to.eql('auth.invalid_refresh_token'));

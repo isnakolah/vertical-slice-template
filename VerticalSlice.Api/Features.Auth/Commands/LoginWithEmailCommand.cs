@@ -10,6 +10,7 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 using LoginWithEmailOutcome = Outcome<
     LoginResponseDTO,
     AuthErrors.InvalidCredentials,
+    AuthErrors.AccountInactive,
     AuthErrors.TokenSigningFailed,
     AuthErrors.SessionNotSaved,
     RequestErrors.Invalid>;
@@ -19,7 +20,7 @@ using LoginWithEmailOutcome = Outcome<
 [ActionCommand(
     route: Routes.Auth.Login,
     summary: "Sign in with email and password",
-    description: "Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist."
+    description: "Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist. The right password for an account that isn't active is a 401 auth.account_inactive."
 )]
 public sealed record LoginWithEmailCommand(
         [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDTO
@@ -55,6 +56,10 @@ public sealed class LoginWithEmailCommandHandler(
         if (!passwordHasher.VerifyPassword(user.PasswordHash, credentials.Password))
             return new AuthErrors.InvalidCredentials();
 
+        // Only after the password: whoever sent it owns the account, so this tells a stranger nothing.
+        if (!user.IsActive)
+            return new AuthErrors.AccountInactive();
+
         (IssuedAccessToken accessToken, AuthErrors.TokenSigningFailed? signError) = await tokenGeneratorService.GenerateUserTokenAsync(
             user: user,
             cancellationToken: cancellationToken);
@@ -79,13 +84,6 @@ public sealed class LoginWithEmailCommandHandler(
         // Loads the user's features into the cache, so their first requests are fast.
         await publisher.Publish(new WarmApplicationUserFeaturesEvent(user), cancellationToken);
 
-        return new LoginResponseDTO
-        {
-            AccessToken = accessToken.Token,
-            AuthTokenExpiry = accessToken.ExpiresAt,
-            RefreshToken = refreshToken.Token,
-            RefreshTokenExpiry = refreshToken.ExpiresAt,
-            User = user.ToUserViewModel()
-        };
+        return LoginResponseDTO.For(user, accessToken, refreshToken);
     }
 }
