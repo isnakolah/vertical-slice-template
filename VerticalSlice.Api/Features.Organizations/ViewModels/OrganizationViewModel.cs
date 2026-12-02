@@ -12,7 +12,8 @@ public sealed partial record OrganizationViewModel : IViewModel<Organization>, I
     public string? CreatedById { get; init; }
     public DateTime CreatedAt { get; init; }
     public string? LastUpdatedById { get; init; }
-    public DateTime? UpdatedAt { get; init; }
+    /// <summary>When it last changed: when it was created, until its first change.</summary>
+    public DateTime UpdatedAt { get; init; }
     [Example("Acme")]
     public string Name { get; init; } = "";
     [Example("acme")]
@@ -36,6 +37,6 @@ public sealed partial record OrganizationViewModel : IViewModel<Organization>, I
     Mapping<Organization, OrganizationViewModel> Mapping => from => new()
     {
         CreatedAt = from.CreatedOn,
-        UpdatedAt = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
     };
 }

@@ -8,7 +8,8 @@ public sealed partial record PermissionViewModel : IViewModel<Permission>, IVers
 {
     public PermissionId Id { get; init; }
     public DateTime CreatedAt { get; init; }
-    public DateTime? UpdatedAt { get; init; }
+    /// <summary>When it last changed: when it was created, until its first change.</summary>
+    public DateTime UpdatedAt { get; init; }
     [Example("Export reports")]
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
@@ -31,6 +32,6 @@ public sealed partial record PermissionViewModel : IViewModel<Permission>, IVers
     {
         Active = from.IsActive,
         CreatedAt = from.CreatedOn,
-        UpdatedAt = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
     };
 }

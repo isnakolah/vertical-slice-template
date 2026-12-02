@@ -43,7 +43,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetCurrentUserFeaturesQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetCurrentUserFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, CurrentUserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, CurrentUserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // GET api/v1/features/organizations/me, from Routes.Features.CurrentOrganization
             endpoints.MapGet("api/v1/features/organizations/me", static async (
@@ -59,7 +59,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetCurrentOrganizationFeaturesQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetCurrentOrganizationFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // GET api/v1/features/organizations/{organizationId}, from Routes.Features.Organization
             endpoints.MapGet("api/v1/features/organizations/{organizationId}", static async (
@@ -75,7 +75,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetOrganizationFeaturesQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetOrganizationFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // GET api/v1/features/users/{userId}, from Routes.Features.User
             endpoints.MapGet("api/v1/features/users/{userId}", static async (
@@ -92,7 +92,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetUserFeaturesQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetUserFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/features/{featureId}/kill-switch, from Routes.Features.KillSwitch
             endpoints.MapPut("api/v1/features/{featureId}/kill-switch", static async (

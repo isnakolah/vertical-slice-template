@@ -29,7 +29,7 @@ partial record UserViewModel
                 .Select(userRole => (string?)userRole.RoleId)
                 .FirstOrDefault() ?? string.Empty,
             CreatedAt = from.CreatedOn,
-            UpdatedAt = from.LastUpdatedOn,
+            UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
             Version = from.Version,
         };
 
@@ -51,7 +51,7 @@ partial record UserViewModel
             .Select(userRole => (string?)userRole.RoleId)
             .FirstOrDefault() ?? string.Empty,
         CreatedAt = from.CreatedOn,
-        UpdatedAt = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
         Version = from.Version,
     };
 }

@@ -16,7 +16,7 @@ partial record PermissionViewModel
         {
             Id = from.Id,
             CreatedAt = from.CreatedOn,
-            UpdatedAt = from.LastUpdatedOn,
+            UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
             Name = from.Name,
             Description = from.Description,
             Active = from.IsActive,
@@ -28,7 +28,7 @@ partial record PermissionViewModel
     {
         Id = from.Id,
         CreatedAt = from.CreatedOn,
-        UpdatedAt = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
         Name = from.Name,
         Description = from.Description,
         Active = from.IsActive,

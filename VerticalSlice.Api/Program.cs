@@ -185,6 +185,9 @@ if (frontendAllowedOrigins is { Length: > 0 })
     app.UseCors("FrontendDevClient");
 }
 
+// After CORS, so a browser can read the problem, and before anything that could change data.
+app.UseMiddleware<AcceptMiddleware>();
+
 // After authentication, so a signed-in caller is limited by user rather than by IP.
 app.UseAuthentication();
 app.UseRateLimiter();

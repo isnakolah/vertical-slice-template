@@ -208,7 +208,7 @@ A failure is `application/problem+json` (RFC 9457), and `traceId` is the same as
 }
 ```
 
-Failures ASP.NET produces before a handler runs use the same shape: a missing or invalid token (`request.unauthenticated`, 401), an unknown route (`request.route_not_found`, 404), a method the route doesn't take (`request.method_not_allowed`, 405), a body in another content type, such as `application/json` for a PATCH (`request.unsupported_media_type`, 415) and the rate limiter (`request.rate_limited`, 429, with `Retry-After`).
+Failures ASP.NET produces before a handler runs use the same shape: a missing or invalid token (`request.unauthenticated`, 401), an unknown route (`request.route_not_found`, 404), a method the route doesn't take (`request.method_not_allowed`, 405), an `Accept` that rules out JSON (`request.not_acceptable`, 406), a body in another content type, such as `application/json` for a PATCH (`request.unsupported_media_type`, 415) and the rate limiter (`request.rate_limited`, 429, with `Retry-After`).
 
 ## Adding an endpoint this way
 

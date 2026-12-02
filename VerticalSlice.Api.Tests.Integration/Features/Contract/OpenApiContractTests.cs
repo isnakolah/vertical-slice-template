@@ -150,7 +150,7 @@ public class OpenApiContractTests(CustomWebApplicationFactory factory) : IClassF
     {
         IOpenApiSchema todo = _document.Components!.Schemas!["TodoViewModel"];
 
-        todo.Required.Should().BeEquivalentTo("id", "title", "completed", "createdAt");
+        todo.Required.Should().BeEquivalentTo("id", "title", "completed", "createdAt", "updatedAt");
         todo.Properties!.Values.Should().OnlyContain(member => (member.Type & JsonSchemaType.Null) != JsonSchemaType.Null);
 
         _document.Components.Schemas["TodoViewModelPage"].Required.Should().BeEquivalentTo("data");

@@ -20,7 +20,7 @@ partial record TodoViewModel
             Completed = from.IsCompleted,
             CompletedAt = from.CompletedOn,
             CreatedAt = from.CreatedOn,
-            UpdatedAt = from.LastUpdatedOn,
+            UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
             Version = from.Version,
         };
 
@@ -33,7 +33,7 @@ partial record TodoViewModel
         Completed = from.IsCompleted,
         CompletedAt = from.CompletedOn,
         CreatedAt = from.CreatedOn,
-        UpdatedAt = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
         Version = from.Version,
     };
 }

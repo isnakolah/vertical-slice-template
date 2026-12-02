@@ -120,7 +120,7 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<PermissionGetByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<PermissionGetByIdQuery>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/permissions/{id}, from Routes.Permissions.Item
             endpoints.MapPut("api/v1/permissions/{id}", static async (
@@ -219,7 +219,7 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<RoleGetByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<RoleGetByIdQuery>>()
                 .Produces<RoleViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<RoleViewModel, AuthErrors.NoSuchRole>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<RoleViewModel, AuthErrors.NoSuchRole>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             return app;
         }

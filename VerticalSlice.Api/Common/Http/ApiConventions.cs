@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
 
 namespace VerticalSlice.Api;
 
@@ -96,14 +97,16 @@ public static class ProblemDetailsConventions
 /// <summary>
 /// Problem bodies for what routing refuses before any endpoint runs, which ASP.NET answers with a status and no body:
 /// no endpoint has the path (404, <see cref="RequestErrors.RouteNotFound"/>), the body isn't JSON (415,
-/// <see cref="RequestErrors.UnsupportedMediaType"/>, from the endpoint's accepted content types), or no endpoint on the
-/// path takes the method (405, with routing's <c>Allow</c> header). So every error response is problem+json with a
+/// <see cref="RequestErrors.UnsupportedMediaType"/>, from the endpoint's accepted content types), no endpoint on the
+/// path takes the method (405, with routing's <c>Allow</c> header), or the client takes no JSON
+/// (406, <see cref="AcceptMiddleware"/>). So every error response is problem+json with a
 /// <c>code</c>, whoever answered it. Registered with <c>UseStatusCodePages</c>, which only calls it for a 4xx or 5xx
 /// that has no body yet.
 /// </summary>
 public static class StatusCodeProblems
 {
     public const string MethodNotAllowedCode = "request.method_not_allowed";
+    public const string NotAcceptableCode = "request.not_acceptable";
 
     public static Task WriteAsync(StatusCodeContext context)
     {
@@ -115,8 +118,9 @@ public static class StatusCodeProblems
         {
             StatusCodes.Status404NotFound => new RequestErrors.RouteNotFound().ToProblemDetails(),
             StatusCodes.Status415UnsupportedMediaType => UnsupportedMediaType(http),
-            // Not an Error: no handler can return it, only routing answers it.
+            // Not Errors: no handler can return them, only routing and AcceptMiddleware answer with them.
             StatusCodes.Status405MethodNotAllowed => MethodNotAllowed(),
+            StatusCodes.Status406NotAcceptable => NotAcceptable(),
             _ => null,
         };
 
@@ -138,6 +142,14 @@ public static class StatusCodeProblems
         return new RequestErrors.UnsupportedMediaType(expected).ToProblemDetails();
     }
 
+    private static Microsoft.AspNetCore.Mvc.ProblemDetails NotAcceptable() => new Microsoft.AspNetCore.Mvc.ProblemDetails
+    {
+        Status = StatusCodes.Status406NotAcceptable,
+        Title = "Not acceptable",
+        Detail = $"The API only sends JSON. Send Accept: {RequestContentTypes.Json}, or leave Accept out.",
+        Extensions = { [OutcomeHttpExtensions.CodeExtension] = NotAcceptableCode },
+    };
+
     private static Microsoft.AspNetCore.Mvc.ProblemDetails MethodNotAllowed()
     {
         return new Microsoft.AspNetCore.Mvc.ProblemDetails
@@ -147,6 +159,48 @@ public static class StatusCodeProblems
             Detail = "This path doesn't take this method. Use one of the methods in the Allow header.",
             Extensions = { [OutcomeHttpExtensions.CodeExtension] = MethodNotAllowedCode },
         };
+    }
+}
+
+/// <summary>
+/// Answers 406 when <c>Accept</c> rules out JSON, the only thing the API sends, such as <c>Accept: application/xml</c>.
+/// Without it the client would get JSON it said it can't read. No <c>Accept</c> means anything will do.
+/// </summary>
+public sealed class AcceptMiddleware(RequestDelegate next)
+{
+    public Task InvokeAsync(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        bool takesJson = TakesJson(context.Request);
+
+        // Decided here, once. ASP.NET's problem writer reads Accept too and throws when nothing in it matches, which
+        // would turn this 406, or any problem written later, into a 500.
+        context.Request.Headers.Remove(HeaderNames.Accept);
+
+        // Only the API's own paths are part of the contract, not the health check.
+        if (takesJson || !context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+            return next(context);
+
+        // UseStatusCodePages writes the problem.
+        context.Response.StatusCode = StatusCodes.Status406NotAcceptable;
+
+        return Task.CompletedTask;
+    }
+
+    private static bool TakesJson(HttpRequest request)
+    {
+        // One that can't be read is treated as absent, as RFC 9110 allows.
+        if (!MediaTypeHeaderValue.TryParseList(request.Headers.Accept, out IList<MediaTypeHeaderValue>? accepted) || accepted.Count == 0)
+            return true;
+
+        // The most specific range that covers JSON decides, so "application/json;q=0, */*" refuses it: q=0 means "not this".
+        // Parameters aren't compared, because "application/json; charset=utf-8" is JSON too.
+        MediaTypeHeaderValue? deciding = accepted.FirstOrDefault(range => range.MediaType.Equals(RequestContentTypes.Json, StringComparison.OrdinalIgnoreCase))
+            ?? accepted.FirstOrDefault(range => range.MediaType.Equals("application/*", StringComparison.OrdinalIgnoreCase))
+            ?? accepted.FirstOrDefault(range => range.MatchesAllTypes);
+
+        return deciding != null && deciding.Quality != 0;
     }
 }
 

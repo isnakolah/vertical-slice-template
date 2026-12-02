@@ -12,7 +12,8 @@ public sealed partial record RoleViewModel : IViewModel<Role>, IVersioned
     public string Description { get; init; } = "";
     public bool Active { get; init; }
     public DateTime CreatedAt { get; init; }
-    public DateTime? UpdatedAt { get; init; }
+    /// <summary>When it last changed: when it was created, until its first change.</summary>
+    public DateTime UpdatedAt { get; init; }
 
     [JsonIgnore]
     public long Version { get; init; }
@@ -22,6 +23,6 @@ public sealed partial record RoleViewModel : IViewModel<Role>, IVersioned
     {
         Active = from.IsActive,
         CreatedAt = from.CreatedOn,
-        UpdatedAt = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
     };
 }

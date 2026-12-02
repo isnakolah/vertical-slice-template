@@ -3,7 +3,10 @@ namespace VerticalSlice.Api;
 /// <summary>Requests that can't be handled as sent: they break their rules, can't be read, or aren't allowed right now.</summary>
 public static class RequestErrors
 {
-    /// <summary>The request breaks its rules (<see cref="IValidatable"/>); every field at fault is named.</summary>
+    /// <summary>
+    /// The request breaks its rules (<see cref="IValidatable"/>), or its query string names a parameter the endpoint
+    /// doesn't take (<see cref="UnknownQueryParametersFilter{TRequest}"/>). Every field at fault is named.
+    /// </summary>
     public sealed record Invalid(ValidationErrors FieldErrors)
         : ValidationError("request.invalid", "The request is invalid"), IHasFieldErrors
     {
@@ -46,16 +49,6 @@ public static class RequestErrors
         : ForbiddenError("request.forbidden", "Permission denied")
     {
         public override string Detail => "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.";
-    }
-
-    /// <summary>
-    /// The query string names a parameter the endpoint doesn't take, such as a misspelled filter. Rejected rather than
-    /// ignored, so a typo can't silently widen a list. Each unknown parameter is named in <c>errors</c>.
-    /// </summary>
-    public sealed record UnknownParameters(ValidationErrors FieldErrors)
-        : ValidationError("request.unknown_parameter", "Unknown query parameter"), IHasFieldErrors
-    {
-        public override string Detail => $"This endpoint doesn't take {string.Join(", ", FieldErrors.ByField.Keys)}. Check the spelling, or leave it out.";
     }
 
     /// <summary>

@@ -59,7 +59,7 @@ internal static class OrganizationsEndpoints
                 .AddEndpointFilter<ValidationFilter<GetOrganizationByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetOrganizationByIdQuery>>()
                 .Produces<OrganizationViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // POST api/v1/organizations/{organizationId}/members, from Routes.Organizations.Members
             endpoints.MapPost("api/v1/organizations/{organizationId}/members", static async (

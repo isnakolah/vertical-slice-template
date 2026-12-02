@@ -85,6 +85,60 @@ public class HttpContractTests(
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("request.method_not_allowed");
     }
 
+    [Theory(DisplayName = "Contract: an Accept that rules out JSON is a 406 problem, request.not_acceptable, and changes nothing")]
+    [InlineData("application/xml")]
+    [InlineData("text/html, application/xml;q=0.9")]
+    [InlineData("application/json;q=0, */*")]
+    public async Task AcceptWithoutJson_IsNotAcceptableProblem(string accept)
+    {
+        await SignIn(Client);
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, Routes.Todos.Collection) { Content = JsonContent.Create(new { title = "Never created" }) };
+        request.Headers.TryAddWithoutValidation("Accept", accept);
+
+        HttpResponseMessage response = await Client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotAcceptable);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be("request.not_acceptable");
+        (await Client.GetFromJsonAsync<JsonElement>(Routes.Todos.Collection)).GetProperty("data").GetArrayLength().Should().Be(0);
+    }
+
+    [Theory(DisplayName = "Contract: an Accept that allows JSON, or can't be read, gets JSON")]
+    [InlineData("*/*")]
+    [InlineData("application/*")]
+    [InlineData("application/json; charset=utf-8")]
+    [InlineData("text/html, application/xhtml+xml, */*;q=0.8")]
+    [InlineData("not a media type")]
+    public async Task AcceptWithJson_IsServed(string accept)
+    {
+        await SignIn(Client);
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, Routes.Todos.Collection);
+        request.Headers.TryAddWithoutValidation("Accept", accept);
+
+        HttpResponseMessage response = await Client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+    }
+
+    [Theory(DisplayName = "Contract: a problem is written whatever form of Accept allows JSON")]
+    [InlineData("application/json; charset=utf-8")]
+    [InlineData("application/json")]
+    [InlineData("application/*;q=0.5")]
+    public async Task ProblemWithAccept_KeepsItsStatus(string accept)
+    {
+        await SignIn(Client);
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/nothing-here");
+        request.Headers.TryAddWithoutValidation("Accept", accept);
+
+        HttpResponseMessage response = await Client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("code").GetString().Should().Be("request.route_not_found");
+        problem.GetProperty("traceId").GetString().Should().Be(response.Headers.GetValues("Request-Id").Single());
+    }
+
     // Create, read, conditional requests
 
     [Fact(DisplayName = "Contract: create is 201 with Location and ETag, and Location reads the same resource back")]
@@ -98,6 +152,7 @@ public class HttpContractTests(
         TodoViewModel todo = (await created.Content.ReadResourceAsync<TodoViewModel>())!;
         created.Headers.Location!.OriginalString.Should().Be($"/api/v1/todos/{todo.Id}");
         created.ETag.Should().Be("\"1\"", because: "a new resource is version 1");
+        todo.UpdatedAt.Should().Be(todo.CreatedAt, because: "it hasn't changed since it was created");
 
         HttpResponseMessage read = await Client.GetAsync(created.Headers.Location);
         read.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -225,7 +280,7 @@ public class HttpContractTests(
 
         HttpValidationProblemDetails problem = await response.ReadValidationProblemAsync();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        problem.Extensions["code"]!.ToString().Should().Be("request.unknown_parameter");
+        problem.Extensions["code"]!.ToString().Should().Be("request.invalid");
         problem.Errors.Should().ContainKey("pageSize");
     }
 

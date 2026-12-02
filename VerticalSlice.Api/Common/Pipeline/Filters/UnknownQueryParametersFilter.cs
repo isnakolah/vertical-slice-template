@@ -4,11 +4,11 @@ using Microsoft.AspNetCore.Mvc;
 namespace VerticalSlice.Api;
 
 /// <summary>
-/// Answers 400 <see cref="RequestErrors.UnknownParameters"/> for a GET whose query string names a parameter the request
+/// Answers 400 <see cref="RequestErrors.Invalid"/> for a GET whose query string names a parameter the request
 /// doesn't take, such as <c>?completd=true</c>. Ignoring it would quietly return an unfiltered list.
 /// </summary>
 [AppliesToMethods("Get")]
-[FailsWith(typeof(RequestErrors.UnknownParameters))]
+[FailsWith(typeof(RequestErrors.Invalid))]
 public sealed class UnknownQueryParametersFilter<TRequest> : IEndpointFilter
     where TRequest : class
 {
@@ -25,9 +25,9 @@ public sealed class UnknownQueryParametersFilter<TRequest> : IEndpointFilter
         Dictionary<string, string[]> unknown = query.Keys
             .Where(key => !Known.Contains(key))
             .Order(StringComparer.Ordinal)
-            .ToDictionary(key => key, key => new[] { $"'{key}' isn't a parameter of this endpoint." });
+            .ToDictionary(key => key, key => new[] { $"'{key}' isn't a parameter of this endpoint. Check the spelling, or leave it out." });
 
-        return ValueTask.FromResult<object?>(new RequestErrors.UnknownParameters(new ValidationErrors(unknown)).ToProblem());
+        return ValueTask.FromResult<object?>(new RequestErrors.Invalid(new ValidationErrors(unknown)).ToProblem());
     }
 
     private static HashSet<string> KnownNames()

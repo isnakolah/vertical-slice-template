@@ -16,7 +16,8 @@ public sealed partial record UserViewModel : IViewModel<ApplicationUser>, IVersi
     public string Role { get; init; } = string.Empty;
     public string RoleId { get; init; } = string.Empty;
     public DateTime CreatedAt { get; init; }
-    public DateTime? UpdatedAt { get; init; }
+    /// <summary>When it last changed: when it was created, until its first change.</summary>
+    public DateTime UpdatedAt { get; init; }
 
     [JsonIgnore]
     public long Version { get; init; }
@@ -36,6 +37,6 @@ public sealed partial record UserViewModel : IViewModel<ApplicationUser>, IVersi
             .FirstOrDefault() ?? string.Empty,
         Active = from.IsActive,
         CreatedAt = from.CreatedOn,
-        UpdatedAt = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
     };
 }

@@ -43,7 +43,7 @@ internal static class TodosEndpoints
                 .AddEndpointFilter<ValidationFilter<TodoGetListQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoGetListQuery>>()
                 .Produces<Page<TodoViewModel>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<Page<TodoViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Page<TodoViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // POST api/v1/todos, from Routes.Todos.Collection
             endpoints.MapPost("api/v1/todos", static async (
@@ -75,7 +75,7 @@ internal static class TodosEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<TodoGetByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoGetByIdQuery>>()
                 .Produces<TodoViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/todos/{id}, from Routes.Todos.Item
             endpoints.MapPut("api/v1/todos/{id}", static async (

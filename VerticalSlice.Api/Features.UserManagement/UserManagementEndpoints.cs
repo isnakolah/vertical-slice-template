@@ -59,7 +59,7 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<PermissionTypesQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<PermissionTypesQuery>>()
                 .Produces<Page<PermissionType>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<Page<PermissionType>, ServerErrors.Unexpected>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Page<PermissionType>, ServerErrors.Unexpected>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // GET api/v1/users, from Routes.Users.Collection
             endpoints.MapGet("api/v1/users", static async (
@@ -76,7 +76,7 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<ValidationFilter<UserGetListQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<UserGetListQuery>>()
                 .Produces<Page<UserViewModel>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<Page<UserViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Page<UserViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // GET api/v1/users/me, from Routes.Users.Current
             endpoints.MapGet("api/v1/users/me", static async (
@@ -92,7 +92,7 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<UserGetCurrentQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<UserGetCurrentQuery>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // GET api/v1/users/{id}, from Routes.Users.Item
             endpoints.MapGet("api/v1/users/{id}", static async (
@@ -108,7 +108,7 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<UserGetByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<UserGetByIdQuery>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/users/{id}, from Routes.Users.Item
             endpoints.MapPut("api/v1/users/{id}", static async (
@@ -186,7 +186,7 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<UserGetPermissionsQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<UserGetPermissionsQuery>>()
                 .Produces<Page<PermissionViewModel>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<Page<PermissionViewModel>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Page<PermissionViewModel>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
 
             return app;
         }

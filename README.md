@@ -67,7 +67,7 @@ Every endpoint follows the same rules, so a client handles them all one way. The
 }
 ```
 
-`title` is the same every time; `detail` says what happened this time and how to fix it. Field failures add `errors`, which maps each field to its messages. Every response documents its codes in OpenAPI, as an enum per status. The statuses are 400 (`request.invalid`, `request.malformed`, `request.unknown_parameter`, `paging.invalid_cursor`), 401 (with `WWW-Authenticate`), 403 (you can see it but may not do this), 404 (also for another organization's resources, so their existence isn't revealed), 405, 409, 412, 415, 422, 429 and 503 (both with `Retry-After`), and 500, which is always `server.error`. See the [errors guide](VerticalSlice.Api/Common/Errors/README.md#on-the-wire).
+`title` is the same every time; `detail` says what happened this time and how to fix it. Field failures add `errors`, which maps each field to its messages. Every response documents its codes in OpenAPI, as an enum per status. The statuses are 400 (`request.invalid`, `request.malformed`, `paging.invalid_cursor`), 401 (with `WWW-Authenticate`), 403 (you can see it but may not do this), 404 (also for another organization's resources, so their existence isn't revealed), 405, 406 (`Accept` rules out JSON), 409, 412, 415, 422, 429 and 503 (both with `Retry-After`), and 500, which is always `server.error`. See the [errors guide](VerticalSlice.Api/Common/Errors/README.md#on-the-wire).
 
 **Headers.**
 

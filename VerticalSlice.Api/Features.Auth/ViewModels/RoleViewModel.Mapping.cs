@@ -19,7 +19,7 @@ partial record RoleViewModel
             Description = from.Description,
             Active = from.IsActive,
             CreatedAt = from.CreatedOn,
-            UpdatedAt = from.LastUpdatedOn,
+            UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
             Version = from.Version,
         };
 
@@ -31,7 +31,7 @@ partial record RoleViewModel
         Description = from.Description,
         Active = from.IsActive,
         CreatedAt = from.CreatedOn,
-        UpdatedAt = from.LastUpdatedOn,
+        UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
         Version = from.Version,
     };
 }
