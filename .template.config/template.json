@@ -8,7 +8,7 @@
   ],
   "identity": "VerticalSlice.Template",
   "name": "Vertical Slice API",
-  "description": "A .NET 10 vertical-slice Web API: source-generated request pipelines, registrations and endpoints, strongly typed IDs, JWT/OAuth auth, organizations, feature flags, caching, EF Core migrations, Docker, Postman sync and integration tests. Ships with a Todos placeholder slice.",
+  "description": "A .NET 11 vertical-slice Web API: source-generated request pipelines, registrations and endpoints, strongly typed IDs, JWT/OAuth auth, organizations, feature flags, caching, EF Core migrations, Docker, Postman sync and integration tests. Ships with a Todos placeholder slice.",
   "shortName": "vertical-slice",
   "tags": {
     "language": "C#",
@@ -93,7 +93,9 @@
             "**/*.DotSettings.user",
             "**/TestResults/**",
             "**/.env",
-            ".postman/**"
+            ".postman/**",
+            "reports/**",
+            "research_notes/**"
           ]
         }
       ]

@@ -19,12 +19,13 @@ Routes are as of the `/api/v1` contract (see "API contract" in the root README).
 - **Path**: Login → Access Resources → Refresh Token → Continue Access → Logout
 - **Endpoints**: 
   - `POST /api/v1/auth/login`
-  - `POST /api/v1/auth/refresh`
+  - `POST /api/v1/auth/refresh` (takes only the refresh token: no access token)
   - `POST /api/v1/auth/logout` (204)
 - **Scenarios**:
   - User logs in and receives access + refresh tokens
   - User accesses protected resources with valid token
-  - User refreshes expired access token using refresh token
+  - User refreshes an expired access token using the refresh token, which then stops working
+  - A used, revoked, expired or made-up refresh token is a 401 `auth.invalid_refresh_token`
   - User continues accessing resources with new token
   - User logs out and tokens are invalidated
   - Attempt to use invalidated tokens fails
@@ -51,7 +52,7 @@ Routes are as of the `/api/v1` contract (see "API contract" in the root README).
   - User creates account and views own profile
   - User updates profile information successfully
   - User views updated profile information
-  - User attempts to view another user's profile (authorization check)
+  - A user in none of the same organizations is a 404; a colleague's profile can be read but not changed (403)
   - Invalid profile update data handling
 
 ### 5. User Account Lifecycle Journey
@@ -62,10 +63,10 @@ Routes are as of the `/api/v1` contract (see "API contract" in the root README).
   - `DELETE /api/v1/users/{id}` (204)
 - **Scenarios**:
   - User account is created in pending state
-  - Admin activates user account
+  - An admin of their organization activates the account
   - User can access resources after activation
-  - Admin deactivates/deletes user account
-  - Deactivated user cannot access resources
+  - The user deletes their own account; nobody else can
+  - A deleted or inactive user cannot sign in (401) or access resources
 
 ## 🏢 Organization Management Journeys
 
@@ -87,12 +88,14 @@ Routes are as of the `/api/v1` contract (see "API contract" in the root README).
   - `POST /api/v1/organizations/{organizationId}/members` (201)
   - `GET /api/v1/organizations/{id}`
 - **Scenarios**:
-  - Admin creates organization user accounts
+  - An organization admin adds members; a plain member gets a 403 and an outsider a 404
   - Users receive invitation and activate accounts
   - Users collaborate within organization context
   - Role-based access control validation
 
 ## 🔑 Permissions and Roles Journey
+
+Creating and changing roles and permissions takes a system admin: anyone else gets a 403. See "Access" in the root README.
 
 ### 8. Permission Management Journey
 - **Path**: Create Role → Create Permissions → Assign to User → Test Access
@@ -104,14 +107,14 @@ Routes are as of the `/api/v1` contract (see "API contract" in the root README).
   - `POST /api/v1/permissions/{id}/deactivate`
   - `PUT /api/v1/permissions/{id}`, `PATCH /api/v1/permissions/{id}`
 - **Scenarios**:
-  - Admin creates custom roles and permissions
+  - System admin creates custom roles and permissions
   - Admin assigns permissions to users
   - Users access resources based on permissions
   - Admin modifies user permissions
   - Access is immediately updated after permission changes
   - Permission activation/deactivation workflow
 
-### 9. Role-Based Access Control Journey
+### 9. Role-Based Access Control Journey ✅ *Covered by `Features/Access/AccessControlTests.cs`*
 - **Path**: Create Users with Different Roles → Test Access Boundaries
 - **Endpoints**:
   - `GET /api/v1/permissions/types`
@@ -127,16 +130,15 @@ Routes are as of the `/api/v1` contract (see "API contract" in the root README).
 ### 10. User Administration Journey
 - **Path**: Admin Login → List Users → View Details → Manage Accounts
 - **Endpoints**:
-  - `GET /api/v1/users` (`q`, `sort`, `limit`, `cursor`)
+  - `GET /api/v1/users` (`q`, `active`, `sort`, `limit`, `cursor`)
   - `GET /api/v1/users/{id}`
-  - `PUT /api/v1/users/{id}`
-  - `DELETE /api/v1/users/{id}` (204)
+  - `POST /api/v1/users/{id}/activate`
 - **Scenarios**:
-  - Admin views all users in system
-  - Admin searches/filters user list
-  - Admin views individual user details
-  - Admin updates user information
-  - Admin activates/deactivates user accounts
+  - A system admin lists every user; anyone else lists the people in their organizations
+  - Searching (`q`), filtering (`active`) and sorting the list
+  - Viewing a user's details
+  - An organization admin activates a member's account
+  - Nobody can edit or delete someone else's account (403)
 
 ## 🔄 Error Handling and Edge Case Journeys
 

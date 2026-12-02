@@ -79,10 +79,9 @@ pkill -f "dotnet.*VerticalSlice.Api"
   - `ValueObjects/` - Domain value objects
 
 ### Command/Query Pattern
-- Commands implement `ICreateHttpRequest<TResponse>` or similar interfaces
-- Handlers implement `ICreateHttpRequestHandler<TCommand, TResponse>`
+- A request is a plain record with a route attribute; its handler implements `IRequestHandler<TRequest, Outcome<TValue, ...errors>>`
 - Input rules live on the request or DTO itself: implement `IValidatable` (see Validation below). Checks that need the database live in the handler: a missing record is a 404, a taken value a 409
-- Endpoints are generated at build time from attributes: `[CreateCommand]`, `[UpdateCommand]`, `[DeleteCommand]`, `[Query]`
+- Endpoints are generated at build time from attributes: `[CreateCommand]`, `[UpdateCommand]` (PUT), `[PatchCommand]`, `[ActionCommand]`, `[DeleteCommand]`, `[Query]`
 - Keep the structure flat: a handler writes its whole query inline. Don't extract filters or scopes into feature-level helpers such as `VisibleTodos` or `OrganizationsOf`, even when several handlers repeat them. `PageAsync` is the one shared query helper. The exceptions are soft delete and tenancy, which every query gets from named query filters (see Query Filters below), so handlers don't write them.
 
 ### Validation
@@ -122,8 +121,8 @@ public sealed record UserCreateDTO : IValidatable
 ### Cross-cutting steps
 There are two kinds, both listed in `Common/Pipeline/PipelineConfiguration.cs` in the order they run:
 
-- **Endpoint filters** (`[assembly: EndpointFilters(...)]`) are minimal API `IEndpointFilter`s with one type parameter, the request. They only run for HTTP calls. Today: `RequestLoggingFilter<T>` (logging and timing), `ValidationFilter<T>` and `FeatureGateFilter<T>`. The endpoint writer adds them inside `ExceptionHandlingFilter`, so what they throw becomes the documented responses.
-- **Pipeline steps** (`[assembly: PipelineSteps(...)]`) implement `IPipelineStep<TRequest, TResponse>`. They also run when a handler sends another request in-process. Today: `ValidationStep<,>` (throws `RequestValidationException`, which becomes the same 400) and `CachingStep<,>`. The generator nests them around the handler, first listed outermost.
+- **Endpoint filters** (`[assembly: EndpointFilters(...)]`) are minimal API `IEndpointFilter`s with one type parameter, the request. They only run for HTTP calls. Today: `RequestLoggingFilter<T>` (logging and timing), `SystemAdminFilter<T>` and `SelfOrAdminFilter<T>` (who may call it), `UnknownQueryParametersFilter<T>`, `ValidationFilter<T>`, `FeatureGateFilter<T>` and `IdempotencyFilter<T>`. One that can answer instead of the handler returns an error's `ToProblem()` and declares it with `[FailsWith]`, so the endpoints it wraps document it.
+- **Pipeline steps** (`[assembly: PipelineSteps(...)]`) implement `IPipelineStep<TRequest, TResponse>`. They also run when a handler sends another request in-process. Today: `ServerErrorLoggingStep<,>` (logs the specific error behind a 500, which the client only sees as `server.error`), `ValidationStep<,>` (answers with `RequestErrors.Invalid`, the same 400) and `CachingStep<,>`. The generator nests them around the handler, first listed outermost.
 
 A filter or step applies to a request only when the request satisfies the step's generic constraints (`where TRequest : IMyMarker`, `class`, `struct`, `new()`, or a constraint mentioning `TResponse`), and, if the step has `[AppliesWhenImplemented(typeof(X<>))]`, when the project has a concrete `X<TheRequest>`. With `[AppliesWhenValidated]`, it applies when the request or a member, at any depth, is `IValidatable`. That's how `ValidationFilter` and `ValidationStep` only wrap requests with rules, and `CachingStep` only requests with an `ICacheKeyBuilder<T>`. Both tools use the same checks (`VerticalSlice.Api.Generator/StepApplicability.cs` and `ValidatedTypes.cs`), so nothing is decided at runtime.
 
@@ -135,7 +134,7 @@ Domain events are raised on entities (`IHasDomainEvent`) and published after `Sa
 The app applies EF migrations from `Common/Persistence/Migrations` at startup, so a schema change needs a migration: `dotnet ef migrations add <Name> --project VerticalSlice.Api --startup-project VerticalSlice.Api --output-dir Common/Persistence/Migrations`. A test fails if the model and migrations differ. The in-memory provider has no migrations and uses `EnsureCreated`.
 
 ### Paginated Lists
-Use `PageAsync` for list endpoints. It orders by the sort key with the ID breaking ties, caps the page size at 100, and seeks past the row in `LastID`. Avoid correlated subqueries or wide columns in the query that sorts: select the page's IDs first, then load those rows.
+Use `PageAsync` for list endpoints. It orders by the sort key with the ID breaking ties, lowers a larger `limit` to 100, and seeks past the row in the signed `cursor`. Avoid correlated subqueries or wide columns in the query that sorts: select the page's IDs first, then load those rows.
 
 ### Query Filters
 Two named EF Core query filters apply to every query. Each is defined in its own file in `Common/Persistence/QueryFilters/`, and its name is a constant on `QueryFilters`.
@@ -165,7 +164,7 @@ Build-time code replaces assembly scanning.
 
 **Endpoints:** before each compile, `VerticalSlice.Api.EndpointWriter` writes `<Feature>Endpoints.cs` into each `Features.*` folder, beside its `Routes.cs`, and `Common/Pipeline/EndpointMappings.cs` to call them all. Each feature file maps its public routed requests on one route group that carries the shared tag, OpenAPI and `ExceptionHandlingFilter`, sorted by route, with short type names (fully qualified only where a short name could be ambiguous). Routes are written as string literals, re-read from the `Routes` constants on every build, because Rider's Endpoints window doesn't discover routes passed as constants. They're real, committed files because Rider's Endpoints window doesn't read source generator output. Don't edit them: change the route attribute or the handler, build, and commit the updated files with your change. The writer recognises its files by their header, and only ever rewrites or deletes those, so a feature folder's own files are safe.
 
-The documented responses come from declarations, not from reading handler bodies. The success status comes from the route attribute and the `Outcome<T, ...>` the handler declares: 200 with `T`, 201 with `Location` for `[CreateCommand]`, and 204 when `T` is `Done`. The errors are the outcome's, plus each wrapping endpoint filter's `[FailsWith]` (the feature gate's 403, the idempotency filter's 400, 409 and 422, and a GET's 400 for an unknown query parameter), plus `RequestErrors.Unauthenticated` (401) for `[Authorize]`. `ProducesErrors` turns them into one problem response per status, and `ErrorResponsesOperationFilter` lists each status's codes in OpenAPI. `HttpContractOperationFilter` adds the headers: `Request-Id`, `Location`, `ETag`, `If-Match`, `If-None-Match`, `Idempotency-Key`, and 429 with `Retry-After` on rate-limited routes.
+The documented responses come from declarations, not from reading handler bodies. The success status comes from the route attribute and the `Outcome<T, ...>` the handler declares: 200 with `T`, 201 with `Location` for `[CreateCommand]`, and 204 when `T` is `Done`. The errors are the outcome's, plus each wrapping endpoint filter's `[FailsWith]` (the feature gate's 403, the idempotency filter's 400, 409 and 422, and a GET's 400 for an unknown query parameter), plus `RequestErrors.Unauthenticated` (401) for `[Authorize]`, `RequestErrors.Malformed` (400) for an ID or body that can't be read, and `RequestErrors.UnsupportedMediaType` (415) for a body. `ProducesErrors` turns them into one problem response per status, and `ErrorResponsesOperationFilter` lists each status's codes in OpenAPI. `HttpContractOperationFilter` adds the headers: `Request-Id`, `Location`, `ETag`, `If-Match`, `If-None-Match`, `Idempotency-Key`, and 429 with `Retry-After` on rate-limited routes; also which endpoints need a token, what each parameter is, and an example of every body (`ContractExamples`). `ContractSchemaFilter` works out each schema's required members.
 
 Mark a request with `[PasswordRateLimited]` to limit its endpoint per client. Use it on routes that handle credentials.
 
@@ -205,8 +204,8 @@ scripts/export-openapi.sh openapi.json
 The sync updates the "VerticalSlice API" spec and its generated collection in that workspace. Don't add requests to that collection, because a sync removes any that aren't in the spec. Fork it instead. Set `baseUrl` in a Postman environment to point at anything other than local dev.
 
 ### Key Technologies
-- **.NET 10** with C# nullable reference types enabled
-- **Entity Framework Core 10** with SQL Server
+- **.NET 11** with C# nullable reference types enabled
+- **Entity Framework Core 11** with SQL Server
 - **Source-generated request pipelines** in place of a mediator library
 - **Source-generated validation** (`IValidatable`, no library) for input rules
 - **Generated view model mappings** (`<Name>ViewModel.Mapping.cs`, written by the endpoint writer) for every view model; there's no AutoMapper

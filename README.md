@@ -37,9 +37,9 @@ Pipeline (source-generated, no mediator library): logging/timing, validation ([g
 
 Every endpoint follows the same rules, so a client handles them all one way. The OpenAPI document at `/swagger` describes each one, headers included, and `.spectral.yaml` lints it against these rules.
 
-**URLs.** Everything is under `/api/v1`, except `/health`. Paths are plural, kebab-case nouns (`/api/v1/todos/{id}`). An action that isn't plain CRUD is a POST to a sub-path (`POST /api/v1/todos/{id}/complete`). IDs are opaque strings. Breaking changes go in `/api/v2`.
+**URLs.** Everything is under `/api/v1`, except `/health`. Paths are plural, kebab-case nouns (`/api/v1/todos/{id}`). An action that isn't plain CRUD is a POST to a sub-path (`POST /api/v1/todos/{id}/complete`). IDs are opaque strings. See [Versioning](#versioning) for how the contract changes.
 
-**Success bodies are the resource itself**, in camelCase JSON, with no envelope. A member with no value is left out. Timestamps are UTC ISO 8601, and enums are strings.
+**Success bodies are the resource itself**, in camelCase JSON, with no envelope. A member with no value is left out. Timestamps are UTC ISO 8601. Enums are strings, and more values can be added, so treat one you don't know as you would a missing one. Booleans are adjectives (`completed`, not `isCompleted`).
 
 | Operation | Status | Body and headers |
 |---|---|---|
@@ -47,8 +47,9 @@ Every endpoint follows the same rules, so a client handles them all one way. The
 | `GET` a list | `200` | `{ "data": [...], "nextCursor": "..." }`; `nextCursor` is left out on the last page |
 | `POST` create | `201` | The resource, with `Location` and `ETag` |
 | `PUT` replace | `200` | The resource |
-| `PATCH` | `200` | The resource. The body is JSON Merge Patch (`application/merge-patch+json`): a member left out keeps its value, and `null` clears it |
-| `POST` action (`/activate`, `/complete`, `/refresh`) | `200` | The resource in its new state. Repeating the action changes nothing and gets the same answer |
+| `PATCH` | `200` | The resource. The body is JSON Merge Patch: a member left out keeps its value, and `null` clears it. Any `Content-Type` but `application/merge-patch+json` is a 415 |
+| `POST` action (`/activate`, `/complete`) | `200` | The resource in its new state. Repeating the action changes nothing and gets the same answer |
+| Sign in, `POST /auth/refresh` | `200` | `{ accessToken, refreshToken, tokenType, expiresIn, ... , user }`. Refresh takes only the refresh token in its body, no access token, and each refresh token works once: store the new one |
 | `DELETE`, logout | `204` | No body |
 
 **Lists** take `limit` (default 20; more than 100 is lowered to 100), `cursor` (the previous page's `nextCursor`), `sort` (a field, with a leading `-` for descending) and, where a list has one, `q` for search. Cursors are opaque and signed. A cursor used with a different sort or filter, an unknown query parameter, or a `limit` below 1 is a 400.
@@ -60,13 +61,13 @@ Every endpoint follows the same rules, so a client handles them all one way. The
   "type": "/problems/todo.not_found",
   "title": "Todo not found",
   "status": 404,
-  "detail": "Todo not found",
+  "detail": "No todo with id 'k5Yq2' exists in your organization.",
   "code": "todo.not_found",
   "traceId": "6f0c2b1d9a8e4f3b8c7d6e5f4a3b2c1d"
 }
 ```
 
-Field failures add `errors`, which maps each field to its messages. Every response documents its codes in OpenAPI, as an enum per status. The statuses are 400 (`request.invalid`, `request.malformed`, `request.unknown_parameter`, `paging.invalid_cursor`), 401 (with `WWW-Authenticate`), 403, 404 (also for another organization's resources, so their existence isn't revealed), 405, 409, 412, 415, 422, 429 (with `Retry-After`) and 500. See the [errors guide](VerticalSlice.Api/Common/Errors/README.md#on-the-wire).
+`title` is the same every time; `detail` says what happened this time and how to fix it. Field failures add `errors`, which maps each field to its messages. Every response documents its codes in OpenAPI, as an enum per status. The statuses are 400 (`request.invalid`, `request.malformed`, `request.unknown_parameter`, `paging.invalid_cursor`), 401 (with `WWW-Authenticate`), 403 (you can see it but may not do this), 404 (also for another organization's resources, so their existence isn't revealed), 405, 409, 412, 415, 422, 429 and 503 (both with `Retry-After`), and 500, which is always `server.error`. See the [errors guide](VerticalSlice.Api/Common/Errors/README.md#on-the-wire).
 
 **Headers.**
 
@@ -77,12 +78,50 @@ Field failures add `errors`, which maps each field to its messages. Every respon
 | `If-None-Match` | request | On `GET`, answered with 304 when the resource hasn't changed |
 | `Idempotency-Key` | request, `POST` and `PATCH`, except sign-in, refresh and registration | Optional, 1 to 255 characters. A retry with the same key and body within 24 hours gets the first response back with `Idempotent-Replayed: true`, and changes nothing. The same key with a different body is a 422. Keys are scoped to the caller |
 | `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` | response, always | API responses are never cached |
+| `Retry-After` | response, on 429 and 503 | Seconds to wait before retrying |
 
-**Tenancy** comes from the token, not the URL: every query is limited to the signed-in user's organizations.
+**Tenancy** comes from the token, not the URL. Organizations, todos and roles are limited to the organizations the signed-in user is an active member of, and users to the people in them. Another organization's resource is a 404, the same as one that doesn't exist.
+
+**Access.** Who may do what:
+
+| Who | Can |
+|---|---|
+| Anyone signed in | Work with their organizations' todos, read the people in them, and edit or delete their own account (nobody else can) |
+| An organization's admin | Add members, activate them, and set the organization's and its members' feature overrides. Whoever creates an organization is its admin |
+| A system admin | Manage roles and permissions, use a feature's kill switch, and read every organization and user |
+
+No endpoint makes someone a system admin. Run this on the server, for someone who has registered (`revoke-system-admin` undoes it):
+
+```bash
+dotnet VerticalSlice.Api.dll grant-system-admin person@example.com      # or: dotnet run -- grant-system-admin ...
+```
+
+With the in-memory database, set `DevDatabase__SystemAdmin__Email` and `DevDatabase__SystemAdmin__Password` instead, and the admin is created at startup.
+
+### Versioning
+
+`v1` only changes in ways existing clients don't notice. These are **additions**, and can ship at any time:
+
+- a new endpoint, an optional request member or query parameter, or a new response member or header
+- a new enum value, or a new error `code` on a status the endpoint already documents
+- different wording in `title`, `detail` or `errors`: clients branch on `code`
+
+So clients must ignore response members they don't know, and handle an unknown enum value or `code`.
+
+These are **breaking**, and go in `/api/v2`, with `v1` still running beside it:
+
+- removing or renaming an endpoint, operation ID, member, parameter, enum value or `code`
+- changing a member's type or format, or what a value means
+- making an optional member required, or adding a rule that refuses what was accepted
+- changing a success status, a default (such as the page size) or who may call an endpoint
+
+When `v2` replaces an endpoint, its `v1` answers carry `Deprecation: @<unix time>` (RFC 9745), `Link: <https://...>; rel="deprecation"` to the migration guide, and, once the date is set, `Sunset: <HTTP date>` (RFC 8594), at least six months after the deprecation. After that date it answers 410. Nothing is deprecated today, so no endpoint sends these.
+
+`operations.txt` in the contract tests lists every endpoint and its operation ID, and a test fails when one changes, because generated clients and AI agents name their methods after them.
 
 **Accepted risk.** `POST /api/v1/auth/register` answers a taken email or phone number with 409 `user.details_taken`, which tells a caller that the account exists. It's kept because the sign-up form needs to say which field to change. The endpoint is rate-limited (20 requests per 10 seconds per IP) to slow down enumeration. A product that has to hide account existence should answer 202 and send the details by email instead.
 
-Lint the OpenAPI document locally with `bash VerticalSlice.Api/scripts/lint-openapi.sh` (needs Node for `npx`).
+**The OpenAPI document** is derived from the code: required members from each body's rules, security from `[Authorize]`, and an example of every body from its types. Put `[Example("...")]` on a member whose name and type don't suggest a value; a test names any that's missing. Lint it locally with `bash VerticalSlice.Api/scripts/lint-openapi.sh` (needs Node for `npx`).
 
 ## Run it
 
@@ -124,7 +163,8 @@ dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations
 ```bash
 bash VerticalSlice.Api/scripts/run-journeys.sh                    # starts the API in memory, runs every journey, stops it
 bash VerticalSlice.Api/scripts/run-journeys.sh -i "04 Todos"      # one folder
-JOURNEYS_BASE_URL=https://localhost:57293 bash VerticalSlice.Api/scripts/run-journeys.sh   # an API that's already running
+JOURNEYS_BASE_URL=https://localhost:57293 JOURNEYS_ADMIN_EMAIL=... JOURNEYS_ADMIN_PASSWORD=... \
+    bash VerticalSlice.Api/scripts/run-journeys.sh                # an API that's already running, with a system admin's sign-in for `06 Permissions`
 ```
 
 When you add a feature, copy the `04 Todos` folder. `postman collection lint "postman/collections/VerticalSlice Journeys"` checks the files.
