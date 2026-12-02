@@ -12,6 +12,7 @@ public sealed partial record UserViewModel : IViewModel<ApplicationUser>, IVersi
     public string Email { get; init; } = string.Empty;
     public string PhoneNumber { get; init; } = string.Empty;
     public bool Active { get; init; }
+    [Example("Team lead")]
     public string Role { get; init; } = string.Empty;
     public string RoleId { get; init; } = string.Empty;
     public DateTime CreatedAt { get; init; }

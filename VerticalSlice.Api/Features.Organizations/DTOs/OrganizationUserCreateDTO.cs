@@ -11,11 +11,13 @@ namespace VerticalSlice.Api.Features.Organizations.DTOs;
 /// </summary>
 public sealed partial record OrganizationUserCreateDTO : IValidatable
 {
+    [Example("ada@acme.example")]
     [Required] public required string OrganizationEmail { get; init; }
 
     /// <summary>The role to give them, one of the organization's. Optional: without it they start with none.</summary>
     public RoleId? RoleId { get; init; }
 
+    [Example("+15550100200")]
     [Required] public required string OrganizationPhone { get; init; }
     [Required] public required UserCreateRequestDTO NewUser { get; init; }
 

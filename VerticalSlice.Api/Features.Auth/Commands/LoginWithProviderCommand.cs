@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Auth.Services;
 using VerticalSlice.Api.Features.Auth.Services.Models;
@@ -29,7 +30,7 @@ using LoginWithProviderOutcome = Outcome<
     description: "Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns an access token, a refresh token and the user."
 )]
 public sealed record LoginWithProviderCommand(
-        [FromRoute] OAuthProvider Provider,
+        [FromRoute, Description("The provider to sign in with.")] OAuthProvider Provider,
         [FromBody] LoginWithProviderRequestDTO Request
     ) : IValidatable, INotReplayableRequest
 {

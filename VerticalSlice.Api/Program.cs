@@ -196,7 +196,7 @@ app.MapGet("/health", () => TypedResults.Ok(HealthStatus.Healthy))
     .WithName("Health")
     .WithSummary("Check the API is up")
     .WithDescription("For container and load balancer probes. Not versioned, and needs no token.")
-    // The exception handler answers any fault here, as everywhere, with a 500 server.unexpected problem.
+    // The exception handler answers any fault here, as everywhere, with a 500 server.error problem.
     .ProducesErrors<Outcome<HealthStatus, ServerErrors.Unexpected>>();
 
 app.MapEndpoints();

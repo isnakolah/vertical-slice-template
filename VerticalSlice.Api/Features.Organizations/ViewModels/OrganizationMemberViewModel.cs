@@ -1,3 +1,4 @@
+using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.Organizations.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.ViewModels;
@@ -10,8 +11,11 @@ public sealed partial record OrganizationMemberViewModel : IViewModel<Organizati
     public string UserId { get; init; } = string.Empty;
     public string FirstName { get; init; } = string.Empty;
     public string LastName { get; init; } = string.Empty;
+    [Example("ada@acme.example")]
     public string OrganizationEmail { get; init; } = string.Empty;
+    [Example("+15550100200")]
     public string OrganizationPhone { get; init; } = string.Empty;
+    [ValuesOf(typeof(OrganizationUserStatus))]
     public string Status { get; init; } = string.Empty;
     public DateTime CreatedAt { get; init; }
 

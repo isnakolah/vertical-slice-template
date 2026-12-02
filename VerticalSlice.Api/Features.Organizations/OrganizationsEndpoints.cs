@@ -42,7 +42,7 @@ internal static class OrganizationsEndpoints
                 .AddEndpointFilter<FeatureGateFilter<OrganizationCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<OrganizationCreateCommand>>()
                 .Produces<OrganizationViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // GET api/v1/organizations/{id}, from Routes.Organizations.Item
             endpoints.MapGet("api/v1/organizations/{id}", static async (
@@ -59,7 +59,7 @@ internal static class OrganizationsEndpoints
                 .AddEndpointFilter<ValidationFilter<GetOrganizationByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetOrganizationByIdQuery>>()
                 .Produces<OrganizationViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
             // POST api/v1/organizations/{organizationId}/members, from Routes.Organizations.Members
             endpoints.MapPost("api/v1/organizations/{organizationId}/members", static async (
@@ -76,7 +76,7 @@ internal static class OrganizationsEndpoints
                 .AddEndpointFilter<FeatureGateFilter<OrganizationUserCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<OrganizationUserCreateCommand>>()
                 .Produces<OrganizationMemberViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RoleNotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RoleNotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             return app;
         }

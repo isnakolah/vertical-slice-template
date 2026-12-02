@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Linq.Expressions;
 using VerticalSlice.Api.Features.Todos.Entities;
 using VerticalSlice.Api.Features.Todos.ViewModels;
@@ -18,7 +19,7 @@ using TodoGetListOutcome = Outcome<
     description: "Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by completed and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is at least 1 (default 20); more than 100 is lowered to 100."
 )]
 public sealed record TodoGetListQuery(
-        [FromQuery] bool? Completed = null,
+        [FromQuery, Description("true for completed todos only, false for open ones only. Leave it out for both.")] bool? Completed = null,
         [FromQuery] string? Q = null,
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,

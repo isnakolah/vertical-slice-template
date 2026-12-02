@@ -62,4 +62,9 @@
       <Folder Include="Web\" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- The frozen operation IDs OpenApiContractTests reads. -->
+        <Content Include="Features/Contract/operations.txt" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>

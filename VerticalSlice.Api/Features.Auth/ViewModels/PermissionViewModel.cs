@@ -9,7 +9,7 @@ public sealed partial record PermissionViewModel : IViewModel<Permission>, IVers
     public PermissionId Id { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
-    public DateTime? DeletedAt { get; init; }
+    [Example("Export reports")]
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
     public bool Active { get; init; }
@@ -20,6 +20,7 @@ public sealed partial record PermissionViewModel : IViewModel<Permission>, IVers
 
     /// <summary>Permission types aren't stored yet, so this is always empty.</summary>
     [MapIgnore]
+    [Example(new string[0])]
     public IEnumerable<string> Types { get; init; } = [];
 
     [JsonIgnore]
@@ -31,6 +32,5 @@ public sealed partial record PermissionViewModel : IViewModel<Permission>, IVers
         Active = from.IsActive,
         CreatedAt = from.CreatedOn,
         UpdatedAt = from.LastUpdatedOn,
-        DeletedAt = from.DeletedOn,
     };
 }

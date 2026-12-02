@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Linq.Expressions;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
@@ -18,7 +19,7 @@ using UserGetListOutcome = Outcome<
     description: "Returns a page of the users you can see (yourself, and the people in your organizations; everyone, for a system admin) as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by active and by q, which matches the start of a first name, last name or email. sort is createdAt, firstName, lastName or email, with a leading '-' for descending (default -createdAt). limit is at least 1 (default 20); more than 100 is lowered to 100."
 )]
 public sealed record UserGetListQuery(
-        [FromQuery] bool? Active = null,
+        [FromQuery, Description("true for active users only, false for inactive ones only. Leave it out for both.")] bool? Active = null,
         [FromQuery] string? Q = null,
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,

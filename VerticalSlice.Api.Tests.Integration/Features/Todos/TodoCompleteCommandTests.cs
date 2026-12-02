@@ -108,8 +108,8 @@ public class TodoCompleteCommandTests(
             .ToDictionary(metadata => metadata.StatusCode, metadata => metadata.Codes)
             .Should().BeEquivalentTo(new Dictionary<int, string[]>
             {
-                // The idempotency filter's [FailsWith]: POST endpoints take an Idempotency-Key.
-                [400] = ["idempotency.key_invalid"],
+                // An ID that can't be read, and the idempotency filter's [FailsWith]: POST endpoints take an Idempotency-Key.
+                [400] = ["request.malformed", "idempotency.key_invalid"],
                 // The authentication challenge, documented for every [Authorize] endpoint.
                 [401] = ["request.unauthenticated"],
                 // The feature gate's [FailsWith], not the handler's.

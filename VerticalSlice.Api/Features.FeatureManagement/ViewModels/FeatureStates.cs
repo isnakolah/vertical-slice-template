@@ -7,7 +7,10 @@ namespace VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 public sealed record FeatureOverrideState
 {
     public string FeatureId { get; init; } = string.Empty;
+    // One of the two is sent, so the example of both PUTs shows neither.
+    [Example]
     public string? OrganizationId { get; init; }
+    [Example]
     public string? UserId { get; init; }
     public bool Enabled { get; init; }
     public DateTime UpdatedAt { get; init; }

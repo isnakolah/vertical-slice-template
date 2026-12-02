@@ -9,12 +9,17 @@ namespace VerticalSlice.Api.Features.Organizations.DTOs;
 /// </summary>
 public sealed partial record OrganizationCreateRequestDTO : IValidatable
 {
+    [Example("Acme")]
     public string Name { get; init; } = string.Empty;
+    [Example("acme")]
     public string Slug { get; init; } = string.Empty;
     public string? Description { get; init; }
     public OrganizationStatus Status { get; init; }
+    [Example("https://acme.example")]
     public string? WebsiteUrl { get; init; }
+    [Example("hello@acme.example")]
     public string? ContactEmail { get; init; }
+    [Example("+1 (555) 010-0300")]
     public string? ContactPhone { get; init; }
 
     public AddressCreateDTO[] Addresses { get; init; } = [];

@@ -47,7 +47,7 @@ rules:
   api-problem-has-code:
     description: Every documented problem lists the codes it can carry, for clients to branch on.
     severity: error
-    given: $.paths.*[get,put,post,patch,delete].responses[?(@property.match(/^[45]/) && @property != '401' && @property != '429')].content['application/problem+json'].schema.properties
+    given: $.paths.*[get,put,post,patch,delete].responses[?(@property.match(/^[45]/))].content['application/problem+json'].schema.properties
     then:
       field: code
       function: truthy
@@ -88,3 +88,55 @@ rules:
       function: pattern
       functionOptions:
         match: "^application/merge-patch\\+json$"
+
+  api-request-has-example:
+    description: Every request body has an example, for people and agents to copy.
+    severity: error
+    given: $.paths.*[get,put,post,patch,delete].requestBody.content.*
+    then:
+      field: example
+      function: truthy
+
+  api-response-has-example:
+    description: Every response body has an example; an error has one per code.
+    severity: error
+    given: $.paths.*[get,put,post,patch,delete].responses.*.content.*
+    then:
+      function: xor
+      functionOptions:
+        properties: [example, examples]
+
+  api-parameter-description:
+    description: Every parameter says what it's for.
+    severity: error
+    given: $.paths.*[get,put,post,patch,delete].parameters[*]
+    then:
+      field: description
+      function: truthy
+
+  api-parameter-camel-case:
+    description: Path and query parameters are camelCase, as they're sent.
+    severity: error
+    given: $.paths.*[get,put,post,patch,delete].parameters[?(@.in != 'header')]
+    then:
+      field: name
+      function: pattern
+      functionOptions:
+        match: "^[a-z][a-zA-Z0-9]*$"
+
+  api-boolean-names:
+    description: Booleans are adjectives, such as completed, not isCompleted.
+    severity: error
+    given: $.components.schemas[*].properties[?(@.type == 'boolean')]~
+    then:
+      function: pattern
+      functionOptions:
+        notMatch: "^(is|has)[A-Z]"
+
+  api-no-document-wide-security:
+    description: Security is per operation, because sign-in and the health check need no token.
+    severity: error
+    given: $
+    then:
+      field: security
+      function: falsy

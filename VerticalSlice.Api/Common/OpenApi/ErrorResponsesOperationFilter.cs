@@ -30,9 +30,19 @@ internal sealed class ErrorResponsesOperationFilter : IOperationFilter
 
             concrete.Description = error.Description;
             concrete.Content ??= new Dictionary<string, IOpenApiMediaType>();
-            concrete.Content[ProblemContentType] = new OpenApiMediaType { Schema = ProblemSchema(error) };
+            concrete.Content[ProblemContentType] = ProblemContent(error);
         }
     }
+
+    /// <summary>An error response's body: its schema, and an example of each problem it can be, by code.</summary>
+    internal static OpenApiMediaType ProblemContent(ErrorResponseMetadata error) => new OpenApiMediaType
+    {
+        Schema = ProblemSchema(error),
+        Examples = error.Errors
+            .Select(ProblemExamples.Of)
+            .DistinctBy(problem => problem.Code)
+            .ToDictionary(problem => problem.Code, problem => (IOpenApiExample)new OpenApiExample { Summary = problem.Title, Value = problem.Body }),
+    };
 
     // What OutcomeHttpExtensions.ToProblemDetails writes, field for field.
     private static OpenApiSchema ProblemSchema(ErrorResponseMetadata error)
@@ -40,9 +50,9 @@ internal sealed class ErrorResponsesOperationFilter : IOperationFilter
         Dictionary<string, IOpenApiSchema> properties = new Dictionary<string, IOpenApiSchema>
         {
             ["type"] = Text("A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."),
-            ["title"] = Text("A sentence for people, the same for every occurrence of the error; don't branch on it."),
+            ["title"] = Text("What kind of error this is, for people. The same every time; branch on code instead."),
             ["status"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Enum = [JsonValue.Create(error.StatusCode)] },
-            ["detail"] = Text("A sentence for people about this occurrence."),
+            ["detail"] = Text("What went wrong this time and how to fix it, for people."),
             ["instance"] = Text(),
             ["code"] = new OpenApiSchema
             {

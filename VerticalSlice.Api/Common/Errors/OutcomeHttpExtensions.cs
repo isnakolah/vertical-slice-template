@@ -124,7 +124,7 @@ public static class OutcomeHttpExtensions
                 // ErrorResponsesOperationFilter puts that back from ErrorResponseMetadata.
                 builder.WithMetadata(
                     new ProducesResponseTypeMetadata(status, body, [ProblemContentType]) { Description = description },
-                    new ErrorResponseMetadata(status, description, codes, body == typeof(HttpValidationProblemDetails)));
+                    new ErrorResponseMetadata(status, description, codes, body == typeof(HttpValidationProblemDetails)) { Errors = errors });
             }
 
             return builder;
@@ -184,4 +184,8 @@ public static class OutcomeHttpExtensions
 /// Which errors an endpoint answers a status with, such as <c>TodoErrors.NotFound</c> for 404, the codes they send
 /// and whether the body carries an <c>errors</c> map. ErrorResponsesOperationFilter turns it into the OpenAPI response.
 /// </summary>
-public sealed record ErrorResponseMetadata(int StatusCode, string Description, IReadOnlyList<string> Codes, bool HasFieldErrors);
+public sealed record ErrorResponseMetadata(int StatusCode, string Description, IReadOnlyList<string> Codes, bool HasFieldErrors)
+{
+    /// <summary>The error types themselves, for the examples: one problem for each.</summary>
+    public IReadOnlyList<Type> Errors { get; init; } = [];
+}

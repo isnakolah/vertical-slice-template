@@ -112,6 +112,26 @@ Func<TypeFacts, bool> Gets(string filterName)
     return request => filter is not null && FiltersOf(request).Any(closed => closed.StartsWith(prefix, StringComparison.Ordinal));
 }
 
+// What ASP.NET itself can refuse before any filter runs, from how the request is bound: a value that isn't text can be
+// unreadable (an ID, a number, a date), and a body can also be in the wrong content type.
+IEnumerable<string> BindingErrorsOf(INamedTypeSymbol request)
+{
+    (ITypeSymbol Type, string Source)[] bound = request.InstanceConstructors
+        .SelectMany(constructor => constructor.Parameters.Select(parameter => (parameter.Type, Attributes: parameter.GetAttributes())))
+        .Concat(request.GetMembers().OfType<IPropertySymbol>().Select(property => (property.Type, Attributes: property.GetAttributes())))
+        .SelectMany(member => member.Attributes.Select(attribute => (member.Type, Source: attribute.AttributeClass?.ToDisplayString() ?? "")))
+        .Where(member => member.Source is "Microsoft.AspNetCore.Mvc.FromRouteAttribute" or "Microsoft.AspNetCore.Mvc.FromQueryAttribute" or "Microsoft.AspNetCore.Mvc.FromBodyAttribute")
+        .ToArray();
+
+    bool hasBody = bound.Any(member => member.Source == "Microsoft.AspNetCore.Mvc.FromBodyAttribute");
+
+    if (hasBody || bound.Any(member => member.Type.SpecialType != SpecialType.System_String))
+        yield return "global::VerticalSlice.Api.RequestErrors.Malformed";
+
+    if (hasBody)
+        yield return "global::VerticalSlice.Api.RequestErrors.UnsupportedMediaType";
+}
+
 // The errors each of a request's filters declares with [FailsWith], for its ProducesErrors. An [Authorize] request
 // can also be refused by authentication itself, before any filter runs: JwtBearerEvents.OnChallenge answers with
 // RequestErrors.Unauthenticated. Listing it here puts it in the same 401 entry as any 401 the handler returns
@@ -126,7 +146,7 @@ IReadOnlyList<string> FilterErrorsOf(TypeFacts request)
 
     return symbol is null
         ? []
-        : authenticationErrors.Concat(endpointFilters
+        : authenticationErrors.Concat(BindingErrorsOf(symbol)).Concat(endpointFilters
             .Where(filter => Wraps(filter, symbol, request))
             .SelectMany(filter => filter.GetAttributes())
             .Where(attribute => attribute.AttributeClass?.ToDisplayString() == "VerticalSlice.Api.FailsWithAttribute")

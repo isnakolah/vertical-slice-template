@@ -1,4 +1,10 @@
+using System.ComponentModel;
 using System.Globalization;
+using System.Reflection;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -8,6 +14,9 @@ namespace VerticalSlice.Api;
 /// <summary>
 /// Documents the protocol every endpoint follows, which ASP.NET's own metadata leaves out of the OpenAPI document:
 /// <list type="bullet">
+/// <item>The access token, on the endpoints that need one and no others.</item>
+/// <item>What each parameter is, under the camelCase name it's sent with.</item>
+/// <item>An example of every request and success body (<see cref="ContractExamples"/>).</item>
 /// <item><c>Request-Id</c> on every response (<see cref="ApiHeadersMiddleware"/>).</item>
 /// <item><c>Location</c> on a 201, and <c>ETag</c> on any success whose body has a version (<see cref="IVersioned"/>).</item>
 /// <item>For a GET of a versioned resource, <c>If-None-Match</c> and the 304 it can answer with.</item>
@@ -20,11 +29,25 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
 {
     private const string ProblemContentType = "application/problem+json";
 
+    // What a parameter means on every endpoint that has it. One that's a feature's own carries [Description].
+    private static readonly Dictionary<string, string> SharedParameters = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["cursor"] = "The previous page's nextCursor. Leave it out for the first page. Only valid with the same sort and filters.",
+        ["limit"] = $"How many items a page holds: at least 1, {Paging.DefaultLimit} by default. More than {Paging.MaxLimit} is lowered to {Paging.MaxLimit}.",
+        ["sort"] = "The field to sort by, with a leading '-' for descending. The endpoint's description lists the fields.",
+        ["q"] = "Text to search for. The endpoint's description says what it matches.",
+        ["If-Match"] = "Optional. The ETag of the version you read: the request is refused with 412 if the resource has changed since.",
+    };
+
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
         string method = context.ApiDescription.HttpMethod ?? "";
         bool versioned = context.ApiDescription.SupportedResponseTypes
             .Any(response => response.StatusCode is >= 200 and < 300 && response.Type?.IsAssignableTo(typeof(IVersioned)) == true);
+
+        RequireToken(operation, context);
+        DescribeParameters(operation, context);
+        AddExamples(operation, context);
 
         // Where IdempotencyFilter runs, its errors are documented.
         bool idempotent = context.ApiDescription.ActionDescriptor.EndpointMetadata
@@ -69,6 +92,76 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
         }
     }
 
+    private static readonly ErrorResponseMetadata RateLimited = new ErrorResponseMetadata(
+        StatusCodes.Status429TooManyRequests,
+        "RequestErrors.RateLimited",
+        [new RequestErrors.RateLimited().Code],
+        HasFieldErrors: false) { Errors = [typeof(RequestErrors.RateLimited)] };
+
+    private static void RequireToken(OpenApiOperation operation, OperationFilterContext context)
+    {
+        IList<object> metadata = context.ApiDescription.ActionDescriptor.EndpointMetadata;
+
+        if (!metadata.OfType<IAuthorizeData>().Any() || metadata.OfType<IAllowAnonymous>().Any())
+            return;
+
+        operation.Security =
+        [
+            new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = [] },
+        ];
+    }
+
+    private static void DescribeParameters(OpenApiOperation operation, OperationFilterContext context)
+    {
+        foreach (OpenApiParameter parameter in (operation.Parameters ?? []).OfType<OpenApiParameter>())
+        {
+            // ASP.NET binds query names whatever their case, and reports them as the C# property is written.
+            if (parameter.In == ParameterLocation.Query)
+                parameter.Name = JsonNamingPolicy.CamelCase.ConvertName(parameter.Name!);
+
+            parameter.Description = DescriptionOf(parameter, context) ?? parameter.Description;
+        }
+    }
+
+    private static string? DescriptionOf(OpenApiParameter parameter, OperationFilterContext context)
+    {
+        if (SharedParameters.TryGetValue(parameter.Name!, out string? shared))
+            return shared;
+
+        string? own = context.ApiDescription.ParameterDescriptions
+            .Where(description => string.Equals(description.Name, parameter.Name, StringComparison.OrdinalIgnoreCase))
+            .Select(description => (description.ParameterDescriptor as IParameterInfoParameterDescriptor)?.ParameterInfo.GetCustomAttribute<DescriptionAttribute>()?.Description)
+            .FirstOrDefault();
+
+        if (own is not null || parameter.In != ParameterLocation.Path || !parameter.Name!.EndsWith("id", StringComparison.OrdinalIgnoreCase))
+            return own;
+
+        // "{organizationId}" is the organization's; "{id}" is its collection's: /todos/{id} is a todo's.
+        string owner = parameter.Name.Length > 2
+            ? parameter.Name[..^2]
+            : context.ApiDescription.RelativePath!.Split('/').TakeWhile(segment => segment != "{id}").Last().TrimEnd('s');
+
+        return $"The {owner}'s ID, as the API sent it.";
+    }
+
+    private static void AddExamples(OpenApiOperation operation, OperationFilterContext context)
+    {
+        Type? body = context.ApiDescription.ParameterDescriptions.FirstOrDefault(parameter => parameter.Source.Id == "Body")?.Type;
+
+        if (body is not null)
+            foreach (OpenApiMediaType content in (operation.RequestBody?.Content?.Values ?? []).OfType<OpenApiMediaType>())
+                content.Example = ContractExamples.Of(body);
+
+        foreach (ApiResponseType success in context.ApiDescription.SupportedResponseTypes.Where(response => response.StatusCode is >= 200 and < 300 && response.Type is not null))
+        {
+            if (operation.Responses?.TryGetValue(success.StatusCode.ToString(CultureInfo.InvariantCulture), out IOpenApiResponse? response) != true)
+                continue;
+
+            foreach (OpenApiMediaType content in (response!.Content?.Values ?? []).OfType<OpenApiMediaType>())
+                content.Example = ContractExamples.Of(success.Type!);
+        }
+    }
+
     private static void AddHeaderParameter(OpenApiOperation operation, string name, string description)
     {
         operation.Parameters ??= new List<IOpenApiParameter>();
@@ -98,7 +191,7 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
             },
             Content = new Dictionary<string, IOpenApiMediaType>
             {
-                [ProblemContentType] = new OpenApiMediaType { Schema = new OpenApiSchemaReference("ProblemDetails") },
+                [ProblemContentType] = ErrorResponsesOperationFilter.ProblemContent(RateLimited),
             },
         };
     }

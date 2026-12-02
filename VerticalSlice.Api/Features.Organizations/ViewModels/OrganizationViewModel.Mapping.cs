@@ -3,6 +3,7 @@
 // Projection or From in the view model yourself, and this file leaves that member out.
 #nullable enable
 
+using VerticalSlice.Api.Features.Organizations.Enums;
 using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.Organizations.Entities;
 

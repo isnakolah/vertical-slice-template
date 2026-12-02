@@ -7,9 +7,12 @@ namespace VerticalSlice.Api.Features.Todos.ViewModels;
 public sealed partial record TodoViewModel : IViewModel<Todo>, IVersioned
 {
     public string Id { get; init; } = string.Empty;
+    [Example("Write the API contract")]
     public string Title { get; init; } = "";
+    [Example("One page, with examples.")]
     public string? Notes { get; init; }
     public bool Completed { get; init; }
+    [Example("2026-12-01T11:30:00Z")]
     public DateTime? CompletedAt { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }

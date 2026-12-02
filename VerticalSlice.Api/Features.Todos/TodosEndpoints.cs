@@ -43,7 +43,7 @@ internal static class TodosEndpoints
                 .AddEndpointFilter<ValidationFilter<TodoGetListQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoGetListQuery>>()
                 .Produces<Page<TodoViewModel>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<Page<TodoViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Page<TodoViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
             // POST api/v1/todos, from Routes.Todos.Collection
             endpoints.MapPost("api/v1/todos", static async (
@@ -59,7 +59,7 @@ internal static class TodosEndpoints
                 .AddEndpointFilter<FeatureGateFilter<TodoCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<TodoCreateCommand>>()
                 .Produces<TodoViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<TodoViewModel, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<TodoViewModel, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // GET api/v1/todos/{id}, from Routes.Todos.Item
             endpoints.MapGet("api/v1/todos/{id}", static async (
@@ -75,7 +75,7 @@ internal static class TodosEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<TodoGetByIdQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoGetByIdQuery>>()
                 .Produces<TodoViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/todos/{id}, from Routes.Todos.Item
             endpoints.MapPut("api/v1/todos/{id}", static async (
@@ -90,7 +90,7 @@ internal static class TodosEndpoints
                 .AddEndpointFilter<ValidationFilter<TodoUpdateCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoUpdateCommand>>()
                 .Produces<TodoViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
 
             // PATCH api/v1/todos/{id}, from Routes.Todos.Item
             endpoints.MapPatch("api/v1/todos/{id}", static async (
@@ -107,7 +107,7 @@ internal static class TodosEndpoints
                 .AddEndpointFilter<FeatureGateFilter<TodoPatchCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<TodoPatchCommand>>()
                 .Produces<TodoViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // DELETE api/v1/todos/{id}, from Routes.Todos.Item
             endpoints.MapDelete("api/v1/todos/{id}", static async (
@@ -120,7 +120,7 @@ internal static class TodosEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<RequestLoggingFilter<TodoDeleteCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<TodoDeleteCommand>>()
-                .ProducesErrors<Outcome<Done, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Done, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled));
 
             // POST api/v1/todos/{id}/complete, from Routes.Todos.Complete
             endpoints.MapPost("api/v1/todos/{id}/complete", static async (
@@ -135,7 +135,7 @@ internal static class TodosEndpoints
                 .AddEndpointFilter<FeatureGateFilter<TodoCompleteCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<TodoCompleteCommand>>()
                 .Produces<TodoViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             return app;
         }

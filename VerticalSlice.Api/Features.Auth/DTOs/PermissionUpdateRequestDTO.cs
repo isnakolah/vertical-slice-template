@@ -5,6 +5,8 @@ namespace VerticalSlice.Api.Features.UserManagement.DTOs;
 public sealed record PermissionUpdateRequestDTO : IValidatable
 {
     public string Description { get; init; } = "";
+    /// <summary>Which permission types to turn on or off, by name.</summary>
+    [Example]
     public Dictionary<string, bool>? PermissionTypeToggles { get; init; }
 
     public void Validate(Rules rules)

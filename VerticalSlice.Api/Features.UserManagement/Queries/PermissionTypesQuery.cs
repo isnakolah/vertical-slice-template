@@ -3,7 +3,7 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 namespace VerticalSlice.Api.Features.UserManagement.Queries;
 
 using PermissionTypesOutcome = Outcome<
-    Page<string>,
+    Page<PermissionType>,
     ServerErrors.Unexpected>;
 
 [Authorize]
@@ -21,6 +21,6 @@ public sealed class PermissionTypesQueryHandler
 {
     public Task<PermissionTypesOutcome> HandleAsync(PermissionTypesQuery request, CancellationToken cancellationToken)
     {
-        return Task.FromResult<PermissionTypesOutcome>(Page.Of(Enum.GetNames<PermissionType>()));
+        return Task.FromResult<PermissionTypesOutcome>(Page.Of(Enum.GetValues<PermissionType>()));
     }
 }

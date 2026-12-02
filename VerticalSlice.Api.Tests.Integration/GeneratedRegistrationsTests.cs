@@ -120,7 +120,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         // The success body is the handler's value, bare; its status comes from the route attribute. Every error
         // status is one problem response, with an errors map when any error at that status names fields. Not listed
         // here, because SharedResponsesOf adds them: the 500, [Authorize]'s 401, the 400 from validation, unknown
-        // query parameters or a bad Idempotency-Key, and the 422 for a reused Idempotency-Key.
+        // query parameters, a bad Idempotency-Key or a value that can't be read, the 415 of one with a body, and the 422 for a reused Idempotency-Key.
         Dictionary<string, (int Status, Type Body)[]> handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
         {
             // [CreateCommand]: 201 with the resource. 409 names fields for RoleNameTaken; the gate's 403.
@@ -248,14 +248,22 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         string verb = RouteOf(request)!.Value.Verb;
         bool idempotencyKeyed = verb is "POST" or "PATCH" && !request.IsAssignableTo(typeof(INotReplayableRequest));
 
-        // ValidationFilter (RequestErrors.Invalid), UnknownQueryParametersFilter on GET and IdempotencyFilter on
-        // POST and PATCH (IdempotencyErrors.KeyInvalid) all answer 400 with field errors.
-        if ((HasRules(request) || verb == "GET" || idempotencyKeyed) && ownResponses.All(r => r.Status != 400))
+        ParameterInfo[] bound = request.GetConstructors().SelectMany(constructor => constructor.GetParameters()).ToArray();
+        bool hasBody = bound.Any(parameter => parameter.GetCustomAttribute<FromBodyAttribute>() is not null);
+        bool hasId = bound.Any(parameter => parameter.GetCustomAttribute<FromRouteAttribute>() is not null);
+
+        // ValidationFilter (RequestErrors.Invalid), UnknownQueryParametersFilter on GET, IdempotencyFilter on POST and
+        // PATCH (IdempotencyErrors.KeyInvalid) and binding (RequestErrors.Malformed) all answer 400 with field errors.
+        if ((HasRules(request) || verb == "GET" || idempotencyKeyed || hasBody || hasId) && ownResponses.All(r => r.Status != 400))
             shared.Add((400, typeof(HttpValidationProblemDetails)));
 
         // The authentication challenge, RequestErrors.Unauthenticated, unless the handler's own 401 is listed.
         if (request.GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>() is not null && ownResponses.All(r => r.Status != 401))
             shared.Add((401, typeof(ProblemDetails)));
+
+        // Routing, before anything else runs: the body is in another content type.
+        if (hasBody)
+            shared.Add((415, typeof(ProblemDetails)));
 
         if (idempotencyKeyed && ownResponses.All(r => r.Status != 422))
             shared.Add((422, typeof(ProblemDetails)));

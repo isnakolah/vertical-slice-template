@@ -7,6 +7,7 @@ public sealed record UserUpdateRequestDTO : IValidatable
     public string LastName { get; init; } = string.Empty;
     public string Email { get; init; } = string.Empty;
     public string PhoneNumber { get; init; } = string.Empty;
+    [Example("https://app.example.com/people/ada.png")]
     public string ProfileImageUrl { get; init; } = string.Empty;
 
     public void Validate(Rules rules)

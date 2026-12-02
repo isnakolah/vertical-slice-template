@@ -75,7 +75,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetOrganizationFeaturesQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetOrganizationFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
             // GET api/v1/features/users/{userId}, from Routes.Features.User
             endpoints.MapGet("api/v1/features/users/{userId}", static async (
@@ -92,7 +92,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetUserFeaturesQuery>>()
                 .AddEndpointFilter<FeatureGateFilter<GetUserFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.UnknownParameters), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/features/{featureId}/kill-switch, from Routes.Features.KillSwitch
             endpoints.MapPut("api/v1/features/{featureId}/kill-switch", static async (
@@ -107,7 +107,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<SystemAdminFilter<FeatureKillSwitchCommand>>()
                 .AddEndpointFilter<ValidationFilter<FeatureKillSwitchCommand>>()
                 .Produces<FeatureKillSwitchState>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<FeatureKillSwitchState, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Forbidden));
+                .ProducesErrors<Outcome<FeatureKillSwitchState, FeatureErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden));
 
             // PUT api/v1/features/{featureId}/organizations/{organizationId}, from Routes.Features.OrganizationState
             endpoints.MapPut("api/v1/features/{featureId}/organizations/{organizationId}", static async (
@@ -122,7 +122,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<ValidationFilter<ToggleOrganizationFeatureCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<ToggleOrganizationFeatureCommand>>()
                 .Produces<FeatureOverrideState>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
 
             // PUT api/v1/features/{featureId}/users/{userId}, from Routes.Features.UserState
             endpoints.MapPut("api/v1/features/{featureId}/users/{userId}", static async (
@@ -137,7 +137,7 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<ValidationFilter<ToggleUserFeatureCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<ToggleUserFeatureCommand>>()
                 .Produces<FeatureOverrideState>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
 
             return app;
         }

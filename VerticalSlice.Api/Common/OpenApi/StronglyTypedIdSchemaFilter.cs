@@ -13,6 +13,7 @@ internal sealed class StronglyTypedIdSchemaFilter : ISchemaFilter
 
         concrete.Type = JsonSchemaType.String;
         concrete.Format = null;
+        concrete.Description = "An opaque ID. Send it back exactly as you got it.";
         concrete.Properties?.Clear();
         concrete.Required?.Clear();
         concrete.AdditionalPropertiesAllowed = true;

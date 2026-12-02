@@ -29,27 +29,19 @@ public static class ServiceRegistrationExtensions
 
             genOptions.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
             {
-                Description = "JWT Authorization header using the Bearer scheme. Enter 'Bearer' [space] and then your token in the text input below. Example: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'",
-                Name = "Authorization",
-                In = ParameterLocation.Header,
+                Description = "The accessToken from signing in, sent as Authorization: Bearer <token>. When it expires, get a new one from POST /api/v1/auth/refresh.",
                 Type = SecuritySchemeType.Http,
                 Scheme = "bearer",
                 BearerFormat = "JWT"
             });
 
-            genOptions.AddSecurityRequirement(document => new OpenApiSecurityRequirement
-            {
-                [new OpenApiSecuritySchemeReference("Bearer", document)] = []
-            });
-
+            // No requirement for the whole document: HttpContractOperationFilter adds one to each endpoint that needs a token.
             genOptions.SchemaFilter<StronglyTypedIdSchemaFilter>();
+            genOptions.SchemaFilter<ContractSchemaFilter>();
             genOptions.OperationFilter<ErrorResponsesOperationFilter>();
             genOptions.OperationFilter<HttpContractOperationFilter>();
-            genOptions.MapType<SensitiveString>(() => new OpenApiSchema
-            {
-                Type = JsonSchemaType.String,
-                Format = "string"
-            });
+            genOptions.DocumentFilter<UnusedSchemasDocumentFilter>();
+            genOptions.MapType<SensitiveString>(() => new OpenApiSchema { Type = JsonSchemaType.String });
         });
 
         // Endpoints serialize with the HTTP JSON options. Without this, Swashbuckle reads MVC's and documents enums as integers.

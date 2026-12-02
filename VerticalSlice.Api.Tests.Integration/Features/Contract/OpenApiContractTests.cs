@@ -1,3 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.Swagger;
 
@@ -91,6 +95,185 @@ public class OpenApiContractTests(CustomWebApplicationFactory factory) : IClassF
         problem.Properties.Keys.Should().NotContain(["success", "message", "timestamp"]);
         problem.Required.Should().BeEquivalentTo("type", "title", "status", "detail", "code", "traceId");
     }
+
+    [Fact(DisplayName = "OpenAPI: an endpoint that needs a token says so, and one that doesn't has no security requirement")]
+    public void Security_MatchesAuthorization()
+    {
+        (_document.Security ?? []).Should().BeEmpty(because: "a requirement for the whole document would cover sign-in too");
+
+        Operation("/api/v1/todos", HttpMethod.Get).Security.Should().ContainSingle();
+
+        Operation("/api/v1/auth/login", HttpMethod.Post).Security.Should().BeNullOrEmpty();
+        Operation("/api/v1/auth/login/{provider}", HttpMethod.Post).Security.Should().BeNullOrEmpty();
+        Operation("/api/v1/auth/refresh", HttpMethod.Post).Security.Should().BeNullOrEmpty();
+        Operation("/api/v1/auth/register", HttpMethod.Post).Security.Should().BeNullOrEmpty();
+        Operation("/health", HttpMethod.Get).Security.Should().BeNullOrEmpty();
+    }
+
+    [Fact(DisplayName = "OpenAPI: every parameter is named as it's sent and described")]
+    public void EveryParameter_IsNamedAndDescribed()
+    {
+        foreach ((string name, OpenApiOperation operation) in Operations())
+        foreach (IOpenApiParameter parameter in operation.Parameters ?? [])
+        {
+            parameter.Description.Should().NotBeNullOrWhiteSpace(because: $"{name} takes {parameter.Name}: add [Description] to it if it's the feature's own");
+
+            if (parameter.In != ParameterLocation.Header)
+                parameter.Name.Should().MatchRegex("^[a-z][a-zA-Z0-9]*$", because: $"{name} takes it in camelCase");
+        }
+    }
+
+    [Fact(DisplayName = "OpenAPI: a merge patch documents its members as bare values, nullable only when null clears them")]
+    public void Patch_DocumentsBareValues()
+    {
+        IOpenApiSchema patch = _document.Components!.Schemas!["TodoPatchDTO"];
+
+        patch.Required.Should().BeNullOrEmpty(because: "a member left out of a patch keeps its value");
+        patch.Properties!["title"].Type.Should().Be(JsonSchemaType.String);
+        patch.Properties["notes"].Type.Should().Be(JsonSchemaType.String | JsonSchemaType.Null);
+    }
+
+    [Fact(DisplayName = "OpenAPI: a request body requires what its rules refuse to go without, and nothing else")]
+    public void Request_RequiresWhatItsRulesDo()
+    {
+        IDictionary<string, IOpenApiSchema> schemas = _document.Components!.Schemas!;
+
+        schemas["TodoCreateDTO"].Required.Should().BeEquivalentTo("title");
+        schemas["UserCreateRequestDTO"].Required.Should().BeEquivalentTo("firstName", "lastName", "email", "password", "phoneNumber");
+        schemas["OrganizationCreateRequestDTO"].Required.Should().BeEquivalentTo("name", "slug", "addresses");
+        schemas["FeatureStateDTO"].Required.Should().BeEquivalentTo("enabled");
+        schemas["FeatureStateDTO"].Properties!["enabled"].Type.Should().Be(JsonSchemaType.Boolean, because: "null is refused");
+    }
+
+    [Fact(DisplayName = "OpenAPI: a response requires the members that are always sent; the rest are left out, never null")]
+    public void Response_RequiresWhatIsAlwaysSent()
+    {
+        IOpenApiSchema todo = _document.Components!.Schemas!["TodoViewModel"];
+
+        todo.Required.Should().BeEquivalentTo("id", "title", "completed", "createdAt");
+        todo.Properties!.Values.Should().OnlyContain(member => (member.Type & JsonSchemaType.Null) != JsonSchemaType.Null);
+
+        _document.Components.Schemas["TodoViewModelPage"].Required.Should().BeEquivalentTo("data");
+    }
+
+    [Fact(DisplayName = "OpenAPI: booleans are adjectives (completed, not isCompleted) and never null in a response")]
+    public void Booleans_AreAdjectives()
+    {
+        foreach ((string schema, IOpenApiSchema type) in _document.Components!.Schemas!)
+        foreach ((string name, IOpenApiSchema member) in type.Properties ?? new Dictionary<string, IOpenApiSchema>())
+        {
+            if (member.Type is not { } kind || !kind.HasFlag(JsonSchemaType.Boolean))
+                continue;
+
+            name.Should().NotMatchRegex("^(is|has)[A-Z]", because: $"{schema}.{name} is a boolean on the wire");
+            kind.Should().Be(JsonSchemaType.Boolean, because: $"{schema}.{name} is true or false, never null");
+        }
+    }
+
+    [Fact(DisplayName = "OpenAPI: every body has an example with all its required members")]
+    public void EveryBody_HasACompleteExample()
+    {
+        foreach ((string name, OpenApiOperation operation) in Operations())
+        {
+            foreach (IOpenApiMediaType content in operation.RequestBody?.Content?.Values ?? [])
+                ShouldBeComplete(content.Example, content.Schema!, $"{name}'s request");
+
+            foreach ((string status, IOpenApiResponse response) in operation.Responses!)
+            foreach (IOpenApiMediaType content in response.Content?.Values ?? [])
+            {
+                if (status.StartsWith('2'))
+                {
+                    ShouldBeComplete(content.Example, content.Schema!, $"{name}'s {status}");
+                    continue;
+                }
+
+                string[] codes = content.Schema!.Properties!["code"].Enum!.Select(code => code!.GetValue<string>()).ToArray();
+                content.Examples!.Keys.Should().BeEquivalentTo(codes, because: $"{name}'s {status} shows each problem it can be");
+
+                foreach (IOpenApiExample example in content.Examples.Values)
+                    ShouldBeComplete(example.Value, content.Schema, $"{name}'s {status}");
+            }
+        }
+    }
+
+    [Fact(DisplayName = "OpenAPI: every request example passes its own rules, so it can be sent as it is")]
+    public void EveryRequestExample_IsValid()
+    {
+        JsonSerializerOptions json = factory.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
+
+        (string Path, HttpMethod Method, Type Body)[] bodies = factory.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>().ApiDescriptionGroups.Items
+            .SelectMany(group => group.Items)
+            .SelectMany(endpoint => endpoint.ParameterDescriptions.Where(parameter => parameter.Source.Id == "Body").Select(parameter => ("/" + endpoint.RelativePath, new HttpMethod(endpoint.HttpMethod!), parameter.Type)))
+            .ToArray();
+
+        bodies.Should().NotBeEmpty();
+
+        foreach ((string path, HttpMethod method, Type body) in bodies)
+        {
+            JsonNode example = Operation(path, method).RequestBody!.Content!.Values.Single().Example!;
+            object request = example.Deserialize(body, json)!;
+
+            // The generated validators also check nested bodies; they're registered by type, so call Check<T> for this one.
+            ValidationErrors errors = (ValidationErrors)typeof(Validation).GetMethod(nameof(Validation.Check))!.MakeGenericMethod(body).Invoke(null, [request, null])!;
+
+            errors.ByField.Should().BeEmpty(because: $"the example of {method} {path} must be a request that works");
+        }
+    }
+
+    [Fact(DisplayName = "OpenAPI: an endpoint with an ID or a body documents what binding can refuse: 400 request.malformed and 415")]
+    public void BindingFailures_AreDocumented()
+    {
+        string[] CodesOf(OpenApiOperation operation, string status) =>
+            operation.Responses![status].Content!["application/problem+json"].Schema!.Properties!["code"].Enum!.Select(code => code!.GetValue<string>()).ToArray();
+
+        CodesOf(Operation("/api/v1/todos/{id}", HttpMethod.Get), "400").Should().Contain("request.malformed");
+        CodesOf(Operation("/api/v1/todos", HttpMethod.Post), "400").Should().Contain(["request.malformed", "request.invalid"]);
+        CodesOf(Operation("/api/v1/todos", HttpMethod.Post), "415").Should().Equal("request.unsupported_media_type");
+        Operation("/api/v1/todos/{id}", HttpMethod.Get).Responses.Should().NotContainKey("415");
+    }
+
+    [Fact(DisplayName = "OpenAPI: the operations, with their IDs, are the ones in operations.txt")]
+    public void Operations_AreFrozen()
+    {
+        string[] actual = Operations().Select(operation => $"{operation.Name} {operation.Operation.OperationId}").Order(StringComparer.Ordinal).ToArray();
+        string[] frozen = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Features", "Contract", "operations.txt"));
+
+        actual.Should().Equal(frozen, because:
+            "generated clients and agents name their methods after operation IDs, so removing or renaming one breaks them. "
+            + "For a new endpoint, add its line to Features/Contract/operations.txt; for the rest, see Versioning in README.md");
+    }
+
+    private void ShouldBeComplete(JsonNode? example, IOpenApiSchema schema, string where)
+    {
+        example.Should().NotBeNull(because: $"{where} needs an example");
+
+        // A reference has no members of its own until it's looked up.
+        if (schema is OpenApiSchemaReference { Reference.Id: { } id })
+            schema = _document.Components!.Schemas![id];
+
+        if (schema.Type == JsonSchemaType.Array)
+        {
+            foreach (JsonNode? item in example!.AsArray())
+                ShouldBeComplete(item, schema.Items!, where);
+
+            return;
+        }
+
+        if (schema.Properties is not { Count: > 0 } properties)
+            return;
+
+        JsonObject body = example!.AsObject();
+        (schema.Required ?? new HashSet<string>()).Should().BeSubsetOf(body.Select(member => member.Key), because: $"{where} always has them: add [Example] to the member");
+        body.Select(member => member.Key).Should().BeSubsetOf(properties.Keys, because: $"{where} has no others");
+
+        foreach ((string name, JsonNode? value) in body)
+            ShouldBeComplete(value, properties[name], $"{where}, {name},");
+    }
+
+    private IEnumerable<(string Name, OpenApiOperation Operation)> Operations() =>
+        from path in _document.Paths
+        from operation in path.Value.Operations!
+        select ($"{operation.Key} {path.Key}", operation.Value);
 
     private OpenApiOperation Operation(string path, HttpMethod method) => _document.Paths[path].Operations![method];
 }

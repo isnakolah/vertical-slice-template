@@ -7,6 +7,7 @@ namespace VerticalSlice.Api.Features.Auth.ViewModels;
 public sealed partial record RoleViewModel : IViewModel<Role>, IVersioned
 {
     public RoleId Id { get; init; }
+    [Example("Team lead")]
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
     public bool Active { get; init; }

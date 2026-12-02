@@ -5,7 +5,9 @@ namespace VerticalSlice.Api.Features.Todos.DTOs;
 /// <summary>The body for creating a todo, or replacing one with PUT.</summary>
 public sealed record TodoCreateDTO : IValidatable
 {
+    [Example("Write the API contract")]
     public string Title { get; init; } = "";
+    [Example("One page, with examples.")]
     public string? Notes { get; init; }
 
     public void Validate(Rules rules)
@@ -21,7 +23,9 @@ public sealed record TodoCreateDTO : IValidatable
 /// </summary>
 public sealed record TodoPatchDTO : IValidatable
 {
+    [Example("Write the API contract")]
     public Optional<string> Title { get; init; }
+    [Example("One page, with examples.")]
     public Optional<string?> Notes { get; init; }
 
     public void Validate(Rules rules)

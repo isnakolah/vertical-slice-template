@@ -1,3 +1,4 @@
+using VerticalSlice.Api.Features.Organizations.Enums;
 using System.Text.Json.Serialization;
 using VerticalSlice.Api.Features.Organizations.Entities;
 
@@ -12,14 +13,21 @@ public sealed partial record OrganizationViewModel : IViewModel<Organization>, I
     public DateTime CreatedAt { get; init; }
     public string? LastUpdatedById { get; init; }
     public DateTime? UpdatedAt { get; init; }
+    [Example("Acme")]
     public string Name { get; init; } = "";
+    [Example("acme")]
     public string Slug { get; init; } = "";
     public string? Description { get; init; }
+    [ValuesOf(typeof(OrganizationStatus))]
     public string Status { get; init; } = string.Empty;
+    [Example("https://acme.example")]
     public string? WebsiteUrl { get; init; }
+    [Example("hello@acme.example")]
     public string? ContactEmail { get; init; }
+    [Example("+1 (555) 010-0300")]
     public string? ContactPhone { get; init; }
     public AddressViewModel[] Addresses { get; init; } = [];
+    [Example("https://acme.example/logo.png")]
     public string? LogoUrl { get; init; }
 
     [JsonIgnore]
