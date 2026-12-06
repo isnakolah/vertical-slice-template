@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace VerticalSlice.Api;
+namespace VerticalSlice.Kernel;
 
 /// <summary>
 /// Makes each schema say what the wire does, which Swashbuckle can't tell from a type alone:
@@ -20,6 +20,19 @@ namespace VerticalSlice.Api;
 /// </summary>
 internal sealed class ContractSchemaFilter : ISchemaFilter
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Assembly, bool> Ours = new();
+
+    // Types of the kernel and of any assembly built on it (an app), whose contract conventions this filter applies.
+    // Framework types, such as ProblemDetails, keep the schema Swashbuckle gives them.
+    private static bool IsOurs(Assembly assembly) =>
+        Ours.GetOrAdd(assembly, static candidate =>
+        {
+            Assembly kernel = typeof(ContractSchemaFilter).Assembly;
+            string? kernelName = kernel.GetName().Name;
+
+            return candidate == kernel || candidate.GetReferencedAssemblies().Any(reference => reference.Name == kernelName);
+        });
+
     public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
     {
         if (schema is not OpenApiSchema concrete)
@@ -31,7 +44,7 @@ internal sealed class ContractSchemaFilter : ISchemaFilter
             concrete.Description = ValuesOfAttribute.ExtensibleNote;
         }
 
-        if (concrete.Properties is not { Count: > 0 } properties || context.Type.Assembly != typeof(ContractSchemaFilter).Assembly)
+        if (concrete.Properties is not { Count: > 0 } properties || !IsOurs(context.Type.Assembly))
             return;
 
         bool isRequest = context.Type.IsAssignableTo(typeof(IValidatable));
