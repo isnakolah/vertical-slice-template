@@ -1,7 +1,7 @@
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
-namespace VerticalSlice.Api.Features.FeatureManagement.Services;
+namespace VerticalSlice.Api;
 
 public interface ICacheVersionStore
 {

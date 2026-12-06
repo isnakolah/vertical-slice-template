@@ -1,6 +1,6 @@
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 
-namespace VerticalSlice.Api.Features.Caching.Events;
+namespace VerticalSlice.Api;
 
 public sealed class InvalidateSystemWideCacheEventHandler(
         ICacheVersionStore versionStore

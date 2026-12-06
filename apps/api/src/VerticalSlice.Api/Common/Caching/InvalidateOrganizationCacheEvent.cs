@@ -1,6 +1,6 @@
 using VerticalSlice.Api.Features.Organizations.Entities;
 
-namespace VerticalSlice.Api.Features.Caching.Events;
+namespace VerticalSlice.Api;
 
 public sealed record InvalidateOrganizationCacheEvent(
         OrganizationId OrganizationId

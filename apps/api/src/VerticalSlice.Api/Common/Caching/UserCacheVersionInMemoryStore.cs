@@ -3,7 +3,7 @@ using Microsoft.Extensions.Caching.Memory;
 using System.Collections.Concurrent;
 using VerticalSlice.Api.Features.Organizations.Entities;
 
-namespace VerticalSlice.Api.Features.FeatureManagement.Services;
+namespace VerticalSlice.Api;
 
 public sealed class UserCacheVersionInMemoryStore(
         IMemoryCache memoryCache

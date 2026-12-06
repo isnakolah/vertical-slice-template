@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Mail;
 using Microsoft.Extensions.Options;
 
-namespace VerticalSlice.Api.Common.Services;
+namespace VerticalSlice.Api;
 
 public sealed class EmailService(
         IOptions<EmailSettings> emailSettings,

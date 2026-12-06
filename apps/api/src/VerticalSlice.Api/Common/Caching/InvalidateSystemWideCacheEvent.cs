@@ -1,4 +1,4 @@
-namespace VerticalSlice.Api.Features.Caching.Events;
+namespace VerticalSlice.Api;
 
 public sealed record InvalidateSystemWideCacheEvent 
     : INotification;

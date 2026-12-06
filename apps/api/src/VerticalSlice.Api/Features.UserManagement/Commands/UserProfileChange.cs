@@ -1,4 +1,3 @@
-using VerticalSlice.Api.Features.Caching.Events;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 using Microsoft.EntityFrameworkCore;

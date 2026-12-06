@@ -1,4 +1,3 @@
-using VerticalSlice.Api.Features.Caching.Events;
 using VerticalSlice.Api.Features.FeatureManagement.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Enums;

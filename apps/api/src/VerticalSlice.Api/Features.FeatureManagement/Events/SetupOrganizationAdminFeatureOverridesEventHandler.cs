@@ -2,7 +2,7 @@ using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace VerticalSlice.Api.Events;
+namespace VerticalSlice.Api.Features.FeatureManagement.Events;
 
 /// <summary>Gives a new organization's admin an override for every enabled feature.</summary>
 public sealed class SetupOrganizationAdminFeatureOverridesEventHandler(

@@ -1,5 +1,4 @@
 using VerticalSlice.Api.Features.UserManagement;
-using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.UserManagement.Entities;

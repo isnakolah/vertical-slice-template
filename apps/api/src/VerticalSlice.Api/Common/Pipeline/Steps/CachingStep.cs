@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
-using VerticalSlice.Api.Common.Services;
 using Microsoft.Extensions.Caching.Distributed;
 
 namespace VerticalSlice.Api;

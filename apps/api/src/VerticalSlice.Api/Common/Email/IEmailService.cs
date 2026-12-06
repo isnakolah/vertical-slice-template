@@ -1,4 +1,4 @@
-namespace VerticalSlice.Api.Common.Services;
+namespace VerticalSlice.Api;
 
 public interface IEmailService
 {

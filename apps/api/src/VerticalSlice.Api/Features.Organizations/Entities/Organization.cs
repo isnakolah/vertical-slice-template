@@ -1,4 +1,4 @@
-using VerticalSlice.Api.Events;
+using VerticalSlice.Api.Features.FeatureManagement.Events;
 using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
