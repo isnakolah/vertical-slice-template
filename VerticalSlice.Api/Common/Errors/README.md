@@ -276,6 +276,7 @@ An endpoint filter that can answer instead of the handler returns the error's `T
 | Give a request rules without listing `RequestErrors.Invalid` in its handler's outcome | **ET0011** | the handler class |
 | Call `FirstOrDefault`, `SingleOrDefault`, `LastOrDefault`, `ElementAtOrDefault` (or their `Async` forms), `Find` or `FindAsync` in feature code or on a request's path | **ET0012**, naming the `FirstOrError` to call | the call |
 | Build an HTTP result (`TypedResults.*`, `Results.*`) in feature code. Return the value, or `Done` for no body, and the route attribute decides the status | **ET0013** | the call |
+| Give a request a route attribute but neither `[Authorize]` nor `[AllowAnonymous]` (there's no fallback policy, so it would be open to anyone; whether it can be answered with `RequestErrors.Unauthenticated` is now a decision someone wrote down) | **ET0014** | the request |
 
 ET0005 belonged to an earlier attribute-based design and is retired; don't reuse the ID.
 
@@ -292,6 +293,7 @@ ET0005 belonged to an earlier attribute-based design and is retired; don't reuse
 | `Outcome`/`Errors` unions (post-initialization output) | `VerticalSlice.Api.Generator/OutcomeArities.cs` |
 | ET0001–ET0006 | `VerticalSlice.Api.Generator/ErrorHandlingAnalyzer.cs` |
 | ET0007–ET0013 | `VerticalSlice.Api.Generator/ErrorsAsValuesAnalyzer.cs` |
+| ET0014 | `VerticalSlice.Api.Generator/AccessDeclarationAnalyzer.cs` |
 | `[ErrorAdapter]`, `[FailsWith]`, `OutcomeFailure` | `Common/Errors/` |
 | `ServerErrors`, `RequestErrors`, `PagingErrors`, `CurrentUserErrors` | `Common/Errors/` |
 | `HttpExceptionAdapter` (ASP.NET's exceptions as values) | `Common/Exceptions/HttpExceptionAdapter.cs` |

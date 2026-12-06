@@ -265,7 +265,7 @@ When using the watch script, press Ctrl+R to manually trigger a rebuild without 
 
 ### Authentication & Authorization
 - JWT tokens configured in `appsettings.json` under `JwtSettings`
-- Use `[Authorize]` attribute on commands/queries requiring auth
+- Every routed command and query carries `[Authorize]` or, for an endpoint anyone may call, `[AllowAnonymous]`. There is no fallback policy, so the build enforces the choice (ET0014)
 - Current user accessible via `ICurrentUserService`
 - Refresh tokens supported with 30-day expiry
 
