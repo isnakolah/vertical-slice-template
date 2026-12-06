@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace VerticalSlice.Api.Tests.Integration.Errors;
 
 /// <summary>
-/// What the compiler itself guarantees about Common/Errors, checked by compiling consumer snippets against the
+/// What the compiler itself guarantees about the kernel's errors, checked by compiling consumer snippets against the
 /// app. These are the reasons the model needs no discard arms, and why ET0002 exists.
 /// </summary>
 public class ExhaustivenessTests
@@ -189,14 +189,30 @@ public class ExhaustivenessTests
         diagnostics.Should().BeEmpty(because: "the compiler says nothing about the missing AlreadyCompleted case");
     }
 
-    [Fact(DisplayName = "Errors: deriving an error kind outside the app gives CS9382")]
-    public void DerivingOutsideTheApp_GivesCS9382()
+    [Fact(DisplayName = "Errors: adding an error kind outside the kernel gives CS9382")]
+    public void DerivingErrorOutsideTheKernel_GivesCS9382()
     {
         ImmutableArray<Microsoft.CodeAnalysis.Diagnostic> diagnostics = ConsumerCompilation.Compile("""
-            public sealed record Mine() : NotFoundError("mine.not_found", "Not found.");
+            public abstract record TeapotError(string Code, string Message) : Error(Code, Message);
             """);
 
         diagnostics.Select(d => d.Id).Should().Contain("CS9382");
+    }
+
+    [Fact(DisplayName = "Errors: another assembly, such as a second app, can declare its own errors under a kind")]
+    public void DerivingAKindOutsideTheKernel_IsAllowed()
+    {
+        ImmutableArray<Microsoft.CodeAnalysis.Diagnostic> diagnostics = ConsumerCompilation.Compile("""
+            public static class MineErrors
+            {
+                public sealed record NotFound() : NotFoundError("mine.not_found", "Not found.")
+                {
+                    public override string Detail => "No mine with that id.";
+                }
+            }
+            """);
+
+        diagnostics.Should().BeEmpty();
     }
 
     [Fact(DisplayName = "Errors: instantiating an error kind gives CS0144")]

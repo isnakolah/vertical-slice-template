@@ -1,27 +1,29 @@
-namespace VerticalSlice.Api;
+namespace VerticalSlice.Kernel;
 
-// Two levels of closed hierarchy give two levels of exhaustiveness:
+// Two levels give two kinds of exhaustiveness:
 //
 //   Error                        closed: the KINDS below are its only direct children
-//   ├── ValidationError          closed: 400, carries the offending field, if there is one
-//   ├── UnauthorizedError        closed: 401
-//   ├── ForbiddenError           closed: 403
-//   ├── NotFoundError            closed: 404
-//   ├── ConflictError            closed: 409
-//   ├── PreconditionFailedError  closed: 412, an If-Match that no longer names the current version
-//   ├── UnsupportedMediaTypeError closed: 415, a body in a content type the endpoint doesn't read
-//   ├── UnprocessableError       closed: 422, a well-formed request that can't be applied as sent
-//   ├── TooManyRequestsError     closed: 429, the caller is over a rate limit
-//   ├── UnavailableError         closed: 503, a service the request needs is down; the same request can work later
-//   └── UnexpectedError          closed: 500, a failure the client can't fix; always sent as server.error
-//         └── sealed records     one per specific failure, nested in the feature's XxxErrors class
+//   ├── ValidationError          abstract: 400, carries the offending field, if there is one
+//   ├── UnauthorizedError        abstract: 401
+//   ├── ForbiddenError           abstract: 403
+//   ├── NotFoundError            abstract: 404
+//   ├── ConflictError            abstract: 409
+//   ├── PreconditionFailedError  abstract: 412, an If-Match that no longer names the current version
+//   ├── UnsupportedMediaTypeError abstract: 415, a body in a content type the endpoint doesn't read
+//   ├── UnprocessableError       abstract: 422, a well-formed request that can't be applied as sent
+//   ├── TooManyRequestsError     abstract: 429, the caller is over a rate limit
+//   ├── UnavailableError         abstract: 503, a service the request needs is down; the same request can work later
+//   └── UnexpectedError          abstract: 500, a failure the client can't fix; always sent as server.error
+//         └── sealed records     one per specific failure, nested in the feature's XxxErrors class, in any app
 //
 // A switch over Error that names every kind needs no discard (OutcomeHttpExtensions.ToStatusCode does this).
 // A switch over one operation's Errors<...> union that names every specific error needs no discard either.
 // Add a kind, or add an error to an operation, and every switch that ignores it fails with CS8509.
 //
-// `closed` also means only this assembly can derive (CS9382 elsewhere) and the kinds can't be instantiated
-// (CS0144), so every error in the system is one of the sealed leaves. Add a kind only for a distinct HTTP status.
+// Error is `closed`: only this assembly can derive from it directly (CS9382 elsewhere), so the kinds are fixed here
+// and each maps to one HTTP status. Add a kind only for a distinct status. The kinds are `abstract`, not `closed`,
+// because the specific errors live in the apps, which are other assemblies: `closed` would let only the kernel
+// declare them. Abstract still keeps a kind from being instantiated, so every error is one of the sealed leaves.
 
 /// <summary>An expected failure. Returned as a value, never thrown.</summary>
 /// <param name="Code">Stable, machine-readable code, such as <c>todo.already_completed</c>.</param>
@@ -38,38 +40,38 @@ public closed record Error(string Code, string Message)
 
 /// <summary>Input that is malformed or breaks a rule about its shape.</summary>
 /// <param name="Field">camelCase JSON path of the offending field, such as <c>todo.title</c>; null when the problem isn't one field's.</param>
-public closed record ValidationError(string Code, string Message, string? Field = null) : Error(Code, Message);
+public abstract record ValidationError(string Code, string Message, string? Field = null) : Error(Code, Message);
 
 /// <summary>The caller couldn't be authenticated, such as a wrong password or an expired token.</summary>
-public closed record UnauthorizedError(string Code, string Message) : Error(Code, Message);
+public abstract record UnauthorizedError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The caller is known but may not do this, such as a feature that's switched off for them.</summary>
-public closed record ForbiddenError(string Code, string Message) : Error(Code, Message);
+public abstract record ForbiddenError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The requested resource does not exist, or the caller can't see it.</summary>
-public closed record NotFoundError(string Code, string Message) : Error(Code, Message);
+public abstract record NotFoundError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The request conflicts with the resource's current state.</summary>
-public closed record ConflictError(string Code, string Message) : Error(Code, Message);
+public abstract record ConflictError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The request was conditional (<c>If-Match</c>) and the resource has changed since the client read it.</summary>
-public closed record PreconditionFailedError(string Code, string Message) : Error(Code, Message);
+public abstract record PreconditionFailedError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The body is in a content type the endpoint doesn't read, such as form data sent to a JSON endpoint.</summary>
-public closed record UnsupportedMediaTypeError(string Code, string Message) : Error(Code, Message);
+public abstract record UnsupportedMediaTypeError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The request is well formed but can't be applied as sent, such as an idempotency key reused for another payload.</summary>
-public closed record UnprocessableError(string Code, string Message) : Error(Code, Message);
+public abstract record UnprocessableError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The caller has sent too many requests; the response says when to retry.</summary>
-public closed record TooManyRequestsError(string Code, string Message) : Error(Code, Message);
+public abstract record TooManyRequestsError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>
 /// A service the request depends on is down or not answering, and the same request can work later. The response's
 /// <c>Retry-After</c> says when to try again.
 /// </summary>
 /// <param name="Cause">What was thrown, for logs and traces only; null when nothing was.</param>
-public closed record UnavailableError(string Code, string Message, Exception? Cause = null) : Error(Code, Message);
+public abstract record UnavailableError(string Code, string Message, Exception? Cause = null) : Error(Code, Message);
 
 /// <summary>
 /// Something failed that the client can't fix, such as a database that refused a save for a reason it can't act on.
@@ -77,7 +79,7 @@ public closed record UnavailableError(string Code, string Message, Exception? Ca
 /// <see cref="ServerErrorLoggingStep{TRequest, TResponse}"/> logs the specific code and the cause.
 /// </summary>
 /// <param name="Cause">What was thrown, for logs and traces only; null when nothing was.</param>
-public closed record UnexpectedError(string Code, string Message, Exception? Cause = null) : Error(Code, Message);
+public abstract record UnexpectedError(string Code, string Message, Exception? Cause = null) : Error(Code, Message);
 
 /// <summary>
 /// An error that names the fields at fault, sent in the problem's <c>errors</c>, such as a conflict that reports every
