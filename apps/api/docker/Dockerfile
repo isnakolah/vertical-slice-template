@@ -1,20 +1,18 @@
-# Use the official .NET 10 SDK image to build the app.
+# Use the official .NET 11 SDK image to build the app.
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
-# The build context is the solution root (see docker-compose.yml).
-# Copy project files and restore as distinct layers.
-COPY global.json ./
-COPY VerticalSlice.Api/VerticalSlice.Api.csproj VerticalSlice.Api/
-COPY VerticalSlice.Api.Generator/VerticalSlice.Api.Generator.csproj VerticalSlice.Api.Generator/
-COPY VerticalSlice.Api.EndpointWriter/VerticalSlice.Api.EndpointWriter.csproj VerticalSlice.Api.EndpointWriter/
-RUN dotnet restore VerticalSlice.Api/VerticalSlice.Api.csproj
+# The build context is the repo root (see apps/api/docker-compose.yml): the app builds against the shared
+# packages/dotnet projects and the repo-wide Directory.*.props.
+# The shared packages change rarely, so they and the project file are restored as their own layer.
+COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY packages/dotnet/ packages/dotnet/
+COPY apps/api/src/VerticalSlice.Api/VerticalSlice.Api.csproj apps/api/src/VerticalSlice.Api/
+RUN dotnet restore apps/api/src/VerticalSlice.Api/VerticalSlice.Api.csproj
 
-# Copy the remaining source code and build the app.
-COPY VerticalSlice.Api/ VerticalSlice.Api/
-COPY VerticalSlice.Api.Generator/ VerticalSlice.Api.Generator/
-COPY VerticalSlice.Api.EndpointWriter/ VerticalSlice.Api.EndpointWriter/
-RUN dotnet publish VerticalSlice.Api/VerticalSlice.Api.csproj -c Release -o /app/publish
+# Copy the app's source and publish it.
+COPY apps/api/src/ apps/api/src/
+RUN dotnet publish apps/api/src/VerticalSlice.Api/VerticalSlice.Api.csproj -c Release -o /app/publish
 
 # Build runtime image.
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
@@ -36,8 +34,8 @@ RUN apt-get update && apt-get install -y \
 COPY --from=build /app/publish .
 
 # Copy entrypoint script and wait-for-sql utility
-COPY VerticalSlice.Api/.infra/docker/entrypoint.sh /entrypoint.sh
-COPY VerticalSlice.Api/.infra/docker/wait-for-sql.sh /usr/local/bin/wait-for-sql.sh
+COPY apps/api/docker/entrypoint.sh /entrypoint.sh
+COPY apps/api/docker/wait-for-sql.sh /usr/local/bin/wait-for-sql.sh
 RUN chmod +x /entrypoint.sh && chmod +x /usr/local/bin/wait-for-sql.sh
 
 # Set the entrypoint

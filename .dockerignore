@@ -1,4 +1,5 @@
-# The Docker build context is the solution root: the API project references the generator and endpoint writer.
+# Every app's Docker build context is the repo root, so each image can build against packages/. Keep out what no
+# image needs: other apps' tests, contracts, docs, infra, tooling.
 # .NET build outputs
 bin/
 obj/
@@ -68,4 +69,14 @@ yarn-error.log*
 .env.production
 
 .github/
-.infra/
+.claude/
+.idea/
+.opencode/
+.openidea/
+apps/*/tests/
+contracts/
+docs/
+infra/
+postman/
+tools/
+**/node_modules/

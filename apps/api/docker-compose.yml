@@ -1,9 +1,9 @@
 services:
   api:
     build:
-      # The solution root: the API references the generator and endpoint writer projects.
-      context: ..
-      dockerfile: VerticalSlice.Api/.infra/docker/Dockerfile
+      # The repo root: the API builds against packages/dotnet and the repo-wide Directory.*.props.
+      context: ../..
+      dockerfile: apps/api/docker/Dockerfile
     ports:
       - "5001:8080"
     environment:
