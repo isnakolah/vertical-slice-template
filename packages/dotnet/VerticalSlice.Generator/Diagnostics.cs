@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 internal static class Diagnostics
 {
@@ -57,7 +57,7 @@ internal static class Diagnostics
     private static readonly DiagnosticDescriptor MissingWellKnownType = new(
         id: "ELG008",
         title: "A type the generator looks for by name doesn't exist",
-        messageFormat: "'{0}' isn't in the compilation, so code generated for it would be skipped. If it was renamed or moved, update WellKnownNames in VerticalSlice.Api.Generator/TypeFacts.cs.",
+        messageFormat: "'{0}' isn't in the compilation, so code generated for it would be skipped. If it was renamed or moved, update WellKnownNames in VerticalSlice.Generator/TypeFacts.cs.",
         category: "VerticalSlice.Registrations",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);

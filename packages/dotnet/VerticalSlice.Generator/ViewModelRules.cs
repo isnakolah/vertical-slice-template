@@ -5,7 +5,7 @@ using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>
 /// What a view model is: a read-only shape mapped from an entity and sent to clients. Requests carry request DTOs in;
@@ -19,9 +19,9 @@ namespace VerticalSlice.Api.Generator;
 internal static class ViewModelRules
 {
     internal const string Suffix = "ViewModel";
-    private const string MarkerName = "VerticalSlice.Api.IViewModel`1";
-    private const string RequestName = "VerticalSlice.Api.IRequest`1";
-    private const string EntityName = "VerticalSlice.Api.IBaseEntity";
+    private const string MarkerName = "VerticalSlice.Kernel.IViewModel`1";
+    private const string RequestName = "VerticalSlice.Kernel.IRequest`1";
+    private const string EntityName = "VerticalSlice.Kernel.IBaseEntity";
 
     private static readonly DiagnosticDescriptor NameAndMarker = new(
         id: "ELG017",

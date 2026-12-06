@@ -7,10 +7,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>
-/// Closes the gaps the compiler leaves in exhaustive error handling (Common/Errors). "Over errors" means a switch
+/// Closes the gaps the compiler leaves in exhaustive error handling (VerticalSlice.Kernel/Errors). "Over errors" means a switch
 /// whose input is an <c>Error</c>, an <c>Errors&lt;...&gt;</c> or an <c>Outcome&lt;...&gt;</c>, nullable or not.
 /// ET0005 belonged to an attribute-based design that was dropped: don't reuse the ID.
 /// </summary>

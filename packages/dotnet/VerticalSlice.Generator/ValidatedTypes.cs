@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-namespace VerticalSlice.Api.Generator
+namespace VerticalSlice.Generator
 {
     /// <summary>What a type's generated validator does with one of its members.</summary>
     /// <param name="Name">The property.</param>
@@ -20,7 +20,7 @@ namespace VerticalSlice.Api.Generator
     /// </summary>
     internal sealed class ValidatedTypes
     {
-        public const string Validatable = "VerticalSlice.Api.IValidatable";
+        public const string Validatable = "VerticalSlice.Kernel.IValidatable";
         private const string FromBody = "Microsoft.AspNetCore.Mvc.FromBodyAttribute";
 
         // Members nothing binds from the request, so there's nothing to check.

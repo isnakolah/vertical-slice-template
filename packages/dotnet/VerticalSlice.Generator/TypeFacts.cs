@@ -13,7 +13,7 @@ namespace System.Runtime.CompilerServices
 }
 #endif
 
-namespace VerticalSlice.Api.Generator
+namespace VerticalSlice.Generator
 {
     /// <summary>Array with value equality, so pipeline models compare correctly and builds stay incremental.</summary>
     internal readonly struct EquatableArray<T>(T[] items) : IEquatable<EquatableArray<T>>, IEnumerable<T>
@@ -55,7 +55,7 @@ namespace VerticalSlice.Api.Generator
     }
 
     /// <summary>A closed interface a type implements.</summary>
-    /// <param name="OpenName">Namespace-qualified metadata name, such as <c>VerticalSlice.Api.IRequest`1</c>.</param>
+    /// <param name="OpenName">Namespace-qualified metadata name, such as <c>VerticalSlice.Kernel.IRequest`1</c>.</param>
     /// <param name="Display">The closed type as <c>global::</c>-qualified source text.</param>
     /// <param name="FirstArgument">The first type argument as source text, if there is one.</param>
     /// <param name="FirstArgumentIsSealed">Whether nothing can derive from the first type argument.</param>
@@ -103,17 +103,17 @@ namespace VerticalSlice.Api.Generator
 
     internal static class WellKnownNames
     {
-        public const string RequestHandler2 = "VerticalSlice.Api.IRequestHandler`2";
-        public const string NotificationHandler = "VerticalSlice.Api.INotificationHandler`1";
-        public const string Request = "VerticalSlice.Api.IRequest`1";
+        public const string RequestHandler2 = "VerticalSlice.Kernel.IRequestHandler`2";
+        public const string NotificationHandler = "VerticalSlice.Kernel.INotificationHandler`1";
+        public const string Request = "VerticalSlice.Kernel.IRequest`1";
 
         public const string EntityConfiguration = "Microsoft.EntityFrameworkCore.IEntityTypeConfiguration`1";
 
-        public const string ExceptionHandler = "VerticalSlice.Api.IExceptionHandler`1";
-        public const string CacheKeyBuilder = "VerticalSlice.Api.Common.Services.ICacheKeyBuilder`1";
-        public const string ReadDTO = "VerticalSlice.Api.IViewModel`1";
+        public const string ExceptionHandler = "VerticalSlice.Kernel.IExceptionHandler`1";
+        public const string CacheKeyBuilder = "VerticalSlice.Kernel.ICacheKeyBuilder`1";
+        public const string ReadDTO = "VerticalSlice.Kernel.IViewModel`1";
 
-        public const string PagedRequest = "VerticalSlice.Api.IPagedRequest";
+        public const string PagedRequest = "VerticalSlice.Kernel.IPagedRequest";
 
         /// <summary>Interfaces that mark a type as an HTTP request, which must therefore declare a route.</summary>
         public static readonly string[] HttpRequestInterfaces =
@@ -131,28 +131,28 @@ namespace VerticalSlice.Api.Generator
             "AutoMapper.IMappingAction`2",
         ];
 
-        public const string QueryAttribute = "VerticalSlice.Api.QueryAttribute";
-        public const string CreateCommandAttribute = "VerticalSlice.Api.CreateCommandAttribute";
-        public const string ActionCommandAttribute = "VerticalSlice.Api.ActionCommandAttribute";
-        public const string UpdateCommandAttribute = "VerticalSlice.Api.UpdateCommandAttribute";
-        public const string PatchCommandAttribute = "VerticalSlice.Api.PatchCommandAttribute";
-        public const string DeleteCommandAttribute = "VerticalSlice.Api.DeleteCommandAttribute";
-        public const string AppliesToMethodsAttribute = "VerticalSlice.Api.AppliesToMethodsAttribute";
-        public const string OptionsAttribute = "VerticalSlice.Api.OptionsAttribute";
-        public const string PasswordRateLimitedAttribute = "VerticalSlice.Api.PasswordRateLimitedAttribute";
-        public const string FeatureMetadataAttribute = "VerticalSlice.Api.Features.FeatureManagement.Attributes.FeatureMetadataAttribute";
-        public const string AppliesWhenImplementedAttribute = "VerticalSlice.Api.AppliesWhenImplementedAttribute";
-        public const string SkipsWhenImplementedAttribute = "VerticalSlice.Api.SkipsWhenImplementedAttribute";
-        public const string EndpointFiltersAttribute = "VerticalSlice.Api.EndpointFiltersAttribute";
-        public const string PipelineStepsAttribute = "VerticalSlice.Api.PipelineStepsAttribute";
-        public const string PipelineStep2 = "VerticalSlice.Api.IPipelineStep`2";
-        public const string RequestPipeline2 = "VerticalSlice.Api.IRequestPipeline`2";
-        public const string Done = "VerticalSlice.Api.Done";
-        public const string ValidationFilter1 = "VerticalSlice.Api.ValidationFilter`1";
-        public const string AppliesWhenValidatedAttribute = "VerticalSlice.Api.AppliesWhenValidatedAttribute";
+        public const string QueryAttribute = "VerticalSlice.Kernel.QueryAttribute";
+        public const string CreateCommandAttribute = "VerticalSlice.Kernel.CreateCommandAttribute";
+        public const string ActionCommandAttribute = "VerticalSlice.Kernel.ActionCommandAttribute";
+        public const string UpdateCommandAttribute = "VerticalSlice.Kernel.UpdateCommandAttribute";
+        public const string PatchCommandAttribute = "VerticalSlice.Kernel.PatchCommandAttribute";
+        public const string DeleteCommandAttribute = "VerticalSlice.Kernel.DeleteCommandAttribute";
+        public const string AppliesToMethodsAttribute = "VerticalSlice.Kernel.AppliesToMethodsAttribute";
+        public const string OptionsAttribute = "VerticalSlice.Kernel.OptionsAttribute";
+        public const string PasswordRateLimitedAttribute = "VerticalSlice.Kernel.PasswordRateLimitedAttribute";
+        public const string FeatureMetadataAttribute = "VerticalSlice.Kernel.FeatureMetadataAttribute";
+        public const string AppliesWhenImplementedAttribute = "VerticalSlice.Kernel.AppliesWhenImplementedAttribute";
+        public const string SkipsWhenImplementedAttribute = "VerticalSlice.Kernel.SkipsWhenImplementedAttribute";
+        public const string EndpointFiltersAttribute = "VerticalSlice.Kernel.EndpointFiltersAttribute";
+        public const string PipelineStepsAttribute = "VerticalSlice.Kernel.PipelineStepsAttribute";
+        public const string PipelineStep2 = "VerticalSlice.Kernel.IPipelineStep`2";
+        public const string RequestPipeline2 = "VerticalSlice.Kernel.IRequestPipeline`2";
+        public const string Done = "VerticalSlice.Kernel.Done";
+        public const string ValidationFilter1 = "VerticalSlice.Kernel.ValidationFilter`1";
+        public const string AppliesWhenValidatedAttribute = "VerticalSlice.Kernel.AppliesWhenValidatedAttribute";
         public const string Validatable = ValidatedTypes.Validatable;
         public const string HttpValidationProblemDetails = "Microsoft.AspNetCore.Http.HttpValidationProblemDetails";
-        public const string StrongId = "VerticalSlice.Api.Id";
+        public const string StrongId = "VerticalSlice.Kernel.Id";
 
         /// <summary>
         /// Every type of this project that the generator and endpoint writer find by name. A rename the

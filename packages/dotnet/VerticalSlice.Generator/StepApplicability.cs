@@ -4,7 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-namespace VerticalSlice.Api.Generator
+namespace VerticalSlice.Generator
 {
     /// <summary>
     /// Decides which configured endpoint filters and pipeline steps wrap which requests. Shared by the

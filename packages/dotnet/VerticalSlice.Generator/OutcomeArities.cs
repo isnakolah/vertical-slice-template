@@ -1,10 +1,10 @@
 using System.Text;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>
 /// Renders <c>Outcome&lt;T, TError1..N&gt;</c> for 1..<see cref="ErrorTypes.MaxErrors"/> errors and the matching
-/// <c>Errors&lt;TError1..N&gt;</c> unions. Raising the limit is a one-constant change; Common/Errors isn't touched.
+/// <c>Errors&lt;TError1..N&gt;</c> unions. Raising the limit is a one-constant change; the kernel's Errors folder isn't touched.
 /// <see cref="RegistrationsGenerator"/> emits this as post-initialization output, so its own pipeline model can
 /// resolve the outcomes requests declare (a generator never sees another generator's output). The endpoint writer
 /// adds the same text to its compilation, because it compiles the app's sources without running generators.

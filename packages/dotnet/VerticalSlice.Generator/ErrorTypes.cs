@@ -1,14 +1,14 @@
 using Microsoft.CodeAnalysis;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>
-/// The errors-as-values types (Common/Errors) that the generator, the analyzer and the endpoint writer key on.
+/// The errors-as-values types (VerticalSlice.Kernel/Errors) that the generator, the analyzer and the endpoint writer key on.
 /// Shared by all three, so they recognise an outcome the same way.
 /// </summary>
 internal static class ErrorTypes
 {
-    public const string Namespace = "VerticalSlice.Api";
+    public const string Namespace = "VerticalSlice.Kernel";
 
     /// <summary>Metadata name of the root of every error.</summary>
     public const string Error = Namespace + ".Error";
