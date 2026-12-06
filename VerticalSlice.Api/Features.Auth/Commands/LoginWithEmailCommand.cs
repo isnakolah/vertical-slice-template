@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using VerticalSlice.Api.Events;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -30,8 +29,7 @@ public sealed class LoginWithEmailCommandHandler(
         ITokenGeneratorService tokenGeneratorService,
         IRefreshTokenService refreshTokenService,
         IPasswordHasherService passwordHasher,
-        IApplicationDbContext dbContext,
-        IEventPublisher publisher
+        IApplicationDbContext dbContext
     ) : IRequestHandler<LoginWithEmailCommand, LoginWithEmailOutcome>
 {
     public async Task<LoginWithEmailOutcome> HandleAsync(
@@ -80,9 +78,6 @@ public sealed class LoginWithEmailCommandHandler(
                 PersistenceErrors.Changed => new AuthErrors.SessionNotSaved(Cause: null),
                 PersistenceErrors.SaveFailed saveFailed => new AuthErrors.SessionNotSaved(saveFailed.Cause),
             };
-
-        // Loads the user's features into the cache, so their first requests are fast.
-        await publisher.Publish(new WarmApplicationUserFeaturesEvent(user), cancellationToken);
 
         return LoginResponseDTO.For(user, accessToken, refreshToken);
     }
