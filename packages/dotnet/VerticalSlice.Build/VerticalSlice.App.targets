@@ -1,0 +1,80 @@
+<Project>
+  <!--
+    Makes a .NET project a vertical-slice app. Import it at the end of the app's project file:
+
+        <Import Project="$(RepoRoot)packages/dotnet/VerticalSlice.Build/VerticalSlice.App.targets" />
+
+    It brings in:
+      - VerticalSlice.Kernel: errors as values, the request pipeline, validation and HTTP conventions.
+      - VerticalSlice.Generator: the ET/ELG analyzers and the generated registrations, pipelines and outcomes.
+      - VerticalSlice.EndpointWriter: before each compile, writes Features.<Feature>/<Feature>Endpoints.cs for each
+        feature, the file mapping them all ($(EndpointMappingsFile)), <ViewModel>.Mapping.cs beside each view model and
+        the list of those ($(GeneratedMappingsFile)). Rider's Endpoints window doesn't read source generator output, so
+        these are real, committed files: don't edit them, change the attributes or handlers. The writer only touches
+        files carrying its own header.
+  -->
+
+  <PropertyGroup>
+    <EndpointMappingsFile Condition="'$(EndpointMappingsFile)' == ''">$(MSBuildProjectDirectory)/Common/Pipeline/EndpointMappings.cs</EndpointMappingsFile>
+    <GeneratedMappingsFile Condition="'$(GeneratedMappingsFile)' == ''">$(MSBuildProjectDirectory)/Common/Mappings/GeneratedMappings.cs</GeneratedMappingsFile>
+    <EndpointWriterHost>$(DOTNET_HOST_PATH)</EndpointWriterHost>
+    <EndpointWriterHost Condition="'$(EndpointWriterHost)' == ''">dotnet</EndpointWriterHost>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../VerticalSlice.Kernel/VerticalSlice.Kernel.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../VerticalSlice.Generator/VerticalSlice.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <!-- The generator declares the app's generated code in its root namespace (see AppNamespace in the generator). -->
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <!-- The kernel's types are everywhere in an app: Error, Outcome, IRequest, Rules, Id... -->
+    <Using Include="VerticalSlice.Kernel" />
+    <!--
+      Build-time tool only. OutputItemType hands us its path; Private and the assets settings keep the tool and
+      Roslyn out of the app's build and publish output.
+    -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../VerticalSlice.EndpointWriter/VerticalSlice.EndpointWriter.csproj" OutputItemType="EndpointWriterTool" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Each view model's generated mapping is shown nested under the view model it's written from. -->
+    <Compile Update="**\*.Mapping.cs">
+      <DependentUpon>$([System.IO.Path]::GetFileNameWithoutExtension('%(Filename)')).cs</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
+  <Target Name="CollectEndpointWriterInputs">
+    <ItemGroup>
+      <EndpointWriterSource Include="@(Compile)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="WriteEndpointMappings" BeforeTargets="CoreCompile" DependsOnTargets="CollectEndpointWriterInputs" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(EndpointWriterSource);@(EndpointWriterTool);$(MSBuildProjectFile)" Outputs="$(EndpointMappingsFile)">
+    <!-- Set here because IntermediateOutputPath isn't defined yet when the project body is evaluated. -->
+    <PropertyGroup>
+      <EndpointWriterArguments>$(IntermediateOutputPath)EndpointWriter.rsp</EndpointWriterArguments>
+      <EndpointWriterFileList>$(IntermediateOutputPath)EndpointWriter.files</EndpointWriterFileList>
+    </PropertyGroup>
+    <ItemGroup>
+      <EndpointWriterArgument Include="-m:$(EndpointMappingsFile)" />
+      <EndpointWriterArgument Include="-g:$(GeneratedMappingsFile)" />
+      <EndpointWriterArgument Include="-n:$(RootNamespace)" />
+      <EndpointWriterArgument Include="-l:$(EndpointWriterFileList)" />
+      <EndpointWriterArgument Include="-d:$(DefineConstants)" />
+      <EndpointWriterArgument Include="@(ReferencePathWithRefAssemblies->'-r:%(FullPath)')" />
+      <EndpointWriterArgument Include="@(EndpointWriterSource->'-s:%(FullPath)')" />
+    </ItemGroup>
+
+    <WriteLinesToFile File="$(EndpointWriterArguments)" Lines="@(EndpointWriterArgument)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Exec Command="&quot;$(EndpointWriterHost)&quot; &quot;@(EndpointWriterTool)&quot; &quot;$(EndpointWriterArguments)&quot;" />
+
+    <!-- Covers files the writer added or deleted since the project was evaluated. -->
+    <ReadLinesFromFile File="$(EndpointWriterFileList)">
+      <Output TaskParameter="Lines" ItemName="_WrittenEndpointFile" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <Compile Remove="@(Compile)" Condition="!Exists('%(FullPath)')" />
+      <_NewEndpointFile Include="@(_WrittenEndpointFile)" Exclude="@(Compile->'%(FullPath)')" />
+      <Compile Include="@(_NewEndpointFile)" />
+    </ItemGroup>
+  </Target>
+</Project>
