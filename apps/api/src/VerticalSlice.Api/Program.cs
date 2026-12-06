@@ -1,7 +1,6 @@
 using EntityFramework.Exceptions.SqlServer;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
-using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using System.Threading.RateLimiting;
 using Serilog;
@@ -54,7 +53,7 @@ builder.Services.AddDistributedMemoryCache();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient();
 
-builder.Services.AddScoped<IDateTimeService, UtcNowService>();
+builder.Services.AddVerticalSliceKernel();
 builder.Services.AddTransient<IEmailService, EmailService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICurrentUserAccess, CurrentUserAccess>();

@@ -34,8 +34,8 @@ public sealed class IdempotencyFilter<TRequest>(
     ) : IEndpointFilter
     where TRequest : class
 {
-    public const string HeaderName = "Idempotency-Key";
-    public const string ReplayedHeaderName = "Idempotent-Replayed";
+    public const string HeaderName = IdempotencyHeaders.Key;
+    public const string ReplayedHeaderName = IdempotencyHeaders.Replayed;
     private const int MaxKeyLength = 255;
     private static readonly TimeSpan Retention = TimeSpan.FromHours(24);
 

@@ -5,82 +5,24 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <Version>0.0.1</Version>
-        <!-- Writes generated sources (such as the Outcome<...> unions) to obj/<cfg>/<tfm>/generated, to read and diff. -->
+        <!-- Writes generated sources (such as the registrations and pipelines) to obj/<cfg>/<tfm>/generated, to read and diff. -->
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\VerticalSlice.Api.Generator\VerticalSlice.Api.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-        <!--
-            Build-time tool only. OutputItemType hands us its path; Private and the assets settings
-            keep the tool and Roslyn out of this app's build and publish output.
-        -->
-        <ProjectReference Include="..\VerticalSlice.Api.EndpointWriter\VerticalSlice.Api.EndpointWriter.csproj" OutputItemType="EndpointWriterTool" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" ExcludeAssets="all" />
-    </ItemGroup>
-
-    <!--
-        Rider's Endpoints window doesn't read source generator output, so endpoint mappings are written
-        to real files before each compile: Features.<Feature>/<Feature>Endpoints.cs for each feature, and
-        Common/Pipeline/EndpointMappings.cs to map them all. They're committed: don't edit them, change
-        the attributes or handlers. The writer only touches files carrying its own header.
-        The same step writes <DTO>.Mapping.cs beside each DTO with a generated mapping, and
-        Common/Mappings/GeneratedMappings.cs listing them, committed the same way.
-    -->
-    <PropertyGroup>
-        <EndpointMappingsFile>$(MSBuildProjectDirectory)/Common/Pipeline/EndpointMappings.cs</EndpointMappingsFile>
-        <EndpointWriterHost>$(DOTNET_HOST_PATH)</EndpointWriterHost>
-        <EndpointWriterHost Condition="'$(EndpointWriterHost)' == ''">dotnet</EndpointWriterHost>
-    </PropertyGroup>
-
-    <Target Name="CollectEndpointWriterInputs">
-        <ItemGroup>
-            <EndpointWriterSource Include="@(Compile)" />
-        </ItemGroup>
-    </Target>
-
-    <Target Name="WriteEndpointMappings" BeforeTargets="CoreCompile" DependsOnTargets="CollectEndpointWriterInputs" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="@(EndpointWriterSource);@(EndpointWriterTool);$(MSBuildProjectFile)" Outputs="$(EndpointMappingsFile)">
-        <!-- Set here because IntermediateOutputPath isn't defined yet when the project body is evaluated. -->
-        <PropertyGroup>
-            <EndpointWriterArguments>$(IntermediateOutputPath)EndpointWriter.rsp</EndpointWriterArguments>
-            <EndpointWriterFileList>$(IntermediateOutputPath)EndpointWriter.files</EndpointWriterFileList>
-        </PropertyGroup>
-        <ItemGroup>
-            <EndpointWriterArgument Include="-m:$(EndpointMappingsFile)" />
-            <EndpointWriterArgument Include="-g:$(MSBuildProjectDirectory)/Common/Mappings/GeneratedMappings.cs" />
-            <EndpointWriterArgument Include="-l:$(EndpointWriterFileList)" />
-            <EndpointWriterArgument Include="-d:$(DefineConstants)" />
-            <EndpointWriterArgument Include="@(ReferencePathWithRefAssemblies->'-r:%(FullPath)')" />
-            <EndpointWriterArgument Include="@(EndpointWriterSource->'-s:%(FullPath)')" />
-        </ItemGroup>
-
-        <WriteLinesToFile File="$(EndpointWriterArguments)" Lines="@(EndpointWriterArgument)" Overwrite="true" WriteOnlyWhenDifferent="true" />
-        <Exec Command="&quot;$(EndpointWriterHost)&quot; &quot;@(EndpointWriterTool)&quot; &quot;$(EndpointWriterArguments)&quot;" />
-
-        <!-- Covers files the writer added or deleted since the project was evaluated. -->
-        <ReadLinesFromFile File="$(EndpointWriterFileList)">
-            <Output TaskParameter="Lines" ItemName="_WrittenEndpointFile" />
-        </ReadLinesFromFile>
-        <ItemGroup>
-            <Compile Remove="@(Compile)" Condition="!Exists('%(FullPath)')" />
-            <_NewEndpointFile Include="@(_WrittenEndpointFile)" Exclude="@(Compile->'%(FullPath)')" />
-            <Compile Include="@(_NewEndpointFile)" />
-        </ItemGroup>
-    </Target>
-
-    <ItemGroup>
-        <PackageReference Include="EntityFrameworkCore.Exceptions.SqlServer" Version="11.0.0" />
-        <PackageReference Include="Hashids.net" Version="1.7.0" />
-        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
+        <PackageReference Include="EntityFrameworkCore.Exceptions.SqlServer" />
+        <PackageReference Include="Hashids.net" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
-        <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
-        <PackageReference Include="Serilog.Sinks.Async" Version="2.1.0" />
-        <PackageReference Include="Serilog.Sinks.Seq" Version="9.0.0" />
-        <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+        <PackageReference Include="Serilog.AspNetCore" />
+        <PackageReference Include="Serilog.Sinks.Async" />
+        <PackageReference Include="Serilog.Sinks.Seq" />
+        <PackageReference Include="Swashbuckle.AspNetCore" />
     </ItemGroup>
 
     <ItemGroup>
@@ -95,87 +37,32 @@
         <Using Include="Microsoft.AspNetCore.Authorization" />
     </ItemGroup>
 
+    <!-- Implementations shown nested under the interface or event they belong to. -->
     <ItemGroup>
-      <Compile Update="Common\Services\UtcNowService.cs">
-        <DependentUpon>IDateTimeService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Common\Persistence\ApplicationDbContext.cs">
-        <DependentUpon>IApplicationDbContext.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Common\Services\EmailService.cs">
-        <DependentUpon>IEmailService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Common\Services\CurrentUserService.cs">
-        <DependentUpon>ICurrentUserService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.FeatureManagement\Services\FeatureEvaluator.cs">
-        <DependentUpon>IFeatureEvaluator.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.FeatureManagement\Services\FeatureRegistry.cs">
-        <DependentUpon>IFeatureRegistry.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\RefreshTokenService.cs">
-        <DependentUpon>IRefreshTokenService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\TokenGenerator.cs">
-        <DependentUpon>ITokenGeneratorService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\GoogleOAuthService.cs">
-        <DependentUpon>IOAuthProviderService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\FacebookOAuthService.cs">
-        <DependentUpon>IOAuthProviderService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\InstagramOAuthService.cs">
-        <DependentUpon>IOAuthProviderService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\PasswordHasher.cs">
-        <DependentUpon>IPasswordHasherService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\LinkedInOAuthService.cs">
-        <DependentUpon>IOAuthProviderService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\OAuthProviderServiceFactory.cs">
-        <DependentUpon>IOAuthProviderServiceFactory.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\Services\TwitterOAuthService.cs">
-        <DependentUpon>IOAuthProviderService.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.FeatureManagement\Events\SetupOrganizationAdminFeatureOverridesEventHandler.cs">
-        <DependentUpon>SetupOrganizationAdminFeatureOverridesEvent.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.FeatureManagement\Events\WarmApplicationUserFeaturesEventHandler.cs">
-        <DependentUpon>WarmApplicationUserFeaturesEvent.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Common\Services\Caching\UserCacheVersionInMemoryCache.cs">
-        <DependentUpon>ICacheVersionStore.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Caching\Events\InvalidateOrganizationCacheEventHandler.cs">
-        <DependentUpon>InvalidateOrganizationCacheEvent.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.UserManagement\Events\SendEmailConfirmationWhenUserCreatedEventHandler.cs">
-        <DependentUpon>UserCreatedEvent.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.UserManagement\Events\SendEmailWhenUserActivatedEvent.cs">
-        <DependentUpon>UserActivatedEvent.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.UserManagement\Events\SendActivationRequestWhenUserCreatedEventHandler.cs">
-        <DependentUpon>UserCreatedEvent.cs</DependentUpon>
-      </Compile>
-      <Compile Update="Features.Auth\ViewModels\RoleViewModel.Mapping.cs">
-        <DependentUpon>RoleViewModel.cs</DependentUpon>
-      </Compile>
+      <Compile Update="Common\Email\EmailService.cs" DependentUpon="IEmailService.cs" />
+      <Compile Update="Common\Identity\CurrentUserService.cs" DependentUpon="ICurrentUserService.cs" />
+      <Compile Update="Common\Persistence\ApplicationDbContext.cs" DependentUpon="IApplicationDbContext.cs" />
+      <Compile Update="Common\Caching\UserCacheVersionInMemoryStore.cs" DependentUpon="ICacheVersionStore.cs" />
+      <Compile Update="Common\Caching\InvalidateOrganizationCacheEventHandler.cs" DependentUpon="InvalidateOrganizationCacheEvent.cs" />
+      <Compile Update="Common\Caching\InvalidateSystemWideCacheEventHandler.cs" DependentUpon="InvalidateSystemWideCacheEvent.cs" />
+      <Compile Update="Common\Caching\InvalidateUserCacheEventHandler.cs" DependentUpon="InvalidateUserCacheEvent.cs" />
+      <Compile Update="Features.FeatureManagement\Services\FeatureEvaluator.cs" DependentUpon="IFeatureEvaluator.cs" />
+      <Compile Update="Features.FeatureManagement\Services\FeatureRegistry.cs" DependentUpon="IFeatureRegistry.cs" />
+      <Compile Update="Features.FeatureManagement\Events\SetupOrganizationAdminFeatureOverridesEventHandler.cs" DependentUpon="SetupOrganizationAdminFeatureOverridesEvent.cs" />
+      <Compile Update="Features.Auth\Services\RefreshTokenService.cs" DependentUpon="IRefreshTokenService.cs" />
+      <Compile Update="Features.Auth\Services\TokenGenerator.cs" DependentUpon="ITokenGeneratorService.cs" />
+      <Compile Update="Features.Auth\Services\PasswordHasher.cs" DependentUpon="IPasswordHasherService.cs" />
+      <Compile Update="Features.Auth\Services\OAuthProviderServiceFactory.cs" DependentUpon="IOAuthProviderServiceFactory.cs" />
+      <Compile Update="Features.Auth\Services\GoogleOAuthService.cs" DependentUpon="IOAuthProviderService.cs" />
+      <Compile Update="Features.Auth\Services\FacebookOAuthService.cs" DependentUpon="IOAuthProviderService.cs" />
+      <Compile Update="Features.Auth\Services\InstagramOAuthService.cs" DependentUpon="IOAuthProviderService.cs" />
+      <Compile Update="Features.Auth\Services\LinkedInOAuthService.cs" DependentUpon="IOAuthProviderService.cs" />
+      <Compile Update="Features.Auth\Services\TwitterOAuthService.cs" DependentUpon="IOAuthProviderService.cs" />
+      <Compile Update="Features.UserManagement\Events\SendEmailConfirmationWhenUserCreatedEventHandler.cs" DependentUpon="UserCreatedEvent.cs" />
+      <Compile Update="Features.UserManagement\Events\SendActivationRequestWhenUserCreatedEventHandler.cs" DependentUpon="UserCreatedEvent.cs" />
+      <Compile Update="Features.UserManagement\Events\SendEmailWhenUserActivatedEvent.cs" DependentUpon="UserActivatedEvent.cs" />
     </ItemGroup>
 
-    <ItemGroup>
-      <!-- Each view model's generated mapping is shown nested under the view model it's written from. -->
-      <Compile Update="**\*.Mapping.cs">
-        <DependentUpon>$([System.IO.Path]::GetFileNameWithoutExtension('%(Filename)')).cs</DependentUpon>
-      </Compile>
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Features.Caching\" />
-    </ItemGroup>
+    <Import Project="$(RepoRoot)packages/dotnet/VerticalSlice.Build/VerticalSlice.App.targets" />
 
 </Project>

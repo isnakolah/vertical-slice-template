@@ -1,11 +1,11 @@
 // What IEmailService.SendAsync can return, named once so callers can state the type: `SendEmailErrors? error = ...`.
-global using SendEmailErrors = VerticalSlice.Api.Errors<
-    VerticalSlice.Api.Common.Services.EmailErrors.RecipientInvalid,
-    VerticalSlice.Api.Common.Services.EmailErrors.SubjectMissing,
-    VerticalSlice.Api.Common.Services.EmailErrors.NotConfigured,
-    VerticalSlice.Api.Common.Services.EmailErrors.SendFailed>;
+global using SendEmailErrors = VerticalSlice.Kernel.Errors<
+    VerticalSlice.Api.EmailErrors.RecipientInvalid,
+    VerticalSlice.Api.EmailErrors.SubjectMissing,
+    VerticalSlice.Api.EmailErrors.NotConfigured,
+    VerticalSlice.Api.EmailErrors.SendFailed>;
 
-namespace VerticalSlice.Api.Common.Services;
+namespace VerticalSlice.Api;
 
 /// <summary>Why an email wasn't sent. Only the first two are the caller's to fix; the others are logged, not shown.</summary>
 public static class EmailErrors

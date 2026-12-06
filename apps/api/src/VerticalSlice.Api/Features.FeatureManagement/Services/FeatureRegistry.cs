@@ -1,5 +1,4 @@
 using VerticalSlice.Api.FeatureFlags.Generated;
-using VerticalSlice.Api.Features.FeatureManagement.Services.Models;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Services;
 

@@ -1,4 +1,3 @@
-using VerticalSlice.Api.Features.FeatureManagement.Services.Models;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Services;
 

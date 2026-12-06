@@ -36,12 +36,7 @@ public static class ServiceRegistrationExtensions
             });
 
             // No requirement for the whole document: HttpContractOperationFilter adds one to each endpoint that needs a token.
-            genOptions.SchemaFilter<StronglyTypedIdSchemaFilter>();
-            genOptions.SchemaFilter<ContractSchemaFilter>();
-            genOptions.OperationFilter<ErrorResponsesOperationFilter>();
-            genOptions.OperationFilter<HttpContractOperationFilter>();
-            genOptions.DocumentFilter<UnusedSchemasDocumentFilter>();
-            genOptions.MapType<SensitiveString>(() => new OpenApiSchema { Type = JsonSchemaType.String });
+            genOptions.AddVerticalSliceContract();
         });
 
         // Endpoints serialize with the HTTP JSON options. Without this, Swashbuckle reads MVC's and documents enums as integers.

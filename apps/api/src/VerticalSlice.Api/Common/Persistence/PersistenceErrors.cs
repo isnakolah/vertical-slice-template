@@ -1,5 +1,5 @@
 // What SaveChangesOrErrorAsync can return, named once so call sites can state the type: `SaveErrors? saveError = ...`.
-global using SaveErrors = VerticalSlice.Api.Errors<
+global using SaveErrors = VerticalSlice.Kernel.Errors<
     VerticalSlice.Api.PersistenceErrors.Duplicate,
     VerticalSlice.Api.PersistenceErrors.ReferenceMissing,
     VerticalSlice.Api.PersistenceErrors.Changed,
