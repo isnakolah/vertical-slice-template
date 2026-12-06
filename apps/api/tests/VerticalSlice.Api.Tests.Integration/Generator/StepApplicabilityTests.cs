@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using VerticalSlice.Api.Generator;
+using VerticalSlice.Generator;
 
 namespace VerticalSlice.Api.Tests.Integration.Generator;
 
@@ -12,7 +12,7 @@ public class StepApplicabilityTests
 {
     // Declares its own copies of the types StepApplicability looks for by name.
     private const string Framework = """
-        namespace VerticalSlice.Api
+        namespace VerticalSlice.Kernel
         {
             using System;
 
@@ -126,8 +126,8 @@ public class StepApplicabilityTests
     public void ConfiguredSteps_AreReadInTheOrderListed()
     {
         CSharpCompilation compilation = CompilationOf("""
-            [assembly: VerticalSlice.Api.PipelineSteps(typeof(VerticalSlice.Api.Second<,>), typeof(VerticalSlice.Api.First<,>))]
-            namespace VerticalSlice.Api
+            [assembly: VerticalSlice.Kernel.PipelineSteps(typeof(VerticalSlice.Kernel.Second<,>), typeof(VerticalSlice.Kernel.First<,>))]
+            namespace VerticalSlice.Kernel
             {
                 public sealed class First<TRequest, TResponse> { }
                 public sealed class Second<TRequest, TResponse> { }
@@ -150,15 +150,15 @@ public class StepApplicabilityTests
     private static (StepApplicability Applicability, INamedTypeSymbol Step, INamedTypeSymbol Request, ITypeSymbol Response, Compilation Compilation) Compile(string step, string request)
     {
         CSharpCompilation compilation = CompilationOf($$"""
-            namespace VerticalSlice.Api
+            namespace VerticalSlice.Kernel
             {
                 {{step}}
                 {{request}}
             }
             """);
 
-        INamedTypeSymbol stepSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Api.Step`2")!;
-        INamedTypeSymbol requestSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Api.Request")!;
+        INamedTypeSymbol stepSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Kernel.Step`2")!;
+        INamedTypeSymbol requestSymbol = compilation.GetTypeByMetadataName("VerticalSlice.Kernel.Request")!;
         ITypeSymbol response = requestSymbol.AllInterfaces.Single(i => i.Name == "IRequest").TypeArguments[0];
 
         return (new StepApplicability(compilation), stepSymbol, requestSymbol, response, compilation);

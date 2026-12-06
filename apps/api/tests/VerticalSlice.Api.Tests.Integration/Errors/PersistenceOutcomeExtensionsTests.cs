@@ -7,7 +7,7 @@ using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.Todos;
 using VerticalSlice.Api.Features.Todos.Entities;
 // The app's global alias for what SaveChangesOrErrorAsync returns; global aliases don't cross assemblies.
-using SaveErrors = VerticalSlice.Api.Errors<
+using SaveErrors = VerticalSlice.Kernel.Errors<
     VerticalSlice.Api.PersistenceErrors.Duplicate,
     VerticalSlice.Api.PersistenceErrors.ReferenceMissing,
     VerticalSlice.Api.PersistenceErrors.Changed,

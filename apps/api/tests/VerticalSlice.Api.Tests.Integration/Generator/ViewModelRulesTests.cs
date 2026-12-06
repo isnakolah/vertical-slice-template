@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using VerticalSlice.Api.Generator;
+using VerticalSlice.Generator;
 
 namespace VerticalSlice.Api.Tests.Integration.Generator;
 
@@ -11,7 +11,7 @@ namespace VerticalSlice.Api.Tests.Integration.Generator;
 public class ViewModelRulesTests
 {
     private const string Framework = """
-        namespace VerticalSlice.Api
+        namespace VerticalSlice.Kernel
         {
             public interface IBaseEntity { }
             public interface IRequest<TResponse> { }
@@ -22,7 +22,7 @@ public class ViewModelRulesTests
         namespace App
         {
             using System.Collections.Generic;
-            using VerticalSlice.Api;
+            using VerticalSlice.Kernel;
 
             public readonly record struct OrderId(int Value);
             public sealed class Order : IBaseEntity { public OrderId Id { get; init; } public ICollection<Line> Lines { get; init; } = []; }
@@ -109,7 +109,7 @@ public class ViewModelRulesTests
             namespace App
             {
                 using System.Collections.Generic;
-                using VerticalSlice.Api;
+                using VerticalSlice.Kernel;
 
                 {{source}}
             }

@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using VerticalSlice.Api.Generator;
+using VerticalSlice.Generator;
 
 namespace VerticalSlice.Api.Tests.Integration.Generator;
 
@@ -13,7 +13,7 @@ public class MappingsEmitterTests
     // Its own copies of the types MappingsEmitter looks for by name. StrongId is left undeclared, as in the API,
     // where the strong ID generator adds it: the emitter has to recognise it by name.
     private const string Framework = """
-        namespace VerticalSlice.Api
+        namespace VerticalSlice.Kernel
         {
             using System;
 
@@ -31,7 +31,7 @@ public class MappingsEmitterTests
         using System;
         using System.Collections.Generic;
         using System.Linq;
-        using VerticalSlice.Api;
+        using VerticalSlice.Kernel;
 
         """;
 

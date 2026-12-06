@@ -2,14 +2,13 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
-using VerticalSlice.Api.Generator;
+using VerticalSlice.Generator;
 
 namespace VerticalSlice.Api.Tests.Integration.Errors;
 
 /// <summary>
-/// Compiles a snippet the way a feature would see Common/Errors: against the real app assembly, with nullable
-/// on. Closed error kinds can't be derived from outside the app (CS9382), so snippets use the real
-/// <see cref="Features.Todos.TodoErrors"/>.
+/// Compiles a snippet the way a feature sees errors as values: against the real kernel and app assemblies, with
+/// nullable on. Snippets use the app's real errors, such as <see cref="Features.Todos.TodoErrors"/>.
 /// </summary>
 internal static class ConsumerCompilation
 {
@@ -17,6 +16,7 @@ internal static class ConsumerCompilation
         using System;
         using VerticalSlice.Api;
         using VerticalSlice.Api.Features.Todos;
+        using VerticalSlice.Kernel;
 
         """;
 
@@ -37,7 +37,7 @@ internal static class ConsumerCompilation
 
     /// <summary>
     /// The analyzer's diagnostics for a snippet compiled without the app, so it can declare its own
-    /// <c>VerticalSlice.Api.Error</c> (two would make the analyzer's lookup ambiguous).
+    /// <c>VerticalSlice.Kernel.Error</c> (two would make the analyzer's lookup ambiguous).
     /// </summary>
     public static Task<ImmutableArray<Diagnostic>> AnalyzeStandalone(string source) => AnalyzeCompilation(Create(source, withApp: false));
 
@@ -58,7 +58,9 @@ internal static class ConsumerCompilation
     private static CSharpCompilation Create(string source, bool withApp)
     {
         IEnumerable<MetadataReference> references = withApp
-            ? FrameworkReferences.Value.Append(MetadataReference.CreateFromFile(typeof(Error).Assembly.Location))
+            ? FrameworkReferences.Value
+                .Append(MetadataReference.CreateFromFile(typeof(Error).Assembly.Location))
+                .Append(MetadataReference.CreateFromFile(typeof(global::VerticalSlice.Api.Features.Todos.TodoErrors).Assembly.Location))
             : FrameworkReferences.Value;
 
         return CSharpCompilation.Create(

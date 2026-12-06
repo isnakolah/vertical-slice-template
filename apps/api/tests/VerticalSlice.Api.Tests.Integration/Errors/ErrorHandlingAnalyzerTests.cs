@@ -191,7 +191,7 @@ public class ErrorHandlingAnalyzerTests
     public async Task LooseError_IsET0004()
     {
         ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.AnalyzeStandalone("""
-            namespace VerticalSlice.Api
+            namespace VerticalSlice.Kernel
             {
                 public closed record Error(string Code);
                 public closed record NotFoundError(string Code) : Error(Code);

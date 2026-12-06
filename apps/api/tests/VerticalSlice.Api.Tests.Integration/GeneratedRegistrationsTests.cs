@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Reflection;
 using System.Text.Json;
-using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.Organizations.DTOs;
@@ -29,12 +28,12 @@ using VerticalSlice.Api.Features.UserManagement.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration;
 
 /// <summary>
-/// The app registers everything from generated code. These tests scan the assembly with reflection,
-/// as the app used to at startup, and check the generators haven't missed anything.
+/// The app registers everything from generated code, and the kernel's own parts through AddVerticalSliceKernel. These
+/// tests scan both assemblies with reflection, as the app used to at startup, and check nothing has been missed.
 /// </summary>
 public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFactory>
 {
-    private static readonly Type[] ApiTypes = typeof(Program).Assembly.GetTypes();
+    private static readonly Type[] ApiTypes = [.. typeof(Program).Assembly.GetTypes(), .. typeof(Error).Assembly.GetTypes()];
 
     private static readonly Type[] ConcreteTypes = ApiTypes
         .Where(t => t is { IsAbstract: false, IsInterface: false, IsGenericTypeDefinition: false })
@@ -416,7 +415,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             .ToArray();
 
     private static string ApiDirectory([CallerFilePath] string testFile = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(testFile)!, "..", "VerticalSlice.Api"));
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(testFile)!, "..", "..", "src", "VerticalSlice.Api"));
 
     // The generated pipeline's constructor lists its handler and the steps around it.
     private static Type[] PipelineDependenciesOf(object pipeline) =>

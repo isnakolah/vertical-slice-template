@@ -1,15 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using VerticalSlice.Api.Common.Services;
 using VerticalSlice.Api.Features.UserManagement;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.Events;
 // The app's global alias for what IEmailService.SendAsync returns; global aliases don't cross assemblies.
-using SendEmailErrors = VerticalSlice.Api.Errors<
-    VerticalSlice.Api.Common.Services.EmailErrors.RecipientInvalid,
-    VerticalSlice.Api.Common.Services.EmailErrors.SubjectMissing,
-    VerticalSlice.Api.Common.Services.EmailErrors.NotConfigured,
-    VerticalSlice.Api.Common.Services.EmailErrors.SendFailed>;
+using SendEmailErrors = VerticalSlice.Kernel.Errors<
+    VerticalSlice.Api.EmailErrors.RecipientInvalid,
+    VerticalSlice.Api.EmailErrors.SubjectMissing,
+    VerticalSlice.Api.EmailErrors.NotConfigured,
+    VerticalSlice.Api.EmailErrors.SendFailed>;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.UserManagement.Events;
 

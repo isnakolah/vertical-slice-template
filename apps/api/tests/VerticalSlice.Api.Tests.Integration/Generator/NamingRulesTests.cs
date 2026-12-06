@@ -1,4 +1,4 @@
-using VerticalSlice.Api.Generator;
+using VerticalSlice.Generator;
 
 namespace VerticalSlice.Api.Tests.Integration.Generator;
 

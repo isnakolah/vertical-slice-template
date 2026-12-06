@@ -1,6 +1,5 @@
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
-using VerticalSlice.Api.Features.FeatureManagement.Services.Models;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.FeatureManagement;
 

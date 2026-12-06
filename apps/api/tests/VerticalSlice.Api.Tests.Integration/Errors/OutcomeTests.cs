@@ -85,12 +85,12 @@ public class OutcomeTests
     {
         Assembly app = typeof(IOutcome).Assembly;
 
-        app.GetType("VerticalSlice.Api.Outcome`2").Should().NotBeNull();
-        app.GetType("VerticalSlice.Api.Outcome`13").Should().NotBeNull();
-        app.GetType("VerticalSlice.Api.Outcome`14").Should().BeNull();
-        app.GetType("VerticalSlice.Api.Errors`2").Should().NotBeNull();
-        app.GetType("VerticalSlice.Api.Errors`12").Should().NotBeNull();
-        app.GetType("VerticalSlice.Api.Errors`13").Should().BeNull();
+        app.GetType("VerticalSlice.Kernel.Outcome`2").Should().NotBeNull();
+        app.GetType("VerticalSlice.Kernel.Outcome`13").Should().NotBeNull();
+        app.GetType("VerticalSlice.Kernel.Outcome`14").Should().BeNull();
+        app.GetType("VerticalSlice.Kernel.Errors`2").Should().NotBeNull();
+        app.GetType("VerticalSlice.Kernel.Errors`12").Should().NotBeNull();
+        app.GetType("VerticalSlice.Kernel.Errors`13").Should().BeNull();
     }
 
     [Fact(DisplayName = "Outcome: StatusCodeOf maps an error type without an instance")]

@@ -8,7 +8,9 @@ namespace VerticalSlice.Api.Tests.Integration.Errors;
 /// </summary>
 public class ErrorTextTests
 {
+    // The kernel's errors (RequestErrors, ServerErrors...) and the app's (TodoErrors...).
     private static readonly Type[] AllErrors = typeof(Error).Assembly.GetTypes()
+        .Concat(typeof(Program).Assembly.GetTypes())
         .Where(type => type.IsAssignableTo(typeof(Error)) && !type.IsAbstract)
         .ToArray();
 

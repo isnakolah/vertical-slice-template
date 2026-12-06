@@ -38,11 +38,11 @@ public class GeneratedMappingsTests
         HashSet<Type> mapped = GeneratedMappings.All.Select(mapping => mapping.Destination).ToHashSet();
 
         // Every view model is mapped by the writer: there's no other mapper left.
-        IEnumerable<Type> expected = typeof(IViewModel<>).Assembly.GetTypes()
+        IEnumerable<Type> expected = typeof(Program).Assembly.GetTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false })
             .Where(type => type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IViewModel<>)));
 
-        expected.Should().BeSubsetOf(mapped);
+        expected.Should().NotBeEmpty().And.BeSubsetOf(mapped);
     }
 
     [Fact]

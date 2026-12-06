@@ -7,7 +7,7 @@ using VerticalSlice.Api.Features.Auth.Services;
 using VerticalSlice.Api.Features.Auth.Services.Models;
 using VerticalSlice.Api.Features.UserManagement.Enums;
 // The app's global alias for what a provider call returns; global aliases don't cross assemblies.
-using OAuthProviderErrors = VerticalSlice.Api.Errors<
+using OAuthProviderErrors = VerticalSlice.Kernel.Errors<
     VerticalSlice.Api.Features.Auth.AuthErrors.ProviderRejected,
     VerticalSlice.Api.Features.Auth.AuthErrors.ProviderUnavailable>;
 
