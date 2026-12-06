@@ -1,9 +1,9 @@
 name: Sync to Postman
 
-# Runs after CI passes on main, so Postman only ever gets an API whose tests and journeys passed.
+# Runs after the API workflow passes on main, so Postman only ever gets an API whose tests and journeys passed.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [API]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
           global-json-file: global.json
 
       - name: Publish spec and sync collection
-        run: bash VerticalSlice.Api/scripts/sync-postman.sh
+        run: bash tools/scripts/sync-postman.sh
         env:
           POSTMAN_API_KEY: ${{ secrets.POSTMAN_API_KEY }}
           POSTMAN_WORKSPACE_ID: ${{ vars.POSTMAN_WORKSPACE_ID }}

@@ -1,0 +1,99 @@
+name: API
+
+# apps/api, and everything it builds against or is checked against. Each app under apps/ has a workflow like this
+# one, filtered to its own paths, so a change to one app doesn't run every app's checks. If you make these checks
+# required in branch protection, note that a filtered-out workflow never reports: see "CI" in the README.
+on:
+  pull_request:
+    paths: &api-paths
+      - apps/api/**
+      - packages/dotnet/**
+      - contracts/**
+      - postman/**
+      - tools/scripts/**
+      - Directory.Build.props
+      - Directory.Packages.props
+      - global.json
+      - VerticalSlice.slnx
+      - .github/workflows/api.yml
+  push:
+    branches: [main]
+    paths: *api-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore VerticalSlice.slnx
+
+      - name: Build
+        run: dotnet build VerticalSlice.slnx --no-restore
+
+      # The endpoint writer regenerates committed files on build: fail if any changed, appeared or
+      # disappeared, such as the file of a new feature that wasn't added.
+      - name: Check generated endpoints and view model mappings are committed
+        run: |
+          changes=$(git status --porcelain -- ':(glob)apps/*/src/**/Features.*/*Endpoints.cs' ':(glob)apps/*/src/**/EndpointMappings.cs' ':(glob)apps/*/src/**/*.Mapping.cs' ':(glob)apps/*/src/**/GeneratedMappings.cs')
+          if [ -n "$changes" ]; then
+            echo "Build changed generated endpoint or mapping files. Build locally and commit them:"
+            echo "$changes"
+            exit 1
+          fi
+
+      - name: Prepare test settings
+        run: cp apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example apps/api/tests/VerticalSlice.Api.Tests.Integration/.env
+
+      - name: Test
+        run: dotnet test VerticalSlice.slnx --no-build
+
+  # The committed contract is what clients (and packages/ts clients generated from it) build against.
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Check contracts/openapi/api.json matches what the API serves
+        run: bash tools/scripts/check-contracts.sh api
+
+      # Against the rules in contracts/.spectral.yaml.
+      - name: Lint the OpenAPI documents
+        run: bash tools/scripts/lint-openapi.sh
+
+  # The user journeys from postman/, run over HTTP against the API started with an in-memory database.
+  journeys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install the Postman CLI
+        run: curl -o- "https://dl-cli.pstmn.io/install/linux64.sh" | sh
+
+      - name: Lint the journeys collection
+        run: postman collection lint "postman/collections/VerticalSlice Journeys" -f error
+
+      # No Postman login here, so pull requests from forks run it too. The results are in the job log.
+      - name: Run the journeys
+        run: bash apps/api/scripts/run-journeys.sh
