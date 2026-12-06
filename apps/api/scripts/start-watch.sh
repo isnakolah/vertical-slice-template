@@ -12,7 +12,7 @@ DB_PROVIDER=${VERTICALSLICE_DEV_DB_PROVIDER:-sqlserver}
 APP_URLS=${VERTICALSLICE_DEV_URLS:-https://localhost:57293}
 
 # Check if we're in the right directory
-check_project_directory
+enter_project_directory
 
 case "$DB_MODE" in
     docker)

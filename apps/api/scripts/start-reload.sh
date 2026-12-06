@@ -107,7 +107,7 @@ restart_app() {
 trap cleanup INT TERM
 
 # Check if we're in the correct directory
-check_project_directory
+enter_project_directory
 
 # Ensure Docker is running (for SQL Server dependency)
 ensure_docker_running_common

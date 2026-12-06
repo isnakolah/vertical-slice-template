@@ -15,7 +15,8 @@
 
 set -euo pipefail
 
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+app_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+repo_root=$(cd "$app_root/../.." && pwd)
 collection="$repo_root/postman/collections/VerticalSlice Journeys"
 environment="$repo_root/postman/environments/Local.environment.yaml"
 
@@ -24,7 +25,7 @@ if ! command -v postman > /dev/null; then
     exit 1
 fi
 
-source "$repo_root/VerticalSlice.Api/scripts/lib/test-api.sh"
+source "$app_root/scripts/lib/test-api.sh"
 
 if [ -n "${JOURNEYS_BASE_URL:-}" ]; then
     base=$JOURNEYS_BASE_URL

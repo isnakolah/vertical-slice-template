@@ -5,7 +5,7 @@
 #   start_test_api <port> <build configuration> <ASPNETCORE_ENVIRONMENT>
 #
 # Sets test_api_base to the URL it listens on, and test_api_admin_email and test_api_admin_password to a system
-# admin that exists only in that run. Needs repo_root set by the caller.
+# admin that exists only in that run. Needs app_root (apps/api) set by the caller.
 
 test_api_pid=""
 test_api_build_output=""
@@ -38,7 +38,7 @@ start_test_api() {
     test_api_build_output=$(mktemp -d)
     test_api_work_dir=$(mktemp -d)
 
-    dotnet build "$repo_root/VerticalSlice.Api/VerticalSlice.Api.csproj" --nologo -v quiet -c "$configuration" -o "$test_api_build_output" >&2
+    dotnet build "$app_root/src/VerticalSlice.Api/VerticalSlice.Api.csproj" --nologo -v quiet -c "$configuration" -o "$test_api_build_output" >&2
 
     # Run from an empty folder so the app doesn't load a developer's .env or write logs into the repo.
     (

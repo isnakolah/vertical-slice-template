@@ -6,7 +6,7 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/dev-common.sh"
 
-check_project_directory
+enter_project_directory
 
 print_info "Dropping the development database..."
 

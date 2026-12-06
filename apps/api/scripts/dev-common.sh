@@ -6,6 +6,11 @@
 # Description: Shared functions for development scripts
 # Contains: Color output functions, port cleanup, URL checking, etc.
 
+# Where things are, so every script works from any directory.
+app_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+project_dir="$app_root/src/VerticalSlice.Api"
+compose_file="$app_root/docker-compose.yml"
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -31,7 +36,7 @@ print_error() {
 }
 
 load_env_file() {
-    local env_file=".env"
+    local env_file="$app_root/.env"
 
     if [ -f "$env_file" ]; then
         set -a
@@ -179,12 +184,9 @@ wait_for_url() {
     return 1
 }
 
-# Function to check if we're in the correct project directory
-check_project_directory() {
-    if [ ! -f "VerticalSlice.Api.csproj" ]; then
-        print_error "Please run this script from the VerticalSlice.Api directory"
-        exit 1
-    fi
+# dotnet run, watch and ef work on the project in the current directory.
+enter_project_directory() {
+    cd "$project_dir" || { print_error "No project at $project_dir"; exit 1; }
 }
 
 load_env_file
@@ -199,11 +201,11 @@ start_sql_server_container() {
     else
         print_info "Container doesn't exist or failed to start, creating with docker-compose..."
         # If container doesn't exist, create it with docker compose
-        if docker compose up -d sqlserver > /dev/null 2>&1; then
+        if docker compose --env-file "$app_root/.env" -f "$compose_file" up -d sqlserver > /dev/null 2>&1; then
             print_success "SQL Server container created and started successfully"
         else
             print_error "Failed to create/start SQL Server container"
-            print_info "Please check your docker-compose.yml file and Docker daemon status"
+            print_info "Please check $compose_file and Docker daemon status"
             return 1
         fi
     fi

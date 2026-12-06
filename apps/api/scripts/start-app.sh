@@ -66,7 +66,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Check if we're in the right directory
-check_project_directory
+enter_project_directory
 
 case "$DB_MODE" in
     docker)
