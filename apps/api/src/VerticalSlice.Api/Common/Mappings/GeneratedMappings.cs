@@ -1,4 +1,4 @@
-// Written by VerticalSlice.Api.EndpointWriter before each build. Don't edit this file: it lists
+// Written by VerticalSlice.EndpointWriter before each build. Don't edit this file: it lists
 // every view model with a generated mapping, so tests can check each one translates to SQL and matches in memory.
 #nullable enable
 
@@ -6,7 +6,7 @@ namespace VerticalSlice.Api;
 
 public static class GeneratedMappings
 {
-    public static global::System.Collections.Generic.IReadOnlyList<global::VerticalSlice.Api.GeneratedMapping> All { get; } =
+    public static global::System.Collections.Generic.IReadOnlyList<global::VerticalSlice.Kernel.GeneratedMapping> All { get; } =
     [
         new(typeof(global::VerticalSlice.Api.Features.UserManagement.Entities.Permission), typeof(global::VerticalSlice.Api.Features.Auth.ViewModels.PermissionViewModel), global::VerticalSlice.Api.Features.Auth.ViewModels.PermissionViewModel.Projection, source => global::VerticalSlice.Api.Features.Auth.ViewModels.PermissionViewModel.From((global::VerticalSlice.Api.Features.UserManagement.Entities.Permission)source)),
         new(typeof(global::VerticalSlice.Api.Features.UserManagement.Entities.Role), typeof(global::VerticalSlice.Api.Features.Auth.ViewModels.RoleViewModel), global::VerticalSlice.Api.Features.Auth.ViewModels.RoleViewModel.Projection, source => global::VerticalSlice.Api.Features.Auth.ViewModels.RoleViewModel.From((global::VerticalSlice.Api.Features.UserManagement.Entities.Role)source)),

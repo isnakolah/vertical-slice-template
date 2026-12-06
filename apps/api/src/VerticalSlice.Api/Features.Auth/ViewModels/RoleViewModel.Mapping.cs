@@ -1,4 +1,4 @@
-// Written by VerticalSlice.Api.EndpointWriter from RoleViewModel.cs
+// Written by VerticalSlice.EndpointWriter from RoleViewModel.cs
 // before each build. Don't edit this file: change the view model's members or its Mapping rules, or write
 // Projection or From in the view model yourself, and this file leaves that member out.
 #nullable enable
