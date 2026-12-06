@@ -11,6 +11,7 @@ public sealed class ValidationStep<TRequest, TResponse>(
         IDateTimeService clock
     ) : IPipelineStep<TRequest, TResponse>
     where TRequest : class
+    where TResponse : IOutcomeFactory<TResponse>
 {
     public Task<TResponse> HandleAsync(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken)
     {

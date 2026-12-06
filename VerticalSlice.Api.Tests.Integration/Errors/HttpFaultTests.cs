@@ -51,12 +51,12 @@ public class OutcomeFailureTests
         error!.Value.Value.Should().BeSameAs(notFound);
     }
 
-    [Fact(DisplayName = "OutcomeFailure: refuses an error the outcome doesn't list, and a type that isn't an outcome")]
+    // A type that isn't an outcome no longer gets this far: TryCreate's constraint rejects it at compile time.
+    [Fact(DisplayName = "OutcomeFailure: refuses an error the outcome doesn't list")]
     public void UnlistedError_IsRefused()
     {
         RequestErrors.Invalid invalid = new RequestErrors.Invalid(new Rules().Errors);
 
         OutcomeFailure.TryCreate(invalid, out Outcome<string, TodoErrors.NotFound> _).Should().BeFalse();
-        OutcomeFailure.TryCreate(invalid, out string _).Should().BeFalse();
     }
 }

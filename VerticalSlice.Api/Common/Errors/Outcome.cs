@@ -31,6 +31,25 @@ public interface IOutcome
 public interface IOutcome<out T> : IOutcome
     where T : notnull;
 
+/// <summary>
+/// Builds an outcome where its type is only known generically, as a pipeline step's <c>TResponse</c>: constrain the
+/// type parameter to this and call its members on it. Every generated <c>Outcome&lt;...&gt;</c> implements it, explicitly,
+/// so the members aren't part of an outcome's own surface. Compiled per outcome: no reflection.
+/// </summary>
+/// <typeparam name="TSelf">The outcome type itself.</typeparam>
+public interface IOutcomeFactory<TSelf> : IOutcome
+    where TSelf : IOutcomeFactory<TSelf>
+{
+    /// <summary>The outcome holding <paramref name="error"/>, when the outcome lists the error's type; otherwise false.</summary>
+    static abstract bool TryFromError(Error error, out TSelf outcome);
+
+    /// <summary>The success value's type, to read one back from storage.</summary>
+    static abstract Type SuccessType { get; }
+
+    /// <summary>The outcome holding <paramref name="value"/>, which must be a <see cref="SuccessType"/>.</summary>
+    static abstract TSelf FromSuccess(object value);
+}
+
 public static class OutcomeExtensions
 {
     extension(IOutcome outcome)

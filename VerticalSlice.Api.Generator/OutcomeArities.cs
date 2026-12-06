@@ -47,10 +47,11 @@ internal static class OutcomeArities
     {
         string errors = ErrorParameters(n);
         string errorOut = n == 1 ? "TError1" : $"{Kernel}.Errors<{errors}>";
+        string self = $"Outcome<T, {errors}>";
 
         code.Append('\n');
         code.Append($"/// <summary>A success value or one of {n} specific error{(n == 1 ? "" : "s")}. Deconstructs into <c>(value, error)</c>.</summary>\n");
-        code.Append($"public union Outcome<T, {errors}>(T, {errors}) : {Kernel}.IOutcome<T>\n");
+        code.Append($"public union {self}(T, {errors}) : {Kernel}.IOutcome<T>, {Kernel}.IOutcomeFactory<{self}>\n");
         code.Append("    where T : notnull\n");
 
         for (int i = 1; i <= n; i++)
@@ -93,7 +94,20 @@ internal static class OutcomeArities
 
         code.Append($"            default: throw {Kernel}.OutcomeGuard.Uninitialized();\n");
         code.Append("        }\n");
-        code.Append("    }\n");
+        code.Append("    }\n\n");
+        code.Append($"    static bool {Kernel}.IOutcomeFactory<{self}>.TryFromError({Kernel}.Error error, out {self} outcome)\n");
+        code.Append("    {\n");
+        code.Append("        switch (error)\n");
+        code.Append("        {\n");
+
+        for (int i = 1; i <= n; i++)
+            code.Append($"            case TError{i} failure: outcome = new {self}(failure); return true;\n");
+
+        code.Append("            default: outcome = default; return false;\n");
+        code.Append("        }\n");
+        code.Append("    }\n\n");
+        code.Append($"    static global::System.Type {Kernel}.IOutcomeFactory<{self}>.SuccessType => typeof(T);\n\n");
+        code.Append($"    static {self} {Kernel}.IOutcomeFactory<{self}>.FromSuccess(object value) => new {self}((T)value);\n");
         code.Append("}\n");
     }
 
