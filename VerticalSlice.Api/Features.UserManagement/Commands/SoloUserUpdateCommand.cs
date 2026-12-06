@@ -41,8 +41,9 @@ public sealed class SoloUserUpdateCommandHandler(
 {
     public async Task<SoloUserUpdateOutcome> HandleAsync(SoloUserUpdateCommand request, CancellationToken cancellationToken)
     {
-        (ApplicationUser user, UserErrors.NotFound? error) = await access
-            .VisibleUsers()
+        IQueryable<ApplicationUser> visibleUsers = await access.VisibleUsersAsync(cancellationToken);
+
+        (ApplicationUser user, UserErrors.NotFound? error) = await visibleUsers
             // Its roles, for the response's Role and RoleId.
             .Include(user => user.Roles)
                 .ThenInclude(userRole => userRole.Role)

@@ -24,8 +24,9 @@ public sealed class UserGetByIdQueryHandler(
 {
     public async Task<UserGetByIdOutcome> HandleAsync(UserGetByIdQuery request, CancellationToken cancellationToken)
     {
-        (UserViewModel user, UserErrors.NotFound? error) = await access
-            .VisibleUsers()
+        IQueryable<ApplicationUser> visibleUsers = await access.VisibleUsersAsync(cancellationToken);
+
+        (UserViewModel user, UserErrors.NotFound? error) = await visibleUsers
             .Where(user => user.Id == request.Id)
             .ProjectToUserViewModel()
             .FirstOrErrorAsync(

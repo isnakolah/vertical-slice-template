@@ -69,13 +69,59 @@ public sealed class ApplicationDbContext(
 
     public new async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        // Changes are detected once, here. Every write below goes through the change tracker, which records it as it's
+        // made, so the scans that Entries() and base.SaveChangesAsync() would each run again are turned off until the
+        // events are collected.
+        bool autoDetectChanges = ChangeTracker.AutoDetectChangesEnabled;
+
+        if (autoDetectChanges)
+            ChangeTracker.DetectChanges();
+
+        List<INotification> notifications;
+        ChangeTracker.AutoDetectChangesEnabled = false;
+
+        try
+        {
+            StampChanges();
+
+            await base.SaveChangesAsync(cancellationToken);
+
+            notifications = TakeDomainEvents();
+        }
+        finally
+        {
+            ChangeTracker.AutoDetectChangesEnabled = autoDetectChanges;
+        }
+
+        foreach (INotification notification in notifications)
+        {
+            await publisher.Publish(notification, cancellationToken);
+        }
+    }
+
+    /// <summary>Moves versions on and fills in the audit fields of every row being added, changed or deleted.</summary>
+    private void StampChanges()
+    {
+        // Read once a save, and only when a row needs them.
+        ApplicationUserId? changeUserId = null;
+        DateTime now = default;
+        bool stamped = false;
+
         foreach (EntityEntry<IBaseEntity> entry in ChangeTracker.Entries<IBaseEntity>())
         {
-            ApplicationUserId? changeUserId = GetCurrentUserIdSafely();
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+                continue;
+
+            if (!stamped)
+            {
+                changeUserId = GetCurrentUserIdSafely();
+                now = dateTimeService.UtcNow;
+                stamped = true;
+            }
 
             // Every save of a versioned row moves its version on, soft deletes included. The version is also the row's
             // concurrency token, so a save based on a stale read fails rather than overwriting someone else's change.
-            if (entry.Entity is IVersioned && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            if (entry.Entity is IVersioned)
             {
                 PropertyEntry version = entry.Property(nameof(IVersioned.Version));
                 version.CurrentValue = entry.State == EntityState.Added ? 1L : (long)version.OriginalValue! + 1;
@@ -84,26 +130,26 @@ public sealed class ApplicationDbContext(
             switch (entry.State)
             {
                 case EntityState.Added:
-                    SetEntityProperty(entry.Entity, "CreatedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "CreatedById", changeUserId);
+                    SetProperty(entry, nameof(IAuditableEntity<>.CreatedOn), now);
+                    SetProperty(entry, nameof(IAuditableEntity<>.CreatedById), changeUserId);
                     break;
                 case EntityState.Deleted:
-                    SetEntityProperty(entry.Entity, "DeletedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "DeletedById", changeUserId);
-                    SetEntityProperty(entry.Entity, "IsDeleted", true);
+                    SetProperty(entry, nameof(IAuditableEntity<>.DeletedOn), now);
+                    SetProperty(entry, nameof(IAuditableEntity<>.DeletedById), changeUserId);
+                    SetProperty(entry, nameof(IAuditableEntity<>.IsDeleted), true);
                     entry.State = EntityState.Modified;
                     break;
                 case EntityState.Modified:
-                    SetEntityProperty(entry.Entity, "LastUpdatedOn", dateTimeService.UtcNow);
-                    SetEntityProperty(entry.Entity, "LastUpdatedById", changeUserId);
+                    SetProperty(entry, nameof(IAuditableEntity<>.LastUpdatedOn), now);
+                    SetProperty(entry, nameof(IAuditableEntity<>.LastUpdatedById), changeUserId);
                     break;
             }
         }
+    }
 
-        await base.SaveChangesAsync(cancellationToken);
-
-        #region Publish Domain Events
-
+    /// <summary>The events raised by saved rows, each row's cleared so it's published once.</summary>
+    private List<INotification> TakeDomainEvents()
+    {
         List<IHasDomainEvent> domainEventEntities = ChangeTracker
             .Entries<IHasDomainEvent>()
             .Select(e => e.Entity)
@@ -118,12 +164,7 @@ public sealed class ApplicationDbContext(
             entity.ClearDomainEvents();
         }
 
-        foreach (INotification notification in notifications)
-        {
-            await publisher.Publish(notification, cancellationToken);
-        }
-
-        #endregion
+        return notifications;
     }
 
     /// <summary>The longest enum member name a column stored by name can hold.</summary>
@@ -189,13 +230,12 @@ public sealed class ApplicationDbContext(
         }
     }
 
-    private static void SetEntityProperty<T>(T entity, string propertyName, object? value) where T : class
+    // Through the change tracker, not reflection: it marks the column changed without another DetectChanges, and sets
+    // init-only properties. An entity without the property, one that isn't auditable, is left alone.
+    private static void SetProperty(EntityEntry entry, string propertyName, object? value)
     {
-        PropertyInfo? propertyInfo = entity.GetType().GetProperty(propertyName);
-        if (propertyInfo != null && propertyInfo.CanWrite)
-        {
-            propertyInfo.SetValue(entity, value);
-        }
+        if (entry.Metadata.FindProperty(propertyName) is IProperty property)
+            entry.Property(property).CurrentValue = value;
     }
 }
     

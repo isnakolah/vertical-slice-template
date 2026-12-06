@@ -31,8 +31,9 @@ public sealed class GetOrganizationFeaturesQueryHandler(
     public async Task<GetOrganizationFeaturesOutcome> HandleAsync(
         GetOrganizationFeaturesQuery request, CancellationToken cancellationToken)
     {
-        bool organizationVisible = await access
-            .VisibleOrganizations()
+        IQueryable<Organization> visibleOrganizations = await access.VisibleOrganizationsAsync(cancellationToken);
+
+        bool organizationVisible = await visibleOrganizations
             .AnyAsync(organization => organization.Id == request.OrganizationId, cancellationToken);
 
         if (!organizationVisible)

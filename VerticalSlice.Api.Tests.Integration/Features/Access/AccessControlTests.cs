@@ -116,8 +116,8 @@ public class AccessControlTests(
         ApplicationUserId id = pendingId;
         CurrentUserAccess access = new CurrentUserAccess(dbContext, new TestUser(id));
 
-        (await access.VisibleUsers().Select(user => user.Id).ToArrayAsync()).Should().Equal(id);
-        (await access.VisibleOrganizations().CountAsync()).Should().Be(0);
+        (await (await access.VisibleUsersAsync(CancellationToken.None)).Select(user => user.Id).ToArrayAsync()).Should().Equal(id);
+        (await (await access.VisibleOrganizationsAsync(CancellationToken.None)).CountAsync()).Should().Be(0);
     }
 
     [Fact(DisplayName = "Access: a system admin who is deactivated, or no longer one, has no more power than anyone")]

@@ -42,7 +42,9 @@ public sealed class UserGetListQueryHandler(
 {
     public async Task<UserGetListOutcome> HandleAsync(UserGetListQuery request, CancellationToken cancellationToken)
     {
-        IQueryable<ApplicationUser> query = access.VisibleUsers()
+        IQueryable<ApplicationUser> visibleUsers = await access.VisibleUsersAsync(cancellationToken);
+
+        IQueryable<ApplicationUser> query = visibleUsers
             .ConditionalWhere(
                 condition: request.Active.HasValue,
                 predicate: user => user.IsActive == request.Active)

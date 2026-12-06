@@ -57,8 +57,9 @@ public sealed class ToggleUserFeatureCommandHandler(
         if (error is FeatureErrors.NotFound)
             return error;
 
-        bool userVisible = await access
-            .VisibleUsers()
+        IQueryable<ApplicationUser> visibleUsers = await access.VisibleUsersAsync(cancellationToken);
+
+        bool userVisible = await visibleUsers
             .AnyAsync(user => user.Id == request.UserId, cancellationToken);
 
         if (!userVisible)

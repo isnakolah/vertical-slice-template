@@ -43,8 +43,9 @@ public sealed class OrganizationUserCreateCommandHandler(
     public async Task<OrganizationUserCreateOutcome> HandleAsync(OrganizationUserCreateCommand request, CancellationToken cancellationToken)
     {
         // An organization you're not a member of: the same 404 as one that doesn't exist.
-        (Organization organization, OrganizationErrors.NotFound? error) = await access
-            .VisibleOrganizations()
+        IQueryable<Organization> visibleOrganizations = await access.VisibleOrganizationsAsync(cancellationToken);
+
+        (Organization organization, OrganizationErrors.NotFound? error) = await visibleOrganizations
             .FirstOrErrorAsync(
                 predicate: existing => existing.Id == request.OrganizationId,
                 onMissing: () => new OrganizationErrors.NotFound(request.OrganizationId),

@@ -28,8 +28,9 @@ public sealed class GetOrganizationByIdQueryHandler(
 {
     public async Task<GetOrganizationByIdOutcome> HandleAsync(GetOrganizationByIdQuery request, CancellationToken cancellationToken)
     {
-        (OrganizationViewModel organization, OrganizationErrors.NotFound? error) = await access
-            .VisibleOrganizations()
+        IQueryable<Organization> visibleOrganizations = await access.VisibleOrganizationsAsync(cancellationToken);
+
+        (OrganizationViewModel organization, OrganizationErrors.NotFound? error) = await visibleOrganizations
             .Where(organization => organization.Id == request.Id)
             .ProjectToOrganizationViewModel()
             .FirstOrErrorAsync(
