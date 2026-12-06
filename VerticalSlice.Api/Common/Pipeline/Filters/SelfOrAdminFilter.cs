@@ -1,4 +1,5 @@
 using VerticalSlice.Api.Features.UserManagement;
+using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api;
@@ -23,7 +24,9 @@ public sealed class SelfOrAdminFilter<TRequest>(
         if (request.UserId == currentUser.UserId)
             return await next(context);
 
-        if (!await access.VisibleUsers().AnyAsync(user => user.Id == request.UserId, cancellationToken))
+        IQueryable<ApplicationUser> visibleUsers = await access.VisibleUsersAsync(cancellationToken);
+
+        if (!await visibleUsers.AnyAsync(user => user.Id == request.UserId, cancellationToken))
             return new UserErrors.NotFound(request.UserId).ToProblem();
 
         RequestErrors.Forbidden? forbidden = await access.RequireAdminOfAsync(request.UserId, cancellationToken);

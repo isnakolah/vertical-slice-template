@@ -39,8 +39,9 @@ public sealed class RoleCreateCommandHandler(
     {
         OrganizationId organizationId = request.RoleCreateDTO.OrganizationId ?? currentUserService.OrganizationId;
 
-        (Organization organization, AuthErrors.OrganizationNotFound? error) = await access
-            .VisibleOrganizations()
+        IQueryable<Organization> visibleOrganizations = await access.VisibleOrganizationsAsync(cancellationToken);
+
+        (Organization organization, AuthErrors.OrganizationNotFound? error) = await visibleOrganizations
             .FirstOrErrorAsync(
                 predicate: existing => existing.Id == organizationId,
                 onMissing: () => new AuthErrors.OrganizationNotFound(organizationId),

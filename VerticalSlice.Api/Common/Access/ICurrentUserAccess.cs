@@ -17,19 +17,19 @@ namespace VerticalSlice.Api;
 /// Something you can see but not change is a 403, <see cref="RequestErrors.Forbidden"/>.
 /// </summary>
 /// <remarks>
-/// Read from the database on every check, never from the access token: someone who stops being an admin stops at once,
-/// not when their token expires.
+/// Read from the database, never from the access token: someone who stops being an admin stops at once, not when their
+/// token expires. Whether the caller is a system admin is read once per request and kept for the rest of it.
 /// </remarks>
 public interface ICurrentUserAccess
 {
     /// <summary>The users the caller can see. Start from this rather than from every user, and the rest are never found.</summary>
-    IQueryable<ApplicationUser> VisibleUsers();
+    Task<IQueryable<ApplicationUser>> VisibleUsersAsync(CancellationToken cancellationToken);
 
     /// <summary>The organizations the caller is an active member of; every one, for a system admin.</summary>
-    IQueryable<Organization> VisibleOrganizations();
+    Task<IQueryable<Organization>> VisibleOrganizationsAsync(CancellationToken cancellationToken);
 
     /// <summary>The memberships the caller manages: of organizations they're an admin of; every one, for a system admin.</summary>
-    IQueryable<OrganizationUser> ManagedMemberships();
+    Task<IQueryable<OrganizationUser>> ManagedMembershipsAsync(CancellationToken cancellationToken);
 
     /// <summary>Null for a system admin, otherwise the 403.</summary>
     Task<RequestErrors.Forbidden?> RequireSystemAdminAsync(CancellationToken cancellationToken);

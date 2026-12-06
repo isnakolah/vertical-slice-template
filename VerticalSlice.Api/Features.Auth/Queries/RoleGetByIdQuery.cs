@@ -26,7 +26,7 @@ public sealed class RoleGetByIdQueryHandler(
 {
     public async Task<RoleGetByIdOutcome> HandleAsync(RoleGetByIdQuery request, CancellationToken cancellationToken)
     {
-        IQueryable<Organization> organizations = access.VisibleOrganizations();
+        IQueryable<Organization> organizations = await access.VisibleOrganizationsAsync(cancellationToken);
 
         return await dbContext
             .GetQueryable<Role>()

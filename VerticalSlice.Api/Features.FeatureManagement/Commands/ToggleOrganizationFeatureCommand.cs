@@ -58,8 +58,9 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
             return error;
 
         // An organization the caller isn't a member of: the same 404 as one that doesn't exist.
-        bool organizationVisible = await access
-            .VisibleOrganizations()
+        IQueryable<Organization> visibleOrganizations = await access.VisibleOrganizationsAsync(cancellationToken);
+
+        bool organizationVisible = await visibleOrganizations
             .AnyAsync(organization => organization.Id == request.OrganizationId, cancellationToken);
 
         if (!organizationVisible)

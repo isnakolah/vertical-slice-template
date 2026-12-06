@@ -36,8 +36,9 @@ public sealed class UserActivateCommandHandler(
 {
     public async Task<UserActivateOutcome> HandleAsync(UserActivateCommand request, CancellationToken cancellationToken)
     {
-        (ApplicationUser user, UserErrors.NotFound? error) = await access
-            .VisibleUsers()
+        IQueryable<ApplicationUser> visibleUsers = await access.VisibleUsersAsync(cancellationToken);
+
+        (ApplicationUser user, UserErrors.NotFound? error) = await visibleUsers
             .Include(user => user.Roles)
                 .ThenInclude(userRole => userRole.Role)
             .FirstOrErrorAsync(
@@ -54,8 +55,9 @@ public sealed class UserActivateCommandHandler(
             return forbidden;
 
         // A new member's membership waits for this too, and until it's active they can't see their organization.
-        OrganizationUser[] pending = await access
-            .ManagedMemberships()
+        IQueryable<OrganizationUser> managedMemberships = await access.ManagedMembershipsAsync(cancellationToken);
+
+        OrganizationUser[] pending = await managedMemberships
             .Where(membership => membership.UserId == user.Id && membership.Status == OrganizationUserStatus.Pending)
             .ToArrayAsync(cancellationToken);
 

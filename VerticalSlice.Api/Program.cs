@@ -56,7 +56,7 @@ builder.Services.AddHttpClient();
 
 builder.Services.AddScoped<IDateTimeService, UtcNowService>();
 builder.Services.AddTransient<IEmailService, EmailService>();
-builder.Services.AddTransient<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICurrentUserAccess, CurrentUserAccess>();
 
 builder.Services.AddAuthConfiguration(builder.Configuration);

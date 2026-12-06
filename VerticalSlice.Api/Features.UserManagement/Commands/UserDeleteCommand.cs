@@ -31,8 +31,9 @@ public sealed class UserDeleteCommandHandler(
 {
     public async Task<UserDeleteOutcome> HandleAsync(UserDeleteCommand request, CancellationToken cancellationToken)
     {
-        (ApplicationUser user, UserErrors.NotFound? error) = await access
-            .VisibleUsers()
+        IQueryable<ApplicationUser> visibleUsers = await access.VisibleUsersAsync(cancellationToken);
+
+        (ApplicationUser user, UserErrors.NotFound? error) = await visibleUsers
             .FirstOrErrorAsync(
                 predicate: existing => existing.Id == request.Id,
                 onMissing: () => new UserErrors.NotFound(request.Id),
