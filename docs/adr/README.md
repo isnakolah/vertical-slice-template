@@ -1,0 +1,10 @@
+# Architecture decision records
+
+One file per decision that shapes the repo: what we chose, what we gave up, and when to revisit it. Add one when a change would surprise someone reading the code later. Number them in order and never renumber; to reverse a decision, add a new record that supersedes the old one and say so in both.
+
+| # | Decision |
+|---|---|
+| [0001](0001-monorepo-layout.md) | The repo is a monorepo: deployables in `apps/`, shared code in `packages/`, agreements in `contracts/` |
+| [0002](0002-shared-kernel.md) | What every app needs lives in `VerticalSlice.Kernel`; the generator writes each app's code in that app's namespace |
+| [0003](0003-abstract-error-kinds.md) | `Error` stays `closed`; its kinds are `abstract` so other assemblies can declare errors |
+| [0004](0004-committed-contracts.md) | Each API's OpenAPI document is committed under `contracts/openapi/` and CI fails on drift |
