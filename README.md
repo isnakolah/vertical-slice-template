@@ -31,7 +31,7 @@ Platform features included:
 - **FeatureManagement**: a flag for every request, with user and organization overrides and a kill switch.
 - **Caching**: versioned cache keys with invalidation events.
 
-Pipeline (source-generated, no mediator library): logging/timing, validation ([guide](VerticalSlice.Api/Common/Validation/README.md)) and feature-gate endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; errors as values on every endpoint, checked for exhaustiveness at compile time ([guide](VerticalSlice.Api/Common/Errors/README.md)); failures as ProblemDetails (RFC 9457); Serilog → Seq; Swagger/OpenAPI with strongly typed IDs as strings.
+Pipeline (source-generated, no mediator library): access, validation ([guide](VerticalSlice.Api/Common/Validation/README.md)), feature-gate and idempotency endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; errors as values on every endpoint, checked for exhaustiveness at compile time ([guide](VerticalSlice.Api/Common/Errors/README.md)); failures as ProblemDetails (RFC 9457); one Serilog event per request, with its name, status and timing, sent to Seq; Swagger/OpenAPI with strongly typed IDs as strings.
 
 ## API contract
 

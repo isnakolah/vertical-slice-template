@@ -137,6 +137,9 @@ app.UseSerilogRequestLogging(options =>
         exception is null && context.Response.StatusCode < 500
             ? context.Request.Path == "/health" ? LogEventLevel.Verbose : LogEventLevel.Information
             : LogEventLevel.Error;
+
+    // RequestName: which request the endpoint maps, so the log can be searched by feature rather than path.
+    options.EnrichDiagnosticContext = RequestLogging.Enrich;
 });
 
 // Next, so what ASP.NET or a stray fault throws anywhere below is answered as an error value, with no details.

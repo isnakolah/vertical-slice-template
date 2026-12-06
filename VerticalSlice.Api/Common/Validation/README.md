@@ -62,7 +62,6 @@ no setup, so it has to be cheap and certain. Anything that needs data is the han
 HTTP request
   → model binding (route, query, body)
   → ExceptionHandlingFilter        turns known exceptions into responses
-    → RequestLoggingFilter
     → ValidationFilter<TRequest>   Validation.Check(request): 400 if any rule fails, handler never runs
     → FeatureGateFilter
       → IRequestPipeline.Send
