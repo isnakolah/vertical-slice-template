@@ -1,6 +1,6 @@
-# WARP.md
+# Architecture
 
-This file provides guidance to WARP (warp.dev) when working with code in this repository.
+How the API is built, and the commands for working on it, for anyone changing this code. Adding a feature or an endpoint has its own step-by-step recipe: [Add a feature](../README.md#add-a-feature) in the root README.
 
 ## Common Development Commands
 
@@ -38,14 +38,12 @@ docker compose down
 ```
 
 ### EF Core Migrations
+Run from `VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`). The app applies pending migrations when it starts, so there's no `database update` step.
 ```bash
 # Add a new migration
 dotnet ef migrations add <MigrationName> --output-dir Common/Persistence/Migrations
 
-# Update database to latest migration
-dotnet ef database update
-
-# Remove last migration
+# Remove the last migration, only if it hasn't been committed
 dotnet ef migrations remove
 
 # List all migrations
@@ -249,31 +247,7 @@ Migrations are committed. Never delete them to "reset": add a new one instead.
 
 ## Adding New Features
 
-### Create a New Feature Slice
-`Features.Todos/` is a complete placeholder slice: copy it, rename it, then delete it. See its README.
-
-1. Create folder `Features.YourFeature/` with namespace `VerticalSlice.Api.Features.YourFeature.*` (feature flag keys come from the namespace)
-2. Add Commands, Queries, DTOs, Entities subdirectories as needed
-3. Implement the command or query with its handler, and put its input rules on the body DTO:
-   ```csharp
-   [CreateCommand(route: "...", summary: "...")]
-   public record YourCommand([FromBody] YourCreateDTO Body) : ICreateHttpRequest<ResponseDTO>;
-
-   public class YourCommandHandler : ICreateHttpRequestHandler<YourCommand, ResponseDTO> { ... }
-
-   public record YourCreateDTO : IValidatable
-   {
-       public string Name { get; init; } = "";
-       public void Validate(Rules rules) => rules.For(Name).NotEmpty().MaxLength(100);
-   }
-   ```
-4. Build the project: endpoints and registrations are generated, so there's no manual registration
-
-### Database Entity Setup
-1. Create the entity in the feature folder implementing `IAuditableEntity<TId>`, with a `[StrongId]` ID
-2. Add a public `IEntityTypeConfiguration<T>`: it's applied automatically
-3. Add migration: `dotnet ef migrations add YourMigration --output-dir Common/Persistence/Migrations`
-4. Update database: `dotnet ef database update`
+Follow [Add a feature](../README.md#add-a-feature) in the root README. `Features.Todos/` is a complete placeholder slice to copy; its README describes each file.
 
 ## Development Tips
 

@@ -141,14 +141,23 @@ dotnet test     # in this template repository, first: cp VerticalSlice.Api.Tests
 
 ## Add a feature
 
-Copy `VerticalSlice.Api/Features.Todos` (its README lists every file and why), build, commit the regenerated endpoints, and add a migration:
+This is the one recipe for adding a slice or changing an endpoint; the other guides link here. `VerticalSlice.Api/Features.Todos` is a complete example, and [its README](VerticalSlice.Api/Features.Todos/README.md) says what each file is for.
 
-```bash
-cd VerticalSlice.Api
-dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations
-```
+1. **Write the slice.** Copy `Features.Todos` to `Features.<Feature>` and rename it. The namespace must be `VerticalSlice.Api.Features.<Feature>.*`, because feature flag keys come from it. Each request is a public record with a route attribute (`[Query]`, `[CreateCommand]`, `[ActionCommand]`, `[UpdateCommand]`, `[PatchCommand]` or `[DeleteCommand]`) and `[Authorize]` or `[AllowAnonymous]`. Its handler implements `IRequestHandler<TRequest, Outcome<TValue, ...errors>>`. Expected failures are sealed records in `<Feature>Errors.cs` ([errors guide](VerticalSlice.Api/Common/Errors/README.md#adding-an-endpoint-this-way)), input rules go on the request or DTO through `IValidatable` ([validation guide](VerticalSlice.Api/Common/Validation/README.md)), and checks that need the database go in the handler.
+2. **Build:** `dotnet build`. Fix every `ELG`/`ET` diagnostic it reports; never suppress the `ET` ones.
+3. **Commit what the build writes**, in the same change: `Features.<Feature>/<Feature>Endpoints.cs`, `Common/Pipeline/EndpointMappings.cs`, each `ViewModels/<Name>ViewModel.Mapping.cs` and `Common/Mappings/GeneratedMappings.cs`. Don't edit them by hand. CI builds and fails if any of them changes.
+4. **Add a migration** if an entity or its configuration changed. From `VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`):
 
-`VerticalSlice.Api/WARP.md` documents the architecture and generated code in detail.
+   ```bash
+   dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations
+   ```
+
+   The app applies migrations when it starts, so there's no `dotnet ef database update` step. `PersistenceTests` fails until the migrations match the model. Never edit or delete a committed migration: add another.
+5. **Freeze the operation IDs.** Add one line per new endpoint, `METHOD /route OperationId`, to `VerticalSlice.Api.Tests.Integration/Features/Contract/operations.txt`, keeping it sorted. Renaming or removing a line is a breaking change (see [Versioning](#versioning)).
+6. **Test it.** Add tests under `VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`). Before the first run in this repository: `cp VerticalSlice.Api.Tests.Integration/.env.example VerticalSlice.Api.Tests.Integration/.env`. Then run `dotnet test` from the solution root.
+7. **Optionally**, copy the `04 Todos` folder in the [Postman journeys](#postman) for the new feature.
+
+[`VerticalSlice.Api/ARCHITECTURE.md`](VerticalSlice.Api/ARCHITECTURE.md) documents the architecture and generated code in detail.
 
 ## CI, API docs and infra
 

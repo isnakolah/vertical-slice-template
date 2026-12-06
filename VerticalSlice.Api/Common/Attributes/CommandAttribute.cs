@@ -47,7 +47,7 @@ public abstract class CommandAttribute : Attribute
 /// POST that creates a resource: 201, the resource as the body, and its URL in <c>Location</c>.
 /// </summary>
 /// <param name="location">
-/// The new resource's route, such as <c>Routes.Todos.GetById</c>. Each <c>{name}</c> in it is filled from the property of
+/// The new resource's route, such as <c>Routes.Todos.Item</c>. Each <c>{name}</c> in it is filled from the property of
 /// the same name on the handler's success value (<c>{id}</c> from <c>Id</c>), checked by the compiler.
 /// </param>
 public sealed class CreateCommandAttribute(

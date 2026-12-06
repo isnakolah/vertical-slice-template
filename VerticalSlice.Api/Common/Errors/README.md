@@ -224,7 +224,7 @@ Failures ASP.NET produces before a handler runs use the same shape: a missing or
        TodoErrors.AlreadyCompleted>;
    ```
    Then write the handler as `IRequestHandler<TRequest, TodoCompleteOutcome>`, returning `Task<TodoCompleteOutcome>`. After `namespace` the alias sees the file's `using`s, so nothing needs its full name; without the suffix it can't clash with the generator's global `TodoCompleteCommandOutcome`, which the handler can't use because it's generated from this declaration. `TValue` must be a class: a view model, `Page<T>` for a list, or `Done` when there's nothing to send back. It's the whole response body. If the request has rules, list `RequestErrors.Invalid` (ET0011). A handler that can only fail by fault lists `ServerErrors.Unexpected`: every endpoint already documents it, so the outcome states the truth and the contract doesn't change.
-4. `dotnet build`, and commit the regenerated `<Feature>Endpoints.cs`.
+4. Finish with [Add a feature](../../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add the endpoint to `operations.txt`, and test.
 
 Nothing in `Common/` or `Program.cs` changes.
 

@@ -8,7 +8,7 @@ This slice exists to show the conventions end to end. Copy it for your first rea
 |---|---|
 | `Routes.cs` | A `partial class Routes` with the feature's route constants. |
 | `TodosEndpoints.cs` | Generated on build from the route attributes: the feature's minimal API mappings. Commit it, don't edit it. |
-| `Entities/Todo.cs` | `[StrongId] partial record struct TodoId` and an `IAuditableEntity<TodoId>`. Audit fields and soft delete are handled by `ApplicationDbContext`. Implementing `IOrganizationOwned` scopes it to the signed-in user's organizations on every query (see Query Filters in [WARP.md](../WARP.md)). Implementing `IVersioned` gives it a `Version` that every save increments and that EF checks as a concurrency token. |
+| `Entities/Todo.cs` | `[StrongId] partial record struct TodoId` and an `IAuditableEntity<TodoId>`. Audit fields and soft delete are handled by `ApplicationDbContext`. Implementing `IOrganizationOwned` scopes it to the signed-in user's organizations on every query (see Query Filters in [ARCHITECTURE.md](../ARCHITECTURE.md)). Implementing `IVersioned` gives it a `Version` that every save increments and that EF checks as a concurrency token. |
 | `Entities/EntityTypeConfigurations/TodoConfiguration.cs` | Public `IEntityTypeConfiguration<T>`: applied automatically. |
 | `ViewModels/` | What clients receive, sent as the whole body. View models implement `IViewModel<T>` and are `partial`: the endpoint writer writes their mapping (`<Name>ViewModel.Mapping.cs`) beside them, from a `Mapping` rules property for the members that don't map by name (see `Common/Mappings/Mapping.cs`). A view model that implements `IVersioned` is sent with its `ETag`. |
 | `DTOs/` | Request bodies. They carry their own input rules by implementing `IValidatable`; see `TodoCreateDTO` and the [validation guide](../Common/Validation/README.md). `[Example("...")]` sets the value a member has in the OpenAPI examples, where its name and type don't suggest one. Checks that need the database (a missing record, a taken value) go in the handler as a 404 or 409. |
@@ -31,10 +31,7 @@ The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag key
 
 ## After adding or changing a slice
 
-1. `dotnet build`. It writes `Features.<Feature>/<Feature>Endpoints.cs` and updates `Common/Pipeline/EndpointMappings.cs`: commit both.
-2. `dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations` from `VerticalSlice.Api/`. `PersistenceTests.Migrations_match_the_model` fails until you do.
-3. Add its line to `Features/Contract/operations.txt` in the tests: operation IDs are frozen once published.
-4. Add tests under `VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`).
+Follow [Add a feature](../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add a migration, add the endpoint to `operations.txt`, and test.
 
 ## Removing Todos
 
