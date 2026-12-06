@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What every vertical-slice app shares, whatever it does: errors as values (Error, Outcome<...>), the request
+    pipeline and its attributes, validation, HTTP conventions (problem details, ETags, paging), strongly typed IDs and
+    the OpenAPI contract filters. Nothing here knows about any app's features, users or database, so a BFF or a second
+    API can take it as is. Apps get it through VerticalSlice.Build/VerticalSlice.App.targets.
+
+    The generator runs here too: its analyzers hold this code to the same ET rules as the apps, and it emits the
+    Outcome<T, TError1..N>/Errors<...> unions into this assembly, the one that declares Error.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Hashids.net" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../VerticalSlice.Generator/VerticalSlice.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The implicit usings of an ASP.NET Core app, which this library is written against. -->
+    <Using Include="System.Net.Http.Json" />
+    <Using Include="Microsoft.AspNetCore.Authorization" />
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="Microsoft.AspNetCore.Hosting" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.AspNetCore.Http.HttpResults" />
+    <Using Include="Microsoft.AspNetCore.Routing" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Clock\UtcNowService.cs" DependentUpon="IDateTimeService.cs" />
+  </ItemGroup>
+
+</Project>
