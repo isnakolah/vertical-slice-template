@@ -5,10 +5,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>
-/// Keeps failure a value on a request's path (Common/Errors). "On the path" means a request handler, a notification
+/// Keeps failure a value on a request's path (VerticalSlice.Kernel/Errors). "On the path" means a request handler, a notification
 /// handler, a pipeline step, an endpoint filter, or any method that returns an <c>Outcome</c>/<c>Errors</c>, unless it
 /// or its type is marked <c>[ErrorAdapter]</c>: an adapter is the one place an exception from code the app doesn't own
 /// is caught and turned into an error. Lookups that hide a miss as null (ET0012) are kept out of feature code as well,
@@ -18,7 +18,7 @@ namespace VerticalSlice.Api.Generator;
 public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
 {
     private const string Category = "ErrorHandling";
-    private const string Api = ErrorTypes.Namespace;
+    private const string Kernel = ErrorTypes.Namespace;
 
     public static readonly DiagnosticDescriptor HandlerWithoutOutcome = new(
         "ET0007",
@@ -130,21 +130,20 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
                 return;
 
             Scope scope = new Scope(
-                compilation.GetTypeByMetadataName(Api + ".IRequestHandler`2"),
-                compilation.GetTypeByMetadataName(Api + ".INotificationHandler`1"),
-                compilation.GetTypeByMetadataName(Api + ".IPipelineStep`2"),
+                compilation.GetTypeByMetadataName(Kernel + ".IRequestHandler`2"),
+                compilation.GetTypeByMetadataName(Kernel + ".INotificationHandler`1"),
+                compilation.GetTypeByMetadataName(Kernel + ".IPipelineStep`2"),
                 compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Http.IEndpointFilter"),
-                compilation.GetTypeByMetadataName(Api + ".ErrorAdapterAttribute"),
+                compilation.GetTypeByMetadataName(Kernel + ".ErrorAdapterAttribute"),
                 compilation.GetTypeByMetadataName("System.Diagnostics.UnreachableException"),
                 compilation.GetTypeByMetadataName("Microsoft.EntityFrameworkCore.DbContext"),
-                compilation.GetTypeByMetadataName(Api + ".IApplicationDbContext"),
-                compilation.GetTypeByMetadataName(Api + ".IViewModel`1"),
+                compilation.GetTypeByMetadataName(Kernel + ".IViewModel`1"),
                 compilation.GetTypeByMetadataName("Microsoft.EntityFrameworkCore.DbSet`1"),
                 compilation.GetTypeByMetadataName("System.Linq.Expressions.Expression`1"));
 
             // ValidatedTypes caches as it goes and isn't thread-safe; one per compilation, used under a lock.
             ValidatedTypes validated = new ValidatedTypes(compilation);
-            INamedTypeSymbol? invalid = compilation.GetTypeByMetadataName(Api + ".RequestErrors+Invalid");
+            INamedTypeSymbol? invalid = compilation.GetTypeByMetadataName(Kernel + ".RequestErrors+Invalid");
 
             start.RegisterSymbolAction(ctx => AnalyzeHandler(ctx, scope, validated, invalid), SymbolKind.NamedType);
             start.RegisterOperationAction(ctx => AnalyzeThrow(ctx, scope), OperationKind.Throw);
@@ -233,7 +232,7 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
             return;
 
         bool throws = method.Name.StartsWith("SaveChanges", System.StringComparison.Ordinal)
-            ? scope.IsDbContext(method.ContainingType)
+            ? scope.SavesThroughEf(method.ContainingType)
             : QueryContainers.Contains(method.ContainingType.ToDisplayString());
 
         if (throws)
@@ -277,7 +276,6 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol? adapter,
         INamedTypeSymbol? unreachable,
         INamedTypeSymbol? dbContext,
-        INamedTypeSymbol? applicationDbContext,
         INamedTypeSymbol? viewModel,
         INamedTypeSymbol? dbSet,
         INamedTypeSymbol? expressionTree)
@@ -330,8 +328,13 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
             viewModel is not null && type is not null && type.AllInterfaces.Any(i => Is(i, viewModel));
 
         public bool IsDbContext(INamedTypeSymbol? type) =>
-            (dbContext is not null && ErrorTypes.IsOrInheritsFrom(type, dbContext))
-            || (applicationDbContext is not null && SymbolEqualityComparer.Default.Equals(type, applicationDbContext));
+            dbContext is not null && ErrorTypes.IsOrInheritsFrom(type, dbContext);
+
+        // Whose SaveChanges throws: EF's DbContext or, in a project that uses EF Core, an interface standing in for one
+        // (such as an app's IApplicationDbContext), whose SaveChanges is EF's underneath. Recognised without naming any
+        // app's types, so the same analyzer serves every app.
+        public bool SavesThroughEf(INamedTypeSymbol? type) =>
+            IsDbContext(type) || (dbContext is not null && type is { TypeKind: TypeKind.Interface });
 
         private bool IsAdapter(ISymbol? symbol) =>
             adapter is not null && symbol is not null
