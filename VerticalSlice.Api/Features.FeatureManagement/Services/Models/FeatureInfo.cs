@@ -4,5 +4,6 @@ public sealed record FeatureInfo(
     Type RequestType,
     string Key,
     string? Group,
-    bool EnabledByDefault
+    bool EnabledByDefault,
+    string? Description = null
 );
