@@ -41,7 +41,7 @@ Error                          closed: its only direct children are the kinds
   ```
 
   `Code` is stable, unique and never reused; clients branch on it. `Message` names the kind of failure, is the same every time and becomes the problem's `title`. `Detail` says what happened this time and what to do about it, and may carry IDs and field names, never anything the caller couldn't see. Every error overrides it (`ErrorTextTests`).
-- **`Outcome<T, TError1..N>`** is the success value or one of the listed errors. **`Errors<TError1..N>`** is its error half. Both are generated for 1 to 8 errors (`VerticalSlice.Api.Generator/OutcomeArities.cs`; raise `ErrorTypes.MaxErrors` for more).
+- **`Outcome<T, TError1..N>`** is the success value or one of the listed errors. **`Errors<TError1..N>`** is its error half. Both are generated for 1 to 12 errors (`VerticalSlice.Api.Generator/OutcomeArities.cs`; raise `ErrorTypes.MaxErrors` for more).
 
 ## Using it
 
