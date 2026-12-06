@@ -2,7 +2,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>Finds the constant a route attribute names, which only its syntax still shows.</summary>
 internal sealed class RouteConstantReader(CSharpCompilation compilation)

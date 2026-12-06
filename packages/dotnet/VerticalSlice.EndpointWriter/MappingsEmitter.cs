@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>A file to write at an absolute path.</summary>
 internal sealed record WrittenFile(string Path, string Source);
@@ -22,14 +22,14 @@ internal sealed record WrittenFile(string Path, string Source);
 /// </summary>
 internal sealed class MappingsEmitter
 {
-    private const string MarkerName = "VerticalSlice.Api.IViewModel`1";
-    private const string MappingName = "VerticalSlice.Api.Mapping`2";
-    private const string MapIgnoreName = "VerticalSlice.Api.MapIgnoreAttribute";
+    private const string MarkerName = "VerticalSlice.Kernel.IViewModel`1";
+    private const string MappingName = "VerticalSlice.Kernel.Mapping`2";
+    private const string MapIgnoreName = "VerticalSlice.Kernel.MapIgnoreAttribute";
     private const string RulesMember = "Mapping";
     private const string DefaultParameter = "from";
 
     // EndpointsEmitter's marker, so the writer recognises these files as its own and replaces or deletes them.
-    private const string Marker = "// Written by VerticalSlice.Api.EndpointWriter";
+    private const string Marker = "// Written by VerticalSlice.EndpointWriter";
 
     private static readonly SymbolDisplayFormat Qualified = SymbolDisplayFormat.FullyQualifiedFormat
         .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
@@ -295,11 +295,11 @@ internal sealed class MappingsEmitter
             // every view model with a generated mapping, so tests can check each one translates to SQL and matches in memory.
             #nullable enable
 
-            namespace VerticalSlice.Api;
+            namespace __AppNamespace__;
 
             public static class GeneratedMappings
             {
-                public static global::System.Collections.Generic.IReadOnlyList<global::VerticalSlice.Api.GeneratedMapping> All { get; } =
+                public static global::System.Collections.Generic.IReadOnlyList<global::VerticalSlice.Kernel.GeneratedMapping> All { get; } =
                 [
             """);
 

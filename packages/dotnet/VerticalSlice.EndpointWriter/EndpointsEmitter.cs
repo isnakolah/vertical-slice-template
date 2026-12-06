@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>One file to write.</summary>
 /// <param name="Feature">The feature it maps, or null for <see cref="EndpointsEmitter.MappingsFileName"/>.</param>
@@ -15,7 +15,7 @@ internal static class EndpointsEmitter
     public const string MappingsFileName = "EndpointMappings.cs";
 
     /// <summary>Marks a file as the writer's: it rewrites or deletes these, and never touches any other file.</summary>
-    private const string Marker = "// Written by VerticalSlice.Api.EndpointWriter";
+    private const string Marker = "// Written by VerticalSlice.EndpointWriter";
 
     private const string FeaturesFolderPrefix = "Features.";
 
@@ -161,7 +161,7 @@ internal static class EndpointsEmitter
         // only discovers literal routes. It's re-read from the constant on every build, so they can't drift.
         source.AppendLine($"        // {route.Verb.ToUpperInvariant()} {route.Template}{(routeConstant is null ? "" : $", from {routeConstant}")}");
         source.AppendLine($"        endpoints.Map{route.Verb}({Literal(route.Template)}, static async (");
-        source.AppendLine($"                [FromServices] global::VerticalSlice.Api.IRequestPipeline<{type.Display}, {declaredResponse}> pipeline,");
+        source.AppendLine($"                [FromServices] global::VerticalSlice.Kernel.IRequestPipeline<{type.Display}, {declaredResponse}> pipeline,");
         source.AppendLine($"                [AsParameters] {type.Display} request{(isRead ? "," : ") =>")}");
 
         if (isRead)
@@ -181,7 +181,7 @@ internal static class EndpointsEmitter
             source.AppendLine("            .RequireAuthorization()");
 
         if (type.IsPasswordRateLimited)
-            source.AppendLine("            .RequireRateLimiting(global::VerticalSlice.Api.PasswordRateLimitedAttribute.PolicyName)");
+            source.AppendLine("            .RequireRateLimiting(global::VerticalSlice.Kernel.PasswordRateLimitedAttribute.PolicyName)");
 
         foreach (string filter in filters)
             source.AppendLine($"            .AddEndpointFilter<{filter}>()");
@@ -216,8 +216,8 @@ internal static class EndpointsEmitter
     private static string SuccessResult(HandlerOutcome outcome, RouteFacts route) => outcome.Success switch
     {
         SuccessKind.NoContent => "static _ => global::Microsoft.AspNetCore.Http.TypedResults.NoContent()",
-        SuccessKind.Created => $"static value => global::VerticalSlice.Api.ApiResults.Created({LocationOf(route.Location!)}, value)",
-        _ => "static value => global::VerticalSlice.Api.ApiResults.Ok(value)",
+        SuccessKind.Created => $"static value => global::VerticalSlice.Kernel.ApiResults.Created({LocationOf(route.Location!)}, value)",
+        _ => "static value => global::VerticalSlice.Kernel.ApiResults.Ok(value)",
     };
 
     private static readonly Regex Placeholder = new(@"\{(?<name>[A-Za-z_]\w*)(?::[^}]*)?\}", RegexOptions.Compiled);

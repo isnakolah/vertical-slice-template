@@ -2,7 +2,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>
 /// Answers what <see cref="EndpointsEmitter"/> needs to replace <c>global::</c>-qualified names with short
@@ -10,10 +10,15 @@ namespace VerticalSlice.Api.Generator;
 /// </summary>
 internal sealed class TypeNames(CSharpCompilation compilation, IEnumerable<SyntaxTree> trees)
 {
-    /// <summary>The namespace generated files are declared in, and the ones enclosing it.</summary>
-    public const string FileNamespace = "VerticalSlice.Api";
+    /// <summary>
+    /// The namespace generated files are declared in: the app's root namespace, from <c>-n:</c>. Set once, before
+    /// anything is emitted.
+    /// </summary>
+    public static string FileNamespace { get; set; } = "App";
 
-    private static readonly string[] EnclosingNamespaces = [FileNamespace, "VerticalSlice", ""];
+    // The file's namespace and the ones enclosing it, innermost first: A.B.C gives A.B.C, A.B, A and the global one.
+    private static string[] EnclosingNamespaces =>
+        [.. Enumerable.Range(0, FileNamespace.Count(c => c == '.') + 1).Select(dropped => string.Join('.', FileNamespace.Split('.').SkipLast(dropped))), ""];
 
     /// <summary>Namespaces every file in the project already imports, through <c>global using</c>.</summary>
     public IReadOnlySet<string> GlobalUsings { get; } = trees

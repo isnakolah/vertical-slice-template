@@ -1,11 +1,11 @@
-using VerticalSlice.Api.Generator;
+using VerticalSlice.Generator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-// Called from VerticalSlice.Api.csproj with a response file holding one argument per line:
-//   -m:<path of EndpointMappings.cs>  -g:<path of GeneratedMappings.cs>  -l:<file to list the written files in>
-//   -d:<preprocessor symbols>  -r:<reference>  -s:<source file>
+// Called from VerticalSlice.Build/VerticalSlice.App.targets with a response file holding one argument per line:
+//   -m:<path of EndpointMappings.cs>  -g:<path of GeneratedMappings.cs>  -n:<the app's root namespace>
+//   -l:<file to list the written files in>  -d:<preprocessor symbols>  -r:<reference>  -s:<source file>
 //
 // Each feature's mappings are written into its Features.* folder, beside its Routes.cs. Files this
 // writer wrote before are recognised by their header, so it never deletes or overwrites anything else.
@@ -13,7 +13,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 if (args.Length != 1 || !File.Exists(args[0]))
 {
-    Console.Error.WriteLine("Usage: VerticalSlice.Api.EndpointWriter <response file>");
+    Console.Error.WriteLine("Usage: VerticalSlice.EndpointWriter <response file>");
     return 1;
 }
 
@@ -27,6 +27,8 @@ string[] Values(string prefix) => arguments
 string mappingsPath = Path.GetFullPath(Values("-m:").Single());
 string registryPath = Path.GetFullPath(Values("-g:").Single());
 string listPath = Path.GetFullPath(Values("-l:").Single());
+string appNamespace = Values("-n:").SingleOrDefault() is { Length: > 0 } ns ? ns : "App";
+TypeNames.FileNamespace = appNamespace;
 IEnumerable<string> symbols = Values("-d:").SelectMany(value => value.Split(';', StringSplitOptions.RemoveEmptyEntries));
 CSharpParseOptions parseOptions = new CSharpParseOptions(LanguageVersion.Latest, preprocessorSymbols: symbols);
 
@@ -48,21 +50,22 @@ SyntaxTree[] trees = sources
     .ToArray();
 
 CSharpCompilation compilation = CSharpCompilation.Create(
-    "VerticalSlice.Api",
+    appNamespace,
     trees,
     Values("-r:").Select(path => MetadataReference.CreateFromFile(path)),
     new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-// The Outcome<...>/Errors<...> unions come from a source generator, which this compilation doesn't run.
-// Same text the generator emits, so request and handler declarations bind to the same types here.
-compilation = compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(OutcomeArities.Render(), parseOptions, OutcomeArities.HintName));
+// The Outcome<...>/Errors<...> unions are generated into VerticalSlice.Kernel, which apps reference, so they arrive
+// with the references. Only a compilation without the kernel gets the same text the generator would emit.
+if (compilation.GetTypeByMetadataName($"{ErrorTypes.Namespace}.{ErrorTypes.Outcome}`2") is null)
+    compilation = compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(OutcomeArities.Render(), parseOptions, OutcomeArities.HintName));
 
 // DTO mappings come first: handlers call their To<DTO>() and ProjectTo<DTO>() extensions, so the response
 // analysis below needs them compiled in to tell what a handler returns.
 MappingsEmitter dtoMappings = new MappingsEmitter(compilation, trees);
 IReadOnlyList<WrittenFile> dtoMappingFiles = dtoMappings.Emit(registryPath);
 
-compilation = compilation.AddSyntaxTrees(dtoMappingFiles.Select(file => CSharpSyntaxTree.ParseText(file.Source, parseOptions, file.Path)));
+compilation = compilation.AddSyntaxTrees(dtoMappingFiles.Select(file => CSharpSyntaxTree.ParseText(AppNamespace.Apply(file.Source, appNamespace), parseOptions, file.Path)));
 
 TypeFacts[] types = ExtractTypes(compilation);
 
@@ -126,10 +129,10 @@ IEnumerable<string> BindingErrorsOf(INamedTypeSymbol request)
     bool hasBody = bound.Any(member => member.Source == "Microsoft.AspNetCore.Mvc.FromBodyAttribute");
 
     if (hasBody || bound.Any(member => member.Type.SpecialType != SpecialType.System_String))
-        yield return "global::VerticalSlice.Api.RequestErrors.Malformed";
+        yield return "global::VerticalSlice.Kernel.RequestErrors.Malformed";
 
     if (hasBody)
-        yield return "global::VerticalSlice.Api.RequestErrors.UnsupportedMediaType";
+        yield return "global::VerticalSlice.Kernel.RequestErrors.UnsupportedMediaType";
 }
 
 // The errors each of a request's filters declares with [FailsWith], for its ProducesErrors. An [Authorize] request
@@ -141,7 +144,7 @@ IReadOnlyList<string> FilterErrorsOf(TypeFacts request)
     INamedTypeSymbol? symbol = compilation.GetTypeByMetadataName(request.ClrFullName);
 
     IEnumerable<string> authenticationErrors = request.RequiresAuthorization
-        ? ["global::VerticalSlice.Api.RequestErrors.Unauthenticated"]
+        ? ["global::VerticalSlice.Kernel.RequestErrors.Unauthenticated"]
         : [];
 
     return symbol is null
@@ -149,7 +152,7 @@ IReadOnlyList<string> FilterErrorsOf(TypeFacts request)
         : authenticationErrors.Concat(BindingErrorsOf(symbol)).Concat(endpointFilters
             .Where(filter => Wraps(filter, symbol, request))
             .SelectMany(filter => filter.GetAttributes())
-            .Where(attribute => attribute.AttributeClass?.ToDisplayString() == "VerticalSlice.Api.FailsWithAttribute")
+            .Where(attribute => attribute.AttributeClass?.ToDisplayString() == "VerticalSlice.Kernel.FailsWithAttribute")
             .SelectMany(attribute => attribute.ConstructorArguments.SelectMany(argument => argument.Kind == TypedConstantKind.Array ? argument.Values : [argument]))
             .Select(argument => argument.Value)
             .OfType<ITypeSymbol>()
@@ -196,7 +199,7 @@ foreach (string? stale in previouslyWritten.Where(path => !written.Contains(path
 foreach ((string? source, string? path) in targets)
 {
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-    File.WriteAllText(path, source.ReplaceLineEndings("\n"));
+    File.WriteAllText(path, AppNamespace.Apply(source, appNamespace).ReplaceLineEndings("\n"));
 }
 
 // MSBuild reads this to compile files that didn't exist when the project was evaluated.

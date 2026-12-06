@@ -2,7 +2,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>One status and body an endpoint can respond with.</summary>
 /// <param name="StatusConstant">The status as source text, such as <c>StatusCodes.Status200OK</c>.</param>

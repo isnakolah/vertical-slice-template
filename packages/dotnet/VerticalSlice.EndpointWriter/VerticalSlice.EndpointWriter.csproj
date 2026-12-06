@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Writes each feature's <Feature>Endpoints.cs before VerticalSlice.Api compiles. Rider's Endpoints window
+    Writes each feature's <Feature>Endpoints.cs before a vertical-slice app compiles. Rider's Endpoints window
     doesn't read source generator output, so endpoint mappings have to be in real files.
   -->
   <PropertyGroup>
@@ -14,15 +14,16 @@
 
   <ItemGroup>
     <!-- Shared with the generator, so both read types the same way. -->
-    <Compile Include="..\VerticalSlice.Api.Generator\TypeFacts.cs" Link="TypeFacts.cs" />
-    <Compile Include="..\VerticalSlice.Api.Generator\StepApplicability.cs" Link="StepApplicability.cs" />
-    <Compile Include="..\VerticalSlice.Api.Generator\ValidatedTypes.cs" Link="ValidatedTypes.cs" />
-    <Compile Include="..\VerticalSlice.Api.Generator\ErrorTypes.cs" Link="ErrorTypes.cs" />
-    <Compile Include="..\VerticalSlice.Api.Generator\OutcomeArities.cs" Link="OutcomeArities.cs" />
+    <Compile Include="..\VerticalSlice.Generator\TypeFacts.cs" Link="TypeFacts.cs" />
+    <Compile Include="..\VerticalSlice.Generator\StepApplicability.cs" Link="StepApplicability.cs" />
+    <Compile Include="..\VerticalSlice.Generator\ValidatedTypes.cs" Link="ValidatedTypes.cs" />
+    <Compile Include="..\VerticalSlice.Generator\ErrorTypes.cs" Link="ErrorTypes.cs" />
+    <Compile Include="..\VerticalSlice.Generator\OutcomeArities.cs" Link="OutcomeArities.cs" />
+    <Compile Include="..\VerticalSlice.Generator\AppNamespace.cs" Link="AppNamespace.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
 
 </Project>
