@@ -1,6 +1,11 @@
 <Project>
   <PropertyGroup>
-    <!-- C# 15 for `union` and `closed`, which the errors-as-values model is built on (see Common/Errors). -->
+    <!-- The repo root, with a trailing slash, so projects anywhere under apps/ or packages/ can say $(RepoRoot)packages/... -->
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- C# 15 for `union` and `closed`, which the errors-as-values model is built on (see packages/dotnet/VerticalSlice.Kernel/Errors). -->
     <LangVersion>15</LangVersion>
     <Nullable>enable</Nullable>
     <!--
