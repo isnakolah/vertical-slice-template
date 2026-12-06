@@ -1,6 +1,10 @@
 # Architecture
 
-How the API is built, and the commands for working on it, for anyone changing this code. Adding a feature or an endpoint has its own step-by-step recipe: [Add a feature](../README.md#add-a-feature) in the root README.
+How the API is built, and the commands for working on it, for anyone changing this code. Adding a feature or an endpoint has its own step-by-step recipe: [Add a feature](../../README.md#add-a-feature) in the root README.
+
+**Where code lives.** This app is `src/VerticalSlice.Api`. What any app in the repo would need is in [`packages/dotnet/VerticalSlice.Kernel`](../../packages/dotnet/VerticalSlice.Kernel): errors and outcomes, the request and pipeline contracts, validation, HTTP conventions (results, ETags, paging, idempotency headers), strongly typed IDs and the OpenAPI filters. What only this app has stays here: features in `Features.*`, and in `Common/` one folder per capability (`Identity`, `Persistence`, `Caching`, `Email`, `Pipeline`, `Http`, `Mappings`, `Configuration`). The rule: if a BFF beside this API would want it unchanged, it belongs in the kernel; if it knows about this app's users, database or features, it stays here. The project file imports `packages/dotnet/VerticalSlice.Build/VerticalSlice.App.targets`, which wires in the kernel, the generator and the endpoint writer.
+
+The commands below run from `apps/api/`; the scripts work from any directory.
 
 ## Common Development Commands
 
@@ -38,7 +42,7 @@ docker compose down
 ```
 
 ### EF Core Migrations
-Run from `VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`). The app applies pending migrations when it starts, so there's no `database update` step.
+Run from `apps/api/src/VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`). The app applies pending migrations when it starts, so there's no `database update` step.
 ```bash
 # Add a new migration
 dotnet ef migrations add <MigrationName> --output-dir Common/Persistence/Migrations
@@ -84,7 +88,7 @@ pkill -f "dotnet.*VerticalSlice.Api"
 
 ### Validation
 The full guide, covering every rule, keys and messages, extending, testing and troubleshooting, is
-[`Common/Validation/README.md`](Common/Validation/README.md). In short, a request or DTO checks its own values by implementing `IValidatable`:
+[the validation guide](../../packages/dotnet/VerticalSlice.Kernel/Validation/README.md). In short, a request or DTO checks its own values by implementing `IValidatable`:
 
 ```csharp
 public sealed record UserCreateDTO : IValidatable
@@ -110,8 +114,8 @@ public sealed record UserCreateDTO : IValidatable
 - **Messages** are the field's label plus the rule's requirement. Pass `message:` to replace the sentence, or `label:` when the property name doesn't read well. Messages never include values, so a `SensitiveString` can't leak.
 - **One error per field**: a chain stops at its first failure. Policies built with `CheckAll`, such as `Password()`, report every unmet requirement instead.
 - **Generated, not written**: for each type with rules, the generator writes a validator that checks non-nullable reference members for null ("Title is required."), runs the rules of nested `IValidatable` members and collection items, then the type's own `Validate`. Error keys are JSON paths (`address.city`, `tags[2]`). A request's `[FromBody]` member is left out, because it's the JSON body.
-- **Rules that need the database** belong in the handler, never in `Validate`, and are returned as errors (see `Common/Errors/README.md`). A missing record: `FirstOrErrorAsync` with the feature's not-found error (404). A taken value: one query for every unique value, each clash added to a `Rules`, then one error that implements `IHasFieldErrors`, such as `new UserErrors.DetailsTaken(clashes.Errors)` (409, keyed like the 400).
-- **Your own rules** are extension methods on `Field<T>`, written like those in `Common/Validation/StringRules.cs`: return the field when it passes, and call `Fail` (which builds the message) only when it doesn't.
+- **Rules that need the database** belong in the handler, never in `Validate`, and are returned as errors (see the [errors guide](../../packages/dotnet/VerticalSlice.Kernel/Errors/README.md)). A missing record: `FirstOrErrorAsync` with the feature's not-found error (404). A taken value: one query for every unique value, each clash added to a `Rules`, then one error that implements `IHasFieldErrors`, such as `new UserErrors.DetailsTaken(clashes.Errors)` (409, keyed like the 400).
+- **Your own rules** are extension methods on `Field<T>`, written like those in the kernel's `Validation/StringRules.cs`: return the field when it passes, and call `Fail` (which builds the message) only when it doesn't.
 - **Outside HTTP**: `Validation.Check(obj)` runs the same validator. In tests, `errors.ShouldHaveError("title", "Title must not be empty.")` (see `Tests.Integration/ValidationRules`, where `FeatureRulesTests` covers every feature's rules). For a 400 or 409 over HTTP, `response.ReadValidationProblemAsync()`.
 - **Responses**: a broken rule is a 400 `application/problem+json` with code `request.invalid` and `errors` keyed by field. Every failure is ProblemDetails with `code` and `traceId` (the API contract is in the root README).
 - **Cost**: validating a valid request allocates only its `Rules` (a test guards this). Keys, labels and messages are only built for failures.
@@ -122,7 +126,7 @@ There are two kinds, both listed in `Common/Pipeline/PipelineConfiguration.cs` i
 - **Endpoint filters** (`[assembly: EndpointFilters(...)]`) are minimal API `IEndpointFilter`s with one type parameter, the request. They only run for HTTP calls. Today: `SystemAdminFilter<T>` and `SelfOrAdminFilter<T>` (who may call it), `UnknownQueryParametersFilter<T>`, `ValidationFilter<T>`, `FeatureGateFilter<T>` and `IdempotencyFilter<T>`. One that can answer instead of the handler returns an error's `ToProblem()` and declares it with `[FailsWith]`, so the endpoints it wraps document it.
 - **Pipeline steps** (`[assembly: PipelineSteps(...)]`) implement `IPipelineStep<TRequest, TResponse>`. They also run when a handler sends another request in-process. Today: `ServerErrorLoggingStep<,>` (logs the specific error behind a 500, which the client only sees as `server.error`), `ValidationStep<,>` (answers with `RequestErrors.Invalid`, the same 400) and `CachingStep<,>`. The generator nests them around the handler, first listed outermost.
 
-A filter or step applies to a request only when the request satisfies the step's generic constraints (`where TRequest : IMyMarker`, `class`, `struct`, `new()`, or a constraint mentioning `TResponse`), and, if the step has `[AppliesWhenImplemented(typeof(X<>))]`, when the project has a concrete `X<TheRequest>`. With `[AppliesWhenValidated]`, it applies when the request or a member, at any depth, is `IValidatable`. That's how `ValidationFilter` and `ValidationStep` only wrap requests with rules, and `CachingStep` only requests with an `ICacheKeyBuilder<T>`. Both tools use the same checks (`VerticalSlice.Api.Generator/StepApplicability.cs` and `ValidatedTypes.cs`), so nothing is decided at runtime.
+A filter or step applies to a request only when the request satisfies the step's generic constraints (`where TRequest : IMyMarker`, `class`, `struct`, `new()`, or a constraint mentioning `TResponse`), and, if the step has `[AppliesWhenImplemented(typeof(X<>))]`, when the project has a concrete `X<TheRequest>`. With `[AppliesWhenValidated]`, it applies when the request or a member, at any depth, is `IValidatable`. That's how `ValidationFilter` and `ValidationStep` only wrap requests with rules, and `CachingStep` only requests with an `ICacheKeyBuilder<T>`. Both tools use the same checks (`packages/dotnet/VerticalSlice.Generator/StepApplicability.cs` and `ValidatedTypes.cs`), so nothing is decided at runtime.
 
 To add a step: write the class, constrain it (or add `[AppliesWhenImplemented]`), list it in `PipelineConfiguration.cs`, build, and commit the regenerated endpoint files.
 
@@ -160,13 +164,13 @@ Never call `IgnoreQueryFilters()` without names: it turns off every filter, tena
 ### Generated Registration
 Build-time code replaces assembly scanning.
 
-**Endpoints:** before each compile, `VerticalSlice.Api.EndpointWriter` writes `<Feature>Endpoints.cs` into each `Features.*` folder, beside its `Routes.cs`, and `Common/Pipeline/EndpointMappings.cs` to call them all. Each feature file maps its public routed requests on one route group that carries the shared tag, OpenAPI and `ExceptionHandlingFilter`, sorted by route, with short type names (fully qualified only where a short name could be ambiguous). Routes are written as string literals, re-read from the `Routes` constants on every build, because Rider's Endpoints window doesn't discover routes passed as constants. They're real, committed files because Rider's Endpoints window doesn't read source generator output. Don't edit them: change the route attribute or the handler, build, and commit the updated files with your change. The writer recognises its files by their header, and only ever rewrites or deletes those, so a feature folder's own files are safe.
+**Endpoints:** before each compile, the endpoint writer (`packages/dotnet/VerticalSlice.EndpointWriter`) writes `<Feature>Endpoints.cs` into each `Features.*` folder, beside its `Routes.cs`, and `Common/Pipeline/EndpointMappings.cs` to call them all. Each feature file maps its public routed requests on one route group that carries the shared tag, OpenAPI and `ExceptionHandlingFilter`, sorted by route, with short type names (fully qualified only where a short name could be ambiguous). Routes are written as string literals, re-read from the `Routes` constants on every build, because Rider's Endpoints window doesn't discover routes passed as constants. They're real, committed files because Rider's Endpoints window doesn't read source generator output. Don't edit them: change the route attribute or the handler, build, and commit the updated files with your change. The writer recognises its files by their header, and only ever rewrites or deletes those, so a feature folder's own files are safe.
 
 The documented responses come from declarations, not from reading handler bodies. The success status comes from the route attribute and the `Outcome<T, ...>` the handler declares: 200 with `T`, 201 with `Location` for `[CreateCommand]`, and 204 when `T` is `Done`. The errors are the outcome's, plus each wrapping endpoint filter's `[FailsWith]` (the feature gate's 403, the idempotency filter's 400, 409 and 422, and a GET's 400 for an unknown query parameter), plus `RequestErrors.Unauthenticated` (401) for `[Authorize]`, `RequestErrors.Malformed` (400) for an ID or body that can't be read, and `RequestErrors.UnsupportedMediaType` (415) for a body. `ProducesErrors` turns them into one problem response per status, and `ErrorResponsesOperationFilter` lists each status's codes in OpenAPI. `HttpContractOperationFilter` adds the headers: `Request-Id`, `Location`, `ETag`, `If-Match`, `If-None-Match`, `Idempotency-Key`, and 429 with `Retry-After` on rate-limited routes; also which endpoints need a token, what each parameter is, and an example of every body (`ContractExamples`). `ContractSchemaFilter` works out each schema's required members.
 
 Mark a request with `[PasswordRateLimited]` to limit its endpoint per client. Use it on routes that handle credentials.
 
-**Everything else:** `VerticalSlice.Api.Generator` emits the registrations below and reports the build diagnostics. To read its output in Rider, look under `VerticalSlice.Api` → Dependencies → Source Generators.
+**Everything else:** the generator (`packages/dotnet/VerticalSlice.Generator`) emits the registrations below, in the app's root namespace, and reports the build diagnostics. In the kernel it only writes the `Outcome<...>`/`Errors<...>` unions, which every app then uses. To read its output in Rider, look under `VerticalSlice.Api` → Dependencies → Source Generators.
 
 | Generated code | Covers |
 |---|---|
@@ -182,22 +186,24 @@ Build diagnostics replace the old startup checks:
 - `ELG002` (warning): a non-public type has a route attribute, so no endpoint is mapped for it.
 - `ELG003` (error): a type that must be registered can't be referenced from generated code because it's file-local, private, protected or an open generic, or because its parameterless constructor isn't accessible.
 - `ELG004` (error): a type needs something generated registration doesn't do: a route on a type that isn't an `IRequest<TResponse>`, leftover AutoMapper resolvers, converters or `[AutoMap]` (AutoMapper is gone), or a handler for an event type that can be derived from.
-- `ELG005` (error, from `VerticalSlice.Api.EndpointWriter`): a routed request has no handler, or its handler responds in a way the writer can't read, such as a result from an unknown `Results` method or a reassigned variable. Return a `Results`, `TypedResults` or `ApiResult` call directly.
+- `ELG005` (error, from the endpoint writer): a routed request has no handler, or its handler responds in a way the writer can't read, such as a result from an unknown `Results` method or a reassigned variable. Return a `Results`, `TypedResults` or `ApiResult` call directly.
 - `ELG006` (error): a request has no handler, or more than one.
 - `ELG007` (error): a type listed in `[EndpointFilters]` or `[PipelineSteps]` isn't an accessible, non-abstract open generic of the right shape.
-- `ELG008` (error): a type the generator or endpoint writer finds by name (listed in `WellKnownNames` in `VerticalSlice.Api.Generator/TypeFacts.cs`) isn't in the compilation, usually after a rename. Update the name there.
+- `ELG008` (error): a type the generator or endpoint writer finds by name (listed in `WellKnownNames` in `packages/dotnet/VerticalSlice.Generator/TypeFacts.cs`) isn't in the compilation, usually after a rename. Update the name there.
 
 `GeneratedRegistrationsTests` scans the assembly with reflection and fails if the generated code misses anything.
 
 ### API Spec & Postman
 
-The OpenAPI document comes from Swashbuckle, reading the endpoint metadata described above. It only exists while the app runs in Development, at `/swagger/v1/swagger.json`. To write it to a file:
+The OpenAPI document comes from Swashbuckle, reading the endpoint metadata described above. It only exists while the app runs in Development, at `/swagger/v1/swagger.json`. It's also committed, as `contracts/openapi/api.json` at the repo root, so every contract change is reviewed. After changing an endpoint, rewrite it and commit the diff:
 
 ```bash
-scripts/export-openapi.sh openapi.json
+scripts/export-openapi.sh               # writes ../../contracts/openapi/api.json; pass a path to write elsewhere
 ```
 
-`.github/workflows/sync-postman.yml` publishes it to Postman on every push to `main` that touches the API. You can also run it by hand from the Actions tab. It needs the `POSTMAN_API_KEY` secret and the `POSTMAN_WORKSPACE_ID` variable in GitHub. To sync from your machine, set both and run `scripts/sync-postman.sh`.
+CI runs `tools/scripts/check-contracts.sh api`, which fails when the committed file differs from what the code serves.
+
+`.github/workflows/sync-postman.yml` publishes the committed spec to Postman after the API workflow passes on `main`. You can also run it by hand from the Actions tab. It needs the `POSTMAN_API_KEY` secret and the `POSTMAN_WORKSPACE_ID` variable in GitHub. To sync from your machine, set both and run `tools/scripts/sync-postman.sh` from the repo root.
 
 The sync updates the "VerticalSlice API" spec and its generated collection in that workspace. Don't add requests to that collection, because a sync removes any that aren't in the spec. Fork it instead. Set `baseUrl` in a Postman environment to point at anything other than local dev.
 
@@ -247,7 +253,7 @@ Migrations are committed. Never delete them to "reset": add a new one instead.
 
 ## Adding New Features
 
-Follow [Add a feature](../README.md#add-a-feature) in the root README. `Features.Todos/` is a complete placeholder slice to copy; its README describes each file.
+Follow [Add a feature](../../README.md#add-a-feature) in the root README. `Features.Todos/` is a complete placeholder slice to copy; its README describes each file.
 
 ## Development Tips
 

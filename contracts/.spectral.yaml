@@ -1,6 +1,6 @@
 # Lints the OpenAPI document against the API contract in README.md ("API contract"). The rules the code can check
 # are tests (Features/Contract); these catch what slips into the document itself. Run locally:
-#   bash VerticalSlice.Api/scripts/lint-openapi.sh
+#   bash tools/scripts/lint-openapi.sh
 extends: ["spectral:oas"]
 
 rules:

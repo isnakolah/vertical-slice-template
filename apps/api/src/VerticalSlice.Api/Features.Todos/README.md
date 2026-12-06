@@ -8,12 +8,12 @@ This slice exists to show the conventions end to end. Copy it for your first rea
 |---|---|
 | `Routes.cs` | A `partial class Routes` with the feature's route constants. |
 | `TodosEndpoints.cs` | Generated on build from the route attributes: the feature's minimal API mappings. Commit it, don't edit it. |
-| `Entities/Todo.cs` | `[StrongId] partial record struct TodoId` and an `IAuditableEntity<TodoId>`. Audit fields and soft delete are handled by `ApplicationDbContext`. Implementing `IOrganizationOwned` scopes it to the signed-in user's organizations on every query (see Query Filters in [ARCHITECTURE.md](../ARCHITECTURE.md)). Implementing `IVersioned` gives it a `Version` that every save increments and that EF checks as a concurrency token. |
+| `Entities/Todo.cs` | `[StrongId] partial record struct TodoId` and an `IAuditableEntity<TodoId>`. Audit fields and soft delete are handled by `ApplicationDbContext`. Implementing `IOrganizationOwned` scopes it to the signed-in user's organizations on every query (see Query Filters in [ARCHITECTURE.md](../../../ARCHITECTURE.md)). Implementing `IVersioned` gives it a `Version` that every save increments and that EF checks as a concurrency token. |
 | `Entities/EntityTypeConfigurations/TodoConfiguration.cs` | Public `IEntityTypeConfiguration<T>`: applied automatically. |
 | `ViewModels/` | What clients receive, sent as the whole body. View models implement `IViewModel<T>` and are `partial`: the endpoint writer writes their mapping (`<Name>ViewModel.Mapping.cs`) beside them, from a `Mapping` rules property for the members that don't map by name (see `Common/Mappings/Mapping.cs`). A view model that implements `IVersioned` is sent with its `ETag`. |
-| `DTOs/` | Request bodies. They carry their own input rules by implementing `IValidatable`; see `TodoCreateDTO` and the [validation guide](../Common/Validation/README.md). `[Example("...")]` sets the value a member has in the OpenAPI examples, where its name and type don't suggest one. Checks that need the database (a missing record, a taken value) go in the handler as a 404 or 409. |
-| `TodoErrors.cs` | The feature's expected failures, one sealed record each (`TodoErrors.NotFound`, `TodoErrors.AlreadyCompleted`), with a fixed message and a `Detail` saying how to fix it. Handlers return them as values; see the [errors guide](../Common/Errors/README.md). |
-| `Commands/`, `Queries/` | One file per request: the record with its route attribute (and `IValidatable` rules, if it has any of its own) and its handler, whose `IRequestHandler<TRequest, Outcome<TValue, ...errors>>` declaration drives its pipeline, endpoint and documented errors (see the [errors guide](../Common/Errors/README.md)). The handler holds its whole query. Tenancy isn't part of it: the tenant query filter already limits todos to the current user's organizations, so another organization's todo is a 404. |
+| `DTOs/` | Request bodies. They carry their own input rules by implementing `IValidatable`; see `TodoCreateDTO` and the [validation guide](../../../../../packages/dotnet/VerticalSlice.Kernel/Validation/README.md). `[Example("...")]` sets the value a member has in the OpenAPI examples, where its name and type don't suggest one. Checks that need the database (a missing record, a taken value) go in the handler as a 404 or 409. |
+| `TodoErrors.cs` | The feature's expected failures, one sealed record each (`TodoErrors.NotFound`, `TodoErrors.AlreadyCompleted`), with a fixed message and a `Detail` saying how to fix it. Handlers return them as values; see the [errors guide](../../../../../packages/dotnet/VerticalSlice.Kernel/Errors/README.md). |
+| `Commands/`, `Queries/` | One file per request: the record with its route attribute (and `IValidatable` rules, if it has any of its own) and its handler, whose `IRequestHandler<TRequest, Outcome<TValue, ...errors>>` declaration drives its pipeline, endpoint and documented errors (see the [errors guide](../../../../../packages/dotnet/VerticalSlice.Kernel/Errors/README.md)). The handler holds its whole query. Tenancy isn't part of it: the tenant query filter already limits todos to the current user's organizations, so another organization's todo is a 404. |
 
 Each request shows one part of the HTTP contract. Copy the one that fits:
 
@@ -31,7 +31,7 @@ The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag key
 
 ## After adding or changing a slice
 
-Follow [Add a feature](../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add a migration, add the endpoint to `operations.txt`, and test.
+Follow [Add a feature](../../../../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add a migration, add the endpoint to `operations.txt`, and test.
 
 ## Removing Todos
 

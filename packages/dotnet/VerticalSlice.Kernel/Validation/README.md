@@ -320,7 +320,7 @@ A body that can't be read at all, such as a string where a number goes or a miss
 message when it fails (`Check` and `Fail` do both):
 
 ```csharp
-namespace VerticalSlice.Api;
+namespace VerticalSlice.Kernel;
 
 public static partial class SlugRules
 {
@@ -333,8 +333,9 @@ public static partial class SlugRules
 }
 ```
 
-- **Where to put it:** rules any feature could use go in `Common/Validation/` in the `VerticalSlice.Api` namespace,
-  so they're in scope everywhere. A rule only one feature needs stays in that feature, as an `internal` class.
+- **Where to put it:** rules any app could use go here, in the kernel's `Validation/` folder and the
+  `VerticalSlice.Kernel` namespace, which every app imports globally. A rule only one app needs goes in that app's
+  `Common/`, in its root namespace. A rule only one feature needs stays in that feature, as an `internal` class.
 - **Pass optional values:** return the field when the value is `null` or empty, so `rules.For(Website).Slug()` only
   checks a value that's there. Only `NotEmpty` and `Required` fail on a missing value.
 - **Respect earlier failures:** `Check` already skips when `field.HasFailed`. If you write your own condition, start
@@ -353,7 +354,7 @@ and use them in both the rule and the entity configuration.
 nested, is validated automatically.
 
 **A new pipeline step that only runs for validated requests:** mark it `[AppliesWhenValidated]` and list it in
-`Common/Pipeline/PipelineConfiguration.cs`.
+the app's `Common/Pipeline/PipelineConfiguration.cs`.
 
 ## Validating outside HTTP
 
@@ -400,7 +401,7 @@ problem.Errors["email"].Should().Equal("Email is already in use.");
 ```
 
 **Over HTTP, outside .NET:** the Postman journeys check the same responses (`postman/collections/VerticalSlice Journeys`,
-run with `bash VerticalSlice.Api/scripts/run-journeys.sh`).
+run with `bash apps/api/scripts/run-journeys.sh`).
 
 **Generated metadata:** `GeneratedRegistrationsTests` checks that every endpoint with rules has the validation filter,
 and that each endpoint documents what its handler returns.
@@ -458,6 +459,6 @@ and that each endpoint documents what its handler returns.
 | `StringRules.cs`, `ComparisonRules.cs`, `Policies.cs` | The built-in rules |
 | `PathNames.cs` | Turns C# expressions into JSON keys and readable labels |
 | `Validation.cs` | `Check` and `HasRules`, and where generated validators register |
-| `Common/Pipeline/Filters/ValidationFilter.cs`, `Common/Pipeline/Steps/ValidationStep.cs` | Run the checks for HTTP and in-process requests |
-| `Common/Errors/RequestErrors.cs` | `RequestErrors.Invalid`, the 400 a broken rule returns |
-| `VerticalSlice.Api.Generator/ValidatedTypes.cs`, `ValidatorsEmitter.cs` | Decide which types have rules and write their validators |
+| `Pipeline/Filters/ValidationFilter.cs`, `Pipeline/Steps/ValidationStep.cs` | Run the checks for HTTP and in-process requests |
+| `Errors/RequestErrors.cs` | `RequestErrors.Invalid`, the 400 a broken rule returns |
+| `packages/dotnet/VerticalSlice.Generator/ValidatedTypes.cs`, `ValidatorsEmitter.cs` | Decide which types have rules and write their validators |

@@ -1,7 +1,7 @@
 $kind: collection
 name: 'VerticalSlice Load'
 description: |-
-  Simulated user sessions for load tests, run by VerticalSlice.Api/scripts/run-load.sh with
+  Simulated user sessions for load tests, run by apps/api/scripts/run-load.sh with
   postman performance run. Each virtual user (VU) is one user: it signs up and signs in once,
   then runs a Todo session on every iteration, as a returning user would.
 

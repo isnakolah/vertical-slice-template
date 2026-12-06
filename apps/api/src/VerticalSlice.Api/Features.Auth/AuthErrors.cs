@@ -1,6 +1,6 @@
 // What a call to an OAuth provider can return, named once so callers can state the type:
 // `(OAuthTokens tokens, OAuthProviderErrors? error) = await provider.ExchangeCodeAsync(...)`.
-global using OAuthProviderErrors = VerticalSlice.Api.Errors<
+global using OAuthProviderErrors = VerticalSlice.Kernel.Errors<
     VerticalSlice.Api.Features.Auth.AuthErrors.ProviderRejected,
     VerticalSlice.Api.Features.Auth.AuthErrors.ProviderUnavailable>;
 
@@ -12,7 +12,7 @@ namespace VerticalSlice.Api.Features.Auth;
 
 /// <summary>
 /// Every expected failure of an Auth operation, one sealed record each. An operation lists the ones it can return
-/// in its <c>Outcome&lt;...&gt;</c>; the kind each derives from decides the HTTP status (see Common/Errors).
+/// in its <c>Outcome&lt;...&gt;</c>; the kind each derives from decides the HTTP status (see VerticalSlice.Kernel/Errors).
 /// </summary>
 public static class AuthErrors
 {

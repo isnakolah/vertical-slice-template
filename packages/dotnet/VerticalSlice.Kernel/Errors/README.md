@@ -4,12 +4,14 @@ Expected failures (a missing todo, a todo that's already completed) are **return
 
 Needs C# 15 (`union`, `closed`), so the solution targets .NET 11. Every warning is an error (`Directory.Build.props`); the one that matters most here is **CS8509**, a switch expression that misses a case.
 
-Every endpoint works this way. The worked example below is `POST /api/v1/todos/{id}/complete` (`Features.Todos/Commands/TodoCompleteCommand.cs`).
+Every endpoint works this way. The worked example below is `POST /api/v1/todos/{id}/complete` (`apps/api/src/VerticalSlice.Api/Features.Todos/Commands/TodoCompleteCommand.cs`).
+
+The types live in the kernel (`packages/dotnet/VerticalSlice.Kernel/Errors`), so every app in the repo shares them; the specific errors live in each app's features. Paths below without a prefix are relative to the kernel.
 
 ## The model
 
 ```
-Error                          closed: its only direct children are the kinds
+Error                          closed: its only direct children are the kinds, all in the kernel
 ├── ValidationError            400, carries the offending field, if there is one
 ├── UnauthorizedError          401
 ├── ForbiddenError             403
@@ -25,6 +27,7 @@ Error                          closed: its only direct children are the kinds
 ```
 
 - **Kinds** (`Error.cs`) map to HTTP statuses in one place, `OutcomeHttpExtensions.ToStatusCode`. Add a kind only for a new status; the build fails there until it's mapped.
+- **Why `Error` is `closed` and the kinds are `abstract`.** A `closed` type can only be derived in its own assembly (CS9382 elsewhere). That's what `Error` needs: the set of kinds is fixed, so a switch naming all eleven is exhaustive with no discard. The kinds can't be `closed` too, because every app derives its own specific errors from them in its own assembly. They're `abstract` instead, which still stops anyone building a bare `NotFoundError` (CS0144). Switches over an operation's errors stay exhaustive because they switch over `Errors<...>`, a union of the listed sealed records, not over a kind.
 - **Specific errors** live with their feature, one sealed record each:
 
   ```csharp
@@ -41,7 +44,7 @@ Error                          closed: its only direct children are the kinds
   ```
 
   `Code` is stable, unique and never reused; clients branch on it. `Message` names the kind of failure, is the same every time and becomes the problem's `title`. `Detail` says what happened this time and what to do about it, and may carry IDs and field names, never anything the caller couldn't see. Every error overrides it (`ErrorTextTests`).
-- **`Outcome<T, TError1..N>`** is the success value or one of the listed errors. **`Errors<TError1..N>`** is its error half. Both are generated for 1 to 12 errors (`VerticalSlice.Api.Generator/OutcomeArities.cs`; raise `ErrorTypes.MaxErrors` for more).
+- **`Outcome<T, TError1..N>`** is the success value or one of the listed errors. **`Errors<TError1..N>`** is its error half. Both are generated for 1 to 12 errors (`packages/dotnet/VerticalSlice.Generator/OutcomeArities.cs`; raise `ErrorTypes.MaxErrors` for more).
 
 ## Using it
 
@@ -128,7 +131,7 @@ Only the first deconstruction in a method can be called `error` (C# won't declar
 
 Write explicit types everywhere, outcome deconstructions included (`.editorconfig` sets this). A save's result is `SaveErrors?`, a global alias for its `Errors<...>`.
 
-**EF Core without nulls or catches.** `PersistenceOutcomeExtensions` (`Common/Persistence`) turns EF's failure signals into error values:
+**EF Core without nulls or catches.** `PersistenceOutcomeExtensions` (the app's `Common/Persistence`) turns EF's failure signals into error values:
 
 | Method | Returns | The error when |
 |---|---|---|
@@ -224,7 +227,7 @@ Failures ASP.NET produces before a handler runs use the same shape: a missing or
        TodoErrors.AlreadyCompleted>;
    ```
    Then write the handler as `IRequestHandler<TRequest, TodoCompleteOutcome>`, returning `Task<TodoCompleteOutcome>`. After `namespace` the alias sees the file's `using`s, so nothing needs its full name; without the suffix it can't clash with the generator's global `TodoCompleteCommandOutcome`, which the handler can't use because it's generated from this declaration. `TValue` must be a class: a view model, `Page<T>` for a list, or `Done` when there's nothing to send back. It's the whole response body. If the request has rules, list `RequestErrors.Invalid` (ET0011). A handler that can only fail by fault lists `ServerErrors.Unexpected`: every endpoint already documents it, so the outcome states the truth and the contract doesn't change.
-4. Finish with [Add a feature](../../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add the endpoint to `operations.txt`, and test.
+4. Finish with [Add a feature](../../../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add the endpoint to `operations.txt`, and test.
 
 Nothing in `Common/` or `Program.cs` changes.
 
@@ -284,21 +287,23 @@ ET0005 belonged to an earlier attribute-based design and is retired; don't reuse
 
 | Piece | File |
 |---|---|
-| Error kinds | `Common/Errors/Error.cs` |
-| `IOutcome`, `Failure()`, `Match()` | `Common/Errors/Outcome.cs` |
-| `FirstOrErrorAsync`, `SaveChangesOrErrorAsync` | `Common/Persistence/PersistenceOutcomeExtensions.cs` |
-| `PersistenceErrors` | `Common/Persistence/PersistenceErrors.cs` |
-| Status mapping, problem details, `ToHttpResult`, `ProducesErrors` | `Common/Errors/OutcomeHttpExtensions.cs` |
-| OpenAPI descriptions and per-status `code` enums | `Common/OpenApi/ErrorResponsesOperationFilter.cs` |
-| `Outcome`/`Errors` unions (post-initialization output) | `VerticalSlice.Api.Generator/OutcomeArities.cs` |
-| ET0001–ET0006 | `VerticalSlice.Api.Generator/ErrorHandlingAnalyzer.cs` |
-| ET0007–ET0013 | `VerticalSlice.Api.Generator/ErrorsAsValuesAnalyzer.cs` |
-| ET0014 | `VerticalSlice.Api.Generator/AccessDeclarationAnalyzer.cs` |
-| `[ErrorAdapter]`, `[FailsWith]`, `OutcomeFailure` | `Common/Errors/` |
-| `ServerErrors`, `RequestErrors`, `PagingErrors`, `CurrentUserErrors` | `Common/Errors/` |
-| `HttpExceptionAdapter` (ASP.NET's exceptions as values) | `Common/Exceptions/HttpExceptionAdapter.cs` |
-| Pipelines and aliases from outcome handlers | `VerticalSlice.Api.Generator/PipelinesEmitter.cs` |
-| Endpoints for outcome requests | `VerticalSlice.Api.EndpointWriter/EndpointsEmitter.cs`, `ResponseAnalyzer.cs` |
-| Tests | `VerticalSlice.Api.Tests.Integration/Errors/`, `Features/Todos/TodoCompleteCommandTests.cs` |
+| Error kinds | `Errors/Error.cs` |
+| `IOutcome`, `Failure()`, `Match()` | `Errors/Outcome.cs` |
+| `FirstOrErrorAsync`, `SaveChangesOrErrorAsync` | `apps/api/src/VerticalSlice.Api/Common/Persistence/PersistenceOutcomeExtensions.cs` (an app's, since the kernel has no EF Core) |
+| `PersistenceErrors` | `apps/api/src/VerticalSlice.Api/Common/Persistence/PersistenceErrors.cs` |
+| Status mapping, problem details, `ToHttpResult`, `ProducesErrors` | `Errors/OutcomeHttpExtensions.cs` |
+| OpenAPI descriptions and per-status `code` enums | `OpenApi/ErrorResponsesOperationFilter.cs` |
+| `Outcome`/`Errors` unions (post-initialization output) | `packages/dotnet/VerticalSlice.Generator/OutcomeArities.cs` |
+| ET0001–ET0006 | `packages/dotnet/VerticalSlice.Generator/ErrorHandlingAnalyzer.cs` |
+| ET0007–ET0013 | `packages/dotnet/VerticalSlice.Generator/ErrorsAsValuesAnalyzer.cs` |
+| ET0014 | `packages/dotnet/VerticalSlice.Generator/AccessDeclarationAnalyzer.cs` |
+| `[ErrorAdapter]`, `[FailsWith]`, `OutcomeFailure` | `Errors/` |
+| `ServerErrors`, `RequestErrors` | `Errors/` |
+| `PagingErrors`, `IdempotencyErrors` | `Http/` |
+| `CurrentUserErrors` | `apps/api/src/VerticalSlice.Api/Common/Identity/` |
+| `HttpExceptionAdapter` (ASP.NET's exceptions as values) | `Errors/Exceptions/HttpExceptionAdapter.cs` |
+| Pipelines and aliases from outcome handlers | `packages/dotnet/VerticalSlice.Generator/PipelinesEmitter.cs` |
+| Endpoints for outcome requests | `packages/dotnet/VerticalSlice.EndpointWriter/EndpointsEmitter.cs`, `ResponseAnalyzer.cs` |
+| Tests | `apps/api/tests/VerticalSlice.Api.Tests.Integration/Errors/`, `Features/Todos/TodoCompleteCommandTests.cs` |
 
-Generated sources are written to `VerticalSlice.Api/obj/<Configuration>/net11.0/generated/` for reading. When a generator output is renamed, delete that folder and build with `--no-incremental` to see the current output.
+Generated sources are written to each project's `obj/<Configuration>/net11.0/generated/` for reading. When a generator output is renamed, delete that folder and build with `--no-incremental` to see the current output.

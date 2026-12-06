@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Features.UserManagement;
 
 /// <summary>
 /// Every expected failure of a UserManagement operation, one sealed record each. An operation lists the ones it can
-/// return in its <c>Outcome&lt;...&gt;</c>; the kind each derives from decides the HTTP status (see Common/Errors).
+/// return in its <c>Outcome&lt;...&gt;</c>; the kind each derives from decides the HTTP status (see VerticalSlice.Kernel/Errors).
 /// </summary>
 public static class UserErrors
 {
