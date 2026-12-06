@@ -1,20 +1,16 @@
 #!/bin/bash
-# Lints the API's OpenAPI document with Spectral against .spectral.yaml, the API contract's rules.
-# Exports the document with export-openapi.sh (which starts the app with an in-memory database), so
-# it checks what the app serves, not a copy that could be stale.
+# Lints every committed OpenAPI document in contracts/openapi/ with Spectral against contracts/.spectral.yaml, the
+# rules every API contract in this repo follows. check-contracts.sh is what proves each document matches what its app
+# serves, so this lints the files reviewers read.
 #
 # Usage: lint-openapi.sh [spectral lint options]
-# Needs: node (npx fetches Spectral), jq, and what export-openapi.sh needs.
+# Needs: node (npx fetches Spectral).
 
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-spec=$(mktemp -d)/openapi.json
-trap 'rm -rf "$(dirname "$spec")"' EXIT
 
-bash "$repo_root/VerticalSlice.Api/scripts/export-openapi.sh" "$spec"
-
-npx --yes @stoplight/spectral-cli@6 lint "$spec" \
-    --ruleset "$repo_root/.spectral.yaml" \
+npx --yes @stoplight/spectral-cli@6 lint "$repo_root/contracts/openapi/*.json" \
+    --ruleset "$repo_root/contracts/.spectral.yaml" \
     --fail-severity error \
     "$@"

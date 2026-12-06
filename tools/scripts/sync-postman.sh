@@ -1,10 +1,12 @@
 #!/bin/bash
-# Publishes the API's OpenAPI document to Postman and updates the collection generated from it.
+# Publishes an API's committed OpenAPI document (contracts/openapi/) to Postman and updates the collection generated
+# from it. CI has already checked the document matches what the app serves (check-contracts.sh).
 # The first run creates the spec and collection. Later runs find them by name and update them.
 #
 # Env: POSTMAN_API_KEY       required
 #      POSTMAN_WORKSPACE_ID  required
 #      POSTMAN_SPEC_NAME     spec and collection name (default: VerticalSlice API)
+#      CONTRACT              which contracts/openapi/<name>.json to publish (default: api)
 
 set -euo pipefail
 
@@ -14,7 +16,8 @@ set -euo pipefail
 api_url=https://api.getpostman.com
 spec_name=${POSTMAN_SPEC_NAME:-VerticalSlice API}
 spec_file=openapi.json
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+contract="$repo_root/contracts/openapi/${CONTRACT:-api}.json"
 
 temp_dir=$(mktemp -d)
 trap 'rm -rf "$temp_dir"' EXIT
@@ -81,7 +84,7 @@ find_spec_id() {
     done
 }
 
-bash "$script_dir/export-openapi.sh" "$temp_dir/$spec_file"
+cp "$contract" "$temp_dir/$spec_file"
 
 spec_id=$(find_spec_id)
 

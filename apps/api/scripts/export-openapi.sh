@@ -2,19 +2,23 @@
 # Writes the API's OpenAPI document to a file. The document only exists while the app runs, so this
 # starts the app with an in-memory database and throwaway settings, reads it, and stops the app.
 #
-# Usage: export-openapi.sh <output file>
+# This is how the API's contract gets into contracts/openapi/api.json, which is committed: run it after changing an
+# endpoint and commit the result. CI runs tools/scripts/check-contracts.sh, which fails when the two differ.
+#
+# Usage: export-openapi.sh [output file]   (default: contracts/openapi/api.json)
 # Env:   OPENAPI_SERVER_URL  base URL written into the document (default: the local dev URL)
 #        OPENAPI_EXPORT_PORT port to run on while exporting (default: 5917)
 
 set -euo pipefail
 
-if [ $# -ne 1 ]; then
-    echo "Usage: $0 <output file>" >&2
+if [ $# -gt 1 ]; then
+    echo "Usage: $0 [output file]" >&2
     exit 2
 fi
 
-output=$1
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+app_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+repo_root=$(cd "$app_root/../.." && pwd)
+output=${1:-$repo_root/contracts/openapi/api.json}
 port=${OPENAPI_EXPORT_PORT:-5917}
 server_url=${OPENAPI_SERVER_URL:-https://localhost:57293}
 base="http://127.0.0.1:$port"
@@ -38,7 +42,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-dotnet build "$repo_root/VerticalSlice.Api/VerticalSlice.Api.csproj" --nologo -v quiet -o "$build_output" >&2
+dotnet build "$app_root/src/VerticalSlice.Api/VerticalSlice.Api.csproj" --nologo -v quiet -o "$build_output" >&2
 
 # Run from an empty folder so the app doesn't load a developer's .env or write logs into the repo.
 (
