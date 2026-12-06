@@ -9,7 +9,7 @@ internal static class Diagnostics
     private static readonly DiagnosticDescriptor MissingRoute = new(
         id: "ELG001",
         title: "Request type has no route attribute",
-        messageFormat: "'{0}' is an HTTP request but has no [Query], [CreateCommand], [UpdateCommand] or [DeleteCommand] attribute, so no endpoint would be mapped for it",
+        messageFormat: "'{0}' is an HTTP request but has no [Query], [CreateCommand], [ActionCommand], [UpdateCommand], [PatchCommand] or [DeleteCommand] attribute, so no endpoint would be mapped for it",
         category: "VerticalSlice.Registrations",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);

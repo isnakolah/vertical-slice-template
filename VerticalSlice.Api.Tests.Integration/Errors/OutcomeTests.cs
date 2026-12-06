@@ -80,17 +80,17 @@ public class OutcomeTests
         failure.Failure().Should().Be(AlreadyCompleted);
     }
 
-    [Fact(DisplayName = "Outcome: arities are generated for 1 to 8 errors")]
-    public void Arities_GoUpToEight()
+    [Fact(DisplayName = "Outcome: arities are generated for 1 to 12 errors")]
+    public void Arities_GoUpToTwelve()
     {
         Assembly app = typeof(IOutcome).Assembly;
 
         app.GetType("VerticalSlice.Api.Outcome`2").Should().NotBeNull();
-        app.GetType("VerticalSlice.Api.Outcome`9").Should().NotBeNull();
-        app.GetType("VerticalSlice.Api.Outcome`10").Should().BeNull();
+        app.GetType("VerticalSlice.Api.Outcome`13").Should().NotBeNull();
+        app.GetType("VerticalSlice.Api.Outcome`14").Should().BeNull();
         app.GetType("VerticalSlice.Api.Errors`2").Should().NotBeNull();
-        app.GetType("VerticalSlice.Api.Errors`8").Should().NotBeNull();
-        app.GetType("VerticalSlice.Api.Errors`9").Should().BeNull();
+        app.GetType("VerticalSlice.Api.Errors`12").Should().NotBeNull();
+        app.GetType("VerticalSlice.Api.Errors`13").Should().BeNull();
     }
 
     [Fact(DisplayName = "Outcome: StatusCodeOf maps an error type without an instance")]

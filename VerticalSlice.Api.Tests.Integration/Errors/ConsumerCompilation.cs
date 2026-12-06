@@ -41,13 +41,17 @@ internal static class ConsumerCompilation
     /// </summary>
     public static Task<ImmutableArray<Diagnostic>> AnalyzeStandalone(string source) => AnalyzeCompilation(Create(source, withApp: false));
 
-    private static async Task<ImmutableArray<Diagnostic>> AnalyzeCompilation(CSharpCompilation compilation)
+    /// <summary>The <see cref="AccessDeclarationAnalyzer"/>'s diagnostics for the snippet, compiled against the app.</summary>
+    public static Task<ImmutableArray<Diagnostic>> AnalyzeAccess(string source) =>
+        AnalyzeCompilation(Create(Usings + source, withApp: true), new AccessDeclarationAnalyzer());
+
+    private static async Task<ImmutableArray<Diagnostic>> AnalyzeCompilation(CSharpCompilation compilation, params DiagnosticAnalyzer[] analyzers)
     {
         Diagnostic[] errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
         errors.Should().BeEmpty(because: "the snippet must compile for the analyzer's findings to mean anything");
 
         return await compilation
-            .WithAnalyzers([new ErrorHandlingAnalyzer(), new ErrorsAsValuesAnalyzer()])
+            .WithAnalyzers(analyzers.Length > 0 ? [.. analyzers] : [new ErrorHandlingAnalyzer(), new ErrorsAsValuesAnalyzer()])
             .GetAnalyzerDiagnosticsAsync();
     }
 

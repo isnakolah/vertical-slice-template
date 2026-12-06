@@ -1,5 +1,6 @@
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
+using VerticalSlice.Api.Features.FeatureManagement.Services.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api;
@@ -36,33 +37,7 @@ public static class FeatureManagementConfigurationExtensions
                     .ToArrayAsync()
             ).DistinctBy(f => f.Name).ToDictionary(f => f.Name, f => f);
 
-            foreach ((Type _, string? id, string? group, bool _) in featureRegistry.All)
-            {
-                if (existingFeatures.TryGetValue(id, out Feature? existing))
-                {
-                    string desiredGroup = group ?? string.Empty;
-
-                    if (!string.Equals(existing.Group, desiredGroup, StringComparison.Ordinal))
-                    {
-                        existing.Update(group: desiredGroup);
-                    }
-
-                    if (!string.Equals(existing.Description, existing.Description, StringComparison.Ordinal))
-                    {
-                        existing.Update(description: existing.Description);
-                    }
-                }
-                else
-                {
-                    dbContext.Add(
-                        Feature.Create(
-                            group: group ?? string.Empty,
-                            name: id,
-                            isEnabled: true // initial default for brand-new features
-                        )
-                    );
-                }
-            }
+            StageRegisteredFeatures(dbContext, existingFeatures, featureRegistry.All);
 
             SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(CancellationToken.None);
 
@@ -89,6 +64,40 @@ public static class FeatureManagementConfigurationExtensions
 
                 // Startup, not a request: without their rows every gated endpoint answers 403, so the app doesn't start.
                 throw new InvalidOperationException($"The feature registry couldn't be saved ({error.Code}).", (error as PersistenceErrors.SaveFailed)?.Cause);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds a row for each registered feature that has none, enabled or not as its <c>[FeatureMetadata]</c> says, and
+    /// brings the group and description of those that have one up to date. Their enabled state is the admins' and is
+    /// left alone. Saves nothing.
+    /// </summary>
+    public static void StageRegisteredFeatures(
+        IApplicationDbContext dbContext,
+        IReadOnlyDictionary<string, Feature> existingFeatures,
+        IEnumerable<FeatureInfo> registered)
+    {
+        foreach (FeatureInfo feature in registered)
+        {
+            string group = feature.Group ?? string.Empty;
+
+            if (!existingFeatures.TryGetValue(feature.Key, out Feature? existing))
+            {
+                dbContext.Add(Feature.Create(group: group, name: feature.Key, description: feature.Description, isEnabled: feature.EnabledByDefault));
+
+                continue;
+            }
+
+            if (!string.Equals(existing.Group, group, StringComparison.Ordinal))
+            {
+                existing.Update(group: group);
+            }
+
+            // A description taken off the attribute leaves the stored one: Update can't clear it, and nothing needs it to.
+            if (feature.Description is not null && !string.Equals(existing.Description, feature.Description, StringComparison.Ordinal))
+            {
+                existing.Update(description: feature.Description);
             }
         }
     }

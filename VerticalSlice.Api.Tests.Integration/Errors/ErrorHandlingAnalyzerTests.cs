@@ -32,6 +32,45 @@ public class ErrorHandlingAnalyzerTests
         diagnostics.Should().BeEmpty();
     }
 
+    // Twelve errors, the most an operation can declare (ErrorTypes.MaxErrors).
+    private const string TwelveErrors =
+        "TodoErrors.NotFound, TodoErrors.AlreadyCompleted, " +
+        "VerticalSlice.Api.Features.UserManagement.UserErrors.NotFound, VerticalSlice.Api.Features.UserManagement.UserErrors.DetailsTaken, " +
+        "VerticalSlice.Api.Features.Organizations.OrganizationErrors.NotFound, VerticalSlice.Api.Features.Organizations.OrganizationErrors.RoleNotFound, " +
+        "VerticalSlice.Api.Features.FeatureManagement.FeatureErrors.NotFound, VerticalSlice.Api.Features.FeatureManagement.FeatureErrors.Disabled, " +
+        "RequestErrors.Invalid, RequestErrors.Malformed, RequestErrors.Forbidden, RequestErrors.Unauthenticated";
+
+    [Fact(DisplayName = "ET rules: an operation declaring the most errors allowed, twelve, is handled cleanly and exhaustively")]
+    public async Task TwelveErrors_AreHandledCleanly()
+    {
+        string arms = string.Join(", ", TwelveErrors.Split(", ").Select(type => $"{type} e => e.Code"));
+
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static string Read(Outcome<string, {{TwelveErrors}}> outcome)
+                {
+                    var (value, error) = outcome;
+
+                    if (error is not null)
+                        return error switch { {{arms}} };
+
+                    return value;
+                }
+            }
+            """);
+
+        diagnostics.Should().BeEmpty();
+
+        string missingOne = string.Join(", ", TwelveErrors.Split(", ").Skip(1).Select(type => $"{type} e => e.Code"));
+        ConsumerCompilation.Compile($$"""
+            static class C
+            {
+                static string Code(Errors<{{TwelveErrors}}> error) => error switch { {{missingOne}} };
+            }
+            """).Select(d => d.Id).Should().Contain("CS8509", because: "the switch over twelve errors is still checked for exhaustiveness");
+    }
+
     [Theory(DisplayName = "ET0001: a catch-all arm in a switch over errors is an error")]
     [InlineData("_")]
     [InlineData("var other")]

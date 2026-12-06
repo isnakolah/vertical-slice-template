@@ -71,7 +71,7 @@ namespace VerticalSlice.Api.Generator
     }
 
     /// <summary>What <c>[FeatureMetadata]</c> says about a request type.</summary>
-    internal sealed record FeatureFacts(string? Key, string? Group, bool EnabledByDefault);
+    internal sealed record FeatureFacts(string? Key, string? Group, bool EnabledByDefault, string? Description);
 
     /// <summary>Everything the emitters need to know about one type, with no reference to symbols.</summary>
     internal sealed record TypeFacts(
@@ -381,7 +381,9 @@ namespace VerticalSlice.Api.Generator
                 : new FeatureFacts(
                     ConstructorArgument(attribute, "key") as string,
                     ConstructorArgument(attribute, "group") as string,
-                    ConstructorArgument(attribute, "enabledByDefault") is true);
+                    // Roslyn fills omitted optional arguments with their defaults, so this is the attribute's own default.
+                    ConstructorArgument(attribute, "enabledByDefault") is true,
+                    ConstructorArgument(attribute, "description") as string);
         }
 
         private static object? ConstructorArgument(AttributeData attribute, string parameterName)

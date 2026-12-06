@@ -18,7 +18,7 @@ internal static class ErrorTypes
     public const string OutcomeInterface = "IOutcome";
 
     /// <summary>Most errors one operation can declare; <c>Outcome</c>/<c>Errors</c> are generated up to this arity.</summary>
-    public const int MaxErrors = 8;
+    public const int MaxErrors = 12;
 
     /// <summary>The start of an outcome type's fully qualified display string.</summary>
     public const string OutcomeDisplayPrefix = "global::" + Namespace + "." + Outcome + "<";

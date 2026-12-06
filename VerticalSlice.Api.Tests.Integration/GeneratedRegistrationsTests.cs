@@ -355,7 +355,6 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         {
             string block = mappings[request.Name];
             HasFilter(block, "ValidationFilter", request).Should().Be(HasRules(request), because: $"{request.Name} is validated only if it or a member is IValidatable");
-            HasFilter(block, "RequestLoggingFilter", request).Should().BeTrue(because: $"{request.Name} is logged");
             HasFilter(block, "FeatureGateFilter", request).Should().Be(!request.IsAssignableTo(typeof(IUngatedRequest)), because: $"{request.Name} is behind its feature flag unless it's ungated");
             HasFilter(block, "SystemAdminFilter", request).Should().Be(request.IsAssignableTo(typeof(ISystemAdminRequest)), because: $"{request.Name} is checked when only a system admin may send it");
             HasFilter(block, "SelfOrAdminFilter", request).Should().Be(request.IsAssignableTo(typeof(ISelfOrAdminRequest)), because: $"{request.Name} is checked when it's private to one user");

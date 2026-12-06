@@ -62,11 +62,10 @@ no setup, so it has to be cheap and certain. Anything that needs data is the han
 HTTP request
   → model binding (route, query, body)
   → ExceptionHandlingFilter        turns known exceptions into responses
-    → RequestLoggingFilter
     → ValidationFilter<TRequest>   Validation.Check(request): 400 if any rule fails, handler never runs
     → FeatureGateFilter
       → IRequestPipeline.Send
-        → ValidationStep           the same check, for requests sent in-process (throws RequestValidationException → 400)
+        → ValidationStep           the same check, for requests sent in-process (returns RequestErrors.Invalid → 400)
         → CachingStep
           → handler                404s and 409s for checks that need data
 ```
@@ -367,8 +366,9 @@ if (!errors.IsValid)
 
 - Works for any object: a request, a DTO, a message read from a queue, a row from an import.
 - `Validation.HasRules<T>()` tells you whether a type has rules at all.
-- Requests sent through `IRequestPipeline` are checked by `ValidationStep`. A failure throws
-  `RequestValidationException`, with the same errors, which becomes the same 400 inside an HTTP request.
+- Requests sent through `IRequestPipeline` are checked by `ValidationStep`. A failure is returned, not thrown, as
+  `RequestErrors.Invalid` with the same errors: the caller's outcome lists it (ET0011 requires that of every
+  validated request), and inside an HTTP request it becomes the same 400.
 
 ## Testing
 

@@ -41,7 +41,7 @@ Error                          closed: its only direct children are the kinds
   ```
 
   `Code` is stable, unique and never reused; clients branch on it. `Message` names the kind of failure, is the same every time and becomes the problem's `title`. `Detail` says what happened this time and what to do about it, and may carry IDs and field names, never anything the caller couldn't see. Every error overrides it (`ErrorTextTests`).
-- **`Outcome<T, TError1..N>`** is the success value or one of the listed errors. **`Errors<TError1..N>`** is its error half. Both are generated for 1 to 8 errors (`VerticalSlice.Api.Generator/OutcomeArities.cs`; raise `ErrorTypes.MaxErrors` for more).
+- **`Outcome<T, TError1..N>`** is the success value or one of the listed errors. **`Errors<TError1..N>`** is its error half. Both are generated for 1 to 12 errors (`VerticalSlice.Api.Generator/OutcomeArities.cs`; raise `ErrorTypes.MaxErrors` for more).
 
 ## Using it
 
@@ -224,7 +224,7 @@ Failures ASP.NET produces before a handler runs use the same shape: a missing or
        TodoErrors.AlreadyCompleted>;
    ```
    Then write the handler as `IRequestHandler<TRequest, TodoCompleteOutcome>`, returning `Task<TodoCompleteOutcome>`. After `namespace` the alias sees the file's `using`s, so nothing needs its full name; without the suffix it can't clash with the generator's global `TodoCompleteCommandOutcome`, which the handler can't use because it's generated from this declaration. `TValue` must be a class: a view model, `Page<T>` for a list, or `Done` when there's nothing to send back. It's the whole response body. If the request has rules, list `RequestErrors.Invalid` (ET0011). A handler that can only fail by fault lists `ServerErrors.Unexpected`: every endpoint already documents it, so the outcome states the truth and the contract doesn't change.
-4. `dotnet build`, and commit the regenerated `<Feature>Endpoints.cs`.
+4. Finish with [Add a feature](../../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add the endpoint to `operations.txt`, and test.
 
 Nothing in `Common/` or `Program.cs` changes.
 
@@ -276,6 +276,7 @@ An endpoint filter that can answer instead of the handler returns the error's `T
 | Give a request rules without listing `RequestErrors.Invalid` in its handler's outcome | **ET0011** | the handler class |
 | Call `FirstOrDefault`, `SingleOrDefault`, `LastOrDefault`, `ElementAtOrDefault` (or their `Async` forms), `Find` or `FindAsync` in feature code or on a request's path | **ET0012**, naming the `FirstOrError` to call | the call |
 | Build an HTTP result (`TypedResults.*`, `Results.*`) in feature code. Return the value, or `Done` for no body, and the route attribute decides the status | **ET0013** | the call |
+| Give a request a route attribute but neither `[Authorize]` nor `[AllowAnonymous]` (there's no fallback policy, so it would be open to anyone; whether it can be answered with `RequestErrors.Unauthenticated` is now a decision someone wrote down) | **ET0014** | the request |
 
 ET0005 belonged to an earlier attribute-based design and is retired; don't reuse the ID.
 
@@ -292,6 +293,7 @@ ET0005 belonged to an earlier attribute-based design and is retired; don't reuse
 | `Outcome`/`Errors` unions (post-initialization output) | `VerticalSlice.Api.Generator/OutcomeArities.cs` |
 | ET0001–ET0006 | `VerticalSlice.Api.Generator/ErrorHandlingAnalyzer.cs` |
 | ET0007–ET0013 | `VerticalSlice.Api.Generator/ErrorsAsValuesAnalyzer.cs` |
+| ET0014 | `VerticalSlice.Api.Generator/AccessDeclarationAnalyzer.cs` |
 | `[ErrorAdapter]`, `[FailsWith]`, `OutcomeFailure` | `Common/Errors/` |
 | `ServerErrors`, `RequestErrors`, `PagingErrors`, `CurrentUserErrors` | `Common/Errors/` |
 | `HttpExceptionAdapter` (ASP.NET's exceptions as values) | `Common/Exceptions/HttpExceptionAdapter.cs` |

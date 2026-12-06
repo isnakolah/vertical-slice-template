@@ -52,6 +52,7 @@
         <Compile Include="..\VerticalSlice.Api.Generator\ErrorTypes.cs" Link="Generator\ErrorTypes.cs" />
         <Compile Include="..\VerticalSlice.Api.Generator\ErrorHandlingAnalyzer.cs" Link="Generator\ErrorHandlingAnalyzer.cs" />
         <Compile Include="..\VerticalSlice.Api.Generator\ErrorsAsValuesAnalyzer.cs" Link="Generator\ErrorsAsValuesAnalyzer.cs" />
+        <Compile Include="..\VerticalSlice.Api.Generator\AccessDeclarationAnalyzer.cs" Link="Generator\AccessDeclarationAnalyzer.cs" />
     </ItemGroup>
 
     <ItemGroup>

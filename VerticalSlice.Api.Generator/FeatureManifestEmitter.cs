@@ -32,9 +32,11 @@ internal static class FeatureManifestEmitter
         {
             string key = type.Feature?.Key ?? DefaultKey(type);
             string group = type.Feature?.Group is { } value ? Literal(value) : "null";
-            string enabledByDefault = type.Feature?.EnabledByDefault == true ? "true" : "false";
+            // A request without [FeatureMetadata] starts enabled: only the attribute can say otherwise.
+            string enabledByDefault = (type.Feature?.EnabledByDefault ?? true) ? "true" : "false";
+            string description = type.Feature?.Description is { } text ? Literal(text) : "null";
 
-            source.AppendLine($"        new(typeof({type.Display}), {Literal(key)}, {group}, {enabledByDefault}),");
+            source.AppendLine($"        new(typeof({type.Display}), {Literal(key)}, {group}, {enabledByDefault}, {description}),");
         }
 
         source.AppendLine("""

@@ -15,7 +15,7 @@ namespace VerticalSlice.Api;
 // check, or a type check that covers every error it can hold) and leave (return/throw).
 // TryGetValue(out T value, out TError? error) is the alternative for expressions.
 //
-// Outcome<T, TError1..N> and Errors<TError1..N> are generated for N = 1..8 by VerticalSlice.Api.Generator
+// Outcome<T, TError1..N> and Errors<TError1..N> are generated for N = 1..12 by VerticalSlice.Api.Generator
 // (OutcomeArities). This file holds what every arity shares. default(Outcome<...>) holds no case at all
 // (unions are structs), so deconstructing it throws instead of pretending to be a success.
 

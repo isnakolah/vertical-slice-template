@@ -1,6 +1,6 @@
-# WARP.md
+# Architecture
 
-This file provides guidance to WARP (warp.dev) when working with code in this repository.
+How the API is built, and the commands for working on it, for anyone changing this code. Adding a feature or an endpoint has its own step-by-step recipe: [Add a feature](../README.md#add-a-feature) in the root README.
 
 ## Common Development Commands
 
@@ -38,14 +38,12 @@ docker compose down
 ```
 
 ### EF Core Migrations
+Run from `VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`). The app applies pending migrations when it starts, so there's no `database update` step.
 ```bash
 # Add a new migration
 dotnet ef migrations add <MigrationName> --output-dir Common/Persistence/Migrations
 
-# Update database to latest migration
-dotnet ef database update
-
-# Remove last migration
+# Remove the last migration, only if it hasn't been committed
 dotnet ef migrations remove
 
 # List all migrations
@@ -121,7 +119,7 @@ public sealed record UserCreateDTO : IValidatable
 ### Cross-cutting steps
 There are two kinds, both listed in `Common/Pipeline/PipelineConfiguration.cs` in the order they run:
 
-- **Endpoint filters** (`[assembly: EndpointFilters(...)]`) are minimal API `IEndpointFilter`s with one type parameter, the request. They only run for HTTP calls. Today: `RequestLoggingFilter<T>` (logging and timing), `SystemAdminFilter<T>` and `SelfOrAdminFilter<T>` (who may call it), `UnknownQueryParametersFilter<T>`, `ValidationFilter<T>`, `FeatureGateFilter<T>` and `IdempotencyFilter<T>`. One that can answer instead of the handler returns an error's `ToProblem()` and declares it with `[FailsWith]`, so the endpoints it wraps document it.
+- **Endpoint filters** (`[assembly: EndpointFilters(...)]`) are minimal API `IEndpointFilter`s with one type parameter, the request. They only run for HTTP calls. Today: `SystemAdminFilter<T>` and `SelfOrAdminFilter<T>` (who may call it), `UnknownQueryParametersFilter<T>`, `ValidationFilter<T>`, `FeatureGateFilter<T>` and `IdempotencyFilter<T>`. One that can answer instead of the handler returns an error's `ToProblem()` and declares it with `[FailsWith]`, so the endpoints it wraps document it.
 - **Pipeline steps** (`[assembly: PipelineSteps(...)]`) implement `IPipelineStep<TRequest, TResponse>`. They also run when a handler sends another request in-process. Today: `ServerErrorLoggingStep<,>` (logs the specific error behind a 500, which the client only sees as `server.error`), `ValidationStep<,>` (answers with `RequestErrors.Invalid`, the same 400) and `CachingStep<,>`. The generator nests them around the handler, first listed outermost.
 
 A filter or step applies to a request only when the request satisfies the step's generic constraints (`where TRequest : IMyMarker`, `class`, `struct`, `new()`, or a constraint mentioning `TResponse`), and, if the step has `[AppliesWhenImplemented(typeof(X<>))]`, when the project has a concrete `X<TheRequest>`. With `[AppliesWhenValidated]`, it applies when the request or a member, at any depth, is `IValidatable`. That's how `ValidationFilter` and `ValidationStep` only wrap requests with rules, and `CachingStep` only requests with an `ICacheKeyBuilder<T>`. Both tools use the same checks (`VerticalSlice.Api.Generator/StepApplicability.cs` and `ValidatedTypes.cs`), so nothing is decided at runtime.
@@ -249,31 +247,7 @@ Migrations are committed. Never delete them to "reset": add a new one instead.
 
 ## Adding New Features
 
-### Create a New Feature Slice
-`Features.Todos/` is a complete placeholder slice: copy it, rename it, then delete it. See its README.
-
-1. Create folder `Features.YourFeature/` with namespace `VerticalSlice.Api.Features.YourFeature.*` (feature flag keys come from the namespace)
-2. Add Commands, Queries, DTOs, Entities subdirectories as needed
-3. Implement the command or query with its handler, and put its input rules on the body DTO:
-   ```csharp
-   [CreateCommand(route: "...", summary: "...")]
-   public record YourCommand([FromBody] YourCreateDTO Body) : ICreateHttpRequest<ResponseDTO>;
-
-   public class YourCommandHandler : ICreateHttpRequestHandler<YourCommand, ResponseDTO> { ... }
-
-   public record YourCreateDTO : IValidatable
-   {
-       public string Name { get; init; } = "";
-       public void Validate(Rules rules) => rules.For(Name).NotEmpty().MaxLength(100);
-   }
-   ```
-4. Build the project: endpoints and registrations are generated, so there's no manual registration
-
-### Database Entity Setup
-1. Create the entity in the feature folder implementing `IAuditableEntity<TId>`, with a `[StrongId]` ID
-2. Add a public `IEntityTypeConfiguration<T>`: it's applied automatically
-3. Add migration: `dotnet ef migrations add YourMigration --output-dir Common/Persistence/Migrations`
-4. Update database: `dotnet ef database update`
+Follow [Add a feature](../README.md#add-a-feature) in the root README. `Features.Todos/` is a complete placeholder slice to copy; its README describes each file.
 
 ## Development Tips
 
@@ -291,7 +265,7 @@ When using the watch script, press Ctrl+R to manually trigger a rebuild without 
 
 ### Authentication & Authorization
 - JWT tokens configured in `appsettings.json` under `JwtSettings`
-- Use `[Authorize]` attribute on commands/queries requiring auth
+- Every routed command and query carries `[Authorize]` or, for an endpoint anyone may call, `[AllowAnonymous]`. There is no fallback policy, so the build enforces the choice (ET0014)
 - Current user accessible via `ICurrentUserService`
 - Refresh tokens supported with 30-day expiry
 
