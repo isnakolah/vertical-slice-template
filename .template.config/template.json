@@ -16,12 +16,6 @@
   },
   "sourceName": "VerticalSlice",
   "preferNameDirectory": true,
-  "guids": [
-    "8A1457AD-1341-4CB1-B25C-628EBD8A9C29",
-    "3E395627-75E9-4B99-8D5E-8FB55F793DF3",
-    "B1B88426-2DA9-458A-B566-F70EF92739E6",
-    "A19F633A-0AF4-47B4-AB56-25208972576A"
-  ],
   "symbols": {
     "nameUpper": {
       "type": "generated",
@@ -94,8 +88,10 @@
             "**/TestResults/**",
             "**/.env",
             ".postman/**",
-            "reports/**",
-            "research_notes/**"
+            "docs/research/**",
+            ".claude/**",
+            ".openidea/**",
+            ".opencode/node_modules/**"
           ]
         }
       ]
@@ -104,10 +100,10 @@
       "source": "./",
       "target": "./",
       "include": [
-        "VerticalSlice.Api/.env.example"
+        "apps/api/.env.example"
       ],
       "rename": {
-        "VerticalSlice.Api/.env.example": "VerticalSlice.Api/.env"
+        "apps/api/.env.example": "apps/api/.env"
       },
       "_comment": "Writes a ready-to-run .env next to the example, with the generated secrets filled in."
     },
@@ -115,10 +111,10 @@
       "source": "./",
       "target": "./",
       "include": [
-        "VerticalSlice.Api.Tests.Integration/.env.example"
+        "apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example"
       ],
       "rename": {
-        "VerticalSlice.Api.Tests.Integration/.env.example": "VerticalSlice.Api.Tests.Integration/.env"
+        "apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example": "apps/api/tests/VerticalSlice.Api.Tests.Integration/.env"
       },
       "_comment": "Writes a ready-to-run .env next to the example, with the generated secrets filled in."
     }
