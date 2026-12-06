@@ -2,16 +2,49 @@
 
 A `dotnet new` template for a .NET 11 vertical-slice Web API, extracted from a production codebase with the product domain removed. A **Todos** slice stands in as the placeholder for your first feature.
 
+It's laid out as a monorepo from the start: the API is one app among the ones you'll add (a frontend, a BFF, another service), and what they share lives beside them, not inside one of them.
+
+## Repo map
+
+```
+apps/                          deployables: each owns its code, tests, image and scripts
+  api/                         the vertical-slice API
+    src/VerticalSlice.Api/     features (Features.*) and app plumbing (Common/)
+    tests/                     integration tests
+    docker/  scripts/          its image and dev scripts; docker-compose.yml and .env beside them
+    ARCHITECTURE.md
+packages/                      shared code; never deployed by itself
+  dotnet/
+    VerticalSlice.Kernel/      errors as values, request pipeline, validation, HTTP and OpenAPI conventions
+    VerticalSlice.Generator/   ET/ELG analyzers; generated registrations, pipelines, validators, outcomes, IDs
+    VerticalSlice.EndpointWriter/  writes each feature's endpoints and view model mappings before compile
+    VerticalSlice.Build/       VerticalSlice.App.targets: the one import that makes a project a vertical-slice app
+contracts/                     what apps agree on, reviewed like code
+  openapi/api.json             the API's contract, committed; CI fails when it drifts from the code
+  .spectral.yaml               the rules every OpenAPI contract here follows
+postman/                       user journeys and load tests (stays at the root: Postman's Git sync expects it)
+infra/pulumi/                  shared cloud resources
+tools/scripts/                 repo-wide scripts: contract checks, OpenAPI lint, Postman sync
+docs/                          decisions (adr/) and research (research/)
+```
+
+Four rules keep it that way:
+
+1. **An app is a folder under `apps/`** with `src/`, `tests/`, its `docker/`, its `scripts/` and a README. Adding one moves nothing else. See [Add an app](#add-an-app).
+2. **Apps never reference each other.** They share code through `packages/` and talk through `contracts/`.
+3. **Toolchains are declared once, at the root**: `global.json`, `Directory.Build.props` and `Directory.Packages.props` (every NuGet version) for .NET. A JavaScript workspace (`package.json`, `pnpm-workspace.yaml`) joins them with the first JS app.
+4. **Code moves into `packages/` when a second app needs it**, not before.
+
 ## Use the template
 
 ```bash
 dotnet new install ~/dev/vertical-slice-template     # or the repo URL / path
-dotnet new vertical-slice -n Acme                     # creates ./Acme with Acme.sln, Acme.Api, ...
+dotnet new vertical-slice -n Acme                     # creates ./Acme with Acme.slnx, apps/api/src/Acme.Api, packages/dotnet/Acme.Kernel, ...
 ```
 
-`VerticalSlice` is replaced everywhere: in project and folder names, namespaces, and strings. The lowercase `verticalslice` (database, container, network) and uppercase `VERTICALSLICE` (env var prefixes) forms are replaced too. Project GUIDs are regenerated.
+`VerticalSlice` is replaced everywhere: in project and folder names, namespaces, and strings. The lowercase `verticalslice` (database, container, network) and uppercase `VERTICALSLICE` (env var prefixes) forms are replaced too.
 
-Secrets are placeholders in the `.env.example` files (values containing `replaced-by-dotnet-new`). `dotnet new` replaces each with a random value and writes a ready-to-run `.env` beside each example, so a new project runs without setup. The placeholders are valid on their own, so this repository also runs after `cp .env.example .env`. They're for local development only: set real secrets in each deployed environment. The generated `.env.example` holds the same dev values as `.env`.
+Secrets are placeholders in the `.env.example` files (values containing `replaced-by-dotnet-new`). `dotnet new` replaces each with a random value and writes a ready-to-run `.env` beside each example (`apps/api/.env` and the test project's), so a new project runs without setup. The placeholders are valid on their own, so this repository also runs after `cp .env.example .env`. They're for local development only: set real secrets in each deployed environment. The generated `.env.example` holds the same dev values as `.env`.
 
 To update the installed template after changing it: `dotnet new install ~/dev/vertical-slice-template --force`.
 
@@ -19,10 +52,12 @@ To update the installed template after changing it: `dotnet new install ~/dev/ve
 
 | Project | Purpose |
 |---|---|
-| `VerticalSlice.Api` | The API. Features live in `Features.*` folders; shared plumbing in `Common/`. |
-| `VerticalSlice.Api.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and validators for `IValidatable` requests and DTOs, registrations for handlers, EF configurations, options, cache key builders and the feature-flag manifest; strongly typed IDs; the `Outcome<...>`/`Errors<...>` unions and the analyzer rules `ET0001`–`ET0014` for errors as values and declared access; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer), and `ELG016`: DTO is written in capitals in every name (`LoginResponseDTO`, `UserCreateRequestDTO`, `userDTO`); `ELG017`–`ELG019`: view models end in `ViewModel` and implement `IViewModel<TEntity>`, requests never take one, and they hold only values or other view models. |
-| `VerticalSlice.Api.EndpointWriter` | Runs before compile and writes each feature's minimal API mappings to `Features.<Feature>/<Feature>Endpoints.cs`, plus `Common/Pipeline/EndpointMappings.cs`. Also writes `<Name>ViewModel.Mapping.cs` beside each partial view model in a feature's `ViewModels/` folder (nested under it in the IDE): a SQL `Projection`, an in-memory `From`, and `ProjectTo<Name>ViewModel()` / `To<Name>ViewModel()` extensions. Write `Projection` or `From` in the view model to map it by hand, and that member is left out; with every mapping listed in `Common/Mappings/GeneratedMappings.cs`. A member with no source fails the build (`ELG009`–`ELG015`; rules are described on `Common/Mappings/Mapping.cs`). All committed, don't edit. |
-| `VerticalSlice.Api.Tests.Integration` | xUnit + `WebApplicationFactory` tests against the in-memory provider. |
+| `apps/api/src/VerticalSlice.Api` | The API. Features live in `Features.*` folders; app plumbing (identity, persistence, caching, email, the pipeline's configuration) in `Common/`, one folder per capability. |
+| `packages/dotnet/VerticalSlice.Kernel` | What every app shares and no app owns: `Error` and its kinds, `Outcome<...>`, `IRequest`/`IRequestHandler`, the route attributes, validation (`IValidatable`, `Rules`), HTTP conventions (`ApiResults`, ETags, paging, idempotency headers), strongly typed IDs (`Id`, `[StrongId]`), feature-flag metadata and the OpenAPI contract filters (`AddVerticalSliceContract()`). It knows nothing about any app's users, database or features, and has no EF Core dependency, so a BFF can take it as is. Apps register its services with `AddVerticalSliceKernel()`. |
+| `packages/dotnet/VerticalSlice.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and validators for `IValidatable` requests and DTOs, registrations for handlers, EF configurations, options, cache key builders and the feature-flag manifest, all in the app's own root namespace; strongly typed IDs; the `Outcome<...>`/`Errors<...>` unions (into the kernel); the analyzer rules `ET0001`–`ET0014` for errors as values and declared access; build diagnostics `ELG001`–`ELG008` (`ELG005` comes from the endpoint writer), and `ELG016`: DTO is written in capitals in every name (`LoginResponseDTO`, `UserCreateRequestDTO`, `userDTO`); `ELG017`–`ELG019`: view models end in `ViewModel` and implement `IViewModel<TEntity>`, requests never take one, and they hold only values or other view models. |
+| `packages/dotnet/VerticalSlice.EndpointWriter` | Runs before compile and writes each feature's minimal API mappings to `Features.<Feature>/<Feature>Endpoints.cs`, plus `Common/Pipeline/EndpointMappings.cs`. Also writes `<Name>ViewModel.Mapping.cs` beside each partial view model in a feature's `ViewModels/` folder (nested under it in the IDE): a SQL `Projection`, an in-memory `From`, and `ProjectTo<Name>ViewModel()` / `To<Name>ViewModel()` extensions. Write `Projection` or `From` in the view model to map it by hand, and that member is left out; with every mapping listed in `Common/Mappings/GeneratedMappings.cs`. A member with no source fails the build (`ELG009`–`ELG015`; rules are described on `Mapping.cs` in the kernel). All committed, don't edit. |
+| `packages/dotnet/VerticalSlice.Build` | `VerticalSlice.App.targets`, imported at the end of an app's project file: references the kernel, generator and endpoint writer, and runs the writer before each compile. |
+| `apps/api/tests/VerticalSlice.Api.Tests.Integration` | xUnit + `WebApplicationFactory` tests against the in-memory provider, plus the analyzer and generator tests (including a second, in-memory app built on the kernel: `SecondAppTests`). |
 
 Platform features included:
 - **Auth**: email/password and OAuth (Google, Facebook, Twitter, Instagram, LinkedIn), JWT with refresh tokens, roles and permissions, and a rate-limited credential policy.
@@ -31,11 +66,11 @@ Platform features included:
 - **FeatureManagement**: a flag for every request, with user and organization overrides and a kill switch.
 - **Caching**: versioned cache keys with invalidation events.
 
-Pipeline (source-generated, no mediator library): access, validation ([guide](VerticalSlice.Api/Common/Validation/README.md)), feature-gate and idempotency endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; errors as values on every endpoint, checked for exhaustiveness at compile time ([guide](VerticalSlice.Api/Common/Errors/README.md)); failures as ProblemDetails (RFC 9457); one Serilog event per request, with its name, status and timing, sent to Seq; Swagger/OpenAPI with strongly typed IDs as strings.
+Pipeline (source-generated, no mediator library): access, validation ([guide](packages/dotnet/VerticalSlice.Kernel/Validation/README.md)), feature-gate and idempotency endpoint filters, validation and caching steps, each applied only where it fits; exception handlers; errors as values on every endpoint, checked for exhaustiveness at compile time ([guide](packages/dotnet/VerticalSlice.Kernel/Errors/README.md)); failures as ProblemDetails (RFC 9457); one Serilog event per request, with its name, status and timing, sent to Seq; Swagger/OpenAPI with strongly typed IDs as strings.
 
 ## API contract
 
-Every endpoint follows the same rules, so a client handles them all one way. The OpenAPI document at `/swagger` describes each one, headers included, and `.spectral.yaml` lints it against these rules.
+Every endpoint follows the same rules, so a client handles them all one way. The OpenAPI document at `/swagger` describes each one, headers included, and `contracts/.spectral.yaml` lints it against these rules. The document is also committed, as [`contracts/openapi/api.json`](contracts/openapi/api.json), so a change to it shows in review and clients can generate from it.
 
 **URLs.** Everything is under `/api/v1`, except `/health`. Paths are plural, kebab-case nouns (`/api/v1/todos/{id}`). An action that isn't plain CRUD is a POST to a sub-path (`POST /api/v1/todos/{id}/complete`). IDs are opaque strings. See [Versioning](#versioning) for how the contract changes.
 
@@ -67,7 +102,7 @@ Every endpoint follows the same rules, so a client handles them all one way. The
 }
 ```
 
-`title` is the same every time; `detail` says what happened this time and how to fix it. Field failures add `errors`, which maps each field to its messages. Every response documents its codes in OpenAPI, as an enum per status. The statuses are 400 (`request.invalid`, `request.malformed`, `paging.invalid_cursor`), 401 (with `WWW-Authenticate`), 403 (you can see it but may not do this), 404 (also for another organization's resources, so their existence isn't revealed), 405, 406 (`Accept` rules out JSON), 409, 412, 415, 422, 429 and 503 (both with `Retry-After`), and 500, which is always `server.error`. See the [errors guide](VerticalSlice.Api/Common/Errors/README.md#on-the-wire).
+`title` is the same every time; `detail` says what happened this time and how to fix it. Field failures add `errors`, which maps each field to its messages. Every response documents its codes in OpenAPI, as an enum per status. The statuses are 400 (`request.invalid`, `request.malformed`, `paging.invalid_cursor`), 401 (with `WWW-Authenticate`), 403 (you can see it but may not do this), 404 (also for another organization's resources, so their existence isn't revealed), 405, 406 (`Accept` rules out JSON), 409, 412, 415, 422, 429 and 503 (both with `Retry-After`), and 500, which is always `server.error`. See the [errors guide](packages/dotnet/VerticalSlice.Kernel/Errors/README.md#on-the-wire).
 
 **Headers.**
 
@@ -117,63 +152,88 @@ These are **breaking**, and go in `/api/v2`, with `v1` still running beside it:
 
 When `v2` replaces an endpoint, its `v1` answers carry `Deprecation: @<unix time>` (RFC 9745), `Link: <https://...>; rel="deprecation"` to the migration guide, and, once the date is set, `Sunset: <HTTP date>` (RFC 8594), at least six months after the deprecation. After that date it answers 410. Nothing is deprecated today, so no endpoint sends these.
 
-`operations.txt` in the contract tests lists every endpoint and its operation ID, and a test fails when one changes, because generated clients and AI agents name their methods after them.
+`operations.txt` in the contract tests (`apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/`) lists every endpoint and its operation ID, and a test fails when one changes, because generated clients and AI agents name their methods after them.
 
 **Accepted risk.** `POST /api/v1/auth/register` answers a taken email or phone number with 409 `user.details_taken`, which tells a caller that the account exists. It's kept because the sign-up form needs to say which field to change. The endpoint is rate-limited (20 requests per 10 seconds per IP) to slow down enumeration. A product that has to hide account existence should answer 202 and send the details by email instead.
 
-**The OpenAPI document** is derived from the code: required members from each body's rules, security from `[Authorize]`, and an example of every body from its types. Put `[Example("...")]` on a member whose name and type don't suggest a value; a test names any that's missing. Lint it locally with `bash VerticalSlice.Api/scripts/lint-openapi.sh` (needs Node for `npx`).
+**The OpenAPI document** is derived from the code: required members from each body's rules, security from `[Authorize]`, and an example of every body from its types. Put `[Example("...")]` on a member whose name and type don't suggest a value; a test names any that's missing. After changing an endpoint, write it to the committed contract with `bash apps/api/scripts/export-openapi.sh` and commit the diff; CI fails when the two differ (`tools/scripts/check-contracts.sh`). Lint it with `bash tools/scripts/lint-openapi.sh` (needs Node for `npx`).
 
 ## Run it
 
+Every script works from any directory.
+
 ```bash
-cd VerticalSlice.Api                 # .env is generated by dotnet new; add email/OAuth settings when you need them
-bash scripts/start-app.sh               # starts SQL Server in Docker, then the API at https://localhost:57293/swagger
-bash scripts/start-app.sh --db-mode local   # use an existing SQL Server, or set DevDatabase__Provider=inmemory in .env
-bash scripts/start-watch.sh             # dotnet watch
-docker compose up -d --build         # API + SQL Server + Seq + Redis
+bash apps/api/scripts/start-app.sh                 # starts SQL Server in Docker, then the API at https://localhost:57293/swagger
+bash apps/api/scripts/start-app.sh --db-mode local # use an existing SQL Server, or set DevDatabase__Provider=inmemory in apps/api/.env
+bash apps/api/scripts/start-watch.sh               # dotnet watch
+cd apps/api && docker compose up -d --build        # API + SQL Server + Seq + Redis
 ```
 
-Tests (from the solution root):
+`apps/api/.env` is generated by `dotnet new`; add email/OAuth settings to it when you need them. `dotnet run` (it searches up from the project folder) and `docker compose` both read it.
+
+Tests, from the repo root:
 
 ```bash
-dotnet test     # in this template repository, first: cp VerticalSlice.Api.Tests.Integration/.env.example VerticalSlice.Api.Tests.Integration/.env
+dotnet test     # in this template repository, first: cp apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example apps/api/tests/VerticalSlice.Api.Tests.Integration/.env
 ```
 
 ## Add a feature
 
-This is the one recipe for adding a slice or changing an endpoint; the other guides link here. `VerticalSlice.Api/Features.Todos` is a complete example, and [its README](VerticalSlice.Api/Features.Todos/README.md) says what each file is for.
+This is the one recipe for adding a slice or changing an endpoint; the other guides link here. `apps/api/src/VerticalSlice.Api/Features.Todos` is a complete example, and [its README](apps/api/src/VerticalSlice.Api/Features.Todos/README.md) says what each file is for.
 
-1. **Write the slice.** Copy `Features.Todos` to `Features.<Feature>` and rename it. The namespace must be `VerticalSlice.Api.Features.<Feature>.*`, because feature flag keys come from it. Each request is a public record with a route attribute (`[Query]`, `[CreateCommand]`, `[ActionCommand]`, `[UpdateCommand]`, `[PatchCommand]` or `[DeleteCommand]`) and `[Authorize]` or `[AllowAnonymous]`. Its handler implements `IRequestHandler<TRequest, Outcome<TValue, ...errors>>`. Expected failures are sealed records in `<Feature>Errors.cs` ([errors guide](VerticalSlice.Api/Common/Errors/README.md#adding-an-endpoint-this-way)), input rules go on the request or DTO through `IValidatable` ([validation guide](VerticalSlice.Api/Common/Validation/README.md)), and checks that need the database go in the handler.
+1. **Write the slice.** Copy `Features.Todos` to `Features.<Feature>` and rename it. The namespace must be `VerticalSlice.Api.Features.<Feature>.*`, because feature flag keys come from it. Each request is a public record with a route attribute (`[Query]`, `[CreateCommand]`, `[ActionCommand]`, `[UpdateCommand]`, `[PatchCommand]` or `[DeleteCommand]`) and `[Authorize]` or `[AllowAnonymous]`. Its handler implements `IRequestHandler<TRequest, Outcome<TValue, ...errors>>`. Expected failures are sealed records in `<Feature>Errors.cs` ([errors guide](packages/dotnet/VerticalSlice.Kernel/Errors/README.md#adding-an-endpoint-this-way)), input rules go on the request or DTO through `IValidatable` ([validation guide](packages/dotnet/VerticalSlice.Kernel/Validation/README.md)), and checks that need the database go in the handler.
 2. **Build:** `dotnet build`. Fix every `ELG`/`ET` diagnostic it reports; never suppress the `ET` ones.
 3. **Commit what the build writes**, in the same change: `Features.<Feature>/<Feature>Endpoints.cs`, `Common/Pipeline/EndpointMappings.cs`, each `ViewModels/<Name>ViewModel.Mapping.cs` and `Common/Mappings/GeneratedMappings.cs`. Don't edit them by hand. CI builds and fails if any of them changes.
-4. **Add a migration** if an entity or its configuration changed. From `VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`):
+4. **Add a migration** if an entity or its configuration changed. From `apps/api/src/VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`):
 
    ```bash
    dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations
    ```
 
    The app applies migrations when it starts, so there's no `dotnet ef database update` step. `PersistenceTests` fails until the migrations match the model. Never edit or delete a committed migration: add another.
-5. **Freeze the operation IDs.** Add one line per new endpoint, `METHOD /route OperationId`, to `VerticalSlice.Api.Tests.Integration/Features/Contract/operations.txt`, keeping it sorted. Renaming or removing a line is a breaking change (see [Versioning](#versioning)).
-6. **Test it.** Add tests under `VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`). Before the first run in this repository: `cp VerticalSlice.Api.Tests.Integration/.env.example VerticalSlice.Api.Tests.Integration/.env`. Then run `dotnet test` from the solution root.
-7. **Optionally**, copy the `04 Todos` folder in the [Postman journeys](#postman) for the new feature.
+5. **Freeze the operation IDs.** Add one line per new endpoint, `METHOD /route OperationId`, to `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/operations.txt`, keeping it sorted. Renaming or removing a line is a breaking change (see [Versioning](#versioning)).
+6. **Update the contract.** `bash apps/api/scripts/export-openapi.sh` rewrites `contracts/openapi/api.json`. Review the diff: it's what clients see. Commit it with the change.
+7. **Test it.** Add tests under `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`). Before the first run in this repository: `cp apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example apps/api/tests/VerticalSlice.Api.Tests.Integration/.env`. Then run `dotnet test` from the repo root.
+8. **Optionally**, copy the `04 Todos` folder in the [Postman journeys](#postman) for the new feature.
 
-[`VerticalSlice.Api/ARCHITECTURE.md`](VerticalSlice.Api/ARCHITECTURE.md) documents the architecture and generated code in detail.
+[`apps/api/ARCHITECTURE.md`](apps/api/ARCHITECTURE.md) documents the architecture and generated code in detail. Something every app should have (a new error kind, a pipeline primitive, an HTTP convention) belongs in `packages/dotnet/VerticalSlice.Kernel`, not in an app's `Common/`.
+
+## Add an app
+
+A frontend, a BFF or another service is a new folder under `apps/`; nothing that exists moves.
+
+**A .NET app** (a BFF, a worker, a second API):
+
+1. Create `apps/<app>/src/VerticalSlice.<App>/` and `apps/<app>/tests/`. In the project file, after everything else:
+
+   ```xml
+   <Import Project="$(RepoRoot)packages/dotnet/VerticalSlice.Build/VerticalSlice.App.targets" />
+   ```
+
+   That brings the kernel, the analyzers and generators, and the endpoint writer. Generated code goes in the app's own root namespace. Call `AddVerticalSliceKernel()`, `AddGeneratedPipelines()` and the other `AddGenerated*()` registrations in `Program.cs`, as `apps/api` does. `SecondAppTests` shows the smallest app that builds.
+2. Add both projects to `VerticalSlice.slnx` under an `/apps/<app>/` folder.
+3. Give it `apps/<app>/docker/Dockerfile` with the repo root as its build context, as `apps/api/docker/Dockerfile` does.
+4. If it serves HTTP: give it `apps/<app>/scripts/export-openapi.sh <output>` and commit `contracts/openapi/<app>.json`. `tools/scripts/check-contracts.sh` finds it by that convention.
+5. Copy `.github/workflows/api.yml` to `<app>.yml` and change its `paths:` and names.
+
+**A JavaScript app** (a web frontend): put it in `apps/web/`, add the root `package.json` and `pnpm-workspace.yaml` (`packages: ["apps/*", "packages/ts/*"]`) if they don't exist yet, and generate its API client from `contracts/openapi/api.json` into `packages/ts/api-client/`, so a contract change shows up as a compile error in the frontend. Add `apps/web/` to `.dockerignore` exceptions only if its image needs it, and give it its own workflow.
 
 ## CI, API docs and infra
 
-- `.github/workflows/ci.yml`: build, check the generated endpoints are committed, test, lint the OpenAPI document against the API contract (Spectral, `.spectral.yaml`), then lint the Postman journeys and run them against the API (no Postman account needed).
-- `.github/workflows/sync-postman.yml`: after CI passes on `main`, publishes to Postman. See below.
-- `.infra/`: a placeholder Pulumi (Go) stack for Azure SQL and App Service. Set `pulumi config set --secret sqlAdminPassword ...`, change the module path in `go.mod`, and review it before deploying.
+- `.github/workflows/api.yml`: runs when `apps/api`, `packages/dotnet`, `contracts`, `postman` or the root build files change. It builds, checks the generated endpoints are committed and tests; checks `contracts/openapi/api.json` matches what the API serves and lints it against `contracts/.spectral.yaml` (Spectral); then lints the Postman journeys and runs them against the API (no Postman account needed). Each app has its own workflow, filtered to its own paths. If you make these checks required in branch protection, a pull request that touches none of an app's paths never gets its checks: require a job that always runs, or use a ruleset that skips missing checks.
+- `.github/workflows/sync-postman.yml`: after the API workflow passes on `main`, publishes to Postman. See below.
+- `infra/pulumi/`: a placeholder Pulumi (Go) stack for Azure SQL and App Service. Set `pulumi config set --secret sqlAdminPassword ...`, change the module path in `go.mod`, and review it before deploying.
+- `docs/adr/`: why things are the way they are. `docs/research/`: the research behind the API contract and feature flags.
 
 ## Postman
 
-`postman/collections/VerticalSlice Journeys` holds the user journeys as runnable flows, one folder per flow (registration and login, tokens, profile, todos, account lifecycle, permissions). They mirror `VerticalSlice.Api.Tests.Integration/Journeys`, but run over HTTP. Each folder registers its own user, so any folder runs on its own.
+`postman/collections/VerticalSlice Journeys` holds the user journeys as runnable flows, one folder per flow (registration and login, tokens, profile, todos, account lifecycle, permissions). They mirror `apps/api/tests/VerticalSlice.Api.Tests.Integration/Journeys`, but run over HTTP. Each folder registers its own user, so any folder runs on its own.
 
 ```bash
-bash VerticalSlice.Api/scripts/run-journeys.sh                    # starts the API in memory, runs every journey, stops it
-bash VerticalSlice.Api/scripts/run-journeys.sh -i "04 Todos"      # one folder
+bash apps/api/scripts/run-journeys.sh                    # starts the API in memory, runs every journey, stops it
+bash apps/api/scripts/run-journeys.sh -i "04 Todos"      # one folder
 JOURNEYS_BASE_URL=https://localhost:57293 JOURNEYS_ADMIN_EMAIL=... JOURNEYS_ADMIN_PASSWORD=... \
-    bash VerticalSlice.Api/scripts/run-journeys.sh                # an API that's already running, with a system admin's sign-in for `06 Permissions`
+    bash apps/api/scripts/run-journeys.sh                # an API that's already running, with a system admin's sign-in for `06 Permissions`
 ```
 
 When you add a feature, copy the `04 Todos` folder. `postman collection lint "postman/collections/VerticalSlice Journeys"` checks the files.
@@ -181,16 +241,16 @@ When you add a feature, copy the `04 Todos` folder. `postman collection lint "po
 **Load tests.** `postman/collections/VerticalSlice Load` holds simulated user sessions, run by many virtual users at once with `postman performance run`. Each virtual user is one user: it signs up and signs in once, then repeats a Todo session (list open todos, create, open, edit, complete, list completed, delete) as fast as the API answers. A run fails when the 95th percentile response time is over 500 ms or more than 1% of requests fail.
 
 ```bash
-bash VerticalSlice.Api/scripts/run-load.sh smoke   # 2 users for 1 minute: checks the wiring
-bash VerticalSlice.Api/scripts/run-load.sh         # load: 2 → 20 users, then holds, over 3 minutes
-bash VerticalSlice.Api/scripts/run-load.sh spike   # 2 → 30 → 2 users, for sudden surges
-LOAD_BASE_URL=https://staging.example.com bash VerticalSlice.Api/scripts/run-load.sh   # a deployed API (writes data there)
+bash apps/api/scripts/run-load.sh smoke   # 2 users for 1 minute: checks the wiring
+bash apps/api/scripts/run-load.sh         # load: 2 → 20 users, then holds, over 3 minutes
+bash apps/api/scripts/run-load.sh spike   # 2 → 30 → 2 users, for sudden surges
+LOAD_BASE_URL=https://staging.example.com bash apps/api/scripts/run-load.sh   # a deployed API (writes data there)
 ```
 
 By default the API runs as a Release build with the in-memory database, so the numbers show how the API's own code scales, not SQL Server. Every virtual user shares this machine's IP, and sign-up and sign-in are limited to 20 requests per 10 seconds per IP: the profiles add users slowly enough to stay under that. The load generator runs on the same machine, so at high load it competes with the API for CPU. Add a session for a new feature as a folder after `02 Todo session`.
 
-**Keeping Postman live.** After CI passes on `main`, `sync-postman.yml`:
-1. publishes the OpenAPI spec and syncs the reference collection Postman generates from it (one request per endpoint; removed endpoints are removed). It needs the `POSTMAN_WORKSPACE_ID` variable and the `POSTMAN_API_KEY` secret, and is skipped without them.
+**Keeping Postman live.** After the API workflow passes on `main`, `sync-postman.yml`:
+1. publishes the committed OpenAPI spec (`contracts/openapi/api.json`) and syncs the reference collection Postman generates from it (one request per endpoint; removed endpoints are removed). It needs the `POSTMAN_WORKSPACE_ID` variable and the `POSTMAN_API_KEY` secret, and is skipped without them.
 2. pushes `postman/` (the journeys and environments) with `postman workspace push`. This needs a one-time binding, committed, so pushes update the same collections instead of creating copies:
 
    ```bash
