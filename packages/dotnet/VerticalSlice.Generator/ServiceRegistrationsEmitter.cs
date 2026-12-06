@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>
 /// Emits what the library and hand-written scanners used to register. Each one has its own rules
@@ -24,7 +24,7 @@ internal static class ServiceRegistrationsEmitter
             using Microsoft.Extensions.DependencyInjection;
             using Microsoft.Extensions.DependencyInjection.Extensions;
 
-            namespace VerticalSlice.Api;
+            namespace __AppNamespace__;
 
             internal static class GeneratedServiceRegistrations
             {

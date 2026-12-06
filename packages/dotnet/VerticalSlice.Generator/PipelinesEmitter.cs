@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>One request's generated pipeline: its handler wrapped in the steps that apply to it, outermost first.</summary>
 /// <param name="RequestName">The request's simple name, for its <c>{Request}Outcome</c> alias.</param>
@@ -225,7 +225,7 @@ internal static class PipelinesEmitter
             using Microsoft.Extensions.DependencyInjection.Extensions;
             using Microsoft.Extensions.Logging;
 
-            namespace VerticalSlice.Api.Generated
+            namespace __AppNamespace__.Generated
             {
             """);
 
@@ -237,7 +237,7 @@ internal static class PipelinesEmitter
         source.AppendLine("""
             }
 
-            namespace VerticalSlice.Api
+            namespace __AppNamespace__
             {
                 internal static class GeneratedPipelineRegistrations
                 {
@@ -251,7 +251,7 @@ internal static class PipelinesEmitter
         foreach (PipelineFacts pipeline in model.Pipelines)
         {
             source.AppendLine($"                services.TryAddTransient<{pipeline.Handler}>();");
-            source.AppendLine($"                services.TryAddTransient<global::VerticalSlice.Api.IRequestPipeline<{pipeline.Request}, {pipeline.Response}>, global::VerticalSlice.Api.Generated.{pipeline.ClassName}>();");
+            source.AppendLine($"                services.TryAddTransient<global::VerticalSlice.Kernel.IRequestPipeline<{pipeline.Request}, {pipeline.Response}>, global::__AppNamespace__.Generated.{pipeline.ClassName}>();");
         }
 
         foreach (string step in model.OpenSteps)
@@ -261,11 +261,11 @@ internal static class PipelinesEmitter
         foreach (EventFacts @event in model.Events)
         {
             foreach (string handler in @event.Handlers)
-                source.AppendLine($"                services.AddTransient<global::VerticalSlice.Api.INotificationHandler<{@event.Event}>, {handler}>();");
+                source.AppendLine($"                services.AddTransient<global::VerticalSlice.Kernel.INotificationHandler<{@event.Event}>, {handler}>();");
         }
 
         source.AppendLine("""
-                            services.TryAddSingleton<global::VerticalSlice.Api.IEventPublisher, global::VerticalSlice.Api.Generated.GeneratedEventPublisher>();
+                            services.TryAddSingleton<global::VerticalSlice.Kernel.IEventPublisher, global::__AppNamespace__.Generated.GeneratedEventPublisher>();
 
                             return services;
                         }
@@ -284,7 +284,7 @@ internal static class PipelinesEmitter
             .Concat(steps.Select((step, i) => $"{step} step{i}"));
 
         source.AppendLine($"    internal sealed class {pipeline.ClassName}({string.Join(", ", parameters)})");
-        source.AppendLine($"        : global::VerticalSlice.Api.IRequestPipeline<{pipeline.Request}, {pipeline.Response}>");
+        source.AppendLine($"        : global::VerticalSlice.Kernel.IRequestPipeline<{pipeline.Request}, {pipeline.Response}>");
         source.AppendLine("    {");
         source.AppendLine($"        public global::System.Threading.Tasks.Task<{pipeline.Response}> SendAsync({pipeline.Request} request, global::System.Threading.CancellationToken cancellationToken) =>");
         source.AppendLine($"            {Call(steps.Length, 0, "cancellationToken")};");
@@ -308,9 +308,9 @@ internal static class PipelinesEmitter
                 internal sealed class GeneratedEventPublisher(
                         ILogger<GeneratedEventPublisher> logger,
                         IServiceScopeFactory scopeFactory
-                    ) : global::VerticalSlice.Api.IEventPublisher
+                    ) : global::VerticalSlice.Kernel.IEventPublisher
                 {
-                    public global::System.Threading.Tasks.Task Publish(global::VerticalSlice.Api.INotification notification, global::System.Threading.CancellationToken cancellationToken)
+                    public global::System.Threading.Tasks.Task Publish(global::VerticalSlice.Kernel.INotification notification, global::System.Threading.CancellationToken cancellationToken)
                     {
                         _ = global::System.Threading.Tasks.Task.Run(async () =>
                         {
@@ -328,7 +328,7 @@ internal static class PipelinesEmitter
         foreach (EventFacts @event in events)
         {
             source.AppendLine($"                        case {@event.Event} e:");
-            source.AppendLine($"                            await global::System.Threading.Tasks.Task.WhenAll(global::System.Linq.Enumerable.Select(scope.ServiceProvider.GetServices<global::VerticalSlice.Api.INotificationHandler<{@event.Event}>>(), handler => handler.Handle(e, token)));");
+            source.AppendLine($"                            await global::System.Threading.Tasks.Task.WhenAll(global::System.Linq.Enumerable.Select(scope.ServiceProvider.GetServices<global::VerticalSlice.Kernel.INotificationHandler<{@event.Event}>>(), handler => handler.Handle(e, token)));");
             source.AppendLine("                            break;");
         }
 

@@ -3,13 +3,13 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>
 /// Replaces runtime assembly scanning and MediatR. Reads every type declared in the project once, then
 /// emits the service registrations, the feature manifest and one pipeline per request as source, and
 /// reports diagnostics. Endpoint
-/// mappings come from VerticalSlice.Api.EndpointWriter instead, because Rider's Endpoints window doesn't
+/// mappings come from VerticalSlice.EndpointWriter instead, because Rider's Endpoints window doesn't
 /// read source generator output.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
@@ -17,10 +17,16 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // Outcome<T, ...>/Errors<...> for every arity. Post-initialization output is part of the compilation the
-        // rest of this generator reads, so the pipeline model resolves the outcomes requests declare.
-        context.RegisterPostInitializationOutput(static output =>
-            output.AddSource(OutcomeArities.HintName, OutcomeArities.Render()));
+        // The kernel declares Error and gets the Outcome<T, ...>/Errors<...> unions for every arity. An app references
+        // them from the kernel, and gets everything below, in its own namespace (see AppNamespace).
+        IncrementalValueProvider<bool> isKernel = context.CompilationProvider.Select(static (compilation, _) => AppNamespace.IsKernel(compilation));
+        IncrementalValueProvider<string> appNamespace = AppNamespace.Provider(context);
+
+        context.RegisterSourceOutput(isKernel, static (spc, kernel) =>
+        {
+            if (kernel)
+                spc.AddSource(OutcomeArities.HintName, OutcomeArities.Render());
+        });
 
         IncrementalValueProvider<EquatableArray<TypeFacts>> types = context.SyntaxProvider
             .CreateSyntaxProvider(
@@ -47,14 +53,19 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
                 return new EquatableArray<TypeFacts>(distinct);
             });
 
-        context.RegisterSourceOutput(types, static (spc, all) =>
+        context.RegisterSourceOutput(types.Combine(isKernel).Combine(appNamespace), static (spc, input) =>
         {
+            ((EquatableArray<TypeFacts> all, bool kernel), string ns) = input;
+
+            if (kernel)
+                return;
+
             TypeFacts[] facts = all.ToArray();
 
             Diagnostics.Report(spc, facts);
 
-            spc.AddSource("ServiceRegistrations.g.cs", ServiceRegistrationsEmitter.Emit(facts));
-            spc.AddSource("FeatureManifest.g.cs", FeatureManifestEmitter.Emit(facts));
+            spc.AddSource("ServiceRegistrations.g.cs", AppNamespace.Apply(ServiceRegistrationsEmitter.Emit(facts), ns));
+            spc.AddSource("FeatureManifest.g.cs", AppNamespace.Apply(FeatureManifestEmitter.Emit(facts), ns));
         });
 
         // Lookups by name return null after a rename, and generation then quietly skips that type.
@@ -71,18 +82,29 @@ public sealed class RegistrationsGenerator : IIncrementalGenerator
         // reruns when a pipeline, step or event handler actually changes.
         IncrementalValueProvider<PipelineModel> pipelines = context.CompilationProvider.Select(static (compilation, token) => PipelineModel.Build(compilation, token));
 
-        context.RegisterSourceOutput(pipelines, static (spc, model) =>
+        context.RegisterSourceOutput(pipelines.Combine(isKernel).Combine(appNamespace), static (spc, input) =>
         {
+            ((PipelineModel model, bool kernel), string ns) = input;
+
+            if (kernel)
+                return;
+
             Diagnostics.Report(spc, model);
 
-            spc.AddSource("Pipelines.g.cs", PipelinesEmitter.Emit(model));
-            spc.AddSource("Outcomes.g.cs", PipelinesEmitter.EmitOutcomeAliases(model));
+            spc.AddSource("Pipelines.g.cs", AppNamespace.Apply(PipelinesEmitter.Emit(model), ns));
+            spc.AddSource("Outcomes.g.cs", AppNamespace.Apply(PipelinesEmitter.EmitOutcomeAliases(model), ns));
         });
 
         // From the compilation too: whether a type has rules depends on the types of its members, at any depth.
         IncrementalValueProvider<EquatableArray<ValidatorFacts>> validators = context.CompilationProvider.Select(static (compilation, token) => ValidatorModel.Build(compilation, token));
 
-        context.RegisterSourceOutput(validators, static (spc, model) => spc.AddSource("Validators.g.cs", ValidatorsEmitter.Emit(model)));
+        context.RegisterSourceOutput(validators.Combine(isKernel).Combine(appNamespace), static (spc, input) =>
+        {
+            ((EquatableArray<ValidatorFacts> model, bool kernel), string ns) = input;
+
+            if (!kernel)
+                spc.AddSource("Validators.g.cs", AppNamespace.Apply(ValidatorsEmitter.Emit(model), ns));
+        });
 
         NamingRules.Register(context);
         ViewModelRules.Register(context);

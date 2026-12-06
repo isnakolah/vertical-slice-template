@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 
-namespace VerticalSlice.Api.Generator;
+namespace VerticalSlice.Generator;
 
 /// <summary>One type's generated validator.</summary>
 /// <param name="BodyMember">A request's <c>[FromBody]</c> member, left out of the keys its own rules report.</param>
@@ -44,8 +44,8 @@ internal static class ValidatorModel
 /// </summary>
 internal static class ValidatorsEmitter
 {
-    private const string Rules = "global::VerticalSlice.Api.Rules";
-    private const string Validation = "global::VerticalSlice.Api.Validation";
+    private const string Rules = "global::VerticalSlice.Kernel.Rules";
+    private const string Validation = "global::VerticalSlice.Kernel.Validation";
 
     public static string Emit(EquatableArray<ValidatorFacts> validators)
     {
@@ -57,9 +57,9 @@ internal static class ValidatorsEmitter
             #nullable enable
             #pragma warning disable CA2255 // A module initializer is how the validators register before any request.
 
-            namespace VerticalSlice.Api.Generated
+            namespace __AppNamespace__.Generated
             {
-                /// <summary>Null checks, nested objects, then each type's own rules. See VerticalSlice.Api.Validation.</summary>
+                /// <summary>Null checks, nested objects, then each type's own rules. See VerticalSlice.Kernel.Validation.</summary>
                 internal static class GeneratedValidators
                 {
                     [global::System.Runtime.CompilerServices.ModuleInitializer]
