@@ -32,16 +32,13 @@ public sealed class GetUserFeaturesQueryHandler(
         GetUserFeaturesQuery request, CancellationToken cancellationToken)
     {
         // Without this, a user who doesn't exist would look like one with no features.
-        (ApplicationUser _, UserErrors.NotFound? error) = await dbContext
+        // An existence check: loading the whole user would read every column for nothing.
+        bool userExists = await dbContext
             .GetQueryable<ApplicationUser>()
-            .AsNoTracking()
-            .FirstOrErrorAsync(
-                predicate: user => user.Id == request.UserId,
-                onMissing: () => new UserErrors.NotFound(request.UserId),
-                cancellationToken: cancellationToken);
+            .AnyAsync(user => user.Id == request.UserId, cancellationToken);
 
-        if (error is UserErrors.NotFound)
-            return error;
+        if (!userExists)
+            return new UserErrors.NotFound(request.UserId);
 
         FeatureViewModel[] features = await dbContext
             .GetQueryable<FeatureOverride>()

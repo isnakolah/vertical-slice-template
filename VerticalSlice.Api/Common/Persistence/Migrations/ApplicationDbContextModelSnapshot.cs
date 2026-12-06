@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202065559_AdminRoles";
+    public override string LastMigrationId => "20261206201344_IndexesForLookups";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -139,7 +139,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Scope")
                     .IsRequired()
-                    .HasColumnType("nvarchar(450)");
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<DateTime?>("StartsOnUtc")
                     .HasColumnType("datetime2");
@@ -164,6 +165,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
                     .IsUnique()
                     .HasFilter("[OrganizationId] IS NOT NULL AND [UserId] IS NOT NULL");
+
+                var index0 = b.HasIndex(new[] { "FeatureId", "Scope", "OrganizationId", "UserId" }, "IX_FeatureOverride_Lookup");
+
+                SqlServerIndexBuilderExtensions.IncludeProperties(index0, new[] { "IsEnabled", "StartsOnUtc", "EndsOnUtc", "IsDeleted" });
 
                 b.ToTable("FeatureOverride");
             });
@@ -225,7 +230,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Status")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -288,7 +294,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Status")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<int>("UserId")
                     .HasColumnType("int");
@@ -297,7 +304,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("OrganizationId");
 
-                b.HasIndex("UserId");
+                var index = b.HasIndex("UserId", "OrganizationId")
+                    .IsUnique();
+
+                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "Status", "IsDeleted", "IsAdmin" });
 
                 b.ToTable("OrganizationUser");
             });

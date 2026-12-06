@@ -126,6 +126,9 @@ public sealed class ApplicationDbContext(
         #endregion
     }
 
+    /// <summary>The longest enum member name a column stored by name can hold.</summary>
+    public const int EnumMaxLength = 32;
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Conventions.Add(_ => new StrongIdConvention());
@@ -141,12 +144,17 @@ public sealed class ApplicationDbContext(
         {
             foreach (PropertyInfo property in entityType.ClrType.GetProperties())
             {
+                // Stored by name, which fits in 32: unbounded, the column is nvarchar(max), or nvarchar(450) once
+                // indexed. A length the entity's configuration sets itself is kept.
                 if (property.PropertyType.IsEnum)
                 {
-                    modelBuilder
+                    PropertyBuilder enumProperty = modelBuilder
                         .Entity(entityType.Name)
                         .Property(property.Name)
                         .HasConversion<string>();
+
+                    if (enumProperty.Metadata.GetMaxLength() is null)
+                        enumProperty.HasMaxLength(EnumMaxLength);
                 }
             }
 

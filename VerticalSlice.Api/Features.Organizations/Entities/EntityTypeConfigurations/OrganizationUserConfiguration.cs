@@ -24,5 +24,13 @@ public sealed class OrganizationUserConfiguration : IEntityTypeConfiguration<Org
             .WithMany(org => org.OrganizationUsers)
             .HasForeignKey(orgUser => orgUser.OrganizationId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // One membership per user and organization: every path that adds one adds a new user or a new organization.
+        // The tenant filter and the access checks ask whether a user is a live member, or an admin, of an organization:
+        // the included columns answer that without reading the row. Its leading UserId also serves the foreign key.
+        builder
+            .HasIndex(orgUser => new { orgUser.UserId, orgUser.OrganizationId })
+            .IsUnique()
+            .IncludeProperties(orgUser => new { orgUser.Status, orgUser.IsDeleted, orgUser.IsAdmin });
     }
 }
