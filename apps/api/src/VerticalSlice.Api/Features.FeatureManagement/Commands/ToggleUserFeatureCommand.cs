@@ -86,15 +86,8 @@ public sealed class ToggleUserFeatureCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // An override was changed by another request since it was read: the version is the concurrency token.
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (saveError is { } failed)
+            return failed.PassOn<ToggleUserFeatureOutcome>();
 
         // The gate's kept answers are out of date: the new state applies from the next request, on every server.
         await featureEvaluator.InvalidateAsync(cancellationToken);

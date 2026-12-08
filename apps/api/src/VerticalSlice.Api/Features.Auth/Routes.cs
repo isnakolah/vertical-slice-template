@@ -10,6 +10,10 @@ public partial class Routes
         public const string LoginWithProvider = "api/v1/auth/login/{provider}";
         public const string Refresh           = "api/v1/auth/refresh";
         public const string Logout            = "api/v1/auth/logout";
+        public const string ConfirmEmail      = "api/v1/auth/email/confirm";
+        public const string ResendEmail       = "api/v1/auth/email/confirm/resend";
+        public const string ForgotPassword    = "api/v1/auth/password/forgot";
+        public const string ResetPassword     = "api/v1/auth/password/reset";
     }
 
     public static class Roles

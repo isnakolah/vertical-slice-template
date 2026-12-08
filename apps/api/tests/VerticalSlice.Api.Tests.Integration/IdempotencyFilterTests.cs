@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Caching.Distributed;
@@ -13,6 +14,10 @@ namespace VerticalSlice.Api.Tests.Integration;
 public class IdempotencyFilterTests
 {
     private readonly MemoryDistributedCache _cache = new(Options.Create(new MemoryDistributedCacheOptions()));
+    private IDistributedCache _store;
+    private HttpResponse? _lastResponse;
+
+    public IdempotencyFilterTests() => _store = _cache;
     private readonly string _key = Guid.NewGuid().ToString();
     private int _runs;
 
@@ -56,6 +61,18 @@ public class IdempotencyFilterTests
         _runs.Should().Be(2);
     }
 
+    [Fact(DisplayName = "Idempotency: with the cache down, a keyed request is a 503 with Retry-After, and doesn't run")]
+    public async Task CacheDown_IsUnavailable_AndDoesNotRun()
+    {
+        _store = new FailingDistributedCache();
+
+        int status = await SendAsync(Ok);
+
+        status.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        _lastResponse!.Headers.RetryAfter.ToString().Should().NotBeEmpty();
+        _runs.Should().Be(0, because: "without the cache a retry can't be told from a first attempt");
+    }
+
     private string CacheKey => $"idempotency:::{_key}";
 
     private static Task<IResult> Ok() => Task.FromResult<IResult>(TypedResults.Ok("done"));
@@ -64,20 +81,21 @@ public class IdempotencyFilterTests
     {
         DefaultHttpContext http = new DefaultHttpContext
         {
-            RequestServices = new ServiceCollection().AddLogging().AddProblemDetails().BuildServiceProvider(),
+            RequestServices = new ServiceCollection().AddLogging().AddProblemDetails(options => options.CustomizeProblemDetails = context => ProblemDetailsConventions.Customize(context, typeBaseUri: null)).BuildServiceProvider(),
             Response = { Body = new MemoryStream() },
         };
         http.Request.Method = HttpMethods.Post;
         http.Request.Path = "/things";
         http.Request.Headers[IdempotencyFilter<Request>.HeaderName] = _key;
 
-        IdempotencyFilter<Request> filter = new IdempotencyFilter<Request>(_cache, TestUser.Nobody);
+        IdempotencyFilter<Request> filter = new IdempotencyFilter<Request>(_store, TestUser.Nobody, NullLogger<IdempotencyFilter<Request>>.Instance);
 
         object? result = await filter.InvokeAsync(
             new DefaultEndpointFilterInvocationContext(http, new Request("Same")),
             async _ => { _runs++; return await handler(); });
 
         await ((IResult)result!).ExecuteAsync(http);
+        _lastResponse = http.Response;
 
         return http.Response.StatusCode;
     }

@@ -6,13 +6,908 @@
     "version": "v1"
   },
   "paths": {
+    "/api/v1/auth/email/confirm": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Confirm an email address",
+        "description": "Redeems the token from a confirmation email and marks the account's address as confirmed: 204, also when it already was. Each token works once, for 24 hours, and only the newest one sent works. One that's unknown, expired, used or replaced is a 400 auth.email_token_invalid: ask for a new email with POST api/v1/auth/email/confirm/resend.",
+        "operationId": "EmailConfirmCommand",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTokenRequestDTO"
+              },
+              "example": {
+                "token": "Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGx5"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "AuthErrors.EmailTokenInvalid, RequestErrors.Invalid, RequestErrors.Malformed",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        400
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "auth.email_token_invalid",
+                        "request.invalid",
+                        "request.malformed"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Each field at fault, by its JSON name, with what's wrong with it."
+                    }
+                  }
+                },
+                "examples": {
+                  "auth.email_token_invalid": {
+                    "summary": "Invalid email confirmation token",
+                    "value": {
+                      "type": "/problems/auth.email_token_invalid",
+                      "title": "Invalid email confirmation token",
+                      "status": 400,
+                      "detail": "This confirmation link is invalid, expired or already used. Ask for a new one.",
+                      "errors": {
+                        "token": [
+                          "This confirmation link is invalid, expired or already used. Ask for a new one."
+                        ]
+                      },
+                      "code": "auth.email_token_invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "request.invalid": {
+                    "summary": "The request is invalid",
+                    "value": {
+                      "type": "/problems/request.invalid",
+                      "title": "The request is invalid",
+                      "status": 400,
+                      "detail": "1 field is invalid. Correct it and resend the request.",
+                      "errors": {
+                        "name": [
+                          "Name is the field at fault, and this says what's wrong with it."
+                        ]
+                      },
+                      "code": "request.invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "request.malformed": {
+                    "summary": "The request couldn't be read",
+                    "value": {
+                      "type": "/problems/request.malformed",
+                      "title": "The request couldn't be read",
+                      "status": 400,
+                      "detail": "'id' isn't in the expected format. Check it against the API's OpenAPI document.",
+                      "errors": {
+                        "id": [
+                          "'id' isn't in the expected format. Check it against the API's OpenAPI document."
+                        ]
+                      },
+                      "code": "request.malformed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FeatureErrors.Disabled",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        403
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "feature.disabled"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "feature.disabled": {
+                    "summary": "Feature not enabled",
+                    "value": {
+                      "type": "/problems/feature.disabled",
+                      "title": "Feature not enabled",
+                      "status": 403,
+                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
+                      "code": "feature.disabled",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "RequestErrors.UnsupportedMediaType",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        415
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.unsupported_media_type"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.unsupported_media_type": {
+                    "summary": "Unsupported content type",
+                    "value": {
+                      "type": "/problems/request.unsupported_media_type",
+                      "title": "Unsupported content type",
+                      "status": 415,
+                      "detail": "This endpoint reads application/json. Send the body in that format, with Content-Type: application/json.",
+                      "code": "request.unsupported_media_type",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "PersistenceErrors.SaveFailed, ServerErrors.Unexpected",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        500
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "server.error"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "server.error": {
+                    "summary": "Something went wrong on the server",
+                    "value": {
+                      "type": "/problems/server.error",
+                      "title": "Something went wrong on the server",
+                      "status": 500,
+                      "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
+                      "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RequestErrors.RateLimited",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        429
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.rate_limited"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.rate_limited": {
+                    "summary": "Too many requests",
+                    "value": {
+                      "type": "/problems/request.rate_limited",
+                      "title": "Too many requests",
+                      "status": 429,
+                      "detail": "You've sent too many requests. Wait for the number of seconds in Retry-After, then retry.",
+                      "code": "request.rate_limited",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email/confirm/resend": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Send a new confirmation email",
+        "description": "Emails a new confirmation link to the address, if an account has it and it isn't confirmed yet, and answers 204 whether or not it does, so the response never says which accounts exist. The new link replaces any sent before.",
+        "operationId": "EmailConfirmResendCommand",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAddressRequestDTO"
+              },
+              "example": {
+                "email": "ada@example.com"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RequestErrors.Invalid, RequestErrors.Malformed",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        400
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.invalid",
+                        "request.malformed"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Each field at fault, by its JSON name, with what's wrong with it."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.invalid": {
+                    "summary": "The request is invalid",
+                    "value": {
+                      "type": "/problems/request.invalid",
+                      "title": "The request is invalid",
+                      "status": 400,
+                      "detail": "1 field is invalid. Correct it and resend the request.",
+                      "errors": {
+                        "name": [
+                          "Name is the field at fault, and this says what's wrong with it."
+                        ]
+                      },
+                      "code": "request.invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "request.malformed": {
+                    "summary": "The request couldn't be read",
+                    "value": {
+                      "type": "/problems/request.malformed",
+                      "title": "The request couldn't be read",
+                      "status": 400,
+                      "detail": "'id' isn't in the expected format. Check it against the API's OpenAPI document.",
+                      "errors": {
+                        "id": [
+                          "'id' isn't in the expected format. Check it against the API's OpenAPI document."
+                        ]
+                      },
+                      "code": "request.malformed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FeatureErrors.Disabled",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        403
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "feature.disabled"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "feature.disabled": {
+                    "summary": "Feature not enabled",
+                    "value": {
+                      "type": "/problems/feature.disabled",
+                      "title": "Feature not enabled",
+                      "status": 403,
+                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
+                      "code": "feature.disabled",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "RequestErrors.UnsupportedMediaType",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        415
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.unsupported_media_type"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.unsupported_media_type": {
+                    "summary": "Unsupported content type",
+                    "value": {
+                      "type": "/problems/request.unsupported_media_type",
+                      "title": "Unsupported content type",
+                      "status": 415,
+                      "detail": "This endpoint reads application/json. Send the body in that format, with Content-Type: application/json.",
+                      "code": "request.unsupported_media_type",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ServerErrors.Unexpected",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        500
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "server.error"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "server.error": {
+                    "summary": "Something went wrong on the server",
+                    "value": {
+                      "type": "/problems/server.error",
+                      "title": "Something went wrong on the server",
+                      "status": 500,
+                      "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
+                      "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RequestErrors.RateLimited",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        429
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.rate_limited"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.rate_limited": {
+                    "summary": "Too many requests",
+                    "value": {
+                      "type": "/problems/request.rate_limited",
+                      "title": "Too many requests",
+                      "status": 429,
+                      "detail": "You've sent too many requests. Wait for the number of seconds in Retry-After, then retry.",
+                      "code": "request.rate_limited",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
           "Auth"
         ],
         "summary": "Sign in with email and password",
-        "description": "Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist. The right password for an account that isn't active is a 401 auth.account_inactive.",
+        "description": "Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist. The right password for an account that isn't active is a 401 auth.account_inactive. After 5 failed sign-ins in a row for one email, from any client, sign-in with it is locked, whatever the password: a 429 auth.too_many_attempts with Retry-After, for 1 minute, doubling with each failure after that up to 15 minutes. An email with no account is locked the same way. A successful sign-in clears the count.",
         "operationId": "LoginWithEmailCommand",
         "requestBody": {
           "content": {
@@ -56,6 +951,7 @@
                     "firstName": "Ada",
                     "lastName": "Lovelace",
                     "email": "ada@example.com",
+                    "emailVerified": true,
                     "phoneNumber": "+15550100100",
                     "active": true,
                     "role": "Team lead",
@@ -403,6 +1299,97 @@
               }
             }
           },
+          "429": {
+            "description": "RequestErrors.RateLimited, AuthErrors.TooManyAttempts",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        429
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.rate_limited",
+                        "auth.too_many_attempts"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.rate_limited": {
+                    "summary": "Too many requests",
+                    "value": {
+                      "type": "/problems/request.rate_limited",
+                      "title": "Too many requests",
+                      "status": 429,
+                      "detail": "You've sent too many requests. Wait for the number of seconds in Retry-After, then retry.",
+                      "code": "request.rate_limited",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "auth.too_many_attempts": {
+                    "summary": "Too many sign-in attempts",
+                    "value": {
+                      "type": "/problems/auth.too_many_attempts",
+                      "title": "Too many sign-in attempts",
+                      "status": 429,
+                      "detail": "Too many failed sign-ins for this email. Wait for the number of seconds in Retry-After, or reset your password.",
+                      "code": "auth.too_many_attempts",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, ServerErrors.Unexpected",
             "headers": {
@@ -475,85 +1462,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "description": "RequestErrors.RateLimited",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying.",
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        429
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "request.rate_limited"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "request.rate_limited": {
-                    "summary": "Too many requests",
-                    "value": {
-                      "type": "/problems/request.rate_limited",
-                      "title": "Too many requests",
-                      "status": 429,
-                      "detail": "You've sent too many requests. Wait for the number of seconds in Retry-After, then retry.",
-                      "code": "request.rate_limited",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -620,6 +1528,7 @@
                     "firstName": "Ada",
                     "lastName": "Lovelace",
                     "email": "ada@example.com",
+                    "emailVerified": true,
                     "phoneNumber": "+15550100100",
                     "active": true,
                     "role": "Team lead",
@@ -1758,6 +2667,85 @@
               }
             }
           },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "429": {
             "description": "RequestErrors.RateLimited",
             "headers": {
@@ -1845,13 +2833,909 @@
         ]
       }
     },
+    "/api/v1/auth/password/forgot": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Ask for a password reset email",
+        "description": "Emails a link to reset the password to the address, if an account has it, and answers 204 whether or not one does, so the response never says which accounts exist. The link works once, for 30 minutes, and replaces any sent before. Redeem it with POST api/v1/auth/password/reset.",
+        "operationId": "PasswordForgotCommand",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAddressRequestDTO"
+              },
+              "example": {
+                "email": "ada@example.com"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RequestErrors.Invalid, RequestErrors.Malformed",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        400
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.invalid",
+                        "request.malformed"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Each field at fault, by its JSON name, with what's wrong with it."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.invalid": {
+                    "summary": "The request is invalid",
+                    "value": {
+                      "type": "/problems/request.invalid",
+                      "title": "The request is invalid",
+                      "status": 400,
+                      "detail": "1 field is invalid. Correct it and resend the request.",
+                      "errors": {
+                        "name": [
+                          "Name is the field at fault, and this says what's wrong with it."
+                        ]
+                      },
+                      "code": "request.invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "request.malformed": {
+                    "summary": "The request couldn't be read",
+                    "value": {
+                      "type": "/problems/request.malformed",
+                      "title": "The request couldn't be read",
+                      "status": 400,
+                      "detail": "'id' isn't in the expected format. Check it against the API's OpenAPI document.",
+                      "errors": {
+                        "id": [
+                          "'id' isn't in the expected format. Check it against the API's OpenAPI document."
+                        ]
+                      },
+                      "code": "request.malformed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FeatureErrors.Disabled",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        403
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "feature.disabled"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "feature.disabled": {
+                    "summary": "Feature not enabled",
+                    "value": {
+                      "type": "/problems/feature.disabled",
+                      "title": "Feature not enabled",
+                      "status": 403,
+                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
+                      "code": "feature.disabled",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "RequestErrors.UnsupportedMediaType",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        415
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.unsupported_media_type"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.unsupported_media_type": {
+                    "summary": "Unsupported content type",
+                    "value": {
+                      "type": "/problems/request.unsupported_media_type",
+                      "title": "Unsupported content type",
+                      "status": 415,
+                      "detail": "This endpoint reads application/json. Send the body in that format, with Content-Type: application/json.",
+                      "code": "request.unsupported_media_type",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ServerErrors.Unexpected",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        500
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "server.error"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "server.error": {
+                    "summary": "Something went wrong on the server",
+                    "value": {
+                      "type": "/problems/server.error",
+                      "title": "Something went wrong on the server",
+                      "status": 500,
+                      "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
+                      "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RequestErrors.RateLimited",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        429
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.rate_limited"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.rate_limited": {
+                    "summary": "Too many requests",
+                    "value": {
+                      "type": "/problems/request.rate_limited",
+                      "title": "Too many requests",
+                      "status": 429,
+                      "detail": "You've sent too many requests. Wait for the number of seconds in Retry-After, then retry.",
+                      "code": "request.rate_limited",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/reset": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Reset the password",
+        "description": "Redeems the token from a password reset email and sets the new password, held to the same rules as a new account's: 204. It also signs the account out everywhere (every refresh token stops working), lifts a sign-in lockout and confirms the email address. It doesn't sign in: sign in with the new password. A token that's unknown, expired, used or replaced is a 400 auth.reset_token_invalid: ask for a new email.",
+        "operationId": "PasswordResetCommand",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequestDTO"
+              },
+              "example": {
+                "token": "Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGx5",
+                "newPassword": "Correct-Horse-7"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "AuthErrors.ResetTokenInvalid, RequestErrors.Invalid, RequestErrors.Malformed",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        400
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "auth.reset_token_invalid",
+                        "request.invalid",
+                        "request.malformed"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Each field at fault, by its JSON name, with what's wrong with it."
+                    }
+                  }
+                },
+                "examples": {
+                  "auth.reset_token_invalid": {
+                    "summary": "Invalid password reset token",
+                    "value": {
+                      "type": "/problems/auth.reset_token_invalid",
+                      "title": "Invalid password reset token",
+                      "status": 400,
+                      "detail": "This reset link is invalid, expired or already used. Ask for a new one.",
+                      "errors": {
+                        "token": [
+                          "This reset link is invalid, expired or already used. Ask for a new one."
+                        ]
+                      },
+                      "code": "auth.reset_token_invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "request.invalid": {
+                    "summary": "The request is invalid",
+                    "value": {
+                      "type": "/problems/request.invalid",
+                      "title": "The request is invalid",
+                      "status": 400,
+                      "detail": "1 field is invalid. Correct it and resend the request.",
+                      "errors": {
+                        "name": [
+                          "Name is the field at fault, and this says what's wrong with it."
+                        ]
+                      },
+                      "code": "request.invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "request.malformed": {
+                    "summary": "The request couldn't be read",
+                    "value": {
+                      "type": "/problems/request.malformed",
+                      "title": "The request couldn't be read",
+                      "status": 400,
+                      "detail": "'id' isn't in the expected format. Check it against the API's OpenAPI document.",
+                      "errors": {
+                        "id": [
+                          "'id' isn't in the expected format. Check it against the API's OpenAPI document."
+                        ]
+                      },
+                      "code": "request.malformed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FeatureErrors.Disabled",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        403
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "feature.disabled"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "feature.disabled": {
+                    "summary": "Feature not enabled",
+                    "value": {
+                      "type": "/problems/feature.disabled",
+                      "title": "Feature not enabled",
+                      "status": 403,
+                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
+                      "code": "feature.disabled",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "RequestErrors.UnsupportedMediaType",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        415
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.unsupported_media_type"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.unsupported_media_type": {
+                    "summary": "Unsupported content type",
+                    "value": {
+                      "type": "/problems/request.unsupported_media_type",
+                      "title": "Unsupported content type",
+                      "status": 415,
+                      "detail": "This endpoint reads application/json. Send the body in that format, with Content-Type: application/json.",
+                      "code": "request.unsupported_media_type",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "PersistenceErrors.SaveFailed, ServerErrors.Unexpected",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        500
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "server.error"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "server.error": {
+                    "summary": "Something went wrong on the server",
+                    "value": {
+                      "type": "/problems/server.error",
+                      "title": "Something went wrong on the server",
+                      "status": 500,
+                      "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
+                      "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RequestErrors.RateLimited",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        429
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.rate_limited"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.rate_limited": {
+                    "summary": "Too many requests",
+                    "value": {
+                      "type": "/problems/request.rate_limited",
+                      "title": "Too many requests",
+                      "status": 429,
+                      "detail": "You've sent too many requests. Wait for the number of seconds in Retry-After, then retry.",
+                      "code": "request.rate_limited",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
           "Auth"
         ],
         "summary": "Refresh the access token",
-        "description": "Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again.",
+        "description": "Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again. Sending one that was already used also ends its session: every refresh token issued from it since, the latest included, stops working, so a stolen copy can't keep a session alive. The user's other sign-ins aren't affected.",
         "operationId": "RefreshAccessTokenCommand",
         "requestBody": {
           "content": {
@@ -1894,6 +3778,7 @@
                     "firstName": "Ada",
                     "lastName": "Lovelace",
                     "email": "ada@example.com",
+                    "emailVerified": true,
                     "phoneNumber": "+15550100100",
                     "active": true,
                     "role": "Team lead",
@@ -3100,6 +4985,85 @@
                       "status": 500,
                       "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
                       "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -5172,6 +7136,85 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5842,6 +7885,85 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6506,6 +8628,85 @@
                       "status": 500,
                       "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
                       "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -7232,6 +9433,85 @@
                       "status": 500,
                       "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
                       "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -12200,6 +14480,85 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -13508,6 +15867,85 @@
               }
             }
           },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "429": {
             "description": "RequestErrors.RateLimited",
             "headers": {
@@ -14708,6 +17146,85 @@
                       "status": 500,
                       "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
                       "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -16779,6 +19296,85 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18046,6 +20642,85 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18113,6 +20788,7 @@
                   "firstName": "Ada",
                   "lastName": "Lovelace",
                   "email": "ada@example.com",
+                  "emailVerified": true,
                   "phoneNumber": "+15550100100",
                   "active": true,
                   "role": "Team lead",
@@ -19063,6 +21739,7 @@
                       "firstName": "Ada",
                       "lastName": "Lovelace",
                       "email": "ada@example.com",
+                      "emailVerified": true,
                       "phoneNumber": "+15550100100",
                       "active": true,
                       "role": "Team lead",
@@ -19470,6 +22147,7 @@
                   "firstName": "Ada",
                   "lastName": "Lovelace",
                   "email": "ada@example.com",
+                  "emailVerified": true,
                   "phoneNumber": "+15550100100",
                   "active": true,
                   "role": "Team lead",
@@ -19933,6 +22611,7 @@
                   "firstName": "Ada",
                   "lastName": "Lovelace",
                   "email": "ada@example.com",
+                  "emailVerified": true,
                   "phoneNumber": "+15550100100",
                   "active": true,
                   "role": "Team lead",
@@ -20428,6 +23107,7 @@
                   "firstName": "Ada",
                   "lastName": "Lovelace",
                   "email": "ada@example.com",
+                  "emailVerified": true,
                   "phoneNumber": "+15550100100",
                   "active": true,
                   "role": "Team lead",
@@ -21195,6 +23875,7 @@
                   "firstName": "Ada",
                   "lastName": "Lovelace",
                   "email": "ada@example.com",
+                  "emailVerified": true,
                   "phoneNumber": "+15550100100",
                   "active": true,
                   "role": "Team lead",
@@ -21973,6 +24654,85 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -22652,6 +25412,7 @@
                   "firstName": "Ada",
                   "lastName": "Lovelace",
                   "email": "ada@example.com",
+                  "emailVerified": true,
                   "phoneNumber": "+15550100100",
                   "active": true,
                   "role": "Team lead",
@@ -23266,6 +26027,85 @@
                       "status": 500,
                       "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
                       "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -23939,6 +26779,30 @@
         "type": "string",
         "description": "An opaque ID. Send it back exactly as you got it."
       },
+      "EmailAddressRequestDTO": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmailTokenRequestDTO": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "FeatureId": {
         "type": "string",
         "description": "An opaque ID. Send it back exactly as you got it."
@@ -24354,6 +27218,22 @@
         },
         "additionalProperties": false
       },
+      "PasswordResetRequestDTO": {
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PermissionCreateRequestDTO": {
         "required": [
           "name",
@@ -24745,6 +27625,7 @@
           "firstName",
           "lastName",
           "email",
+          "emailVerified",
           "phoneNumber",
           "active",
           "role",
@@ -24765,6 +27646,9 @@
           },
           "email": {
             "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
           },
           "phoneNumber": {
             "type": "string"

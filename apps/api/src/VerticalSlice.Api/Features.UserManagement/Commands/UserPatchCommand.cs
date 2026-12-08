@@ -74,14 +74,8 @@ public sealed class UserPatchCommandHandler(
             phoneNumber: request.UserPatchRequest.PhoneNumber.Or(user.PhoneNumber),
             cancellationToken: cancellationToken);
 
-        if (changeError != null)
-            return changeError switch
-            {
-                UserErrors.DetailsTaken detailsTaken => detailsTaken,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (changeError is { } failed)
+            return failed.PassOn<UserPatchOutcome>();
 
         return updated;
     }

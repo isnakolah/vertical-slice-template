@@ -66,7 +66,7 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
         }
 
         if (context.ApiDescription.ActionDescriptor.EndpointMetadata.OfType<EnableRateLimitingAttribute>().Any())
-            AddRateLimitedResponse(operation);
+            AddRateLimitedResponse(operation, context);
 
         foreach ((string status, IOpenApiResponse response) in operation.Responses ?? [])
         {
@@ -78,7 +78,7 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
 
             int code = int.Parse(status, CultureInfo.InvariantCulture);
 
-            if (code == StatusCodes.Status503ServiceUnavailable)
+            if (code is StatusCodes.Status503ServiceUnavailable or StatusCodes.Status429TooManyRequests)
                 concrete.Headers["Retry-After"] = RetryAfter();
 
             if (code == StatusCodes.Status201Created)
@@ -179,19 +179,32 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
         });
     }
 
-    private static void AddRateLimitedResponse(OpenApiOperation operation)
+    private static void AddRateLimitedResponse(OpenApiOperation operation, OperationFilterContext context)
     {
+        // A handler's own 429s (such as a sign-in locked for one account) are documented beside the rate limiter's.
+        ErrorResponseMetadata[] handlers = context.ApiDescription.ActionDescriptor.EndpointMetadata
+            .OfType<ErrorResponseMetadata>()
+            .Where(error => error.StatusCode == StatusCodes.Status429TooManyRequests)
+            .ToArray();
+
+        ErrorResponseMetadata documented = handlers.Length == 0 ? RateLimited : RateLimited with
+        {
+            Description = string.Join(", ", [RateLimited.Description, .. handlers.Select(error => error.Description)]),
+            Codes = [.. RateLimited.Codes, .. handlers.SelectMany(error => error.Codes)],
+            Errors = [.. RateLimited.Errors, .. handlers.SelectMany(error => error.Errors)],
+        };
+
         operation.Responses ??= new OpenApiResponses();
         operation.Responses["429"] = new OpenApiResponse
         {
-            Description = "RequestErrors.RateLimited",
+            Description = documented.Description,
             Headers = new Dictionary<string, IOpenApiHeader>
             {
                 ["Retry-After"] = RetryAfter(),
             },
             Content = new Dictionary<string, IOpenApiMediaType>
             {
-                [ProblemContentType] = ErrorResponsesOperationFilter.ProblemContent(RateLimited),
+                [ProblemContentType] = ErrorResponsesOperationFilter.ProblemContent(documented),
             },
         };
     }

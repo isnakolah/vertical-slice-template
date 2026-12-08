@@ -165,10 +165,18 @@ ResponseAnalyzer analyzer = new ResponseAnalyzer(compilation, hasRules: Gets(Wel
 RouteConstantReader routeConstants = new RouteConstantReader(compilation);
 IReadOnlyList<EmittedFile> files = EndpointsEmitter.Emit(types, analyzer.Analyze, analyzer.OutcomeOf, routeConstants.Read, FiltersOf, FilterErrorsOf, new TypeNames(compilation, trees));
 
+// ELG020: a feature's file goes in its Features.<Feature> folder, beside its Routes.cs. With none of its requests in
+// one there's no home for it, and guessing one would scatter generated files; the folder is also where the feature
+// flag keys come from (README, "Add a feature").
+string[] unfiledErrors = files
+    .Where(file => file.Feature is not null && file.FeatureDirectory is null)
+    .Select(file => $"error ELG020: None of the requests of feature '{file.Feature}' is in a Features.{file.Feature} folder, so there's nowhere to write {file.FileName}. Move them into Features.{file.Feature}/ (namespace VerticalSlice.Api.Features.{file.Feature}.*).")
+    .ToArray();
+
 // Nothing is written on failure, so the last good files stay in place.
-if (analyzer.Errors.Count > 0 || dtoMappings.Errors.Count > 0)
+if (analyzer.Errors.Count > 0 || dtoMappings.Errors.Count > 0 || unfiledErrors.Length > 0)
 {
-    foreach (string? error in analyzer.Errors.Concat(dtoMappings.Errors).Distinct())
+    foreach (string? error in analyzer.Errors.Concat(dtoMappings.Errors).Concat(unfiledErrors).Distinct())
         Console.WriteLine(error);
 
     return 1;
@@ -177,7 +185,7 @@ if (analyzer.Errors.Count > 0 || dtoMappings.Errors.Count > 0)
 // DTO mappings first: the endpoint files end with the stamp file, which has to be written last.
 (string Source, string Path)[] targets = dtoMappingFiles
     .Select(file => (Source: file.Source, file.Path))
-    .Concat(files.Select(file => (file.Source, Path: file.Feature is null ? mappingsPath : Path.Combine(file.FeatureDirectory ?? DirectoryForUnfiledFeature(file.Feature), file.FileName))))
+    .Concat(files.Select(file => (file.Source, Path: file.Feature is null ? mappingsPath : Path.Combine(file.FeatureDirectory!, file.FileName))))
     .ToArray();
 
 HashSet<string> written = targets.Select(target => target.Path).ToHashSet(StringComparer.Ordinal);
@@ -206,14 +214,6 @@ foreach ((string? source, string? path) in targets)
 File.WriteAllLines(listPath, written);
 
 return 0;
-
-// Where a feature's file goes when none of its requests is inside a Features.* folder, so there's no
-// obvious home for it. Called with the feature name taken from the requests' namespace, such as "Billing".
-string DirectoryForUnfiledFeature(string feature)
-{
-    // TODO(human)
-    throw new NotImplementedException($"No Features.* folder holds the requests of feature '{feature}'.");
-}
 
 // Same selection, de-duplication and order as RegistrationsGenerator.
 TypeFacts[] ExtractTypes(CSharpCompilation from) => trees

@@ -17,6 +17,18 @@ internal static class TestDbContexts
     /// <summary>A fresh in-memory database.</summary>
     public static ApplicationDbContext InMemory(ICurrentUserService? user = null) =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, null!, null!, user ?? TestUser.SignedIn(1));
+
+    /// <summary>
+    /// A fresh in-memory database that code under test can save to with <c>SaveChangesOrErrorAsync</c>: audit fields
+    /// are stamped with <paramref name="clock"/>'s time, and domain events are dropped instead of published.
+    /// </summary>
+    public static ApplicationDbContext InMemorySavable(IDateTimeService clock, ICurrentUserService? user = null) =>
+        new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, clock, new NoEvents(), user ?? TestUser.SignedIn(1));
+
+    private sealed class NoEvents : IEventPublisher
+    {
+        public Task Publish(INotification notification, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
 }
 
 /// <summary>The signed-in user, or nobody, for a context built in a test.</summary>

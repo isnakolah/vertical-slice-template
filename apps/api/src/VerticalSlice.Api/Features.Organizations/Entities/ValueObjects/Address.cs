@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Features.Organizations.Entities;
 
 [StrongId] public readonly partial record struct AddressId;
 
-public sealed record Address : IAuditableEntity<AddressId>
+public sealed class Address : IAuditableEntity<AddressId>
 {
     private Address()
     {

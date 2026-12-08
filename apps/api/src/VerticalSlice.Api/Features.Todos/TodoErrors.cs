@@ -16,14 +16,4 @@ public static class TodoErrors
     {
         public override string Detail => $"No todo with id '{Id}' exists in your organization.";
     }
-
-    /// <summary>
-    /// The todo was completed before. <see cref="Todo.Complete"/> reports it so the first completion time is kept; the
-    /// complete endpoint handles it as success, so a client that sends it twice gets the todo back both times.
-    /// </summary>
-    public sealed record AlreadyCompleted(TodoId Id, DateTime CompletedOn)
-        : ConflictError(Prefix + "already_completed", "Todo already completed")
-    {
-        public override string Detail => $"The todo with id '{Id}' was already completed, so nothing changed.";
-    }
 }

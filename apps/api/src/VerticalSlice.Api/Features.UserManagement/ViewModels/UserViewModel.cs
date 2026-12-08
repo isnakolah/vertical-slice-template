@@ -10,6 +10,8 @@ public sealed partial record UserViewModel : IViewModel<ApplicationUser>, IVersi
     public string FirstName { get; init; } = string.Empty;
     public string LastName { get; init; } = string.Empty;
     public string Email { get; init; } = string.Empty;
+    /// <summary>Whether the address is confirmed: through a confirmation or reset link, or vouched for by a sign-in provider.</summary>
+    public bool EmailVerified { get; init; }
     public string PhoneNumber { get; init; } = string.Empty;
     public bool Active { get; init; }
     [Example("Team lead")]
@@ -36,6 +38,7 @@ public sealed partial record UserViewModel : IViewModel<ApplicationUser>, IVersi
             .Select(userRole => (string?)userRole.RoleId)
             .FirstOrDefault() ?? string.Empty,
         Active = from.IsActive,
+        EmailVerified = from.IsEmailVerified,
         CreatedAt = from.CreatedOn,
         UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
     };

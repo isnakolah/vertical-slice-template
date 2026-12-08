@@ -5,7 +5,7 @@ namespace VerticalSlice.Api.Features.Organizations.Entities;
 
 [StrongId] public readonly partial record struct OrganizationUserId;
 
-public sealed record OrganizationUser : IAuditableEntity<OrganizationUserId>
+public sealed class OrganizationUser : IAuditableEntity<OrganizationUserId>
 {
     #region AuditTrail
 

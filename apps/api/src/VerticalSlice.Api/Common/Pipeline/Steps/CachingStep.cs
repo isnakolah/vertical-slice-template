@@ -21,9 +21,15 @@ public sealed class CachingStep<TRequest, TResponse>(
         if (string.IsNullOrWhiteSpace(key))
             return await next(cancellationToken);
 
-        if (await distributedCache.GetStringAsync(key, cancellationToken) is { } hit
+        // A miss or a store that's down both mean the handler answers; the cache only ever saves work.
+        Outcome<string, CacheErrors.Miss, CacheErrors.Unavailable> lookup = await distributedCache.GetStringOrErrorAsync(key, cancellationToken);
+
+        if (lookup.TryGetValue(out string? hit, out Errors<CacheErrors.Miss, CacheErrors.Unavailable>? lookupError)
             && CachedResponse<TResponse>.TryRead(hit, logger, out TResponse cached))
             return cached;
+
+        if (lookupError is CacheErrors.Unavailable readUnavailable)
+            logger.LogWarning(readUnavailable.Cause, "Cache unavailable; {Request} answered without it", typeof(TRequest).Name);
 
         TResponse response = await next(cancellationToken);
 
@@ -32,7 +38,8 @@ public sealed class CachingStep<TRequest, TResponse>(
 
         DistributedCacheEntryOptions options = new DistributedCacheEntryOptions().SetAbsoluteExpiration(keyBuilder.Ttl);
 
-        await distributedCache.SetStringAsync(key, json, options, cancellationToken);
+        if (await distributedCache.SetStringOrErrorAsync(key, json, options, cancellationToken) is { } writeError)
+            logger.LogWarning(writeError.Cause, "Cache unavailable; {Request}'s response not kept", typeof(TRequest).Name);
 
         return response;
     }

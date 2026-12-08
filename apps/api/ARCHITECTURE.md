@@ -72,13 +72,15 @@ pkill -f "dotnet.*VerticalSlice.Api"
 - Cross-cutting steps are listed once, in `Common/Pipeline/PipelineConfiguration.cs`, and each applies only to the requests it fits (see [Cross-cutting steps](#cross-cutting-steps))
 
 ### Core Components
-- **Common/** - Shared infrastructure, cross-cutting concerns
-  - `Persistence/` - EF Core DbContext (`ApplicationDbContext`), migrations
-  - `Services/` - Common services (DateTime, Email, CurrentUser)
-  - `Exceptions/` - Custom exception types with dedicated handlers
-  - `Extensions/` - Extension methods and helpers
-  - `Attributes/` - Command/Query attributes for endpoint generation
-  - `ValueObjects/` - Domain value objects
+**Common/** holds this app's plumbing, one folder per capability. What any app would share (errors, the pipeline contracts, route attributes, HTTP conventions) is in the kernel instead.
+  - `Caching/` - the cache adapter (`GetStringOrErrorAsync` and friends, `CacheErrors`), cache-key versions and the events that invalidate them
+  - `Configuration/` - service registration (`ServiceRegistrationExtensions`)
+  - `Email/` - `EmailService`, its settings and `EmailErrors`
+  - `Http/` - the shared `Routes` class each feature's `Routes.cs` extends
+  - `Identity/` - the signed-in user (`ICurrentUserService`), who may do what (`ICurrentUserAccess`), and the `grant-system-admin` command
+  - `Mappings/` - `GeneratedMappings.cs`, written by the endpoint writer
+  - `Persistence/` - `ApplicationDbContext`, the EF adapters (`FirstOrErrorAsync`, `SaveChangesOrErrorAsync`), `PersistenceErrors`, query filters and migrations
+  - `Pipeline/` - `PipelineConfiguration.cs` (which filters and steps run), the filters and steps themselves, request logging, and the written `EndpointMappings.cs`
 
 ### Command/Query Pattern
 - A request is a plain record with a route attribute; its handler implements `IRequestHandler<TRequest, Outcome<TValue, ...errors>>`
@@ -190,6 +192,7 @@ Build diagnostics replace the old startup checks:
 - `ELG006` (error): a request has no handler, or more than one.
 - `ELG007` (error): a type listed in `[EndpointFilters]` or `[PipelineSteps]` isn't an accessible, non-abstract open generic of the right shape.
 - `ELG008` (error): a type the generator or endpoint writer finds by name (listed in `WellKnownNames` in `packages/dotnet/VerticalSlice.Generator/TypeFacts.cs`) isn't in the compilation, usually after a rename. Update the name there.
+- `ELG020` (error, from the endpoint writer): none of a feature's requests is in a `Features.<Feature>` folder, so its `<Feature>Endpoints.cs` has nowhere to go. Move them there; nothing is written until it's fixed.
 
 `GeneratedRegistrationsTests` scans the assembly with reflection and fails if the generated code misses anything.
 
@@ -267,7 +270,7 @@ When using the watch script, press Ctrl+R to manually trigger a rebuild without 
 - All logs flow to Seq at http://localhost:8081
 - Structured logging with Serilog - use semantic properties
 - Debug logs enabled in Development environment
-- Check `logs/app-{date}.log` for file-based logs
+- There's no file log: everything goes to the console and Seq
 
 ### Authentication & Authorization
 - JWT tokens configured in `appsettings.json` under `JwtSettings`

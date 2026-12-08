@@ -26,7 +26,7 @@ namespace VerticalSlice.Kernel;
 // declare them. Abstract still keeps a kind from being instantiated, so every error is one of the sealed leaves.
 
 /// <summary>An expected failure. Returned as a value, never thrown.</summary>
-/// <param name="Code">Stable, machine-readable code, such as <c>todo.already_completed</c>.</param>
+/// <param name="Code">Stable, machine-readable code, such as <c>todo.not_found</c>.</param>
 /// <param name="Message">What kind of failure this is, such as <c>Todo not found</c>: the problem's <c>title</c>. The same for every occurrence, so it never carries a value.</param>
 public closed record Error(string Code, string Message)
 {
@@ -92,4 +92,17 @@ public abstract record UnexpectedError(string Code, string Message, Exception? C
 public interface IHasFieldErrors
 {
     ValidationErrors FieldErrors { get; }
+}
+
+/// <summary>
+/// An error that says how long this caller must wait, sent as the response's <c>Retry-After</c> in whole seconds (at
+/// least 1), such as a sign-in locked for the next few minutes:
+/// <code>
+/// public sealed record TooManyAttempts(TimeSpan RetryAfter)
+///     : TooManyRequestsError("auth.too_many_attempts", "Too many sign-in attempts"), IHasRetryAfter;
+/// </code>
+/// </summary>
+public interface IHasRetryAfter
+{
+    TimeSpan RetryAfter { get; }
 }

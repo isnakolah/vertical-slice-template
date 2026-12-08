@@ -56,15 +56,8 @@ public sealed class TodoUpdateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Changed or deleted by another request since the read: the version is the concurrency token.
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (saveError is { } failed)
+            return failed.PassOn<TodoUpdateOutcome>();
 
         return todo.ToTodoViewModel();
     }

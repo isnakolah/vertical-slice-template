@@ -1,6 +1,6 @@
 # Errors as values
 
-Expected failures (a missing todo, a todo that's already completed) are **returned**, never thrown. Exceptions are only for bugs and infrastructure faults, which become a generic 500. The compiler checks that every caller handles every error an operation declares: adding one breaks the build wherever it's ignored.
+Expected failures (a missing todo, an email that's taken) are **returned**, never thrown. Exceptions are only for bugs and infrastructure faults, which become a generic 500. The compiler checks that every caller handles every error an operation declares: adding one breaks the build wherever it's ignored.
 
 Needs C# 15 (`union`, `closed`), so the solution targets .NET 11. Every warning is an error (`Directory.Build.props`); the one that matters most here is **CS8509**, a switch expression that misses a case.
 
@@ -68,34 +68,21 @@ public sealed class TodoCompleteCommandHandler(IApplicationDbContext dbContext, 
 {
     public async Task<TodoCompleteOutcome> HandleAsync(TodoCompleteCommand request, CancellationToken cancellationToken)
     {
-        (Todo todo, TodoErrors.NotFound? error) = await dbContext
-            .GetQueryable<Todo>()
-            .FirstOrErrorAsync(
-                predicate: existing => existing.Id == request.Id,
-                onMissing: () => new TodoErrors.NotFound(request.Id),
-                cancellationToken: cancellationToken);
+        (Todo todo, TodoErrors.NotFound? error) = await dbContext.GetQueryable<Todo>()
+            .FirstOrErrorAsync(t => t.Id == request.Id, () => new TodoErrors.NotFound(request.Id), cancellationToken);
 
         if (error is TodoErrors.NotFound)
             return error;                                   // an error converts implicitly
 
-        (Todo completed, TodoErrors.AlreadyCompleted? completeError) = todo.Complete(dateTime.UtcNow);
-
-        // An action is idempotent: the target state already holds, so answer as a completion would.
-        if (completeError is TodoErrors.AlreadyCompleted)
-            return todo.ToTodoViewModel();
+        // An action is idempotent: completing a completed todo changes nothing, and the save writes nothing.
+        todo.Complete(dateTime.UtcNow);
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (saveError is { } failed)
+            return failed.PassOn<TodoCompleteOutcome>();    // every save error, unchanged (ET0015 checks the outcome lists them)
 
-        return completed.ToTodoViewModel();                 // so does the value
+        return todo.ToTodoViewModel();                      // so does the value
     }
 }
 ```
@@ -127,7 +114,7 @@ if (error != null)
     return error switch { UserErrors.NameRequired nameRequired => nameRequired, UserErrors.EmailInvalid emailInvalid => emailInvalid };
 ```
 
-Only the first deconstruction in a method can be called `error` (C# won't declare a name twice), so name later ones after their step: `(Todo completed, TodoErrors.AlreadyCompleted? completeError) = todo.Complete(now);`. Naming the one error of a single-error outcome in a switch isn't an ET0001 catch-all either: the arm stops covering the input as soon as a second error is added.
+Only the first deconstruction in a method can be called `error` (C# won't declare a name twice), so name later ones after their step: `(IssuedAccessToken accessToken, AuthErrors.TokenSigningFailed? signError) = await tokenGeneratorService.GenerateUserTokenAsync(...);` (`LoginWithEmailCommand`). Naming the one error of a single-error outcome in a switch isn't an ET0001 catch-all either: the arm stops covering the input as soon as a second error is added.
 
 Write explicit types everywhere, outcome deconstructions included (`.editorconfig` sets this). A save's result is `SaveErrors?`, a global alias for its `Errors<...>`.
 
@@ -150,7 +137,14 @@ Write explicit types everywhere, outcome deconstructions included (`.editorconfi
 | `PersistenceErrors.ReferenceMissing` | a foreign key refuses it: the row it refers to doesn't exist, or was deleted in between |
 | `PersistenceErrors.Changed` | a row it changes was changed or deleted since it was read. An `IVersioned` entity's `Version` is its concurrency token, so another request's update in between causes it too; on an entity without one only a deletion does, and handlers usually answer with their not-found error |
 
-A handler passes each one on, listing it in its outcome, or swaps in its feature's error where the client needs a specific code. The switch that names each one is where that happens:
+A handler passes each one on, listing it in its outcome, or swaps in its feature's error where the client needs a specific code. When it passes every one on unchanged, `PassOn` says so in one line, and **ET0015** fails the build if the outcome doesn't list each error:
+
+```csharp
+if (saveError is { } failed)
+    return failed.PassOn<TodoCompleteOutcome>();
+```
+
+`PassOn` works on any `Errors<...>`, not only a save's. When one error needs a different answer, write the switch that names each one instead; that's where the swap happens:
 
 ```csharp
 SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
@@ -211,6 +205,8 @@ A failure is `application/problem+json` (RFC 9457), and `traceId` is the same as
 }
 ```
 
+An error that knows how long the caller must wait implements `IHasRetryAfter` (its `RetryAfter` is a `TimeSpan`), and the response carries it as `Retry-After`, in whole seconds rounded up, never in the body: `AuthErrors.TooManyAttempts`, a sign-in locked for one email, is the example. On an endpoint that's also rate-limited, the OpenAPI document lists its code under the same 429 as `request.rate_limited`.
+
 Failures ASP.NET produces before a handler runs use the same shape: a missing or invalid token (`request.unauthenticated`, 401), an unknown route (`request.route_not_found`, 404), a method the route doesn't take (`request.method_not_allowed`, 405), an `Accept` that rules out JSON (`request.not_acceptable`, 406), a body in another content type, such as `application/json` for a PATCH (`request.unsupported_media_type`, 415) and the rate limiter (`request.rate_limited`, 429, with `Retry-After`).
 
 ## Adding an endpoint this way
@@ -224,7 +220,8 @@ Failures ASP.NET produces before a handler runs use the same shape: a missing or
    using TodoCompleteOutcome = Outcome<
        TodoViewModel,
        TodoErrors.NotFound,
-       TodoErrors.AlreadyCompleted>;
+       PersistenceErrors.Changed,
+       PersistenceErrors.SaveFailed>;
    ```
    Then write the handler as `IRequestHandler<TRequest, TodoCompleteOutcome>`, returning `Task<TodoCompleteOutcome>`. After `namespace` the alias sees the file's `using`s, so nothing needs its full name; without the suffix it can't clash with the generator's global `TodoCompleteCommandOutcome`, which the handler can't use because it's generated from this declaration. `TValue` must be a class: a view model, `Page<T>` for a list, or `Done` when there's nothing to send back. It's the whole response body. If the request has rules, list `RequestErrors.Invalid` (ET0011). A handler that can only fail by fault lists `ServerErrors.Unexpected`: every endpoint already documents it, so the outcome states the truth and the contract doesn't change.
 4. Finish with [Add a feature](../../../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add the endpoint to `operations.txt`, and test.
@@ -262,20 +259,21 @@ An endpoint filter that can answer instead of the handler returns the error's `T
 |---|---|---|
 | Add an error to an operation's or domain method's `Outcome<...>` | **CS8509** naming the error | every switch over its errors that doesn't handle it, such as a handler's re-wrap |
 | Add an error to a step the handler checks by type (`if (error is A) return error;`) | **ET0006** "doesn't cover every error" | that check |
-| Check for an error the step can't return (`is TodoErrors.NotFound` over `AlreadyCompleted?`) | **CS8121** | that check |
+| Check for an error the step can't return (`is TodoErrors.NotFound` over `AuthErrors.TokenSigningFailed?`) | **CS8121** | that check |
 | Add an error kind | **CS8509** | `OutcomeHttpExtensions.ToStatusCode`, until it has a status |
 | Write `_`, `var x`, `{ }` or `Error` as an arm over errors | **ET0001** | that arm |
 | Write a `switch` *statement* over errors (never checked for exhaustiveness) | **ET0002** | the `switch` keyword |
 | Match a whole kind (`NotFoundError`) in a switch over an operation's errors | **ET0003** | that arm |
 | Declare an error outside a `static class XxxErrors` | **ET0004** (warning, so an error here) | the record |
 | `(T value, _) = ...`, or read `value` before checking the error | **ET0006** | the deconstruction |
+| `errors.PassOn<TOutcome>()` where `TOutcome` lists neither an error in `errors` nor its kind (also after adding an error to the step) | **ET0015**, naming the error | the call |
 | Derive an error kind outside this assembly | **CS9382** | the record |
 | Instantiate a kind (`new NotFoundError(...)`) | **CS0144** | the `new` |
 | Give a routed plain request no outcome handler, or two | **ELG006** | the request |
 | Return anything but an `Outcome<...>` from a request handler | **ET0007** | the handler class |
 | `throw` in a handler, filter, pipeline step or method returning an outcome (only `UnreachableException` may be thrown) | **ET0008** | the `throw` |
 | `catch` outside an `[ErrorAdapter]` member or type | **ET0009** | the `catch` |
-| Call `SaveChanges(Async)`, `First(Async)`, `Single(Async)`, `Last(Async)` or `ElementAt` where errors are values | **ET0010**, naming the adapter to call | the call |
+| Call `SaveChanges(Async)`, `First(Async)`, `Single(Async)`, `Last(Async)` or `ElementAt` where errors are values, or `IDistributedCache` (`Get`, `Set`, `Remove`, `Refresh` and their string forms) anywhere outside an `[ErrorAdapter]` | **ET0010**, naming the adapter to call | the call |
 | Give a request rules without listing `RequestErrors.Invalid` in its handler's outcome | **ET0011** | the handler class |
 | Call `FirstOrDefault`, `SingleOrDefault`, `LastOrDefault`, `ElementAtOrDefault` (or their `Async` forms), `Find` or `FindAsync` in feature code or on a request's path | **ET0012**, naming the `FirstOrError` to call | the call |
 | Build an HTTP result (`TypedResults.*`, `Results.*`) in feature code. Return the value, or `Done` for no body, and the route attribute decides the status | **ET0013** | the call |
@@ -291,10 +289,12 @@ ET0005 belonged to an earlier attribute-based design and is retired; don't reuse
 | `IOutcome`, `Failure()`, `Match()` | `Errors/Outcome.cs` |
 | `FirstOrErrorAsync`, `SaveChangesOrErrorAsync` | `apps/api/src/VerticalSlice.Api/Common/Persistence/PersistenceOutcomeExtensions.cs` (an app's, since the kernel has no EF Core) |
 | `PersistenceErrors` | `apps/api/src/VerticalSlice.Api/Common/Persistence/PersistenceErrors.cs` |
+| `GetStringOrErrorAsync`, `SetStringOrErrorAsync`, `RemoveOrErrorAsync`, `CacheErrors` | `apps/api/src/VerticalSlice.Api/Common/Caching/` |
 | Status mapping, problem details, `ToHttpResult`, `ProducesErrors` | `Errors/OutcomeHttpExtensions.cs` |
 | OpenAPI descriptions and per-status `code` enums | `OpenApi/ErrorResponsesOperationFilter.cs` |
 | `Outcome`/`Errors` unions (post-initialization output) | `packages/dotnet/VerticalSlice.Generator/OutcomeArities.cs` |
-| ET0001–ET0006 | `packages/dotnet/VerticalSlice.Generator/ErrorHandlingAnalyzer.cs` |
+| ET0001–ET0006, ET0015 | `packages/dotnet/VerticalSlice.Generator/ErrorHandlingAnalyzer.cs` |
+| `PassOn` (on every `Errors<...>`) | `packages/dotnet/VerticalSlice.Generator/OutcomeArities.cs` |
 | ET0007–ET0013 | `packages/dotnet/VerticalSlice.Generator/ErrorsAsValuesAnalyzer.cs` |
 | ET0014 | `packages/dotnet/VerticalSlice.Generator/AccessDeclarationAnalyzer.cs` |
 | `[ErrorAdapter]`, `[FailsWith]`, `OutcomeFailure` | `Errors/` |

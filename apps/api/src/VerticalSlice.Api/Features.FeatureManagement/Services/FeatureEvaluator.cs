@@ -12,7 +12,8 @@ internal sealed class FeatureEvaluator(
         IDateTimeService dateTimeService,
         IApplicationDbContext dbContext,
         IDistributedCache? distCache,
-        IMemoryCache memCache
+        IMemoryCache memCache,
+        ILogger<FeatureEvaluator> logger
     ) : IFeatureEvaluator
 {
     private const string VersionKey = "features:version";
@@ -92,8 +93,10 @@ internal sealed class FeatureEvaluator(
     {
         string version = Guid.NewGuid().ToString("N");
 
-        if (distCache is not null)
-            await distCache.SetStringAsync(VersionKey, version, cancellationToken);
+        // Fails open: the change still applies on this server, and on the others once the cache is back.
+        if (distCache is not null
+            && await distCache.SetStringOrErrorAsync(VersionKey, version, new DistributedCacheEntryOptions(), cancellationToken) is { } writeError)
+            logger.LogWarning(writeError.Cause, "Feature change not shared: the cache is unavailable, so other servers keep their answers until it's back");
 
         // This server stops using its old answers now, without waiting for its hold on the old version to run out.
         Held().Replace(version, dateTimeService.UtcNow + VersionHold);
@@ -109,9 +112,25 @@ internal sealed class FeatureEvaluator(
         if (until > dateTimeService.UtcNow || distCache is null)
             return current;
 
-        string read = await distCache.GetStringAsync(VersionKey, cancellationToken) ?? "0";
+        (string read, Errors<CacheErrors.Miss, CacheErrors.Unavailable>? error) = await distCache.GetStringOrErrorAsync(VersionKey, cancellationToken);
+
+        if (error != null)
+            return error switch
+            {
+                // Never invalidated since the cache started: the first version.
+                CacheErrors.Miss => held.ReplaceIfUnchanged(generation, "0", dateTimeService.UtcNow + VersionHold),
+                // Fails open: keep this server's answers for another hold rather than fail gated requests.
+                CacheErrors.Unavailable unavailable => KeepCurrent(held, generation, current, unavailable),
+            };
 
         return held.ReplaceIfUnchanged(generation, read, dateTimeService.UtcNow + VersionHold);
+    }
+
+    private string KeepCurrent(HeldVersion held, long generation, string current, CacheErrors.Unavailable unavailable)
+    {
+        logger.LogWarning(unavailable.Cause, "Feature version not read: the cache is unavailable, so this server keeps its answers for {Hold}", VersionHold);
+
+        return held.ReplaceIfUnchanged(generation, current, dateTimeService.UtcNow + VersionHold);
     }
 
     // One per server, in the memory cache every request's evaluator shares. Timed by the service's clock rather than the

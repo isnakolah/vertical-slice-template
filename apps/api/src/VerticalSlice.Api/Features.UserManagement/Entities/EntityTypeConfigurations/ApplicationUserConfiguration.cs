@@ -47,6 +47,11 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
             .HasMaxLength(200);
 
         builder
+            .Property(user => user.NormalizedEmail)
+            .IsRequired()
+            .HasMaxLength(200);
+
+        builder
             .Property(user => user.IsEmailVerified)
             .IsRequired();
 
@@ -59,8 +64,9 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
             .Property(user => user.IsActive)
             .IsRequired();
 
+        // Unique by the normalized form, so "Ann@x.com" and "ann@x.com " are one account, and lookups by it use the index.
         builder
-            .HasIndex(user => user.Email)
+            .HasIndex(user => user.NormalizedEmail)
             .IsUnique();
 
         builder

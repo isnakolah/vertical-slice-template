@@ -118,6 +118,8 @@ public class TodoCompleteCommandTests(
                 [409] = ["idempotency.in_progress", "persistence.duplicate", "persistence.reference_missing", "persistence.changed"],
                 [422] = ["idempotency.key_reused"],
                 [500] = ["server.error"],
+                // The idempotency filter fails closed while the cache is down.
+                [503] = ["cache.unavailable"],
             });
     }
 

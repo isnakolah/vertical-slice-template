@@ -168,6 +168,54 @@ public class ErrorsAsValuesAnalyzerTests
         diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain("SaveChangesOrErrorAsync");
     }
 
+    [Theory(DisplayName = "ET0010: a direct IDistributedCache call anywhere but an adapter is an error, naming the adapter")]
+    [InlineData("await cache.GetStringAsync(\"k\");", "GetStringOrErrorAsync")]
+    [InlineData("await cache.SetStringAsync(\"k\", \"v\");", "SetStringOrErrorAsync")]
+    [InlineData("await cache.RemoveAsync(\"k\");", "RemoveOrErrorAsync")]
+    public async Task CacheCallOutsideAnAdapter_IsReported(string call, string replacement)
+    {
+        // A plain service, not a handler: a store that's down faults whoever calls it.
+        ImmutableArray<Diagnostic> diagnostics = await Analyze($$"""
+            using Microsoft.Extensions.Caching.Distributed;
+
+            public sealed class Service(IDistributedCache cache)
+            {
+                public async Task RunAsync()
+                {
+                    {{call}}
+                }
+            }
+            """);
+
+        diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain(replacement);
+    }
+
+    [Fact(DisplayName = "ET0010: a cache call inside an [ErrorAdapter] member is allowed")]
+    public async Task CacheCallInAnAdapter_IsAllowed()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await Analyze("""
+            using Microsoft.Extensions.Caching.Distributed;
+
+            public sealed class Service(IDistributedCache cache)
+            {
+                [ErrorAdapter]
+                public async Task<string?> ReadAsync()
+                {
+                    try
+                    {
+                        return await cache.GetStringAsync("k");
+                    }
+                    catch (TimeoutException)
+                    {
+                        return null;
+                    }
+                }
+            }
+            """);
+
+        diagnostics.Should().BeEmpty();
+    }
+
     [Fact(DisplayName = "ET0012: FirstOrDefault in a handler is an error, naming FirstOrError")]
     public async Task FirstOrDefaultInHandler_IsReported()
     {

@@ -39,11 +39,11 @@ public sealed class SoloUserCreateCommandHandler(
         string phoneNumber = request.UserCreateRequestDTO.PhoneNumber.Value.Trim();
 
         // One query for both, and a 409 naming each one taken.
-        string normalizedEmail = email.ToLower();
+        string normalizedEmail = ApplicationUser.NormalizeEmail(email);
         var taken = await dbContext
             .GetQueryable<ApplicationUser>()
-            .Where(existing => existing.Email.ToLower() == normalizedEmail || existing.PhoneNumber == phoneNumber)
-            .Select(existing => new { Email = existing.Email.ToLower() == normalizedEmail, PhoneNumber = existing.PhoneNumber == phoneNumber })
+            .Where(existing => existing.NormalizedEmail == normalizedEmail || existing.PhoneNumber == phoneNumber)
+            .Select(existing => new { Email = existing.NormalizedEmail == normalizedEmail, PhoneNumber = existing.PhoneNumber == phoneNumber })
             .ToListAsync(cancellationToken);
 
         Rules clashes = new Rules();

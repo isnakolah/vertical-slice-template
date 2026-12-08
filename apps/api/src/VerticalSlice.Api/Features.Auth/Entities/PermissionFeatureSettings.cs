@@ -5,7 +5,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Entities;
 /// <summary>
 /// Base settings for a permission feature (e.g. paywall, A/B test).
 /// </summary>
-public abstract record PermissionFeatureSettings : IAuditableEntity<PermissionFeatureSettingsId>
+public abstract class PermissionFeatureSettings : IAuditableEntity<PermissionFeatureSettingsId>
 {
     protected PermissionFeatureSettings()
     {
@@ -32,9 +32,9 @@ public abstract record PermissionFeatureSettings : IAuditableEntity<PermissionFe
 /// <summary>
 /// Settings for an A/B test feature under a permission.
 /// </summary>
-public sealed record AbTestSettings : PermissionFeatureSettings;
+public sealed class AbTestSettings : PermissionFeatureSettings;
 
 /// <summary>
 /// Settings for a paywall feature under a permission.
 /// </summary>
-public sealed record PaywallSettings : PermissionFeatureSettings;
+public sealed class PaywallSettings : PermissionFeatureSettings;

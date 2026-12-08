@@ -6,8 +6,8 @@ namespace VerticalSlice.Api.Tests.Integration.Errors;
 /// <summary>The ET rules that close the gaps the compiler leaves (see <see cref="ExhaustivenessTests"/>).</summary>
 public class ErrorHandlingAnalyzerTests
 {
-    private const string Outcome = "Outcome<string, TodoErrors.NotFound, TodoErrors.AlreadyCompleted>";
-    private const string Errors = "Errors<TodoErrors.NotFound, TodoErrors.AlreadyCompleted>";
+    private const string Outcome = "Outcome<string, TodoErrors.NotFound, PersistenceErrors.Changed>";
+    private const string Errors = "Errors<TodoErrors.NotFound, PersistenceErrors.Changed>";
 
     [Fact(DisplayName = "ET rules: a handler-shaped method that handles every error is clean")]
     public async Task CleanCode_HasNoFindings()
@@ -20,7 +20,7 @@ public class ErrorHandlingAnalyzerTests
                     var (value, error) = outcome;
 
                     if (error is not null)
-                        return error switch { TodoErrors.NotFound e => e.Code, TodoErrors.AlreadyCompleted e => e.Code };
+                        return error switch { TodoErrors.NotFound e => e.Code, PersistenceErrors.Changed e => e.Code };
 
                     return value;
                 }
@@ -34,7 +34,7 @@ public class ErrorHandlingAnalyzerTests
 
     // Twelve errors, the most an operation can declare (ErrorTypes.MaxErrors).
     private const string TwelveErrors =
-        "TodoErrors.NotFound, TodoErrors.AlreadyCompleted, " +
+        "TodoErrors.NotFound, PersistenceErrors.Changed, " +
         "VerticalSlice.Api.Features.UserManagement.UserErrors.NotFound, VerticalSlice.Api.Features.UserManagement.UserErrors.DetailsTaken, " +
         "VerticalSlice.Api.Features.Organizations.OrganizationErrors.NotFound, VerticalSlice.Api.Features.Organizations.OrganizationErrors.RoleNotFound, " +
         "VerticalSlice.Api.Features.FeatureManagement.FeatureErrors.NotFound, VerticalSlice.Api.Features.FeatureManagement.FeatureErrors.Disabled, " +
@@ -103,7 +103,7 @@ public class ErrorHandlingAnalyzerTests
                 {
                     TodoErrors.NotFound n when n.Code.Length > 100 => 1,
                     TodoErrors.NotFound => 404,
-                    TodoErrors.AlreadyCompleted => 409,
+                    PersistenceErrors.Changed => 409,
                 };
             }
             """);
@@ -117,14 +117,14 @@ public class ErrorHandlingAnalyzerTests
         ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze("""
             static class C
             {
-                static Outcome<string, TodoErrors.NotFound, TodoErrors.AlreadyCompleted> Pass(Outcome<int, TodoErrors.AlreadyCompleted> outcome)
+                static Outcome<string, TodoErrors.NotFound, PersistenceErrors.Changed> Pass(Outcome<int, PersistenceErrors.Changed> outcome)
                 {
                     var (value, error) = outcome;
 
                     if (error != null)
                         return error switch
                         {
-                            TodoErrors.AlreadyCompleted alreadyCompleted => alreadyCompleted,
+                            PersistenceErrors.Changed changed => changed,
                         };
 
                     return value.ToString();
@@ -141,7 +141,7 @@ public class ErrorHandlingAnalyzerTests
         ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze("""
             static class C
             {
-                static string Code(TodoErrors.AlreadyCompleted error) => error switch { _ => error.Code };
+                static string Code(PersistenceErrors.Changed error) => error switch { _ => error.Code };
             }
             """);
 
@@ -159,7 +159,7 @@ public class ErrorHandlingAnalyzerTests
                     switch (error)
                     {
                         case TodoErrors.NotFound: return 404;
-                        case TodoErrors.AlreadyCompleted: return 409;
+                        case PersistenceErrors.Changed: return 409;
                     }
 
                     return 0;
@@ -179,7 +179,7 @@ public class ErrorHandlingAnalyzerTests
                 static int Status({{Errors}} error) => error switch
                 {
                     NotFoundError => 404,
-                    TodoErrors.AlreadyCompleted => 409,
+                    PersistenceErrors.Changed => 409,
                 };
             }
             """);
@@ -267,6 +267,61 @@ public class ErrorHandlingAnalyzerTests
 
         diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain("must leave");
     }
+
+    [Theory(DisplayName = "ET0015: passing errors on to an outcome that covers each one is accepted")]
+    [InlineData("Outcome<int, TodoErrors.NotFound, PersistenceErrors.Changed>")]
+    [InlineData("Outcome<int, PersistenceErrors.Changed, RequestErrors.Invalid, TodoErrors.NotFound>")] // Order and extras don't matter.
+    [InlineData("Outcome<int, NotFoundError, ConflictError>")] // A kind takes every error of that kind, as TryFromError does.
+    [InlineData("Outcome<int, PersistenceErrors.Changed, NotFoundError>")]
+    public async Task PassOnToCoveringOutcome_IsAccepted(string target)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(PassOnMethod(target));
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory(DisplayName = "ET0015: passing errors on to an outcome that leaves one out is an error naming it")]
+    [InlineData("Outcome<int, TodoErrors.NotFound, RequestErrors.Invalid>", "Changed")]
+    [InlineData("Outcome<int, RequestErrors.Invalid, NotFoundError>", "Changed")]
+    [InlineData("Outcome<int, RequestErrors.Invalid, RequestErrors.Malformed>", "NotFound")]
+    public async Task PassOnToOutcomeMissingAnError_IsET0015(string target, string missing)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(PassOnMethod(target));
+
+        diagnostics.Select(d => d.Id).Should().Contain("ET0015").And.OnlyContain(id => id == "ET0015");
+        diagnostics.Select(d => d.GetMessage()).Should().Contain(message => message.Contains(missing));
+    }
+
+    [Theory(DisplayName = "ET0015: a save-shaped Errors<...>? unwrapped by a pattern is checked the same way")]
+    [InlineData("Outcome<int, TodoErrors.NotFound, PersistenceErrors.Changed, RequestErrors.Invalid>", null)]
+    [InlineData("Outcome<int, TodoErrors.NotFound, RequestErrors.Invalid>", "Changed")]
+    public async Task NullablePassOn_IsCheckedToo(string target, string? missing)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static {{target}} Pass({{Errors}}? errors)
+                {
+                    if (errors is { } failed)
+                        return failed.PassOn<{{target}}>();
+
+                    return 1;
+                }
+            }
+            """);
+
+        if (missing is null)
+            diagnostics.Should().BeEmpty();
+        else
+            diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain(missing);
+    }
+
+    private static string PassOnMethod(string target) => $$"""
+        static class C
+        {
+            static {{target}} Pass({{Errors}} errors) => errors.PassOn<{{target}}>();
+        }
+        """;
 
     private static string SingleErrorMethod(string body) => $$"""
         static class C

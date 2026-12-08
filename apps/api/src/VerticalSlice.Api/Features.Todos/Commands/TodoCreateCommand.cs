@@ -38,14 +38,8 @@ public sealed class TodoCreateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (saveError is { } failed)
+            return failed.PassOn<TodoCreateOutcome>();
 
         return todo.ToTodoViewModel();
     }

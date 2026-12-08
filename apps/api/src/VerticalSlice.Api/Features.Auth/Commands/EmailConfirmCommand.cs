@@ -1,0 +1,57 @@
+using Microsoft.AspNetCore.Mvc;
+using VerticalSlice.Api.Features.Auth.DTOs;
+using VerticalSlice.Api.Features.UserManagement.Entities;
+
+namespace VerticalSlice.Api.Features.Auth.Commands;
+
+using EmailConfirmOutcome = Outcome<
+    Done,
+    AuthErrors.EmailTokenInvalid,
+    PersistenceErrors.SaveFailed,
+    RequestErrors.Invalid>;
+
+// Anonymous: the token says whose address it is, and the link may be opened on a device that isn't signed in.
+[AllowAnonymous]
+[PasswordRateLimited]
+[ActionCommand(
+    route: Routes.Auth.ConfirmEmail,
+    summary: "Confirm an email address",
+    description: "Redeems the token from a confirmation email and marks the account's address as confirmed: 204, also when it already was. Each token works once, for 24 hours, and only the newest one sent works. One that's unknown, expired, used or replaced is a 400 auth.email_token_invalid: ask for a new email with POST api/v1/auth/email/confirm/resend."
+)]
+public sealed record EmailConfirmCommand(
+        [FromBody] EmailTokenRequestDTO EmailTokenRequest
+    ) : INotReplayableRequest;
+
+public sealed class EmailConfirmCommandHandler(
+        IEmailTokenService emailTokenService,
+        IApplicationDbContext dbContext
+    ) : IRequestHandler<EmailConfirmCommand, EmailConfirmOutcome>
+{
+    public async Task<EmailConfirmOutcome> HandleAsync(EmailConfirmCommand request, CancellationToken cancellationToken)
+    {
+        (ApplicationUser user, AuthErrors.EmailTokenInvalid? error) = await emailTokenService.RedeemAsync(
+            token: request.EmailTokenRequest.Token.Value,
+            purpose: EmailTokenPurpose.EmailConfirmation,
+            onInvalid: () => new AuthErrors.EmailTokenInvalid(),
+            cancellationToken: cancellationToken);
+
+        if (error is AuthErrors.EmailTokenInvalid)
+            return error;
+
+        user.EmailVerified();
+
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        if (saveError != null)
+            return saveError switch
+            {
+                PersistenceErrors.Duplicate => new AuthErrors.EmailTokenInvalid(),
+                // The user was deleted, or the token redeemed by another request, since it was read.
+                PersistenceErrors.ReferenceMissing => new AuthErrors.EmailTokenInvalid(),
+                PersistenceErrors.Changed => new AuthErrors.EmailTokenInvalid(),
+                PersistenceErrors.SaveFailed saveFailed => saveFailed,
+            };
+
+        return Done.Value;
+    }
+}

@@ -33,30 +33,21 @@ public sealed class TodoCompleteCommandHandler(
         (Todo todo, TodoErrors.NotFound? error) = await dbContext
             .GetQueryable<Todo>()
             .FirstOrErrorAsync(
-                predicate: existing => existing.Id == request.Id,
+                predicate: t => t.Id == request.Id,
                 onMissing: () => new TodoErrors.NotFound(request.Id),
                 cancellationToken: cancellationToken);
 
         if (error is TodoErrors.NotFound)
             return error;
 
-        (Todo completed, TodoErrors.AlreadyCompleted? completeError) = todo.Complete(dateTime.UtcNow);
-
-        // The target state already holds: answer as a completion would, with nothing to save.
-        if (completeError is TodoErrors.AlreadyCompleted)
-            return todo.ToTodoViewModel();
+        // Idempotent: a completed todo keeps its first completion time, and the save writes nothing.
+        todo.Complete(dateTime.UtcNow);
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (saveError is { } failed)
+            return failed.PassOn<TodoCompleteOutcome>();
 
-        return completed.ToTodoViewModel();
+        return todo.ToTodoViewModel();
     }
 }

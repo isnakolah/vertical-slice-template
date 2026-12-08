@@ -18,9 +18,13 @@ GET /health Health
 PATCH /api/v1/permissions/{id} PermissionPatchCommand
 PATCH /api/v1/todos/{id} TodoPatchCommand
 PATCH /api/v1/users/{id} UserPatchCommand
+POST /api/v1/auth/email/confirm EmailConfirmCommand
+POST /api/v1/auth/email/confirm/resend EmailConfirmResendCommand
 POST /api/v1/auth/login LoginWithEmailCommand
 POST /api/v1/auth/login/{provider} LoginWithProviderCommand
 POST /api/v1/auth/logout LogoutCurrentUserCommand
+POST /api/v1/auth/password/forgot PasswordForgotCommand
+POST /api/v1/auth/password/reset PasswordResetCommand
 POST /api/v1/auth/refresh RefreshAccessTokenCommand
 POST /api/v1/auth/register SoloUserCreateCommand
 POST /api/v1/organizations OrganizationCreateCommand

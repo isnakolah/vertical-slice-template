@@ -142,6 +142,62 @@ public class RefreshAccessTokenCommandTests(
         await response.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_refresh_token");
     }
 
+    [Fact(DisplayName = "RefreshAccessTokenCommand: reusing a rotated refresh token revokes the session, the latest token included")]
+    public async Task RefreshAccessToken_ReusedToken_RevokesTheSession()
+    {
+        LoginResponseDTO session = await SignUp();
+
+        LoginResponseDTO second = await Refresh(session.RefreshToken);
+        LoginResponseDTO third = await Refresh(second.RefreshToken);
+
+        // The first token again: someone else has a copy of it.
+        HttpResponseMessage reused = await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = session.RefreshToken });
+        HttpResponseMessage latest = await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = third.RefreshToken });
+
+        await reused.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_refresh_token");
+        await latest.ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_refresh_token");
+    }
+
+    [Fact(DisplayName = "RefreshAccessTokenCommand: reusing a token in one session leaves the user's other sessions working")]
+    public async Task RefreshAccessToken_ReusedToken_LeavesOtherSessions()
+    {
+        LoginWithEmailPasswordRequestDTO credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        await Client.CreateSoloUser(credentials.Email, credentials.Password);
+        LoginResponseDTO phone = await Client.LoginWithDetailsAsync(credentials.Email, credentials.Password);
+        LoginResponseDTO laptop = await Client.LoginWithDetailsAsync(credentials.Email, credentials.Password);
+
+        await Refresh(phone.RefreshToken);
+        (await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = phone.RefreshToken })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        (await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = laptop.RefreshToken })).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact(DisplayName = "RefreshAccessTokenCommand: a token revoked by signing out is a 401 and revokes nothing else")]
+    public async Task RefreshAccessToken_SignedOutToken_RevokesNothingElse()
+    {
+        LoginWithEmailPasswordRequestDTO credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
+        await Client.CreateSoloUser(credentials.Email, credentials.Password);
+        LoginResponseDTO signedOut = await Client.LoginWithDetailsAsync(credentials.Email, credentials.Password);
+
+        Client.SetBearerToken(signedOut.AccessToken);
+        (await Client.PostAsync(Routes.Auth.Logout, null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Client.DefaultRequestHeaders.Authorization = null;
+
+        LoginResponseDTO later = await Client.LoginWithDetailsAsync(credentials.Email, credentials.Password);
+
+        await (await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = signedOut.RefreshToken }))
+            .ShouldBeAuthProblemAsync(HttpStatusCode.Unauthorized, "auth.invalid_refresh_token");
+        (await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = later.RefreshToken })).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    private async Task<LoginResponseDTO> Refresh(string refreshToken)
+    {
+        HttpResponseMessage response = await Client.PostAsJsonAsync(Routes.Auth.Refresh, new { RefreshToken = refreshToken });
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        return (await response.Content.ReadResourceAsync<LoginResponseDTO>())!;
+    }
+
     private async Task<LoginResponseDTO> SignUp()
     {
         LoginWithEmailPasswordRequestDTO credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();

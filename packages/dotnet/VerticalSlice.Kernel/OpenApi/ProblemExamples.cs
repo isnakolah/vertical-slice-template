@@ -19,6 +19,9 @@ internal static class ProblemExamples
         problem.Type = $"/problems/{code}";
         problem.Extensions["traceId"] = TraceId;
 
+        // Sent as the Retry-After header, never in the body (ProblemDetailsConventions.Customize).
+        problem.Extensions.Remove(OutcomeHttpExtensions.RetryAfterExtension);
+
         return (code, problem.Title!, JsonSerializer.SerializeToNode(problem, problem.GetType(), JsonSerializerOptions.Web)!);
     }
 

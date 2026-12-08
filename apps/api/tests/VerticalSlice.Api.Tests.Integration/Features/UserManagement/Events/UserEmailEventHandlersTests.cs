@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using VerticalSlice.Api.Features.UserManagement;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.Events;
@@ -58,32 +59,68 @@ public class UserEmailEventHandlersTests
     [Fact(DisplayName = "SendEmailConfirmationWhenUserCreatedEventHandler: missing email settings are logged as an error with their code")]
     public async Task Created_NotConfigured_LogsError()
     {
-        await using ApplicationDbContext dbContext = TestDbContexts.InMemory();
+        await using ApplicationDbContext dbContext = TestDbContexts.InMemorySavable(new FixedClock());
         ApplicationUser user = await Stored(dbContext);
         FakeEmailService email = new FakeEmailService(new EmailErrors.NotConfigured());
-        RecordingLogger<SendEmailConfirmationWhenUserCreatedEventHandler> logger = new RecordingLogger<SendEmailConfirmationWhenUserCreatedEventHandler>();
+        RecordingLogger<AccountEmailSender> logger = new RecordingLogger<AccountEmailSender>();
 
-        await new SendEmailConfirmationWhenUserCreatedEventHandler(logger, dbContext, email).Handle(new UserCreatedEvent(user), CancellationToken.None);
+        await CreatedHandler(dbContext, email, logger).Handle(new UserCreatedEvent(user), CancellationToken.None);
 
         email.Sent.Should().Equal(user.Email);
-        RecordingLogger<SendEmailConfirmationWhenUserCreatedEventHandler>.Entry entry = logger.Entries.Should().ContainSingle().Subject;
+        RecordingLogger<AccountEmailSender>.Entry entry = logger.Entries.Should().ContainSingle().Subject;
         entry.Level.Should().Be(LogLevel.Error);
         entry.Message.Should().Contain("email.not_configured");
         entry.Exception.Should().BeNull();
     }
 
-    [Fact(DisplayName = "SendEmailConfirmationWhenUserCreatedEventHandler: a sent email is logged as information, with no error")]
-    public async Task Created_Sent_LogsInformation()
+    [Fact(DisplayName = "SendEmailConfirmationWhenUserCreatedEventHandler: the email carries a stored confirmation token, and is logged as information")]
+    public async Task Created_Sent_CarriesStoredToken()
     {
-        await using ApplicationDbContext dbContext = TestDbContexts.InMemory();
+        await using ApplicationDbContext dbContext = TestDbContexts.InMemorySavable(new FixedClock());
         ApplicationUser user = await Stored(dbContext);
         FakeEmailService email = new FakeEmailService(null);
-        RecordingLogger<SendEmailConfirmationWhenUserCreatedEventHandler> logger = new RecordingLogger<SendEmailConfirmationWhenUserCreatedEventHandler>();
+        RecordingLogger<AccountEmailSender> logger = new RecordingLogger<AccountEmailSender>();
 
-        await new SendEmailConfirmationWhenUserCreatedEventHandler(logger, dbContext, email).Handle(new UserCreatedEvent(user), CancellationToken.None);
+        await CreatedHandler(dbContext, email, logger).Handle(new UserCreatedEvent(user), CancellationToken.None);
 
         email.Sent.Should().Equal(user.Email);
         logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Information);
+
+        string token = System.Text.RegularExpressions.Regex.Match(email.Bodies.Single(), "token=([A-Za-z0-9_-]+)").Groups[1].Value;
+        string hash = RefreshTokenService.ComputeSha256Hash(token);
+        (await dbContext.GetQueryable<ApplicationUserEmailToken>().CountAsync(stored =>
+            stored.TokenHash == hash && stored.UserId == user.Id && stored.Purpose == EmailTokenPurpose.EmailConfirmation))
+            .Should().Be(1, because: "the link's token is stored, as a hash, for this user and purpose");
+    }
+
+    [Fact(DisplayName = "SendEmailConfirmationWhenUserCreatedEventHandler: a user whose address a provider vouched for gets no email")]
+    public async Task Created_AlreadyVerified_SendsNothing()
+    {
+        await using ApplicationDbContext dbContext = TestDbContexts.InMemorySavable(new FixedClock());
+        ApplicationUser user = ApplicationUser.CreateFromProvider("Ada", "Lovelace", $"ada-{Guid.NewGuid():N}@example.com", "Google");
+        dbContext.Add(user);
+        await ((DbContext)dbContext).SaveChangesAsync();
+        FakeEmailService email = new FakeEmailService(null);
+
+        await CreatedHandler(dbContext, email, new RecordingLogger<AccountEmailSender>()).Handle(new UserCreatedEvent(user), CancellationToken.None);
+
+        email.Sent.Should().BeEmpty();
+    }
+
+    private static SendEmailConfirmationWhenUserCreatedEventHandler CreatedHandler(
+        ApplicationDbContext dbContext, FakeEmailService email, RecordingLogger<AccountEmailSender> logger)
+    {
+        IOptions<AccountEmailSettings> settings = Options.Create(new AccountEmailSettings { ConfirmEmailLink = "https://app.example.com/confirm?token={token}" });
+        AccountEmailSender sender = new AccountEmailSender(
+            new EmailTokenService(dbContext, new FixedClock(), settings), dbContext, email, settings, logger);
+
+        return new SendEmailConfirmationWhenUserCreatedEventHandler(
+            new RecordingLogger<SendEmailConfirmationWhenUserCreatedEventHandler>(), dbContext, sender);
+    }
+
+    private sealed class FixedClock : IDateTimeService
+    {
+        public DateTime UtcNow { get; } = DateTime.UtcNow;
     }
 
     private static async Task<ApplicationUser> Stored(ApplicationDbContext dbContext)
@@ -100,10 +137,12 @@ public class UserEmailEventHandlersTests
     private sealed class FakeEmailService(SendEmailErrors? result) : IEmailService
     {
         public List<string> Sent { get; } = [];
+        public List<string> Bodies { get; } = [];
 
         public Task<SendEmailErrors?> SendAsync(string toEmail, string subject, string htmlMessage)
         {
             Sent.Add(toEmail);
+            Bodies.Add(htmlMessage);
 
             return Task.FromResult(result);
         }

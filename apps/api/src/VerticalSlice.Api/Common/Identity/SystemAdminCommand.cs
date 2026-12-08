@@ -36,12 +36,12 @@ public static class SystemAdminCommand
 
         using IServiceScope scope = services.CreateScope();
         IApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        string normalizedEmail = email.Trim().ToLower();
+        string normalizedEmail = ApplicationUser.NormalizeEmail(email);
 
         (ApplicationUser user, AuthErrors.AccountNotFound? error) = await dbContext
             .GetQueryable<ApplicationUser>()
             .FirstOrErrorAsync(
-                predicate: existing => existing.Email.ToLower() == normalizedEmail,
+                predicate: existing => existing.NormalizedEmail == normalizedEmail,
                 onMissing: () => new AuthErrors.AccountNotFound(email),
                 cancellationToken: CancellationToken.None);
 

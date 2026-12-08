@@ -56,15 +56,8 @@ public sealed class FeatureKillSwitchCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // The feature was changed by another request since it was read.
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (saveError is { } failed)
+            return failed.PassOn<FeatureKillSwitchOutcome>();
 
         // The gate's kept answers are out of date: the new state applies from the next request, on every server.
         await featureEvaluator.InvalidateAsync(cancellationToken);

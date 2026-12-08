@@ -119,7 +119,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         // The success body is the handler's value, bare; its status comes from the route attribute. Every error
         // status is one problem response, with an errors map when any error at that status names fields. Not listed
         // here, because SharedResponsesOf adds them: the 500, [Authorize]'s 401, the 400 from validation, unknown
-        // query parameters, a bad Idempotency-Key or a value that can't be read, the 415 of one with a body, and the 422 for a reused Idempotency-Key.
+        // query parameters, a bad Idempotency-Key or a value that can't be read, the 415 of one with a body, and the 422 for a reused Idempotency-Key and 503 for a cache that's down.
         Dictionary<string, (int Status, Type Body)[]> handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
         {
             // [CreateCommand]: 201 with the resource. 409 names fields for RoleNameTaken; the gate's 403.
@@ -133,7 +133,8 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             // [ActionCommand]: 200 with the resource it acted on; a repeat returns it unchanged.
             ["PermissionActivateCommand"] = [(200, typeof(PermissionViewModel)), (403, problem), (404, problem), (409, fieldProblem)],
             ["UserActivateCommand"] = [(200, typeof(UserViewModel)), (403, problem), (404, problem), (409, fieldProblem)],
-            ["LoginWithEmailCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem)],
+            // The 429 is the handler's own: an email locked after too many failures (AuthErrors.TooManyAttempts).
+            ["LoginWithEmailCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem), (429, problem)],
             ["RefreshAccessTokenCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem)],
 
             // Done: 204 with no body.
@@ -207,6 +208,8 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         [
             "LoginWithEmailCommand", "LoginWithProviderCommand", "LogoutCurrentUserCommand",
             "RefreshAccessTokenCommand", "SoloUserCreateCommand", "OrganizationUserCreateCommand",
+            // Anonymous, and each either sends an email or redeems a token from one.
+            "EmailConfirmCommand", "EmailConfirmResendCommand", "PasswordForgotCommand", "PasswordResetCommand",
         ];
 
         endpoints.Where(e => e.Value.Metadata.GetMetadata<EnableRateLimitingAttribute>() is not null)
@@ -266,6 +269,10 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
 
         if (idempotencyKeyed && ownResponses.All(r => r.Status != 422))
             shared.Add((422, typeof(ProblemDetails)));
+
+        // IdempotencyFilter fails closed: a keyed request while the cache is down (CacheErrors.Unavailable).
+        if (idempotencyKeyed && ownResponses.All(r => r.Status != 503))
+            shared.Add((503, typeof(ProblemDetails)));
 
         return shared.ToArray();
     }

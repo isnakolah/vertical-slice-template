@@ -2,12 +2,12 @@ namespace VerticalSlice.Kernel;
 
 // An Outcome is the success value OR one of the specific errors an operation declares:
 //
-//     Outcome<Todo, TodoErrors.AlreadyCompleted>
+//     Outcome<Todo, TodoErrors.NotFound>
 //
 // It deconstructs Go-style, and the error half keeps its closed set of cases:
 //
-//     var (todo, error) = entity.Complete(now);    // error : TodoErrors.AlreadyCompleted? (Errors<...>? for 2+)
-//     if (error is TodoErrors.AlreadyCompleted) return error;   // for 2+: if (error != null) and a switch naming each error
+//     var (todo, error) = await query.FirstOrErrorAsync(...);   // error : TodoErrors.NotFound? (Errors<...>? for 2+)
+//     if (error is TodoErrors.NotFound) return error;   // for 2+: a switch naming each error, or PassOn when all go on unchanged
 //     todo.Title ...                                // no `!`
 //
 // Like Go, `todo` is typed as present and holds default when `error` is set. The compiler can't link two out

@@ -17,7 +17,7 @@ using RefreshAccessTokenOutcome = Outcome<
 [ActionCommand(
     route: Routes.Auth.Refresh,
     summary: "Refresh the access token",
-    description: "Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again."
+    description: "Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again. Sending one that was already used also ends its session: every refresh token issued from it since, the latest included, stops working, so a stolen copy can't keep a session alive. The user's other sign-ins aren't affected."
 )]
 public sealed record RefreshAccessTokenCommand(
         [FromBody] RefreshTokenRequestDTO RefreshTokenRequest
@@ -32,12 +32,16 @@ public sealed class RefreshAccessTokenCommandHandler(
     public async Task<RefreshAccessTokenOutcome> HandleAsync(
         RefreshAccessTokenCommand request, CancellationToken cancellationToken)
     {
-        (RotatedRefreshToken rotated, AuthErrors.RefreshTokenInvalid? error) = await refreshTokenService.RotateRefreshTokenAsync(
+        (RotatedRefreshToken rotated, Errors<AuthErrors.RefreshTokenInvalid, AuthErrors.RefreshTokenReused>? error) = await refreshTokenService.RotateRefreshTokenAsync(
             token: request.RefreshTokenRequest.RefreshToken,
             cancellationToken: cancellationToken);
 
-        if (error is AuthErrors.RefreshTokenInvalid)
-            return error;
+        if (error != null)
+            return error switch
+            {
+                AuthErrors.RefreshTokenInvalid invalid => invalid,
+                AuthErrors.RefreshTokenReused => await EndReusedSessionAsync(cancellationToken),
+            };
 
         (IssuedAccessToken accessToken, AuthErrors.TokenSigningFailed? signError) = await tokenGeneratorService.GenerateUserTokenAsync(
             user: rotated.User,
@@ -59,5 +63,20 @@ public sealed class RefreshAccessTokenCommandHandler(
             };
 
         return LoginResponseDTO.For(rotated.User, accessToken, rotated.Replacement);
+    }
+
+    /// <summary>
+    /// Saves the revocations a reused token caused, and answers as for any spent token: the client whose session it was
+    /// signs in again, like the thief would have to.
+    /// </summary>
+    private async Task<AuthErrors.RefreshTokenInvalid> EndReusedSessionAsync(CancellationToken cancellationToken)
+    {
+        SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
+
+        // Not saved (a concurrent refresh changed the same token, say) changes nothing for this caller: the token is spent.
+        if (saveError != null)
+            return new AuthErrors.RefreshTokenInvalid();
+
+        return new AuthErrors.RefreshTokenInvalid();
     }
 }

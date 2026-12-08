@@ -22,7 +22,7 @@ public sealed class RefreshTokenService(
     }
 
     /// <inheritdoc />
-    public async Task<Outcome<RotatedRefreshToken, AuthErrors.RefreshTokenInvalid>> RotateRefreshTokenAsync(
+    public async Task<Outcome<RotatedRefreshToken, AuthErrors.RefreshTokenInvalid, AuthErrors.RefreshTokenReused>> RotateRefreshTokenAsync(
         string token, CancellationToken cancellationToken)
     {
         string hash = ComputeSha256Hash(rawData: token);
@@ -41,7 +41,18 @@ public sealed class RefreshTokenService(
         if (error is AuthErrors.RefreshTokenInvalid)
             return error;
 
-        if (existing.ExpiresAt <= dateTimeService.UtcNow || existing.RevokedAt != null || !existing.User.IsActive)
+        if (existing.ExpiresAt <= dateTimeService.UtcNow)
+            return new AuthErrors.RefreshTokenInvalid();
+
+        // Rotated already, so this is the second time it's been sent: by the client and by someone with a copy, in
+        // either order. Ending the whole session locks out whichever of them is the thief.
+        if (existing.ReplacedByTokenId != null)
+        {
+            await RevokeIssuedFromAsync(existing, cancellationToken);
+            return new AuthErrors.RefreshTokenReused();
+        }
+
+        if (existing.RevokedAt != null || !existing.User.IsActive)
             return new AuthErrors.RefreshTokenInvalid();
 
         existing.Revoke(dateRevoked: dateTimeService.UtcNow);
@@ -51,6 +62,29 @@ public sealed class RefreshTokenService(
         existing.Replace(replacement);
 
         return new RotatedRefreshToken(existing.User, issued);
+    }
+
+    /// <summary>
+    /// Revokes every token rotated from <paramref name="reused"/>, following each one's replacement. Tokens from the
+    /// user's other sign-ins aren't in the chain, so those sessions keep working.
+    /// </summary>
+    private async Task RevokeIssuedFromAsync(ApplicationUserRefreshToken reused, CancellationToken cancellationToken)
+    {
+        // Every token of the chain was issued after this one; one query, then the chain is followed in memory.
+        Dictionary<ApplicationUserRefreshTokenId, ApplicationUserRefreshToken> issuedSince = await dbContext
+            .GetQueryable<ApplicationUserRefreshToken>()
+            .Where(refreshToken => refreshToken.UserId == reused.UserId && refreshToken.CreatedOn >= reused.CreatedOn)
+            .ToDictionaryAsync(refreshToken => refreshToken.Id, cancellationToken);
+
+        DateTime now = dateTimeService.UtcNow;
+
+        for (ApplicationUserRefreshTokenId? next = reused.ReplacedByTokenId;
+             next is { } id && issuedSince.TryGetValue(id, out ApplicationUserRefreshToken? replacement);
+             next = replacement.ReplacedByTokenId)
+        {
+            if (replacement.RevokedAt == null)
+                replacement.Revoke(dateRevoked: now);
+        }
     }
 
     private (ApplicationUserRefreshToken Stored, IssuedRefreshToken Issued) Issue(ApplicationUser user)

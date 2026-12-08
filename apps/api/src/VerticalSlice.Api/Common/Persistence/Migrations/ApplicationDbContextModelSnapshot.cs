@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206201344_IndexesForLookups";
+    public override string LastMigrationId => "20261208033038_NormalizedEmail";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -423,6 +423,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("LastUpdatedOn")
                     .HasColumnType("datetime2");
 
+                b.Property<string>("NormalizedEmail")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
                 b.Property<string>("PasswordHash")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -450,16 +455,74 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "FirstName", "LastName", "Email", "IsActive", "IsDeleted" });
 
-                b.HasIndex("Email")
-                    .IsUnique();
-
                 b.HasIndex("FirstName");
 
                 b.HasIndex("LastName");
 
+                b.HasIndex("NormalizedEmail")
+                    .IsUnique();
+
                 b.HasIndex("PhoneNumber");
 
                 b.ToTable("ApplicationUser");
+            });
+
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserEmailToken", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
+
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Purpose")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTime?>("UsedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId", "Purpose", "UsedAt");
+
+                b.ToTable("ApplicationUserEmailToken");
             });
 
         modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>
@@ -977,6 +1040,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("OrganizationId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserEmailToken", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>

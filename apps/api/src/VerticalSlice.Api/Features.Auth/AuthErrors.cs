@@ -39,6 +39,17 @@ public static class AuthErrors
     }
 
     /// <summary>
+    /// Too many sign-ins for this email failed in a row, so sign-in with it is locked for <paramref name="RetryAfter"/>,
+    /// whatever the password. Counted per email, whether or not an account has it, so it says nothing about which
+    /// accounts exist; sent with <c>Retry-After</c>.
+    /// </summary>
+    public sealed record TooManyAttempts(TimeSpan RetryAfter)
+        : TooManyRequestsError(Prefix + "too_many_attempts", "Too many sign-in attempts"), IHasRetryAfter
+    {
+        public override string Detail => "Too many failed sign-ins for this email. Wait for the number of seconds in Retry-After, or reset your password.";
+    }
+
+    /// <summary>
     /// The refresh token isn't one this server issued, or it's expired, revoked or already used, or its user is gone or
     /// inactive. One 401 for all of them, because the client does the same for each: sign in again.
     /// </summary>
@@ -46,6 +57,37 @@ public static class AuthErrors
         : UnauthorizedError(Prefix + "invalid_refresh_token", "Invalid refresh token")
     {
         public override string Detail => "The refresh token is invalid, expired or already used. Sign in again to get a new one.";
+    }
+
+    /// <summary>
+    /// A refresh token that was already rotated came back, so someone else may hold a copy: the tokens issued from it
+    /// have been revoked in the context, not yet saved. Handled where it's found (saved, then answered as
+    /// <see cref="RefreshTokenInvalid"/>): never sent to a client.
+    /// </summary>
+    public sealed record RefreshTokenReused()
+        : UnauthorizedError(Prefix + "refresh_token_reused", "Refresh token reused")
+    {
+        public override string Detail => "This refresh token was already used, so its session has been ended. Sign in again.";
+    }
+
+    /// <summary>
+    /// The email confirmation token isn't one this server sent, or it's expired, already used, replaced by a newer one,
+    /// or for another purpose. A 400 on <c>token</c>.
+    /// </summary>
+    public sealed record EmailTokenInvalid()
+        : ValidationError(Prefix + "email_token_invalid", "Invalid email confirmation token", "token")
+    {
+        public override string Detail => "This confirmation link is invalid, expired or already used. Ask for a new one.";
+    }
+
+    /// <summary>
+    /// The password reset token isn't one this server sent, or it's expired, already used, replaced by a newer one, or
+    /// for another purpose. A 400 on <c>token</c>.
+    /// </summary>
+    public sealed record ResetTokenInvalid()
+        : ValidationError(Prefix + "reset_token_invalid", "Invalid password reset token", "token")
+    {
+        public override string Detail => "This reset link is invalid, expired or already used. Ask for a new one.";
     }
 
     /// <summary>

@@ -2,7 +2,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
 [StrongId] public readonly partial record struct ApplicationUserRefreshTokenId;
 
-public sealed record ApplicationUserRefreshToken : IAuditableEntity<ApplicationUserRefreshTokenId>
+public sealed class ApplicationUserRefreshToken : IAuditableEntity<ApplicationUserRefreshTokenId>
 {
     private ApplicationUserRefreshToken()
     {

@@ -95,6 +95,29 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
         ["ElementAt"] = "a list pattern, or Skip, then FirstOrError",
     }.ToImmutableDictionary();
 
+    // IDistributedCache throws when its store (Redis, SQL Server) is down, and its reads return null on a miss. Every
+    // call goes through CacheOutcomeExtensions, anywhere in the app but that adapter: the store is swapped by
+    // configuration, so code that's safe on the in-memory cache today can fault on Redis tomorrow.
+    private static readonly ImmutableHashSet<string> CacheTypes = ImmutableHashSet.Create(
+        "Microsoft.Extensions.Caching.Distributed.IDistributedCache",
+        "Microsoft.Extensions.Caching.Distributed.DistributedCacheExtensions");
+
+    private static readonly ImmutableDictionary<string, string> CacheReplacements = new System.Collections.Generic.Dictionary<string, string>
+    {
+        ["Get"] = "GetStringOrErrorAsync",
+        ["GetAsync"] = "GetStringOrErrorAsync",
+        ["GetString"] = "GetStringOrErrorAsync",
+        ["GetStringAsync"] = "GetStringOrErrorAsync",
+        ["Set"] = "SetStringOrErrorAsync",
+        ["SetAsync"] = "SetStringOrErrorAsync",
+        ["SetString"] = "SetStringOrErrorAsync",
+        ["SetStringAsync"] = "SetStringOrErrorAsync",
+        ["Remove"] = "RemoveOrErrorAsync",
+        ["RemoveAsync"] = "RemoveOrErrorAsync",
+        ["Refresh"] = "GetStringOrErrorAsync, which slides the expiry as it reads",
+        ["RefreshAsync"] = "GetStringOrErrorAsync, which slides the expiry as it reads",
+    }.ToImmutableDictionary();
+
     // Lookups whose miss is a null or a default, and what returns it as an error instead.
     private static readonly ImmutableDictionary<string, string> Lookups = new System.Collections.Generic.Dictionary<string, string>
     {
@@ -222,6 +245,14 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        if (CacheTypes.Contains(method.ContainingType.OriginalDefinition.ToDisplayString()))
+        {
+            if (CacheReplacements.TryGetValue(method.Name, out string? cacheReplacement) && !scope.IsInAdapter(context.ContainingSymbol))
+                context.ReportDiagnostic(Diagnostic.Create(ThrowingCall, invocation.Syntax.GetLocation(), method.Name, cacheReplacement));
+
+            return;
+        }
+
         if (Lookups.TryGetValue(method.Name, out string? lookup))
         {
             AnalyzeLookup(context, scope, invocation, lookup);
@@ -282,6 +313,10 @@ public sealed class ErrorsAsValuesAnalyzer : DiagnosticAnalyzer
     {
         public INamedTypeSymbol? RequestHandler { get; } = requestHandler;
         public INamedTypeSymbol? Unreachable { get; } = unreachable;
+
+        /// <summary>Whether the code is in a member, or a type, marked <c>[ErrorAdapter]</c>.</summary>
+        public bool IsInAdapter(ISymbol? symbol) =>
+            Member(symbol) is { } member && (IsAdapter(member) || IsAdapter(member.ContainingType));
 
         public bool IsOnRequestPath(ISymbol? symbol)
         {

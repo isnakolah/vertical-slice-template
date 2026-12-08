@@ -133,7 +133,7 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<FeatureGateFilter<UserPatchCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<UserPatchCommand>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, UserErrors.DetailsTaken, RequestErrors.PreconditionFailed, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, UserErrors.DetailsTaken, RequestErrors.PreconditionFailed, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // DELETE api/v1/users/{id}, from Routes.Users.Item
             endpoints.MapDelete("api/v1/users/{id}", static async (
@@ -160,7 +160,7 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<FeatureGateFilter<UserActivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<UserActivateCommand>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // GET api/v1/users/{userId}/permissions, from Routes.Users.Permissions
             endpoints.MapGet("api/v1/users/{userId}/permissions", static async (

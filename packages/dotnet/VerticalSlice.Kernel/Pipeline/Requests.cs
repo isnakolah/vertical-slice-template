@@ -10,7 +10,7 @@ public interface IRequest<TResponse>;
 /// single source of truth for what the operation can return:
 /// <code>
 /// public sealed class TodoCompleteCommandHandler(...)
-///     : IRequestHandler&lt;TodoCompleteCommand, Outcome&lt;TodoViewModel, TodoErrors.NotFound, TodoErrors.AlreadyCompleted&gt;&gt;
+///     : IRequestHandler&lt;TodoCompleteCommand, Outcome&lt;TodoViewModel, TodoErrors.NotFound, PersistenceErrors.SaveFailed&gt;&gt;
 /// </code>
 /// The pipeline, the <c>{Request}Outcome</c> alias, the endpoint and its documented errors all derive from it. Other
 /// requests still declare their response with <see cref="IRequest{TResponse}"/>.

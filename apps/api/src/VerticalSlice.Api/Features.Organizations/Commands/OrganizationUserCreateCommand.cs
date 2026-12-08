@@ -61,13 +61,13 @@ public sealed class OrganizationUserCreateCommandHandler(
 
         Rules clashes = new Rules();
         UserCreateRequestDTO newUser = request.NewOrganizationUser.NewUser;
-        string email = newUser.Email.Value.Trim().ToLower();
+        string email = ApplicationUser.NormalizeEmail(newUser.Email.Value);
         string phoneNumber = newUser.PhoneNumber.Value.Trim();
 
         var userTaken = await dbContext
             .GetQueryable<ApplicationUser>()
-            .Where(existing => existing.Email.ToLower() == email || existing.PhoneNumber == phoneNumber)
-            .Select(existing => new { Email = existing.Email.ToLower() == email, PhoneNumber = existing.PhoneNumber == phoneNumber })
+            .Where(existing => existing.NormalizedEmail == email || existing.PhoneNumber == phoneNumber)
+            .Select(existing => new { Email = existing.NormalizedEmail == email, PhoneNumber = existing.PhoneNumber == phoneNumber })
             .ToListAsync(cancellationToken);
 
         if (userTaken.Any(existing => existing.Email)) clashes.Add("NewUser.Email", "Email is already in use.");

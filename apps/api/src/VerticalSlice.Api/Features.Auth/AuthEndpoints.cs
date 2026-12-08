@@ -29,19 +29,45 @@ internal static class AuthEndpoints
                 .WithTags("Auth")
                 .AddEndpointFilter<ExceptionHandlingFilter>();
 
+            // POST api/v1/auth/email/confirm, from Routes.Auth.ConfirmEmail
+            endpoints.MapPost("api/v1/auth/email/confirm", static async (
+                    [FromServices] IRequestPipeline<EmailConfirmCommand, Outcome<Done, AuthErrors.EmailTokenInvalid, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] EmailConfirmCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static _ => TypedResults.NoContent()))
+                .WithName("EmailConfirmCommand")
+                .WithSummary("Confirm an email address")
+                .WithDescription("Redeems the token from a confirmation email and marks the account's address as confirmed: 204, also when it already was. Each token works once, for 24 hours, and only the newest one sent works. One that's unknown, expired, used or replaced is a 400 auth.email_token_invalid: ask for a new email with POST api/v1/auth/email/confirm/resend.")
+                .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
+                .AddEndpointFilter<ValidationFilter<EmailConfirmCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<EmailConfirmCommand>>()
+                .ProducesErrors<Outcome<Done, AuthErrors.EmailTokenInvalid, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+
+            // POST api/v1/auth/email/confirm/resend, from Routes.Auth.ResendEmail
+            endpoints.MapPost("api/v1/auth/email/confirm/resend", static async (
+                    [FromServices] IRequestPipeline<EmailConfirmResendCommand, Outcome<Done, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] EmailConfirmResendCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static _ => TypedResults.NoContent()))
+                .WithName("EmailConfirmResendCommand")
+                .WithSummary("Send a new confirmation email")
+                .WithDescription("Emails a new confirmation link to the address, if an account has it and it isn't confirmed yet, and answers 204 whether or not it does, so the response never says which accounts exist. The new link replaces any sent before.")
+                .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
+                .AddEndpointFilter<ValidationFilter<EmailConfirmResendCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<EmailConfirmResendCommand>>()
+                .ProducesErrors<Outcome<Done, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+
             // POST api/v1/auth/login, from Routes.Auth.Login
             endpoints.MapPost("api/v1/auth/login", static async (
-                    [FromServices] IRequestPipeline<LoginWithEmailCommand, Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<LoginWithEmailCommand, Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TooManyAttempts, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>> pipeline,
                     [AsParameters] LoginWithEmailCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("LoginWithEmailCommand")
                 .WithSummary("Sign in with email and password")
-                .WithDescription("Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist. The right password for an account that isn't active is a 401 auth.account_inactive.")
+                .WithDescription("Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist. The right password for an account that isn't active is a 401 auth.account_inactive. After 5 failed sign-ins in a row for one email, from any client, sign-in with it is locked, whatever the password: a 429 auth.too_many_attempts with Retry-After, for 1 minute, doubling with each failure after that up to 15 minutes. An email with no account is locked the same way. A successful sign-in clears the count.")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<ValidationFilter<LoginWithEmailCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<LoginWithEmailCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TooManyAttempts, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
 
             // POST api/v1/auth/login/{provider}, from Routes.Auth.LoginWithProvider
             endpoints.MapPost("api/v1/auth/login/{provider}", static async (
@@ -69,7 +95,33 @@ internal static class AuthEndpoints
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<FeatureGateFilter<LogoutCurrentUserCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<LogoutCurrentUserCommand>>()
-                .ProducesErrors<Outcome<Done, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<Done, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+
+            // POST api/v1/auth/password/forgot, from Routes.Auth.ForgotPassword
+            endpoints.MapPost("api/v1/auth/password/forgot", static async (
+                    [FromServices] IRequestPipeline<PasswordForgotCommand, Outcome<Done, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] PasswordForgotCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static _ => TypedResults.NoContent()))
+                .WithName("PasswordForgotCommand")
+                .WithSummary("Ask for a password reset email")
+                .WithDescription("Emails a link to reset the password to the address, if an account has it, and answers 204 whether or not one does, so the response never says which accounts exist. The link works once, for 30 minutes, and replaces any sent before. Redeem it with POST api/v1/auth/password/reset.")
+                .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
+                .AddEndpointFilter<ValidationFilter<PasswordForgotCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<PasswordForgotCommand>>()
+                .ProducesErrors<Outcome<Done, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+
+            // POST api/v1/auth/password/reset, from Routes.Auth.ResetPassword
+            endpoints.MapPost("api/v1/auth/password/reset", static async (
+                    [FromServices] IRequestPipeline<PasswordResetCommand, Outcome<Done, AuthErrors.ResetTokenInvalid, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] PasswordResetCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static _ => TypedResults.NoContent()))
+                .WithName("PasswordResetCommand")
+                .WithSummary("Reset the password")
+                .WithDescription("Redeems the token from a password reset email and sets the new password, held to the same rules as a new account's: 204. It also signs the account out everywhere (every refresh token stops working), lifts a sign-in lockout and confirms the email address. It doesn't sign in: sign in with the new password. A token that's unknown, expired, used or replaced is a 400 auth.reset_token_invalid: ask for a new email.")
+                .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
+                .AddEndpointFilter<ValidationFilter<PasswordResetCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<PasswordResetCommand>>()
+                .ProducesErrors<Outcome<Done, AuthErrors.ResetTokenInvalid, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
 
             // POST api/v1/auth/refresh, from Routes.Auth.Refresh
             endpoints.MapPost("api/v1/auth/refresh", static async (
@@ -78,7 +130,7 @@ internal static class AuthEndpoints
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("RefreshAccessTokenCommand")
                 .WithSummary("Refresh the access token")
-                .WithDescription("Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again.")
+                .WithDescription("Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again. Sending one that was already used also ends its session: every refresh token issued from it since, the latest included, stops working, so a stolen copy can't keep a session alive. The user's other sign-ins aren't affected.")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<ValidationFilter<RefreshAccessTokenCommand>>()
                 .AddEndpointFilter<FeatureGateFilter<RefreshAccessTokenCommand>>()
@@ -99,7 +151,7 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<FeatureGateFilter<PermissionCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionCreateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNameTaken, AuthErrors.RoleNotFound, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNameTaken, AuthErrors.RoleNotFound, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // GET api/v1/permissions/{id}, from Routes.Permissions.Item
             endpoints.MapGet("api/v1/permissions/{id}", static async (
@@ -146,7 +198,7 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<FeatureGateFilter<PermissionPatchCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionPatchCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // POST api/v1/permissions/{id}/activate, from Routes.Permissions.Activate
             endpoints.MapPost("api/v1/permissions/{id}/activate", static async (
@@ -161,7 +213,7 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<FeatureGateFilter<PermissionActivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionActivateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // POST api/v1/permissions/{id}/deactivate, from Routes.Permissions.Deactivate
             endpoints.MapPost("api/v1/permissions/{id}/deactivate", static async (
@@ -176,7 +228,7 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<FeatureGateFilter<PermissionDeactivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionDeactivateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // POST api/v1/roles, from Routes.Roles.Collection
             endpoints.MapPost("api/v1/roles", static async (
@@ -192,7 +244,7 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<FeatureGateFilter<RoleCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<RoleCreateCommand>>()
                 .Produces<RoleViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<RoleViewModel, AuthErrors.OrganizationNotFound, AuthErrors.RoleNameTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<RoleViewModel, AuthErrors.OrganizationNotFound, AuthErrors.RoleNameTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // GET api/v1/roles/{id}, from Routes.Roles.Item
             endpoints.MapGet("api/v1/roles/{id}", static async (

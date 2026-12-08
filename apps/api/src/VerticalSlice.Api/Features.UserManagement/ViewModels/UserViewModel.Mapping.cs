@@ -18,6 +18,7 @@ partial record UserViewModel
             FirstName = from.FirstName,
             LastName = from.LastName,
             Email = from.Email,
+            EmailVerified = from.IsEmailVerified,
             PhoneNumber = from.PhoneNumber,
             Active = from.IsActive,
             Role = from.Roles
@@ -40,6 +41,7 @@ partial record UserViewModel
         FirstName = from.FirstName,
         LastName = from.LastName,
         Email = from.Email,
+        EmailVerified = from.IsEmailVerified,
         PhoneNumber = from.PhoneNumber,
         Active = from.IsActive,
         Role = from.Roles

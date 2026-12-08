@@ -91,6 +91,10 @@ public static class ProblemDetailsConventions
 
         if (problem.Status == StatusCodes.Status503ServiceUnavailable)
             context.HttpContext.Response.Headers.RetryAfter = UnavailableRetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+
+        // An error that knows its own wait (IHasRetryAfter): a header, not a member of the body.
+        if (problem.Extensions.Remove(OutcomeHttpExtensions.RetryAfterExtension, out object? seconds) && seconds is int wait)
+            context.HttpContext.Response.Headers.RetryAfter = wait.ToString(CultureInfo.InvariantCulture);
     }
 }
 
@@ -229,7 +233,7 @@ public static class RateLimitConventions
         ArgumentNullException.ThrowIfNull(context);
 
         TimeSpan retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan wait) ? wait : TimeSpan.FromSeconds(1);
-        int seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+        int seconds = OutcomeHttpExtensions.RetryAfterSeconds(retryAfter);
 
         context.HttpContext.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
 

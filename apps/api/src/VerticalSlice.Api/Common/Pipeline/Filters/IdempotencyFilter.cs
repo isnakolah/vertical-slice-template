@@ -24,13 +24,19 @@ namespace VerticalSlice.Api;
 /// within the moment it takes to write the claim, because the cache has no atomic "add if missing". Where that matters,
 /// keep a unique index on what mustn't be duplicated, as the rest of the app does.
 /// </para>
+/// <para>
+/// Fails closed: when the cache's store is down, a request with a key gets 503 <see cref="CacheErrors.Unavailable"/>
+/// with <c>Retry-After</c> before its handler runs, because without the cache a retry couldn't be told from a first
+/// attempt. A request without a key never touches the cache.
+/// </para>
 /// </remarks>
 [SkipsWhenImplemented(typeof(INotReplayableRequest))]
 [AppliesToMethods("Post", "Patch")]
-[FailsWith(typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused))]
+[FailsWith(typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable))]
 public sealed class IdempotencyFilter<TRequest>(
         IDistributedCache cache,
-        ICurrentUserService currentUser
+        ICurrentUserService currentUser,
+        ILogger<IdempotencyFilter<TRequest>> logger
     ) : IEndpointFilter
     where TRequest : class
 {
@@ -67,10 +73,20 @@ public sealed class IdempotencyFilter<TRequest>(
 
         try
         {
-            if (await cache.GetStringAsync(scope, http.RequestAborted) is { } stored)
+            Outcome<string, CacheErrors.Miss, CacheErrors.Unavailable> lookup = await cache.GetStringOrErrorAsync(scope, http.RequestAborted);
+
+            if (lookup.TryGetValue(out string? stored, out Errors<CacheErrors.Miss, CacheErrors.Unavailable>? lookupError))
                 return AnswerFrom(JsonSerializer.Deserialize<StoredResponse>(stored)!, fingerprint);
 
-            await StoreAsync(scope, StoredResponse.Claim(fingerprint), ClaimLifetime);
+            // A miss is the key's first use and carries on below; a store that's down can't tell a retry from it.
+            if (lookupError is CacheErrors.Unavailable readUnavailable)
+                return readUnavailable.ToProblem();
+
+            CacheErrors.Unavailable? claimError = await StoreAsync(scope, StoredResponse.Claim(fingerprint), ClaimLifetime);
+
+            if (claimError is CacheErrors.Unavailable)
+                return claimError.ToProblem();
+
             claimed = true;
 
             object? result = await next(context);
@@ -80,7 +96,13 @@ public sealed class IdempotencyFilter<TRequest>(
 
             StoredResponse captured = await CaptureAsync(http, executable, fingerprint);
 
-            await StoreAsync(scope, captured, Retention);
+            // The handler has run, so its answer goes back whatever happens here. Unstored, a retry within the claim's
+            // lifetime still gets 409 InProgress, rather than running the handler twice, so the claim is left to expire.
+            CacheErrors.Unavailable? storeError = await StoreAsync(scope, captured, Retention);
+
+            if (storeError is CacheErrors.Unavailable)
+                logger.LogWarning(storeError.Cause, "Idempotent response not stored: the cache is unavailable; a retry after {ClaimLifetime} runs the request again", ClaimLifetime);
+
             claimed = false;
 
             return new ReplayResult(captured, isReplay: false);
@@ -88,8 +110,8 @@ public sealed class IdempotencyFilter<TRequest>(
         finally
         {
             // Nothing was stored, so the request can be retried with the same key at once.
-            if (claimed)
-                await cache.RemoveAsync(scope, CancellationToken.None);
+            if (claimed && await cache.RemoveOrErrorAsync(scope, CancellationToken.None) is { } removeError)
+                logger.LogWarning(removeError.Cause, "Idempotency claim not released: the cache is unavailable; the key is refused until the claim expires");
 
             InFlight.TryRemove(scope, out _);
         }
@@ -106,8 +128,8 @@ public sealed class IdempotencyFilter<TRequest>(
     }
 
     // Not the request's token: once the handler runs, its response is kept even if the client goes away.
-    private Task StoreAsync(string scope, StoredResponse response, TimeSpan lifetime) =>
-        cache.SetStringAsync(scope, JsonSerializer.Serialize(response), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lifetime }, CancellationToken.None);
+    private Task<CacheErrors.Unavailable?> StoreAsync(string scope, StoredResponse response, TimeSpan lifetime) =>
+        cache.SetStringOrErrorAsync(scope, JsonSerializer.Serialize(response), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lifetime }, CancellationToken.None);
 
     // The method, path and bound request (route values and body), so the same key on another request is caught.
     private static string Fingerprint(HttpContext http, TRequest request)

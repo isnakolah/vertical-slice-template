@@ -74,14 +74,8 @@ public sealed class SoloUserUpdateCommandHandler(
             phoneNumber: request.UserUpdateRequest.PhoneNumber,
             cancellationToken: cancellationToken);
 
-        if (changeError != null)
-            return changeError switch
-            {
-                UserErrors.DetailsTaken detailsTaken => detailsTaken,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (changeError is { } failed)
+            return failed.PassOn<SoloUserUpdateOutcome>();
 
         return updated;
     }

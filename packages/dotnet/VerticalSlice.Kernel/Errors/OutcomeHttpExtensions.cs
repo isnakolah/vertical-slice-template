@@ -13,6 +13,13 @@ public static class OutcomeHttpExtensions
     /// <summary>The problem details member that carries <see cref="Error.Code"/>.</summary>
     public const string CodeExtension = "code";
 
+    /// <summary>
+    /// Carries an <see cref="IHasRetryAfter"/> error's wait, in seconds, from <see cref="ToProblemDetails"/> to
+    /// <see cref="ProblemDetailsConventions.Customize"/>, which moves it to the <c>Retry-After</c> header: never sent in
+    /// the body.
+    /// </summary>
+    internal const string RetryAfterExtension = "__retryAfter";
+
     private const string ProblemContentType = "application/problem+json";
 
     extension(Error error)
@@ -36,6 +43,9 @@ public static class OutcomeHttpExtensions
                 UnexpectedError => StatusCodes.Status500InternalServerError,
             };
     }
+
+    /// <summary>A wait as <c>Retry-After</c> sends it: whole seconds, rounded up, at least 1.</summary>
+    public static int RetryAfterSeconds(TimeSpan wait) => Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
 
     /// <summary>
     /// Gets the HTTP status for an error type without an instance, for documentation. It reuses
@@ -82,6 +92,9 @@ public static class OutcomeHttpExtensions
             problem.Title = error.Message;
             problem.Detail = error.Detail;
             problem.Extensions[CodeExtension] = error.Code;
+
+            if (error is IHasRetryAfter withRetryAfter)
+                problem.Extensions[RetryAfterExtension] = RetryAfterSeconds(withRetryAfter.RetryAfter);
 
             return problem;
         }

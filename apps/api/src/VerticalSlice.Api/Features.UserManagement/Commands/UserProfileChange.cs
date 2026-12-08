@@ -29,14 +29,14 @@ internal static class UserProfileChange
     {
         firstName = firstName.Trim();
         lastName = lastName.Trim();
-        email = email.Trim().ToLower();
+        email = ApplicationUser.NormalizeEmail(email);
         phoneNumber = phoneNumber.Trim();
 
         // Taken by someone else: the user's own email and phone number are theirs to keep.
         var taken = await dbContext
             .GetQueryable<ApplicationUser>()
-            .Where(other => other.Id != user.Id && (other.Email.ToLower() == email || other.PhoneNumber == phoneNumber))
-            .Select(other => new { Email = other.Email.ToLower() == email, PhoneNumber = other.PhoneNumber == phoneNumber })
+            .Where(other => other.Id != user.Id && (other.NormalizedEmail == email || other.PhoneNumber == phoneNumber))
+            .Select(other => new { Email = other.NormalizedEmail == email, PhoneNumber = other.PhoneNumber == phoneNumber })
             .ToListAsync(cancellationToken);
 
         Rules clashes = new Rules();

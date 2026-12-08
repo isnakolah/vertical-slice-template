@@ -16,6 +16,9 @@ public static class AuthConfigurationExtensions
             RegisterHttpClients(services);
             
             services.AddSingleton<IPasswordHasherService, PasswordHasher>();
+            services.AddScoped<ISignInThrottle, SignInThrottle>();
+            services.AddScoped<IEmailTokenService, EmailTokenService>();
+            services.AddScoped<IAccountEmailSender, AccountEmailSender>();
             services.AddScoped<ITokenGeneratorService, TokenGenerator>();
             services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 

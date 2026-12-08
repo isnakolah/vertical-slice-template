@@ -20,9 +20,10 @@ public interface IRefreshTokenService
 
     /// <summary>
     /// Finds whose refresh token this is, revokes it and issues its replacement. The user comes with their roles.
-    /// <see cref="AuthErrors.RefreshTokenInvalid"/> when the token isn't one this server issued, is expired, revoked or
-    /// already rotated, or its user is deleted or inactive.
+    /// <see cref="AuthErrors.RefreshTokenInvalid"/> when the token isn't one this server issued, is expired or revoked
+    /// by signing out, or its user is deleted or inactive. <see cref="AuthErrors.RefreshTokenReused"/> when it was
+    /// already rotated: every token issued from it since is revoked, for the caller to save.
     /// </summary>
-    Task<Outcome<RotatedRefreshToken, AuthErrors.RefreshTokenInvalid>> RotateRefreshTokenAsync(
+    Task<Outcome<RotatedRefreshToken, AuthErrors.RefreshTokenInvalid, AuthErrors.RefreshTokenReused>> RotateRefreshTokenAsync(
         string token, CancellationToken cancellationToken);
 }

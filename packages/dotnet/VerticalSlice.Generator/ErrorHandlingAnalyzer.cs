@@ -59,8 +59,16 @@ public sealed class ErrorHandlingAnalyzer : DiagnosticAnalyzer
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor PassOnUnlisted = new(
+        "ET0015",
+        "Errors passed on to an outcome that doesn't list them",
+        "'{0}' doesn't list {1}, so PassOn can't return it; add it to the outcome, or switch over the errors and map it to one the outcome lists",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        ImmutableArray.Create(CatchAllArm, SwitchStatement, BroadArm, LooseError, UncheckedDeconstruction);
+        ImmutableArray.Create(CatchAllArm, SwitchStatement, BroadArm, LooseError, UncheckedDeconstruction, PassOnUnlisted);
 
     private enum Governing
     {
@@ -83,7 +91,52 @@ public sealed class ErrorHandlingAnalyzer : DiagnosticAnalyzer
             start.RegisterOperationAction(ctx => AnalyzeSwitchStatement(ctx, error), OperationKind.Switch);
             start.RegisterSymbolAction(ctx => AnalyzeType(ctx, error), SymbolKind.NamedType);
             start.RegisterSyntaxNodeAction(AnalyzeDeconstruction, SyntaxKind.ExpressionStatement);
+            start.RegisterOperationAction(AnalyzePassOn, OperationKind.Invocation);
         });
+    }
+
+    // `failed.PassOn<TOutcome>()` returns an Errors<...> union's error as TOutcome, through TOutcome.TryFromError,
+    // which fails at run time for an error TOutcome doesn't list. This moves that failure to the build, so passing a
+    // step's errors on stays as exhaustive as the switch it replaces: give the step another error and the call fails
+    // here until the outcome lists it.
+    private static void AnalyzePassOn(OperationAnalysisContext context)
+    {
+        IInvocationOperation invocation = (IInvocationOperation)context.Operation;
+        IMethodSymbol method = invocation.TargetMethod;
+
+        if (method is not { Name: "PassOn", TypeArguments.Length: 1 }
+            || method.TypeArguments[0] is not INamedTypeSymbol outcome
+            || !ErrorTypes.IsOutcome(outcome))
+        {
+            return; // A type parameter as TOutcome is checked where that generic method is called with a real outcome.
+        }
+
+        // The receiver: an Errors<...> for the union's own method, an Errors<...>? for the extension.
+        ITypeSymbol? receiver = invocation.Instance?.Type ?? invocation.Arguments.FirstOrDefault()?.Value.Type;
+
+        if (receiver is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+            receiver = nullable.TypeArguments[0];
+
+        if (receiver is not INamedTypeSymbol errors || !ErrorTypes.IsGeneric(errors, ErrorTypes.Errors))
+            return;
+
+        ImmutableArray<ITypeSymbol> passed = errors.TypeArguments;
+        ImmutableArray<ITypeSymbol> listed = outcome.TypeArguments.RemoveAt(0); // The first is T, the success value.
+        string outcomeName = outcome.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        Location location = invocation.Syntax.GetLocation();
+
+        // Covered the way TryFromError matches (`case TError failure`): by the error's own type or a kind it derives
+        // from. One diagnostic per missing error, as CS8509 names each missing case.
+        foreach (ITypeSymbol error in passed)
+        {
+            bool covered = listed.Any(candidate => candidate is INamedTypeSymbol named && ErrorTypes.IsOrInheritsFrom(error, named));
+
+            if (!covered)
+            {
+                string errorName = error.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                context.ReportDiagnostic(Diagnostic.Create(PassOnUnlisted, location, outcomeName, errorName));
+            }
+        }
     }
 
     // `(Todo todo, TodoErrors.NotFound? error) = outcome;` hands out the value typed as present even on failure (Go's
@@ -307,7 +360,7 @@ public sealed class ErrorHandlingAnalyzer : DiagnosticAnalyzer
     // A type pattern catches everything when it names object, IOutcome, the input type itself, or the Error root.
     // The exception is an input that is one specific error (a single-error outcome's error half): naming it hides
     // nothing, and once the operation gains an error the input becomes an Errors<...> union that the arm no longer
-    // covers, so CS8509 names the new case. That keeps `error switch { TodoErrors.AlreadyCompleted e => e }` legal.
+    // covers, so CS8509 names the new case. That keeps `error switch { TodoErrors.NotFound e => e }` legal.
     private static bool CoversInput(ITypeSymbol? matched, ITypeSymbol? input, INamedTypeSymbol error) =>
         matched is null
         || matched.SpecialType == SpecialType.System_Object

@@ -2,10 +2,11 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.UserManagement.Events;
 
+/// <summary>Emails a new user a link that confirms their address, unless a provider already vouched for it.</summary>
 public sealed class SendEmailConfirmationWhenUserCreatedEventHandler(
         ILogger<SendEmailConfirmationWhenUserCreatedEventHandler> logger,
         IApplicationDbContext dbContext,
-        IEmailService emailService
+        IAccountEmailSender sender
     ) : INotificationHandler<UserCreatedEvent>
 {
     public async Task Handle(UserCreatedEvent notification, CancellationToken cancellationToken)
@@ -24,17 +25,9 @@ public sealed class SendEmailConfirmationWhenUserCreatedEventHandler(
             return;
         }
 
-        SendEmailErrors? sendError = await emailService.SendAsync(
-            toEmail: user.Email,
-            subject: "Confirm your email",
-            htmlMessage: "Email that asks you to confirm your email");
-
-        if (sendError != null)
-        {
-            logger.LogEmailNotSent(sendError, purpose: "Email confirmation", userId: user.Id);
+        if (user.IsEmailVerified)
             return;
-        }
 
-        logger.LogInformation("Email confirmation for user {UserId} has been sent", user.Id);
+        await sender.SendEmailConfirmationAsync(user, cancellationToken);
     }
 }

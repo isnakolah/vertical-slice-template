@@ -116,7 +116,7 @@ public static class PersistenceOutcomeExtensions
             }
             catch (UniqueConstraintException exception)
             {
-                return new PersistenceErrors.Duplicate(exception.ConstraintProperties ?? []);
+                return new PersistenceErrors.Duplicate(ReportedProperties(exception.ConstraintProperties));
             }
             catch (ReferenceConstraintException exception)
             {
@@ -135,4 +135,17 @@ public static class PersistenceOutcomeExtensions
             }
         }
     }
+
+    /// <summary>
+    /// The properties a unique index covers, as a client knows them. A <c>Normalized&lt;Name&gt;</c> property (such as
+    /// <see cref="Features.UserManagement.Entities.ApplicationUser.NormalizedEmail"/>) is a column for comparing, never
+    /// sent, so a clash on it is reported against <c>&lt;Name&gt;</c>, the field the client sent.
+    /// </summary>
+    public static IReadOnlyList<string> ReportedProperties(IReadOnlyList<string>? properties) =>
+        properties is null
+            ? []
+            : [.. properties.Select(property =>
+                property.StartsWith("Normalized", StringComparison.Ordinal) && property.Length > "Normalized".Length
+                    ? property["Normalized".Length..]
+                    : property)];
 }

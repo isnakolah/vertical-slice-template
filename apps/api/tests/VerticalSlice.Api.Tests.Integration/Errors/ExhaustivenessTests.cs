@@ -8,8 +8,8 @@ namespace VerticalSlice.Api.Tests.Integration.Errors;
 /// </summary>
 public class ExhaustivenessTests
 {
-    private const string Outcome = "Outcome<string, TodoErrors.NotFound, TodoErrors.AlreadyCompleted>";
-    private const string Errors = "Errors<TodoErrors.NotFound, TodoErrors.AlreadyCompleted>";
+    private const string Outcome = "Outcome<string, TodoErrors.NotFound, PersistenceErrors.Changed>";
+    private const string Errors = "Errors<TodoErrors.NotFound, PersistenceErrors.Changed>";
 
     [Fact(DisplayName = "Errors: a switch naming every error kind needs no discard")]
     public void EveryKind_IsExhaustive()
@@ -65,7 +65,7 @@ public class ExhaustivenessTests
                 static string Code({{Errors}} error) => error switch
                 {
                     TodoErrors.NotFound e => e.Code,
-                    TodoErrors.AlreadyCompleted e => e.Code,
+                    PersistenceErrors.Changed e => e.Code,
                 };
             }
             """);
@@ -87,7 +87,7 @@ public class ExhaustivenessTests
             """);
 
         diagnostics.Should().ContainSingle().Which.Id.Should().Be("CS8509");
-        diagnostics[0].GetMessage().Should().Contain("AlreadyCompleted");
+        diagnostics[0].GetMessage().Should().Contain("Changed");
     }
 
     [Fact(DisplayName = "Errors: when a single-error operation gains an error, the switch naming its error gives CS8509")]
@@ -96,14 +96,14 @@ public class ExhaustivenessTests
         const string Handler = """
             static class C
             {
-                static Outcome<string, TodoErrors.NotFound, TodoErrors.AlreadyCompleted> Pass(Outcome<int, {0}> outcome)
+                static Outcome<string, TodoErrors.NotFound, PersistenceErrors.Changed> Pass(Outcome<int, {0}> outcome)
                 {
                     var (value, error) = outcome;
 
                     if (error != null)
                         return error switch
                         {
-                            TodoErrors.AlreadyCompleted alreadyCompleted => alreadyCompleted,
+                            PersistenceErrors.Changed changed => changed,
                         };
 
                     return value.ToString();
@@ -111,8 +111,8 @@ public class ExhaustivenessTests
             }
             """;
 
-        ImmutableArray<Microsoft.CodeAnalysis.Diagnostic> single = ConsumerCompilation.Compile(Handler.Replace("{0}", "TodoErrors.AlreadyCompleted"));
-        ImmutableArray<Microsoft.CodeAnalysis.Diagnostic> grown = ConsumerCompilation.Compile(Handler.Replace("{0}", "TodoErrors.AlreadyCompleted, TodoErrors.NotFound"));
+        ImmutableArray<Microsoft.CodeAnalysis.Diagnostic> single = ConsumerCompilation.Compile(Handler.Replace("{0}", "PersistenceErrors.Changed"));
+        ImmutableArray<Microsoft.CodeAnalysis.Diagnostic> grown = ConsumerCompilation.Compile(Handler.Replace("{0}", "PersistenceErrors.Changed, TodoErrors.NotFound"));
 
         single.Should().BeEmpty();
         grown.Should().ContainSingle().Which.Id.Should().Be("CS8509");
@@ -130,7 +130,7 @@ public class ExhaustivenessTests
                     var (value, error) = outcome;
 
                     if (error is not null)
-                        return error switch { TodoErrors.NotFound e => e.Code, TodoErrors.AlreadyCompleted e => e.Code };
+                        return error switch { TodoErrors.NotFound e => e.Code, PersistenceErrors.Changed e => e.Code };
 
                     return value.ToUpperInvariant();
                 }
@@ -149,7 +149,7 @@ public class ExhaustivenessTests
                 static string Read({{Outcome}} outcome) =>
                     outcome.TryGetValue(out var value, out var error)
                         ? value.ToUpperInvariant()
-                        : error switch { TodoErrors.NotFound e => e.Code, TodoErrors.AlreadyCompleted e => e.Code };
+                        : error switch { TodoErrors.NotFound e => e.Code, PersistenceErrors.Changed e => e.Code };
             }
             """);
 
@@ -186,7 +186,7 @@ public class ExhaustivenessTests
             }
             """);
 
-        diagnostics.Should().BeEmpty(because: "the compiler says nothing about the missing AlreadyCompleted case");
+        diagnostics.Should().BeEmpty(because: "the compiler says nothing about the missing Changed case");
     }
 
     [Fact(DisplayName = "Errors: adding an error kind outside the kernel gives CS9382")]

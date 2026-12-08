@@ -10,7 +10,7 @@ namespace VerticalSlice.Api.Features.Todos.Entities;
 /// A todo belongs to an organization, which shows the tenancy pattern every slice should follow: implementing
 /// <see cref="IOrganizationOwned"/> scopes it to the signed-in user's organizations on every query.
 /// </summary>
-public sealed record Todo : IAuditableEntity<TodoId>, IVersioned, IOrganizationOwned
+public sealed class Todo : IAuditableEntity<TodoId>, IVersioned, IOrganizationOwned
 {
     private Todo()
     {
@@ -55,17 +55,15 @@ public sealed record Todo : IAuditableEntity<TodoId>, IVersioned, IOrganizationO
     }
 
     /// <summary>
-    /// Marks the todo completed. Completing it again is refused rather than moving <see cref="CompletedOn"/>
-    /// forward, so the completion time stays the first one and a client that sends it twice is told so.
+    /// Marks the todo completed. Completing it again changes nothing, so <see cref="CompletedOn"/> stays the first
+    /// completion time and a save afterwards writes nothing: the complete endpoint is safe to retry.
     /// </summary>
-    public Outcome<Todo, TodoErrors.AlreadyCompleted> Complete(DateTime completedOn)
+    public void Complete(DateTime completedOn)
     {
-        if (CompletedOn is { } completedAt)
-            return new TodoErrors.AlreadyCompleted(Id, completedAt);
+        if (IsCompleted)
+            return;
 
         IsCompleted = true;
         CompletedOn = completedOn;
-
-        return this;
     }
 }

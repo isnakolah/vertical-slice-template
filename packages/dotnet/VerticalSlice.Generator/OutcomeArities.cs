@@ -40,7 +40,28 @@ internal static class OutcomeArities
         code.Append($"public union Errors<{errors}>({errors})\n");
 
         for (int i = 1; i <= n; i++)
-            code.Append($"    where TError{i} : {Kernel}.Error{(i == n ? ";" : "")}\n");
+            code.Append($"    where TError{i} : {Kernel}.Error\n");
+
+        // An instance method, not an extension: this preview compiler doesn't bind an extension member that takes its
+        // own type argument (PassOn<TOutcome>) when the extension's type parameters must be inferred from the receiver.
+        code.Append("{\n");
+        code.Append("    /// <summary>\n");
+        code.Append("    /// The error as the caller's outcome, for passing every error of a step on unchanged:\n");
+        code.Append("    /// <c>if (saveError is { } failed) return failed.PassOn&lt;TodoCreateOutcome&gt;();</c>. Analyzer rule ET0015\n");
+        code.Append("    /// checks at build time that <typeparamref name=\"TOutcome\"/> lists every error here, or a kind it derives\n");
+        code.Append("    /// from, so it can't fail at run time. To answer one of them differently, switch over the errors instead.\n");
+        code.Append("    /// </summary>\n");
+        code.Append($"    public TOutcome PassOn<TOutcome>() where TOutcome : {Kernel}.IOutcomeFactory<TOutcome>\n");
+        code.Append("    {\n");
+        code.Append("        switch (Value)\n");
+        code.Append("        {\n");
+        code.Append($"            case {Kernel}.Error error when TOutcome.TryFromError(error, out TOutcome outcome): return outcome;\n");
+        code.Append($"            case {Kernel}.Error error: throw new global::System.Diagnostics.UnreachableException(\n");
+        code.Append("                $\"{typeof(TOutcome).Name} doesn't list {error.GetType().Name}; ET0015 reports this at build time.\");\n");
+        code.Append($"            default: throw {Kernel}.OutcomeGuard.Uninitialized();\n");
+        code.Append("        }\n");
+        code.Append("    }\n");
+        code.Append("}\n");
     }
 
     private static void RenderOutcome(StringBuilder code, int n)

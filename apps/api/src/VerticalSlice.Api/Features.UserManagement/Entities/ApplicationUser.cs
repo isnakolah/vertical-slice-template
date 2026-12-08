@@ -5,7 +5,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Entities;
 [StrongId]
 public readonly partial record struct ApplicationUserId;
 
-public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IVersioned, IHasDomainEvent
+public sealed class ApplicationUser : IAuditableEntity<ApplicationUserId>, IVersioned, IHasDomainEvent
 {
     private ApplicationUser()
     {
@@ -31,10 +31,17 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IVer
     public string LastName { get; private set; } = string.Empty;
     public string FullName => $"{FirstName} {LastName}".Trim();
     public string Email { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// <see cref="Email"/> as <see cref="NormalizeEmail"/> gives it: what sign-in and the taken-email checks compare,
+    /// through its unique index. Comparing <c>Email.ToLower()</c> instead would wrap the column in a function, which
+    /// no index can serve, so every sign-in would read the whole table.
+    /// </summary>
+    public string NormalizedEmail { get; private set; } = string.Empty;
     public bool IsEmailVerified { get; private set; }
     public string PhoneNumber { get; private set; } = string.Empty;
     public string ProfileImageUrl { get; private set; } = string.Empty;
-    public string PasswordHash { get; init; } = null!;
+    public string PasswordHash { get; private set; } = null!;
     public bool IsActive { get; private set; }
 
     /// <summary>
@@ -63,6 +70,7 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IVer
             FirstName = firstName,
             LastName = lastName,
             Email = email,
+            NormalizedEmail = NormalizeEmail(email),
             PhoneNumber = phoneNumber,
             PasswordHash = passwordHash
         };
@@ -83,6 +91,7 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IVer
             FirstName = firstName,
             LastName = lastName,
             Email = email,
+            NormalizedEmail = NormalizeEmail(email),
             PhoneNumber = "",
             PasswordHash = "", // Provider users don't need password
             ProviderName = providerName,
@@ -101,7 +110,11 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IVer
 
         if (!string.IsNullOrWhiteSpace(lastName)) LastName = lastName;
 
-        if (!string.IsNullOrWhiteSpace(email)) Email = email;
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            Email = email;
+            NormalizedEmail = NormalizeEmail(email);
+        }
 
         if (!string.IsNullOrWhiteSpace(phoneNumber)) PhoneNumber = phoneNumber;
     }
@@ -109,6 +122,15 @@ public sealed record ApplicationUser : IAuditableEntity<ApplicationUserId>, IVer
     // public void SetRole(Role role) => Role = UserRole.Create(role, this);
 
     public void EmailVerified() => IsEmailVerified = true;
+
+    /// <summary>
+    /// The form every email is compared in: trimmed and lowercased the same way on every server, whatever its culture
+    /// (<c>ToLower()</c> turns "I" into a dotless "ı" under Turkish). Compare it with <see cref="NormalizedEmail"/>.
+    /// </summary>
+    public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    /// <summary>Replaces the stored hash, such as with one of the same password at a higher cost after a sign-in.</summary>
+    public void ChangePasswordHash(string passwordHash) => PasswordHash = passwordHash;
 
     public void Activate()
     {
