@@ -204,7 +204,7 @@ public async Task JourneyName_Scenario_ExpectedOutcome()
 ### Common Test Patterns
 - **Setup**: Use `FakeData` generators for consistent test data
 - **Authentication**: Use `HttpClientHelpers` for login operations
-- **Assertions**: Use FluentAssertions for readable test assertions
+- **Assertions**: Use AwesomeAssertions (the Apache-licensed fork of FluentAssertions) for readable test assertions
 - **Cleanup**: Tests should be isolated and not depend on each other
 
 ### Test Data Management

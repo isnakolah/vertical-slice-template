@@ -265,6 +265,5 @@ By default the API runs as a Release build with the in-memory database, so the n
 ## Known follow-ups
 
 Carried over from the source project, left as-is:
-- FluentAssertions 8 also needs a license for commercial use.
 - Some namespaces don't match folders (Auth entities and DTOs live in `...UserManagement.*`).
 - Redis is in docker-compose and `.env` but isn't wired up. The distributed cache is in-memory.
