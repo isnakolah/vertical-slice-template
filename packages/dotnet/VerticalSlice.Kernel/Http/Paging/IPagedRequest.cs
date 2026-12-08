@@ -52,9 +52,13 @@ public readonly record struct SortOrder(string Field, bool Descending)
     /// <summary>Reads <c>sort</c>; <paramref name="fallback"/> when the client sent none.</summary>
     public static SortOrder Parse(string? sort, string fallback)
     {
-        string value = string.IsNullOrWhiteSpace(sort) ? fallback : sort;
+        string value = string.IsNullOrWhiteSpace(sort)
+            ? fallback
+            : sort;
 
-        return value.StartsWith('-') ? new SortOrder(value[1..], Descending: true) : new SortOrder(value, Descending: false);
+        return value.StartsWith('-')
+            ? new SortOrder(value[1..], Descending: true)
+            : new SortOrder(value, Descending: false);
     }
 
     public override string ToString() => Descending ? "-" + Field : Field;
