@@ -10,4 +10,3 @@ public interface ICacheVersionStore
     void IncrementSystemVersion();
     void IncrementOrganizationVersion(OrganizationId organizationId);
 }
-

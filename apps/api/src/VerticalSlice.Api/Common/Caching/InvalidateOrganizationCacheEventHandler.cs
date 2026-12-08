@@ -1,5 +1,3 @@
-using VerticalSlice.Api.Features.FeatureManagement.Services;
-
 namespace VerticalSlice.Api;
 
 public sealed class InvalidateOrganizationCacheEventHandler(
