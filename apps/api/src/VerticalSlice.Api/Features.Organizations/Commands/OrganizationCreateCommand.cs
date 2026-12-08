@@ -74,7 +74,8 @@ public sealed class OrganizationCreateCommandHandler(
             status: request.NewOrganizationRequestDTO.Status,
             websiteUrl: request.NewOrganizationRequestDTO.WebsiteUrl,
             contactEmail: request.NewOrganizationRequestDTO.ContactEmail,
-            contactPhone: request.NewOrganizationRequestDTO.ContactPhone
+            contactPhone: request.NewOrganizationRequestDTO.ContactPhone,
+            logoUrl: request.NewOrganizationRequestDTO.LogoUrl
         );
 
         foreach (AddressCreateDTO address in request.NewOrganizationRequestDTO.Addresses)

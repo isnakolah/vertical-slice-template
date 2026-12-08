@@ -12721,6 +12721,7 @@
                 "websiteUrl": "https://acme.example",
                 "contactEmail": "hello@acme.example",
                 "contactPhone": "+1 (555) 010-0300",
+                "logoUrl": "https://www.example.com/logo.png",
                 "addresses": [
                   {
                     "primary": true,
@@ -25604,6 +25605,10 @@
             "nullable": true
           },
           "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "logoUrl": {
             "type": "string",
             "nullable": true
           },

@@ -11,31 +11,48 @@ public sealed partial record OrganizationCreateRequestDTO : IValidatable
 {
     [Example("Acme")]
     public string Name { get; init; } = string.Empty;
+
     [Example("acme")]
     public string Slug { get; init; } = string.Empty;
+
     public string? Description { get; init; }
+
     public OrganizationStatus Status { get; init; }
+
     [Example("https://acme.example")]
     public string? WebsiteUrl { get; init; }
+
     [Example("hello@acme.example")]
     public string? ContactEmail { get; init; }
+
     [Example("+1 (555) 010-0300")]
     public string? ContactPhone { get; init; }
 
+    [Example("https://www.example.com/logo.png")]
+    public string? LogoUrl { get; init; }
+
     public AddressCreateDTO[] Addresses { get; init; } = [];
 
-    // TODO: Upload logo file and store URL
 
     public void Validate(Rules rules)
     {
         rules.For(Name).NotEmpty().MaxLength(100);
+
         rules.For(Slug).NotEmpty().MaxLength(50)
             .Matches(SlugPattern(), "must be lowercase letters, numbers and single hyphens, and not start or end with a hyphen");
+
         rules.For(Description).MaxLength(500);
+
         rules.For(Status).IsInEnum();
+
         rules.For(WebsiteUrl, label: "Website URL").MaxLength(200).Url();
+
         rules.For(ContactEmail).Email().MaxLength(100);
+
         rules.For(ContactPhone).MaxLength(20).Matches(ContactPhonePattern(), "must be a valid phone number");
+
+        rules.For(LogoUrl, label: "Logo URL").MaxLength(200).Url();
+
         rules.For(Addresses).Must(
             Addresses.Count(address => address is { Primary: true }) == 1,
             "must have exactly one primary address",

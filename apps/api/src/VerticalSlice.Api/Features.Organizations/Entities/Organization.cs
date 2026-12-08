@@ -35,14 +35,14 @@ public sealed class Organization : IAuditableEntity<OrganizationId>, IVersioned,
     public string? ContactEmail { get; private set; }
     public string? ContactPhone { get; private set; }
 
-    public ICollection<Address> Addresses { get; init; } = new List<Address>();
+    public ICollection<Address> Addresses { get; init; } = [];
     public string? LogoUrl { get; init; }
 
-    public ICollection<Role> Roles { get; init; } = new List<Role>();
-    public ICollection<OrganizationUser> OrganizationUsers { get; init; } = new List<OrganizationUser>();
+    public ICollection<Role> Roles { get; init; } = [];
+    public ICollection<OrganizationUser> OrganizationUsers { get; init; } = [];
 
     public List<INotification> Events { get; init; } = [];
-    
+
     public static Organization Create(
         string name,
         string slug,
@@ -50,7 +50,8 @@ public sealed class Organization : IAuditableEntity<OrganizationId>, IVersioned,
         OrganizationStatus status = OrganizationStatus.Active,
         string? websiteUrl = null,
         string? contactEmail = null,
-        string? contactPhone = null)
+        string? contactPhone = null,
+        string? logoUrl = null)
     {
         return new Organization
         {
@@ -72,7 +73,10 @@ public sealed class Organization : IAuditableEntity<OrganizationId>, IVersioned,
                 : null,
             ContactPhone = !string.IsNullOrWhiteSpace(contactPhone)
                 ? contactPhone.Trim()
-                : null
+                : null,
+            LogoUrl = !string.IsNullOrWhiteSpace(logoUrl)
+                ? logoUrl.Trim()
+                :null,
         };
     }
 
