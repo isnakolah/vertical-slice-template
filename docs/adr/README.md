@@ -10,3 +10,4 @@ One file per decision that shapes the repo: what we chose, what we gave up, and 
 | [0004](0004-committed-contracts.md) | Each API's OpenAPI document is committed under `contracts/openapi/` and CI fails on drift |
 | [0005](0005-feature-flag-snapshot.md) | Feature flags are declared and opt-in, and each server evaluates them from an in-memory snapshot reloaded through a version row |
 | [0006](0006-owned-generator.md) | The generator, endpoint writer and analyzers are owned code, kept because they make the error contract a compile-time check |
+| [0007](0007-transactional-outbox.md) | Domain events are written to an outbox table in the change's transaction and delivered at least once by a dispatcher on every server (proposed) |
