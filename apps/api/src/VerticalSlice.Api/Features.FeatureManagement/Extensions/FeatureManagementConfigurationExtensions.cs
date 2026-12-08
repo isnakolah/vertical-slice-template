@@ -11,8 +11,14 @@ public static class FeatureManagementConfigurationExtensions
         public IServiceCollection AddFeatureManagementConfiguration()
         {
             services.AddSingleton<IFeatureRegistry, FeatureRegistry>();
-            
-            services.AddScoped<IFeatureEvaluator, FeatureEvaluator>();
+
+            // One snapshot per server, read by the feature gate; the loader keeps it current from the version row.
+            services.AddSingleton<FeatureSnapshotStore>();
+            services.AddSingleton<IFeatureSnapshot>(provider => provider.GetRequiredService<FeatureSnapshotStore>());
+            services.AddScoped<IFeatureConfigurationSource, EfFeatureConfigurationSource>();
+            services.AddSingleton<FeatureSnapshotLoader>();
+            services.AddSingleton<IFeatureSnapshotLoader>(provider => provider.GetRequiredService<FeatureSnapshotLoader>());
+            services.AddHostedService(provider => provider.GetRequiredService<FeatureSnapshotLoader>());
 
             return services;
         }
@@ -61,23 +67,26 @@ public static class FeatureManagementConfigurationExtensions
                     return;
                 }
 
-                // Startup, not a request: without their rows every gated endpoint answers 403, so the app doesn't start.
+                // Startup, not a request: a database that refuses these rows won't serve requests either, so the app doesn't start.
                 throw new InvalidOperationException($"The feature registry couldn't be saved ({error.Code}).", (error as PersistenceErrors.SaveFailed)?.Cause);
             }
         }
     }
 
     /// <summary>
-    /// Adds a row for each registered feature that has none, enabled or not as its <c>[FeatureMetadata]</c> says, and
-    /// brings the group and description of those that have one up to date. Their enabled state is the admins' and is
-    /// left alone. Saves nothing.
+    /// Adds a row for each declared key that has none, enabled or not as its kind says, and brings the group and
+    /// description of those that have one up to date. Archives the rows of keys no request declares any more, and brings
+    /// back an archived key that's declared again. Enabled states are the admins' and are left alone. Saves nothing.
     /// </summary>
     public static void StageRegisteredFeatures(
         IApplicationDbContext dbContext,
         IReadOnlyDictionary<string, Feature> existingFeatures,
         IEnumerable<FeatureInfo> registered)
     {
-        foreach (FeatureInfo feature in registered)
+        // Requests sharing a key are one feature. The generator makes sure they agree about it (ELG022).
+        FeatureInfo[] declared = registered.DistinctBy(feature => feature.Key, StringComparer.Ordinal).ToArray();
+
+        foreach (FeatureInfo feature in declared)
         {
             string group = feature.Group ?? string.Empty;
 
@@ -86,6 +95,11 @@ public static class FeatureManagementConfigurationExtensions
                 dbContext.Add(Feature.Create(group: group, name: feature.Key, description: feature.Description, isEnabled: feature.EnabledByDefault));
 
                 continue;
+            }
+
+            if (existing.IsDeprecated)
+            {
+                existing.Reinstate();
             }
 
             if (!string.Equals(existing.Group, group, StringComparison.Ordinal))
@@ -98,6 +112,15 @@ public static class FeatureManagementConfigurationExtensions
             {
                 existing.Update(description: feature.Description);
             }
+        }
+
+        // Archived, not deleted: the row keeps its state and its overrides, and the name can't be taken by a new row
+        // that starts in a different state.
+        HashSet<string> declaredKeys = declared.Select(feature => feature.Key).ToHashSet(StringComparer.Ordinal);
+
+        foreach (Feature stale in existingFeatures.Values.Where(feature => !feature.IsDeprecated && !declaredKeys.Contains(feature.Name)))
+        {
+            stale.MarkAsDeprecated();
         }
     }
 }

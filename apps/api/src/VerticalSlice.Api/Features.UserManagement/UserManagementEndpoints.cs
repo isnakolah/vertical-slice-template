@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using VerticalSlice.Api.Features.Auth.ViewModels;
-using VerticalSlice.Api.Features.FeatureManagement;
 using VerticalSlice.Api.Features.UserManagement;
 using VerticalSlice.Api.Features.UserManagement.Commands;
 using VerticalSlice.Api.Features.UserManagement.Enums;
@@ -40,9 +39,8 @@ internal static class UserManagementEndpoints
                 .WithDescription("Creates an active user with their own organization and SoloUser role, and returns the user with its URL in Location. A 409 user.details_taken names each of the email and phone number already in use: an accepted, rate-limited account-enumeration risk (see README).")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<ValidationFilter<SoloUserCreateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<SoloUserCreateCommand>>()
                 .Produces<UserViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
 
             // GET api/v1/permissions/types, from Routes.Permissions.Types
             endpoints.MapGet("api/v1/permissions/types", static async (
@@ -55,9 +53,8 @@ internal static class UserManagementEndpoints
                 .WithDescription("Returns every permission type name, as { data }. The list isn't paged.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<PermissionTypesQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<PermissionTypesQuery>>()
                 .Produces<Page<PermissionType>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<Page<PermissionType>, ServerErrors.Unexpected>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Page<PermissionType>, ServerErrors.Unexpected>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid));
 
             // GET api/v1/users, from Routes.Users.Collection
             endpoints.MapGet("api/v1/users", static async (
@@ -71,9 +68,8 @@ internal static class UserManagementEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<UserGetListQuery>>()
                 .AddEndpointFilter<ValidationFilter<UserGetListQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<UserGetListQuery>>()
                 .Produces<Page<UserViewModel>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<Page<UserViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Page<UserViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid));
 
             // GET api/v1/users/me, from Routes.Users.Current
             endpoints.MapGet("api/v1/users/me", static async (
@@ -86,9 +82,8 @@ internal static class UserManagementEndpoints
                 .WithDescription("Retrieves the profile of the currently authenticated user based on their authentication token.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<UserGetCurrentQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<UserGetCurrentQuery>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid));
 
             // GET api/v1/users/{id}, from Routes.Users.Item
             endpoints.MapGet("api/v1/users/{id}", static async (
@@ -101,9 +96,8 @@ internal static class UserManagementEndpoints
                 .WithDescription("Returns yourself, or someone in an organization you belong to, with their version in ETag. Anyone else is a 404, the same as an ID that doesn't exist. Send that ETag in If-None-Match to get 304 when it hasn't changed.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<UserGetByIdQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<UserGetByIdQuery>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid));
 
             // PUT api/v1/users/{id}, from Routes.Users.Item
             endpoints.MapPut("api/v1/users/{id}", static async (
@@ -115,9 +109,8 @@ internal static class UserManagementEndpoints
                 .WithDescription("Replaces your first name, last name, email and phone number, and returns the user. Only you can change your profile: someone you can see is a 403, anyone else a 404. A 409 names each of the email and phone number that belongs to someone else. Send the user's ETag in If-Match to update only the version you read.")
                 .RequireAuthorization()
                 .AddEndpointFilter<ValidationFilter<SoloUserUpdateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<SoloUserUpdateCommand>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, UserErrors.DetailsTaken, RequestErrors.PreconditionFailed, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, UserErrors.DetailsTaken, RequestErrors.PreconditionFailed, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
 
             // PATCH api/v1/users/{id}, from Routes.Users.Item
             endpoints.MapPatch("api/v1/users/{id}", static async (
@@ -130,10 +123,9 @@ internal static class UserManagementEndpoints
                 .AcceptsMergePatch()
                 .RequireAuthorization()
                 .AddEndpointFilter<ValidationFilter<UserPatchCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<UserPatchCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<UserPatchCommand>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, UserErrors.DetailsTaken, RequestErrors.PreconditionFailed, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, UserErrors.DetailsTaken, RequestErrors.PreconditionFailed, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // DELETE api/v1/users/{id}, from Routes.Users.Item
             endpoints.MapDelete("api/v1/users/{id}", static async (
@@ -144,8 +136,7 @@ internal static class UserManagementEndpoints
                 .WithSummary("Delete your account")
                 .WithDescription("Soft-deletes your account and frees its email for a new one. Only you can delete your account: someone you can see is a 403, anyone else a 404. An account that is already deleted is a 404: a client retrying after a timeout should treat that as gone.")
                 .RequireAuthorization()
-                .AddEndpointFilter<FeatureGateFilter<UserDeleteCommand>>()
-                .ProducesErrors<Outcome<Done, UserErrors.NotFound, RequestErrors.Forbidden, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Done, UserErrors.NotFound, RequestErrors.Forbidden, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed));
 
             // POST api/v1/users/{id}/activate, from Routes.Users.Activate
             endpoints.MapPost("api/v1/users/{id}/activate", static async (
@@ -157,10 +148,9 @@ internal static class UserManagementEndpoints
                 .WithDescription("Activates the user, and their pending membership of each organization you manage, and returns them. Needs an admin of an organization they belong to, or a system admin: a user you can see but don't manage is a 403, anyone else a 404. Activating a user who is already active succeeds without a change, so the call is safe to retry.")
                 .RequireAuthorization()
                 .AddEndpointFilter<ValidationFilter<UserActivateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<UserActivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<UserActivateCommand>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // GET api/v1/users/{userId}/permissions, from Routes.Users.Permissions
             endpoints.MapGet("api/v1/users/{userId}/permissions", static async (
@@ -174,9 +164,8 @@ internal static class UserManagementEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<SelfOrAdminFilter<UserGetPermissionsQuery>>()
                 .AddEndpointFilter<UnknownQueryParametersFilter<UserGetPermissionsQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<UserGetPermissionsQuery>>()
                 .Produces<Page<PermissionViewModel>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<Page<PermissionViewModel>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<Page<PermissionViewModel>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.Invalid));
 
             return app;
         }

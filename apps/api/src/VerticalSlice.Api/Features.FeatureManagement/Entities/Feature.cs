@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Entities;
 
 [StrongId] public readonly partial record struct FeatureId;
 
-public sealed class Feature : IAuditableEntity<FeatureId>, IVersioned
+public sealed class Feature : IAuditableEntity<FeatureId>, IVersioned, IFeatureConfiguration
 {
     private Feature()
     {
@@ -60,9 +60,16 @@ public sealed class Feature : IAuditableEntity<FeatureId>, IVersioned
         Description = description ?? Description;
     }
     
+    /// <summary>Archives the feature: no request declares its key any more. Kept, not deleted, so its state survives.</summary>
     public void MarkAsDeprecated()
     {
         IsDeprecated = true;
+    }
+
+    /// <summary>A request declares the archived key again: the feature comes back with the state it had.</summary>
+    public void Reinstate()
+    {
+        IsDeprecated = false;
     }
     
     public void Enable() => IsEnabled = true;

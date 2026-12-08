@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 
 namespace VerticalSlice.Generator;
@@ -62,7 +63,36 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
-    public static void ReportMissingWellKnownTypes(SourceProductionContext context, EquatableArray<string> missing)
+    private static readonly DiagnosticDescriptor FlagOnControlPlane = new(
+        id: "ELG020",
+        title: "Control-plane request is behind a feature flag",
+        messageFormat: "'{0}' is an IControlPlaneRequest but has [FeatureFlag(\"{1}\")]. Signing in, refreshing a token and managing flags must work whatever the flags say, or switching one off could lock out the people who'd switch it back on. Remove the attribute.",
+        category: "VerticalSlice.Registrations",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor InvalidFeatureKey = new(
+        id: "ELG021",
+        title: "Feature flag key isn't in the key format",
+        messageFormat: "'{0}' has the feature key \"{1}\". A key is letters, digits, '_' and '-', in segments joined by dots, each starting with a letter, such as \"Todos.Create\", and at most 256 characters.",
+        category: "VerticalSlice.Registrations",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor ConflictingFeatureFlag = new(
+        id: "ELG022",
+        title: "Requests sharing a feature key disagree about it",
+        messageFormat: "'{0}' declares the feature key \"{1}\" with a different {2} from '{3}'. Requests may share a key, so one flag switches them together, but they must declare the same kind, group and description. Use the same values, or a different key.",
+        category: "VerticalSlice.Registrations",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    // The Feature table's Name column holds 256 characters.
+    private static readonly Regex FeatureKeyFormat = new(@"^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$");
+
+    private const int FeatureKeyMaxLength = 256;
+
+        public static void ReportMissingWellKnownTypes(SourceProductionContext context, EquatableArray<string> missing)
     {
         foreach (string name in missing)
             context.ReportDiagnostic(Diagnostic.Create(MissingWellKnownType, Location.None, name));
@@ -92,6 +122,42 @@ internal static class Diagnostics
 
             foreach (string reason in UnsupportedReasons(type))
                 context.ReportDiagnostic(Diagnostic.Create(Unsupported, type.Location.ToLocation(), type.ClrFullName, reason));
+        }
+
+        ReportFeatureFlags(context, types);
+    }
+
+    private static void ReportFeatureFlags(SourceProductionContext context, TypeFacts[] types)
+    {
+        TypeFacts[] flagged = types.Where(type => type.Feature is not null).ToArray();
+
+        foreach (TypeFacts type in flagged)
+        {
+            string key = type.Feature!.Key;
+
+            if (type.Implementing(WellKnownNames.ControlPlaneRequest).Any())
+                context.ReportDiagnostic(Diagnostic.Create(FlagOnControlPlane, type.Location.ToLocation(), type.ClrFullName, key));
+
+            if (key.Length > FeatureKeyMaxLength || !FeatureKeyFormat.IsMatch(key))
+                context.ReportDiagnostic(Diagnostic.Create(InvalidFeatureKey, type.Location.ToLocation(), type.ClrFullName, key));
+        }
+
+        // Types arrive in ordinal order, so the first of each key is the same on every build, and so is each report.
+        foreach (IGrouping<string, TypeFacts> sharing in flagged.GroupBy(type => type.Feature!.Key))
+        {
+            TypeFacts first = sharing.First();
+
+            foreach (TypeFacts other in sharing.Skip(1))
+            {
+                string? difference =
+                    other.Feature!.Kind != first.Feature!.Kind ? "kind"
+                    : other.Feature.Group != first.Feature.Group ? "group"
+                    : other.Feature.Description != first.Feature.Description ? "description"
+                    : null;
+
+                if (difference is not null)
+                    context.ReportDiagnostic(Diagnostic.Create(ConflictingFeatureFlag, other.Location.ToLocation(), other.ClrFullName, sharing.Key, difference, first.ClrFullName));
+            }
         }
     }
 

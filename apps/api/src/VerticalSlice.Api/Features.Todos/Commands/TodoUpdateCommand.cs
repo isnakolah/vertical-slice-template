@@ -16,6 +16,7 @@ using TodoUpdateOutcome = Outcome<
     RequestErrors.Invalid>;
 
 [Authorize]
+[FeatureFlag("Features.Todos.TodoUpdate", FeatureKind.Operational)]
 [UpdateCommand(
     route: Routes.Todos.Item,
     summary: "Replace a todo",

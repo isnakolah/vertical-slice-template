@@ -15,11 +15,11 @@ public class OpenApiContractTests(CustomWebApplicationFactory factory) : IClassF
 {
     private readonly OpenApiDocument _document = factory.Services.GetRequiredService<ISwaggerProvider>().GetSwagger("v1");
 
-    [Fact(DisplayName = "OpenAPI: every route is under /api/v1, except the health check")]
+    [Fact(DisplayName = "OpenAPI: every route is under /api/v1, except the health checks")]
     public void EveryRoute_IsVersioned()
     {
-        // /health is for container probes, not clients, so it isn't part of a version of the API.
-        _document.Paths.Keys.Where(path => path != "/health")
+        // /health and /health/ready are for container probes, not clients, so they aren't part of a version of the API.
+        _document.Paths.Keys.Where(path => path is not ("/health" or "/health/ready"))
             .Should().OnlyContain(path => path.StartsWith("/api/v1/", StringComparison.Ordinal));
     }
 
@@ -108,6 +108,7 @@ public class OpenApiContractTests(CustomWebApplicationFactory factory) : IClassF
         Operation("/api/v1/auth/refresh", HttpMethod.Post).Security.Should().BeNullOrEmpty();
         Operation("/api/v1/auth/register", HttpMethod.Post).Security.Should().BeNullOrEmpty();
         Operation("/health", HttpMethod.Get).Security.Should().BeNullOrEmpty();
+        Operation("/health/ready", HttpMethod.Get).Security.Should().BeNullOrEmpty();
     }
 
     [Fact(DisplayName = "OpenAPI: every parameter is named as it's sent and described")]

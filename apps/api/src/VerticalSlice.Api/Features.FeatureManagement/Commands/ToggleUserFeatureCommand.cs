@@ -31,13 +31,13 @@ public sealed record ToggleUserFeatureCommand(
         [FromRoute] FeatureId FeatureId,
         [FromRoute] ApplicationUserId UserId,
         [FromBody] FeatureStateDTO State
-    );
+    ) : IControlPlaneRequest;
 
 public sealed class ToggleUserFeatureCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserAccess access,
         IDateTimeService clock,
-        IFeatureEvaluator featureEvaluator,
+        IFeatureSnapshotLoader flags,
         IEventPublisher publisher
     ) : IRequestHandler<ToggleUserFeatureCommand, ToggleUserFeatureOutcome>
 {
@@ -89,8 +89,9 @@ public sealed class ToggleUserFeatureCommandHandler(
         if (saveError is { } failed)
             return failed.PassOn<ToggleUserFeatureOutcome>();
 
-        // The gate's kept answers are out of date: the new state applies from the next request, on every server.
-        await featureEvaluator.InvalidateAsync(cancellationToken);
+        // The save gave the version row a new token, so every server picks the change up at its next poll. Reloading
+        // here applies it on this server from the next request.
+        await flags.ReloadAsync(cancellationToken);
         await publisher.Publish(new InvalidateUserCacheEvent(request.UserId), cancellationToken);
 
         return new FeatureOverrideState

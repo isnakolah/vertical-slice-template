@@ -70,8 +70,9 @@ namespace VerticalSlice.Generator
         public bool Creates => Location is not null;
     }
 
-    /// <summary>What <c>[FeatureMetadata]</c> says about a request type.</summary>
-    internal sealed record FeatureFacts(string? Key, string? Group, bool EnabledByDefault, string? Description);
+    /// <summary>What <c>[FeatureFlag]</c> says about a request type.</summary>
+    /// <param name="Kind">The <c>FeatureKind</c> member's name, such as <c>Release</c>.</param>
+    internal sealed record FeatureFacts(string Key, string Kind, string? Group, string? Description);
 
     /// <summary>Everything the emitters need to know about one type, with no reference to symbols.</summary>
     internal sealed record TypeFacts(
@@ -140,7 +141,9 @@ namespace VerticalSlice.Generator
         public const string AppliesToMethodsAttribute = "VerticalSlice.Kernel.AppliesToMethodsAttribute";
         public const string OptionsAttribute = "VerticalSlice.Kernel.OptionsAttribute";
         public const string PasswordRateLimitedAttribute = "VerticalSlice.Kernel.PasswordRateLimitedAttribute";
-        public const string FeatureMetadataAttribute = "VerticalSlice.Kernel.FeatureMetadataAttribute";
+        public const string FeatureFlagAttribute = "VerticalSlice.Kernel.FeatureFlagAttribute";
+        public const string ControlPlaneRequest = "VerticalSlice.Kernel.IControlPlaneRequest";
+        public const string AppliesWhenAttributedAttribute = "VerticalSlice.Kernel.AppliesWhenAttributedAttribute";
         public const string AppliesWhenImplementedAttribute = "VerticalSlice.Kernel.AppliesWhenImplementedAttribute";
         public const string SkipsWhenImplementedAttribute = "VerticalSlice.Kernel.SkipsWhenImplementedAttribute";
         public const string EndpointFiltersAttribute = "VerticalSlice.Kernel.EndpointFiltersAttribute";
@@ -163,8 +166,8 @@ namespace VerticalSlice.Generator
             RequestHandler2, NotificationHandler, Request, ExceptionHandler, CacheKeyBuilder, ReadDTO,
             ..HttpRequestInterfaces,
             QueryAttribute, CreateCommandAttribute, ActionCommandAttribute, UpdateCommandAttribute, PatchCommandAttribute,
-            DeleteCommandAttribute, AppliesToMethodsAttribute, OptionsAttribute, PasswordRateLimitedAttribute, FeatureMetadataAttribute,
-            AppliesWhenImplementedAttribute, SkipsWhenImplementedAttribute, EndpointFiltersAttribute, PipelineStepsAttribute,
+            DeleteCommandAttribute, AppliesToMethodsAttribute, OptionsAttribute, PasswordRateLimitedAttribute, FeatureFlagAttribute,
+            ControlPlaneRequest, AppliesWhenImplementedAttribute, SkipsWhenImplementedAttribute, AppliesWhenAttributedAttribute, EndpointFiltersAttribute, PipelineStepsAttribute,
             PipelineStep2, RequestPipeline2, Done, ValidationFilter1, StrongId,
             AppliesWhenValidatedAttribute, Validatable,
         ];
@@ -173,6 +176,7 @@ namespace VerticalSlice.Generator
         [
             RequestHandler2, NotificationHandler, Request,
             EntityConfiguration, ExceptionHandler, CacheKeyBuilder, ReadDTO,
+            ControlPlaneRequest,
             ..HttpRequestInterfaces,
             ..AutoMapperHelpers,
         ];
@@ -203,8 +207,10 @@ namespace VerticalSlice.Generator
             RouteFacts? route = ReadRoute(type);
             bool isProfile = IsAutoMapperProfile(type);
             bool hasAutoMap = FindAttribute(type, "AutoMapper.AutoMapAttribute") is not null;
+            // A declared flag is reason enough: its key is checked (ELG021, ELG022) and listed whatever else the type is.
+            FeatureFacts? feature = ReadFeature(type);
 
-            if (interfaces.Length == 0 && options is null && route is null && !isProfile && !hasAutoMap)
+            if (interfaces.Length == 0 && options is null && route is null && !isProfile && !hasAutoMap && feature is null)
                 return null;
 
             IMethodSymbol? parameterlessConstructor = ParameterlessConstructorOf(type);
@@ -229,7 +235,7 @@ namespace VerticalSlice.Generator
                 HasAutoMapAttribute: hasAutoMap,
                 OptionsSection: options is null ? null : ReadOptionsSection(options, type),
                 Route: route,
-                Feature: ReadFeature(type),
+                Feature: feature,
                 Interfaces: new EquatableArray<InterfaceFacts>(interfaces),
                 Location: LocationFacts.From(type.Locations.FirstOrDefault() ?? Microsoft.CodeAnalysis.Location.None));
         }
@@ -370,20 +376,44 @@ namespace VerticalSlice.Generator
             return ConstructorArgument(attribute, "sectionName") as string ?? type.Name;
         }
 
-        // Not inherited: FeatureMetadataAttribute declares Inherited = false.
+        // Not inherited: FeatureFlagAttribute declares Inherited = false.
         private static FeatureFacts? ReadFeature(INamedTypeSymbol type)
         {
             AttributeData? attribute = type.GetAttributes().FirstOrDefault(a =>
-                a.AttributeClass?.ToDisplayString() == WellKnownNames.FeatureMetadataAttribute);
+                a.AttributeClass?.ToDisplayString() == WellKnownNames.FeatureFlagAttribute);
 
-            return attribute is null
-                ? null
-                : new FeatureFacts(
-                    ConstructorArgument(attribute, "key") as string,
-                    ConstructorArgument(attribute, "group") as string,
-                    // Roslyn fills omitted optional arguments with their defaults, so this is the attribute's own default.
-                    ConstructorArgument(attribute, "enabledByDefault") is true,
-                    ConstructorArgument(attribute, "description") as string);
+            if (attribute is null)
+                return null;
+
+            return new FeatureFacts(
+                // The key is required, so only code that doesn't compile leaves it out; ELG021 reports the empty key.
+                ConstructorArgument(attribute, "key") as string ?? "",
+                // Roslyn fills omitted optional arguments with their defaults, so this is the attribute's own default.
+                EnumMemberName(attribute, "kind") ?? "Release",
+                ConstructorArgument(attribute, "group") as string,
+                ConstructorArgument(attribute, "description") as string);
+        }
+
+        // An enum argument arrives as its underlying number; generated code reads better with the member's name.
+        private static string? EnumMemberName(AttributeData attribute, string parameterName)
+        {
+            if (attribute.AttributeConstructor is not { } constructor)
+                return null;
+
+            for (int i = 0; i < constructor.Parameters.Length && i < attribute.ConstructorArguments.Length; i++)
+            {
+                if (constructor.Parameters[i].Name != parameterName)
+                    continue;
+
+                TypedConstant argument = attribute.ConstructorArguments[i];
+
+                return argument.Type?.GetMembers()
+                    .OfType<IFieldSymbol>()
+                    .FirstOrDefault(field => field.HasConstantValue && Equals(field.ConstantValue, argument.Value))
+                    ?.Name;
+            }
+
+            return null;
         }
 
         private static object? ConstructorArgument(AttributeData attribute, string parameterName)

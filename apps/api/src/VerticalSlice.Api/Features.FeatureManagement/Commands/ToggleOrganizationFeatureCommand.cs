@@ -31,13 +31,13 @@ public sealed record ToggleOrganizationFeatureCommand(
         [FromRoute] FeatureId FeatureId,
         [FromRoute] OrganizationId OrganizationId,
         [FromBody] FeatureStateDTO State
-    );
+    ) : IControlPlaneRequest;
 
 public sealed class ToggleOrganizationFeatureCommandHandler(
         IApplicationDbContext dbContext,
         ICurrentUserAccess access,
         IDateTimeService clock,
-        IFeatureEvaluator featureEvaluator,
+        IFeatureSnapshotLoader flags,
         IEventPublisher publisher
     ) : IRequestHandler<ToggleOrganizationFeatureCommand, ToggleOrganizationFeatureOutcome>
 {
@@ -97,8 +97,9 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
                 PersistenceErrors.SaveFailed saveFailed => saveFailed,
             };
 
-        // The gate's kept answers are out of date: the new state applies from the next request, on every server.
-        await featureEvaluator.InvalidateAsync(cancellationToken);
+        // The save gave the version row a new token, so every server picks the change up at its next poll. Reloading
+        // here applies it on this server from the next request.
+        await flags.ReloadAsync(cancellationToken);
         await publisher.Publish(new InvalidateOrganizationCacheEvent(request.OrganizationId), cancellationToken);
 
         return new FeatureOverrideState

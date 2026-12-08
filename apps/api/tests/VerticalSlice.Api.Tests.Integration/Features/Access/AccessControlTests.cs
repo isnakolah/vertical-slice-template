@@ -16,8 +16,6 @@ public class AccessControlTests(
     CustomWebApplicationFactory factory
 ) : IntegrationTestBase(factory)
 {
-    private const string GetUserFeatures = "Features.FeatureManagement.GetUserFeatures";
-
     private readonly CustomWebApplicationFactory _factory = factory;
 
     private static readonly object Profile = new
@@ -216,7 +214,7 @@ public class AccessControlTests(
         TestAccount admin = await TestAccount.SignUpAsync(_factory);
         TestAccount member = await admin.AddMemberAsync(_factory);
         TestAccount stranger = await TestAccount.SignUpAsync(_factory);
-        FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, GetUserFeatures);
+        FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, FeatureAdmin.GatedKey);
 
         string organization = Routes.Features.OrganizationState.Replace("{featureId}", featureId.ToString()).Replace("{organizationId}", admin.OrganizationId);
         string user = Routes.Features.UserState.Replace("{featureId}", featureId.ToString()).Replace("{userId}", member.UserId);
@@ -243,7 +241,7 @@ public class AccessControlTests(
         TestAccount admin = await TestAccount.SignUpAsync(_factory);
         TestAccount systemAdmin = await TestAccount.SignUpSystemAdminAsync(_factory);
         string permissionId = await systemAdmin.Client.CreatePermission();
-        FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, GetUserFeatures);
+        FeatureId featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, FeatureAdmin.GatedKey);
         string killSwitch = Routes.Features.KillSwitch.Replace("{featureId}", featureId.ToString());
 
         (HttpMethod Method, string Url, object? Body)[] requests =

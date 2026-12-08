@@ -1,6 +1,7 @@
 using EntityFramework.Exceptions.SqlServer;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using VerticalSlice.Api.Features.FeatureManagement;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using System.Threading.RateLimiting;
 using Serilog;
@@ -134,7 +135,7 @@ app.UseSerilogRequestLogging(options =>
     // Container health checks run constantly and would otherwise fill the logs.
     options.GetLevel = (context, _, exception) =>
         exception is null && context.Response.StatusCode < 500
-            ? context.Request.Path == "/health" ? LogEventLevel.Verbose : LogEventLevel.Information
+            ? context.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Verbose : LogEventLevel.Information
             : LogEventLevel.Error;
 
     // RequestName: which request the endpoint maps, so the log can be searched by feature rather than path.
@@ -203,6 +204,16 @@ app.MapGet("/health", () => TypedResults.Ok(HealthStatus.Healthy))
     .WithDescription("For container and load balancer probes. Not versioned, and needs no token.")
     // The exception handler answers any fault here, as everywhere, with a 500 server.error problem.
     .ProducesErrors<Outcome<HealthStatus, ServerErrors.Unexpected>>();
+
+// Readiness: whether this server can decide feature flags from stored state yet. Until its first load succeeds it
+// serves with each flag's declared default, so a load balancer should wait for it.
+app.MapGet("/health/ready", (IFeatureSnapshot flags) =>
+        (flags.Current.IsLoaded ? (Outcome<HealthStatus, FeatureErrors.NotLoaded>)HealthStatus.Healthy : new FeatureErrors.NotLoaded())
+            .ToHttpResult(static status => TypedResults.Ok(status)))
+    .WithName("Ready")
+    .WithSummary("Check the API is ready for traffic")
+    .WithDescription("For readiness probes: 200 once this server has loaded the feature flags, a 503 feature.not_loaded problem until then. Not versioned, and needs no token.")
+    .ProducesErrors<Outcome<HealthStatus, FeatureErrors.NotLoaded, ServerErrors.Unexpected>>();
 
 app.MapEndpoints();
 

@@ -17,19 +17,35 @@ public class FeatureQueriesTests(
 {
     private readonly CustomWebApplicationFactory _factory = factory;
 
-    [Fact(DisplayName = "GetUserFeaturesQuery: a user's features return 200, grouped by area")]
+    [Fact(DisplayName = "GetUserFeaturesQuery: a user's overrides return 200, grouped by area")]
     public async Task GetUser_ReturnsGroupedFeatures()
+    {
+        FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
+        string featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, FeatureAdmin.GatedKey);
+        (await Client.PutAsJsonAsync(Routes.Features.UserState.Replace("{featureId}", featureId).Replace("{userId}", admin.UserId), new { Enabled = true }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        HttpResponseMessage response = await Client.GetAsync(Routes.Features.User.Replace("{userId}", admin.UserId));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonElement data = (await response.Content.ReadFromJsonAsync<JsonElement>());
+        JsonElement feature = data.GetProperty("Todos").EnumerateArray().Should().ContainSingle().Subject;
+
+        feature.GetProperty("name").GetString().Should().Be(FeatureAdmin.GatedKey);
+        feature.GetProperty("group").GetString().Should().Be("Todos");
+        feature.GetProperty("scope").GetString().Should().Be("User");
+    }
+
+    [Fact(DisplayName = "GetUserFeaturesQuery: a new user has no overrides: an empty object")]
+    public async Task GetUser_NewUser_HasNoOverrides()
     {
         FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
 
         HttpResponseMessage response = await Client.GetAsync(Routes.Features.User.Replace("{userId}", admin.UserId));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        JsonElement data = (await response.Content.ReadFromJsonAsync<JsonElement>());
-        JsonElement[] area = data.GetProperty("FeatureManagement").EnumerateArray().ToArray();
-
-        area.Should().Contain(feature => feature.GetProperty("name").GetString() == "Features.FeatureManagement.GetUserFeatures");
-        area.Should().OnlyContain(feature => feature.GetProperty("group").GetString() == "FeatureManagement");
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).EnumerateObject().Should().BeEmpty(
+            because: "sign-up no longer seeds overrides: each flag's own state applies until someone sets one");
     }
 
     [Fact(DisplayName = "GetUserFeaturesQuery: an unknown user returns a 404 problem with user.not_found")]
@@ -86,16 +102,22 @@ public class FeatureQueriesTests(
         await FeatureAdmin.ShouldBeProblem(response, HttpStatusCode.NotFound, "organization.not_found", "Organization not found");
     }
 
-    [Fact(DisplayName = "GetCurrentOrganizationFeaturesQuery: the organization's features return 200, the admin's overrides grouped by area")]
-    public async Task GetCurrentOrganization_ReturnsTheAdminsFeatures()
+    [Fact(DisplayName = "GetCurrentOrganizationFeaturesQuery: the organization's own overrides return 200, grouped by area")]
+    public async Task GetCurrentOrganization_ReturnsTheOrganizationsOverrides()
     {
-        await FeatureAdmin.SignUp(Client, _factory.Services);
+        FeatureAdmin admin = await FeatureAdmin.SignUp(Client, _factory.Services);
+        string featureId = await FeatureAdmin.FeatureIdOf(_factory.Services, FeatureAdmin.GatedKey);
+        (await Client.PutAsJsonAsync(Routes.Features.OrganizationState.Replace("{featureId}", featureId).Replace("{organizationId}", admin.OrganizationId), new { Enabled = true }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
 
         HttpResponseMessage response = await Client.GetAsync(Routes.Features.CurrentOrganization);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         JsonElement data = (await response.Content.ReadFromJsonAsync<JsonElement>());
-        data.GetProperty("FeatureManagement").EnumerateArray()
-            .Should().Contain(feature => feature.GetProperty("name").GetString() == "Features.FeatureManagement.GetCurrentOrganizationFeatures");
+        JsonElement feature = data.GetProperty("Todos").EnumerateArray().Should().ContainSingle().Subject;
+
+        feature.GetProperty("name").GetString().Should().Be(FeatureAdmin.GatedKey);
+        feature.GetProperty("scope").GetString().Should().Be("Organization");
+        feature.TryGetProperty("userId", out _).Should().BeFalse(because: "an organization's override belongs to no user");
     }
 }

@@ -15,6 +15,7 @@ GET /api/v1/users/me UserGetCurrentQuery
 GET /api/v1/users/{id} UserGetByIdQuery
 GET /api/v1/users/{userId}/permissions UserGetPermissionsQuery
 GET /health Health
+GET /health/ready Ready
 PATCH /api/v1/permissions/{id} PermissionPatchCommand
 PATCH /api/v1/todos/{id} TodoPatchCommand
 PATCH /api/v1/users/{id} UserPatchCommand

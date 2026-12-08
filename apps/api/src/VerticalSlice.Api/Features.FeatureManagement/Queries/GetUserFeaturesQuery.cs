@@ -1,5 +1,6 @@
 using VerticalSlice.Api.Features.UserManagement;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
+using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -20,7 +21,7 @@ using GetUserFeaturesOutcome = Outcome<
 )]
 public sealed record GetUserFeaturesQuery(
         [FromRoute] ApplicationUserId UserId
-    ) : ISelfOrAdminRequest;
+    ) : ISelfOrAdminRequest, IControlPlaneRequest;
 
 public sealed class GetUserFeaturesQueryHandler(
         IDateTimeService dateTimeService,
@@ -39,13 +40,18 @@ public sealed class GetUserFeaturesQueryHandler(
         if (!userExists)
             return new UserErrors.NotFound(request.UserId);
 
+        DateTime now = dateTimeService.UtcNow;
+
+        // The user's own overrides, in their [StartsOnUtc, EndsOnUtc) window, the one the feature gate uses.
         FeatureViewModel[] features = await dbContext
             .GetQueryable<FeatureOverride>()
             .AsSplitQuery()
             .Where(featureOverride =>
-                featureOverride.UserId == request.UserId
-                && (featureOverride.StartsOnUtc != null && featureOverride.StartsOnUtc <= dateTimeService.UtcNow)
-                && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc >= dateTimeService.UtcNow)
+                featureOverride.Scope == FeatureScope.User
+                && featureOverride.UserId == request.UserId
+                && !featureOverride.Feature.IsDeprecated
+                && (featureOverride.StartsOnUtc == null || featureOverride.StartsOnUtc <= now)
+                && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc > now)
             )
             .ProjectToFeatureViewModel()
             .ToArrayAsync(cancellationToken);

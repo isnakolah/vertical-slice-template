@@ -17,6 +17,7 @@ namespace VerticalSlice.Generator
         private const string AppliesWhenImplementedAttribute = WellKnownNames.AppliesWhenImplementedAttribute;
         private const string SkipsWhenImplementedAttribute = WellKnownNames.SkipsWhenImplementedAttribute;
         private const string AppliesWhenValidatedAttribute = WellKnownNames.AppliesWhenValidatedAttribute;
+        private const string AppliesWhenAttributedAttribute = WellKnownNames.AppliesWhenAttributedAttribute;
 
         private readonly Compilation _compilation;
         private readonly HashSet<ITypeSymbol> _implemented = new(SymbolEqualityComparer.Default);
@@ -79,6 +80,11 @@ namespace VerticalSlice.Generator
                     && IsOrDerivesFrom(typeArguments[0], marker))
                     return false;
 
+                if (name == AppliesWhenAttributedAttribute
+                    && (attribute.ConstructorArguments.FirstOrDefault().Value is not INamedTypeSymbol requiredAttribute
+                        || !Carries(typeArguments[0], requiredAttribute)))
+                    return false;
+
                 if (name != AppliesWhenImplementedAttribute)
                     continue;
 
@@ -125,6 +131,10 @@ namespace VerticalSlice.Generator
 
             return true;
         }
+
+        // On the type itself, as [FeatureFlag] declares Inherited = false.
+        private static bool Carries(ITypeSymbol type, INamedTypeSymbol attribute) =>
+            type.GetAttributes().Any(applied => SymbolEqualityComparer.Default.Equals(applied.AttributeClass, attribute));
 
         private static bool IsOrDerivesFrom(ITypeSymbol type, ITypeSymbol target)
         {

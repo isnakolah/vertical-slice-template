@@ -10,6 +10,7 @@ using TodoGetByIdOutcome = Outcome<
     TodoErrors.NotFound>;
 
 [Authorize]
+[FeatureFlag("Features.Todos.TodoGetById", FeatureKind.Operational)]
 [Query(
     route: Routes.Todos.Item,
     summary: "Get a todo by ID",

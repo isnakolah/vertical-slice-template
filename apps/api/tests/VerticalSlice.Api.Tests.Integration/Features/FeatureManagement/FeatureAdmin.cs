@@ -8,13 +8,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.FeatureManagement;
 
-/// <summary>A signed-up organization admin whose feature overrides are in place, for the feature tests.</summary>
+/// <summary>A signed-up organization admin, for the feature tests.</summary>
 internal sealed record FeatureAdmin(ApplicationUserId UserId, OrganizationId OrganizationId)
 {
-    /// <summary>
-    /// Signs up a new user on <paramref name="client"/> and waits for the background handler that gives the new
-    /// organization's admin an override for every enabled feature.
-    /// </summary>
+    /// <summary>A flag the template declares, on an endpoint any signed-in user can call: GET /todos.</summary>
+    public const string GatedKey = "Features.Todos.TodoGetList";
+
+    /// <summary>Signs up a new user on <paramref name="client"/>, the admin of a new organization with no feature overrides.</summary>
     public static async Task<FeatureAdmin> SignUp(HttpClient client, IServiceProvider services)
     {
         LoginWithEmailPasswordRequestDTO credentials = FakeData.FakeLoginWithEmailPasswordRequestDTO.Generate();
@@ -33,24 +33,6 @@ internal sealed record FeatureAdmin(ApplicationUserId UserId, OrganizationId Org
             .AsNoTracking()
             .SingleAsync(organizationUser => organizationUser.UserId == user.Id);
 
-        int expected = await dbContext
-            .GetQueryable<Feature>()
-            .CountAsync(feature => !feature.IsDeprecated && feature.IsEnabled);
-
-        int overrides = 0;
-
-        for (int attempt = 0; attempt < 50 && overrides < expected; attempt++)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(200));
-
-            overrides = await dbContext
-                .GetQueryable<FeatureOverride>()
-                .AsNoTracking()
-                .CountAsync(featureOverride => featureOverride.UserId == user.Id);
-        }
-
-        overrides.Should().Be(expected, because: "the admin's overrides are set up in the background after sign-up");
-
         return new FeatureAdmin(user.Id, membership.OrganizationId);
     }
 
@@ -60,11 +42,12 @@ internal sealed record FeatureAdmin(ApplicationUserId UserId, OrganizationId Org
         using IServiceScope scope = services.CreateScope();
         IApplicationDbContext dbContext = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
 
-        // FeatureEvaluator reads the first feature with the name, so this does too: hosts starting together on the
-        // shared in-memory database can each register it.
+        // The snapshot keeps the first feature with the name, so this does too: hosts starting together on the shared
+        // in-memory database can each register it.
         Feature feature = await dbContext
             .GetQueryable<Feature>()
             .AsNoTracking()
+            .OrderBy(feature => feature.Id)
             .FirstAsync(feature => feature.Name == key);
 
         return feature.Id;

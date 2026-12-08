@@ -32,7 +32,7 @@ using LoginWithProviderOutcome = Outcome<
 public sealed record LoginWithProviderCommand(
         [FromRoute, Description("The provider to sign in with.")] OAuthProvider Provider,
         [FromBody] LoginWithProviderRequestDTO Request
-    ) : IValidatable, INotReplayableRequest
+    ) : IValidatable, INotReplayableRequest, IControlPlaneRequest
 {
     // A route binds any number into an enum, so /login/99 reaches here.
     public void Validate(Rules rules) => rules.For(Provider, label: "OAuth provider").IsInEnum();

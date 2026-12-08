@@ -26,6 +26,12 @@ public class StepApplicabilityTests
             [AttributeUsage(AttributeTargets.Class)]
             public sealed class SkipsWhenImplementedAttribute(Type marker) : Attribute { }
 
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class AppliesWhenAttributedAttribute(Type attribute) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class FlagAttribute : Attribute { }
+
             [AttributeUsage(AttributeTargets.Assembly)]
             public sealed class PipelineStepsAttribute(params Type[] steps) : Attribute { }
         }
@@ -120,6 +126,18 @@ public class StepApplicabilityTests
 
         Applies(step, "public sealed record Request : IRequest<string>;").Should().BeTrue();
         Applies(step, "public sealed record Request : IRequest<string>, IMarker;").Should().BeFalse();
+    }
+
+    [Fact]
+    public void AppliesWhenAttributed_WrapsOnlyRequestsWithTheAttribute()
+    {
+        const string step = """
+            [AppliesWhenAttributed(typeof(FlagAttribute))]
+            public sealed class Step<TRequest, TResponse> { }
+            """;
+
+        Applies(step, "[Flag] public sealed record Request : IRequest<string>;").Should().BeTrue();
+        Applies(step, "public sealed record Request : IRequest<string>;").Should().BeFalse();
     }
 
     [Fact]

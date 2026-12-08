@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
+using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -84,6 +85,8 @@ public sealed class ApplicationDbContext(
         {
             StampChanges();
 
+            await AdvanceFeatureConfigurationVersionAsync(cancellationToken);
+
             await base.SaveChangesAsync(cancellationToken);
 
             notifications = TakeDomainEvents();
@@ -145,6 +148,34 @@ public sealed class ApplicationDbContext(
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Gives <see cref="FeatureConfigurationVersion"/> a new token when this save changes a feature or an override, so the
+    /// version commits in the same transaction as the change: every server's next poll sees it, whoever forgets what.
+    /// </summary>
+    private async Task AdvanceFeatureConfigurationVersionAsync(CancellationToken cancellationToken)
+    {
+        bool changesFeatures = ChangeTracker
+            .Entries<IFeatureConfiguration>()
+            .Any(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+
+        if (!changesFeatures)
+            return;
+
+        FeatureConfigurationVersion[] rows = await Set<FeatureConfigurationVersion>()
+            .Where(version => version.Id == FeatureConfigurationVersion.SingletonId)
+            .ToArrayAsync(cancellationToken);
+
+        // Migrations seed the row; only a fresh in-memory database is without it.
+        if (rows.Length == 0)
+        {
+            base.Add(FeatureConfigurationVersion.Create());
+            return;
+        }
+
+        // Through the change tracker, which marks the column changed: change detection is off during the save.
+        Entry(rows[0]).Property(version => version.Token).CurrentValue = Guid.NewGuid();
     }
 
     /// <summary>The events raised by saved rows, each row's cleared so it's published once.</summary>

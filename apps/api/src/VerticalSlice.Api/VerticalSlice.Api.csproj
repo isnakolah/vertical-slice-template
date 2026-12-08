@@ -46,9 +46,8 @@
       <Compile Update="Common\Caching\InvalidateOrganizationCacheEventHandler.cs" DependentUpon="InvalidateOrganizationCacheEvent.cs" />
       <Compile Update="Common\Caching\InvalidateSystemWideCacheEventHandler.cs" DependentUpon="InvalidateSystemWideCacheEvent.cs" />
       <Compile Update="Common\Caching\InvalidateUserCacheEventHandler.cs" DependentUpon="InvalidateUserCacheEvent.cs" />
-      <Compile Update="Features.FeatureManagement\Services\FeatureEvaluator.cs" DependentUpon="IFeatureEvaluator.cs" />
+      <Compile Update="Features.FeatureManagement\Services\FeatureSnapshotLoader.cs" DependentUpon="IFeatureSnapshot.cs" />
       <Compile Update="Features.FeatureManagement\Services\FeatureRegistry.cs" DependentUpon="IFeatureRegistry.cs" />
-      <Compile Update="Features.FeatureManagement\Events\SetupOrganizationAdminFeatureOverridesEventHandler.cs" DependentUpon="SetupOrganizationAdminFeatureOverridesEvent.cs" />
       <Compile Update="Features.Auth\Services\RefreshTokenService.cs" DependentUpon="IRefreshTokenService.cs" />
       <Compile Update="Features.Auth\Services\TokenGenerator.cs" DependentUpon="ITokenGeneratorService.cs" />
       <Compile Update="Features.Auth\Services\PasswordHasher.cs" DependentUpon="IPasswordHasherService.cs" />

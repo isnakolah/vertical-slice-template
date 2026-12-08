@@ -13,6 +13,7 @@ using TodoGetListOutcome = Outcome<
     RequestErrors.Invalid>;
 
 [Authorize]
+[FeatureFlag("Features.Todos.TodoGetList", FeatureKind.Operational)]
 [Query(
     route: Routes.Todos.Collection,
     summary: "List todos",

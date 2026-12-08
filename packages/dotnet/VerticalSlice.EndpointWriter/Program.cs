@@ -165,12 +165,12 @@ ResponseAnalyzer analyzer = new ResponseAnalyzer(compilation, hasRules: Gets(Wel
 RouteConstantReader routeConstants = new RouteConstantReader(compilation);
 IReadOnlyList<EmittedFile> files = EndpointsEmitter.Emit(types, analyzer.Analyze, analyzer.OutcomeOf, routeConstants.Read, FiltersOf, FilterErrorsOf, new TypeNames(compilation, trees));
 
-// ELG020: a feature's file goes in its Features.<Feature> folder, beside its Routes.cs. With none of its requests in
+// ELG023: a feature's file goes in its Features.<Feature> folder, beside its Routes.cs. With none of its requests in
 // one there's no home for it, and guessing one would scatter generated files; the folder is also where the feature
 // flag keys come from (README, "Add a feature").
 string[] unfiledErrors = files
     .Where(file => file.Feature is not null && file.FeatureDirectory is null)
-    .Select(file => $"error ELG020: None of the requests of feature '{file.Feature}' is in a Features.{file.Feature} folder, so there's nowhere to write {file.FileName}. Move them into Features.{file.Feature}/ (namespace VerticalSlice.Api.Features.{file.Feature}.*).")
+    .Select(file => $"error ELG023: None of the requests of feature '{file.Feature}' is in a Features.{file.Feature} folder, so there's nowhere to write {file.FileName}. Move them into Features.{file.Feature}/ (namespace VerticalSlice.Api.Features.{file.Feature}.*).")
     .ToArray();
 
 // Nothing is written on failure, so the last good files stay in place.

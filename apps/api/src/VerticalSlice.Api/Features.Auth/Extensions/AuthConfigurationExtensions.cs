@@ -1,6 +1,5 @@
 using System.Text;
 using VerticalSlice.Api.Features.Auth.Services;
-using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.UserManagement.Enums;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -28,8 +27,6 @@ public static class AuthConfigurationExtensions
             services.AddKeyedScoped<IOAuthProviderService, TwitterOAuthService>(OAuthProvider.Twitter);
             services.AddKeyedScoped<IOAuthProviderService, InstagramOAuthService>(OAuthProvider.Instagram);
             services.AddKeyedScoped<IOAuthProviderService, LinkedInOAuthService>(OAuthProvider.LinkedIn);
-            services.AddSingleton<IFeatureRegistry, FeatureRegistry>();
-            services.AddScoped<IFeatureEvaluator, FeatureEvaluator>();
             
             services.AddScoped<IOAuthProviderServiceFactory, OAuthProviderServiceFactory>();
 

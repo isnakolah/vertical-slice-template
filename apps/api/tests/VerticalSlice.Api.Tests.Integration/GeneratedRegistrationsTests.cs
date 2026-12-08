@@ -122,23 +122,24 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         // query parameters, a bad Idempotency-Key or a value that can't be read, the 415 of one with a body, and the 422 for a reused Idempotency-Key and 503 for a cache that's down.
         Dictionary<string, (int Status, Type Body)[]> handlerResponses = new Dictionary<string, (int Status, Type Body)[]>
         {
-            // [CreateCommand]: 201 with the resource. 409 names fields for RoleNameTaken; the gate's 403.
+            // [CreateCommand]: 201 with the resource. 409 names fields for RoleNameTaken; 403 from a system-admin check or a
+            // request's feature flag. Sign-up, sign-in and the feature endpoints have neither.
             ["RoleCreateCommand"] = [(201, typeof(RoleViewModel)), (403, problem), (409, fieldProblem)],
             ["PermissionCreateCommand"] = [(201, typeof(PermissionViewModel)), (403, problem), (409, fieldProblem)],
             ["TodoCreateCommand"] = [(201, typeof(TodoViewModel)), (403, problem), (409, fieldProblem)],
-            ["SoloUserCreateCommand"] = [(201, typeof(UserViewModel)), (403, problem), (409, fieldProblem)],
+            ["SoloUserCreateCommand"] = [(201, typeof(UserViewModel)), (409, fieldProblem)],
             // CurrentUserErrors.NotFound shares the 401 with the authentication challenge.
-            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationViewModel)), (401, problem), (403, problem), (409, fieldProblem)],
+            ["OrganizationCreateCommand"] = [(201, typeof(OrganizationViewModel)), (401, problem), (409, fieldProblem)],
 
             // [ActionCommand]: 200 with the resource it acted on; a repeat returns it unchanged.
             ["PermissionActivateCommand"] = [(200, typeof(PermissionViewModel)), (403, problem), (404, problem), (409, fieldProblem)],
             ["UserActivateCommand"] = [(200, typeof(UserViewModel)), (403, problem), (404, problem), (409, fieldProblem)],
             // The 429 is the handler's own: an email locked after too many failures (AuthErrors.TooManyAttempts).
-            ["LoginWithEmailCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem), (429, problem)],
-            ["RefreshAccessTokenCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (403, problem)],
+            ["LoginWithEmailCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem), (429, problem)],
+            ["RefreshAccessTokenCommand"] = [(200, typeof(LoginResponseDTO)), (401, problem)],
 
             // Done: 204 with no body.
-            ["LogoutCurrentUserCommand"] = [(204, typeof(void)), (403, problem), (409, fieldProblem)],
+            ["LogoutCurrentUserCommand"] = [(204, typeof(void)), (409, fieldProblem)],
             ["UserDeleteCommand"] = [(204, typeof(void)), (403, problem), (404, problem), (409, fieldProblem), (412, problem)],
 
             // [UpdateCommand] setting explicit state, returned as it now is.
@@ -147,8 +148,8 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
             // Queries: the resource, a page of them, or a map.
             ["TodoGetByIdQuery"] = [(200, typeof(TodoViewModel)), (403, problem), (404, problem)],
             ["GetUserFeaturesQuery"] = [(200, featuresResponse), (403, problem), (404, problem)],
-            ["GetCurrentUserFeaturesQuery"] = [(200, featuresResponse), (401, problem), (403, problem)],
-            ["UserGetListQuery"] = [(200, typeof(Page<UserViewModel>)), (403, problem)],
+            ["GetCurrentUserFeaturesQuery"] = [(200, featuresResponse), (401, problem)],
+            ["UserGetListQuery"] = [(200, typeof(Page<UserViewModel>))],
         };
 
         Dictionary<string, RouteEndpoint> endpoints = RoutedEndpoints();
@@ -361,7 +362,7 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
         {
             string block = mappings[request.Name];
             HasFilter(block, "ValidationFilter", request).Should().Be(HasRules(request), because: $"{request.Name} is validated only if it or a member is IValidatable");
-            HasFilter(block, "FeatureGateFilter", request).Should().Be(!request.IsAssignableTo(typeof(IUngatedRequest)), because: $"{request.Name} is behind its feature flag unless it's ungated");
+            HasFilter(block, "FeatureGateFilter", request).Should().Be(request.GetCustomAttribute<FeatureFlagAttribute>(inherit: false) is not null, because: $"{request.Name} is behind a flag only if it declares one");
             HasFilter(block, "SystemAdminFilter", request).Should().Be(request.IsAssignableTo(typeof(ISystemAdminRequest)), because: $"{request.Name} is checked when only a system admin may send it");
             HasFilter(block, "SelfOrAdminFilter", request).Should().Be(request.IsAssignableTo(typeof(ISelfOrAdminRequest)), because: $"{request.Name} is checked when it's private to one user");
         }
@@ -542,35 +543,22 @@ public class GeneratedRegistrationsTests : IClassFixture<CustomWebApplicationFac
     private static string PropertyNames(IReadOnlyIndex index) =>
         string.Join(",", index.Properties.Select(p => p.Name));
 
-    // Keys are stored in the Feature table, so a changed format would add rows on the next startup.
+    // A flag is declared, never derived: only a [FeatureFlag] request has one, and the control plane (sign-in, the
+    // feature endpoints, the kill switch) has none, so turning flags off can't lock out the people who turn them on.
     [Fact]
-    public void EveryRequest_HasAFeatureKeyInTheStoredFormat()
+    public void OnlyDeclaredRequests_HaveAFeatureFlag()
     {
         IFeatureRegistry registry = _services.GetRequiredService<IFeatureRegistry>();
+        Type[] flagged = ConcreteTypes.Where(t => t.GetCustomAttribute<FeatureFlagAttribute>(inherit: false) is not null).ToArray();
 
-        // A request answered by an Outcome<...> is a plain record: its route is what makes it a feature.
-        Type[] requests = ConcreteTypes
-            .Where(t => t.IsClass && (t.GetInterfaces().Any(i => i is { IsGenericType: true, Name: "IRequest`1" }) || RouteOf(t) is not null))
-            .ToArray();
+        flagged.Should().NotBeEmpty();
+        registry.All.Select(f => f.RequestType).Should().BeEquivalentTo(flagged);
+        registry.All.Should().OnlyContain(f => f.Key == f.RequestType.GetCustomAttribute<FeatureFlagAttribute>(false)!.Key);
 
-        requests.Should().NotBeEmpty();
-        registry.All.Select(f => f.RequestType).Should().BeEquivalentTo(requests);
+        Type[] controlPlane = ConcreteTypes.Where(t => t.IsAssignableTo(typeof(IControlPlaneRequest))).ToArray();
 
-        foreach (Type? request in requests)
-        {
-            registry.TryGetFeatureKey(request, out string? key).Should().BeTrue();
-            key.Should().Be(DefaultFeatureKey(request));
-        }
-    }
-
-    private static string DefaultFeatureKey(Type type)
-    {
-        string[] parts = (type.Namespace ?? "").Split('.');
-        int featuresIndex = Array.IndexOf(parts, "Features");
-        string area = featuresIndex >= 0 && featuresIndex < parts.Length - 1 ? parts[featuresIndex + 1] : "App";
-        string name = type.Name.Replace("Command", "").Replace("Query", "");
-
-        return $"Features.{area}.{name}";
+        controlPlane.Should().NotBeEmpty();
+        controlPlane.Should().NotIntersectWith(flagged);
     }
 
     private static (string Verb, string Template)? RouteOf(Type type)

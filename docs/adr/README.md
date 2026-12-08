@@ -8,4 +8,5 @@ One file per decision that shapes the repo: what we chose, what we gave up, and 
 | [0002](0002-shared-kernel.md) | What every app needs lives in `VerticalSlice.Kernel`; the generator writes each app's code in that app's namespace |
 | [0003](0003-abstract-error-kinds.md) | `Error` stays `closed`; its kinds are `abstract` so other assemblies can declare errors |
 | [0004](0004-committed-contracts.md) | Each API's OpenAPI document is committed under `contracts/openapi/` and CI fails on drift |
+| [0005](0005-feature-flag-snapshot.md) | Feature flags are declared and opt-in, and each server evaluates them from an in-memory snapshot reloaded through a version row |
 | [0006](0006-owned-generator.md) | The generator, endpoint writer and analyzers are owned code, kept because they make the error contract a compile-time check |

@@ -161,79 +161,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "415": {
             "description": "RequestErrors.UnsupportedMediaType",
             "headers": {
@@ -593,79 +520,6 @@
                         ]
                       },
                       "code": "request.malformed",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -1146,79 +1000,6 @@
                       "status": 401,
                       "detail": "This account isn't active. Ask an admin of your organization to activate it.",
                       "code": "auth.account_inactive",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -1759,79 +1540,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "415": {
             "description": "RequestErrors.UnsupportedMediaType",
             "headers": {
@@ -2329,79 +2037,6 @@
                       "status": 401,
                       "detail": "The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.",
                       "code": "request.unauthenticated",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -2971,79 +2606,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "415": {
             "description": "RequestErrors.UnsupportedMediaType",
             "headers": {
@@ -3421,79 +2983,6 @@
                         ]
                       },
                       "code": "request.malformed",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -3961,79 +3450,6 @@
                       "status": 401,
                       "detail": "The refresh token is invalid, expired or already used. Sign in again to get a new one.",
                       "code": "auth.invalid_refresh_token",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -4565,7 +3981,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -4610,8 +4026,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -4631,17 +4046,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -5319,79 +4723,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "404": {
             "description": "AuthErrors.PermissionNotFound",
             "headers": {
@@ -5809,7 +5140,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -5854,8 +5185,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -5875,17 +5205,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -6576,7 +5895,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -6621,8 +5940,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -6642,17 +5960,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -7471,7 +6778,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -7516,8 +6823,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -7537,17 +6843,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -8220,7 +7515,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -8265,8 +7560,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -8286,17 +7580,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -9013,7 +8296,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -9058,8 +8341,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -9079,17 +8361,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -9765,79 +9036,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "404": {
             "description": "AuthErrors.NoSuchRole",
             "headers": {
@@ -10221,79 +9419,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "500": {
             "description": "ServerErrors.Unexpected",
             "headers": {
@@ -10574,79 +9699,6 @@
                       "status": 401,
                       "detail": "The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.",
                       "code": "request.unauthenticated",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -11035,79 +10087,6 @@
                       "status": 401,
                       "detail": "The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.",
                       "code": "request.unauthenticated",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -11504,7 +10483,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -11549,8 +10528,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -11570,17 +10548,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -12632,7 +11599,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -12677,8 +11644,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -12698,17 +11664,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -13311,7 +12266,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -13356,8 +12311,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -13377,17 +12331,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -14058,79 +13001,6 @@
                       "status": 401,
                       "detail": "The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.",
                       "code": "request.unauthenticated",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -14825,79 +13695,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "404": {
             "description": "OrganizationErrors.NotFound",
             "headers": {
@@ -15367,7 +14164,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -15412,8 +14209,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -15433,17 +14229,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -20904,79 +19689,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "409": {
             "description": "UserErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed",
             "headers": {
@@ -21511,79 +20223,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "500": {
             "description": "ServerErrors.Unexpected",
             "headers": {
@@ -21948,79 +20587,6 @@
               }
             }
           },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "500": {
             "description": "ServerErrors.Unexpected",
             "headers": {
@@ -22312,79 +20878,6 @@
                       "status": 401,
                       "detail": "The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.",
                       "code": "request.unauthenticated",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -22793,79 +21286,6 @@
                       "status": 401,
                       "detail": "The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.",
                       "code": "request.unauthenticated",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FeatureErrors.Disabled",
-            "headers": {
-              "Request-Id": {
-                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "traceId"
-                  ],
-                  "type": "object",
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
-                    },
-                    "title": {
-                      "type": "string",
-                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
-                    },
-                    "status": {
-                      "enum": [
-                        403
-                      ],
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "What went wrong this time and how to fix it, for people."
-                    },
-                    "instance": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "enum": [
-                        "feature.disabled"
-                      ],
-                      "type": "string",
-                      "description": "Which error this is; stable, for clients to branch on."
-                    },
-                    "traceId": {
-                      "type": "string",
-                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
-                    }
-                  }
-                },
-                "examples": {
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -23297,7 +21717,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -23342,8 +21762,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -23363,17 +21782,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -24082,7 +22490,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -24127,8 +22535,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -24148,17 +22555,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -24941,7 +23337,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -24986,8 +23382,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -25007,17 +23402,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -25619,7 +24003,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -25664,8 +24048,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -25685,17 +24068,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -26353,7 +24725,7 @@
             }
           },
           "403": {
-            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "description": "RequestErrors.Forbidden",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -26398,8 +24770,7 @@
                     },
                     "code": {
                       "enum": [
-                        "request.forbidden",
-                        "feature.disabled"
+                        "request.forbidden"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -26419,17 +24790,6 @@
                       "status": 403,
                       "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
                       "code": "request.forbidden",
-                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
-                    }
-                  },
-                  "feature.disabled": {
-                    "summary": "Feature not enabled",
-                    "value": {
-                      "type": "/problems/feature.disabled",
-                      "title": "Feature not enabled",
-                      "status": 403,
-                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
-                      "code": "feature.disabled",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -26687,6 +25047,191 @@
                       "status": 500,
                       "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
                       "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "VerticalSlice.Api"
+        ],
+        "summary": "Check the API is ready for traffic",
+        "description": "For readiness probes: 200 once this server has loaded the feature flags, a 503 feature.not_loaded problem until then. Not versioned, and needs no token.",
+        "operationId": "Ready",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                },
+                "example": {
+                  "status": "Healthy"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ServerErrors.Unexpected",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        500
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "server.error"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "server.error": {
+                    "summary": "Something went wrong on the server",
+                    "value": {
+                      "type": "/problems/server.error",
+                      "title": "Something went wrong on the server",
+                      "status": 500,
+                      "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
+                      "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "FeatureErrors.NotLoaded",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "feature.not_loaded"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "feature.not_loaded": {
+                    "summary": "Feature flags not loaded",
+                    "value": {
+                      "type": "/problems/feature.not_loaded",
+                      "title": "Feature flags not loaded",
+                      "status": 503,
+                      "detail": "This server hasn't loaded the feature flag configuration yet. It retries every few seconds; send traffic to another server meanwhile.",
+                      "code": "feature.not_loaded",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }

@@ -40,9 +40,8 @@ internal static class FeatureManagementEndpoints
                 .WithDescription("Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetCurrentUserFeaturesQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<GetCurrentUserFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, CurrentUserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, CurrentUserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid));
 
             // GET api/v1/features/organizations/me, from Routes.Features.CurrentOrganization
             endpoints.MapGet("api/v1/features/organizations/me", static async (
@@ -55,9 +54,8 @@ internal static class FeatureManagementEndpoints
                 .WithDescription("Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetCurrentOrganizationFeaturesQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<GetCurrentOrganizationFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Invalid));
 
             // GET api/v1/features/organizations/{organizationId}, from Routes.Features.Organization
             endpoints.MapGet("api/v1/features/organizations/{organizationId}", static async (
@@ -70,9 +68,8 @@ internal static class FeatureManagementEndpoints
                 .WithDescription("Returns the organization's enabled, in-date feature overrides, grouped by feature area. An organization you're not a member of is a 404, the same as one that doesn't exist; a system admin can read any.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetOrganizationFeaturesQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<GetOrganizationFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, OrganizationErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid));
 
             // GET api/v1/features/users/{userId}, from Routes.Features.User
             endpoints.MapGet("api/v1/features/users/{userId}", static async (
@@ -86,9 +83,8 @@ internal static class FeatureManagementEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<SelfOrAdminFilter<GetUserFeaturesQuery>>()
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetUserFeaturesQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<GetUserFeaturesQuery>>()
                 .Produces<IDictionary<string, IEnumerable<FeatureViewModel>>>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, UserErrors.NotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden), typeof(RequestErrors.Invalid));
 
             // PUT api/v1/features/{featureId}/kill-switch, from Routes.Features.KillSwitch
             endpoints.MapPut("api/v1/features/{featureId}/kill-switch", static async (
@@ -114,9 +110,8 @@ internal static class FeatureManagementEndpoints
                 .WithDescription("Turns the feature on or off for one organization with { \"enabled\": bool }, overriding the global state for its members (a user's own override still wins), and returns the organization's state. Needs an admin of the organization, or a system admin: another member gets a 403, and an organization you're not a member of is a 404. Setting the state it already has succeeds, so the call is safe to retry.")
                 .RequireAuthorization()
                 .AddEndpointFilter<ValidationFilter<ToggleOrganizationFeatureCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<ToggleOrganizationFeatureCommand>>()
                 .Produces<FeatureOverrideState>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
 
             // PUT api/v1/features/{featureId}/users/{userId}, from Routes.Features.UserState
             endpoints.MapPut("api/v1/features/{featureId}/users/{userId}", static async (
@@ -128,9 +123,8 @@ internal static class FeatureManagementEndpoints
                 .WithDescription("Turns the feature on or off for one user with { \"enabled\": bool }, overriding the global and organization state for them, and returns the user's state. Needs an admin of an organization they belong to, or a system admin: a user you can see but don't manage is a 403, anyone else a 404. Setting the state the user already has succeeds, so the call is safe to retry.")
                 .RequireAuthorization()
                 .AddEndpointFilter<ValidationFilter<ToggleUserFeatureCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<ToggleUserFeatureCommand>>()
                 .Produces<FeatureOverrideState>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
 
             return app;
         }

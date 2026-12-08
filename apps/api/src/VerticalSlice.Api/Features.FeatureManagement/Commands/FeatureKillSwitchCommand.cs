@@ -25,11 +25,11 @@ using FeatureKillSwitchOutcome = Outcome<
 public sealed record FeatureKillSwitchCommand(
         [FromRoute] FeatureId FeatureId,
         [FromBody] FeatureKillSwitchDTO State
-    ) : ISystemAdminRequest, IUngatedRequest;
+    ) : ISystemAdminRequest, IControlPlaneRequest;
 
 public sealed class FeatureKillSwitchCommandHandler(
         IApplicationDbContext dbContext,
-        IFeatureEvaluator featureEvaluator,
+        IFeatureSnapshotLoader flags,
         IEventPublisher publisher
     ) : IRequestHandler<FeatureKillSwitchCommand, FeatureKillSwitchOutcome>
 {
@@ -59,8 +59,9 @@ public sealed class FeatureKillSwitchCommandHandler(
         if (saveError is { } failed)
             return failed.PassOn<FeatureKillSwitchOutcome>();
 
-        // The gate's kept answers are out of date: the new state applies from the next request, on every server.
-        await featureEvaluator.InvalidateAsync(cancellationToken);
+        // The save gave the version row a new token, so every server picks the change up at its next poll. Reloading
+        // here applies it on this server from the next request.
+        await flags.ReloadAsync(cancellationToken);
         await publisher.Publish(new InvalidateSystemWideCacheEvent(), cancellationToken);
 
         return StateOf(feature);

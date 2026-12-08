@@ -24,7 +24,7 @@ using LoginWithEmailOutcome = Outcome<
 )]
 public sealed record LoginWithEmailCommand(
         [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDTO
-    ) : INotReplayableRequest;
+    ) : INotReplayableRequest, IControlPlaneRequest;
 
 public sealed class LoginWithEmailCommandHandler(
         ITokenGeneratorService tokenGeneratorService,

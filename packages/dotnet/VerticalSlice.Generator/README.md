@@ -39,6 +39,7 @@ The type facts flow through a syntax provider, so editing one file re-collects t
 | ELG001–ELG004, ELG006–ELG008 | [`Diagnostics`](Diagnostics.cs) | Registration: missing route attribute, non-public request, a type generated code can't reference, not exactly one handler, an unusable filter or step, a well-known type renamed (update `WellKnownNames`) |
 | ELG016 | [`NamingRules`](NamingRules.cs) | `DTO` is written in capitals |
 | ELG017–ELG019 | [`ViewModelRules`](ViewModelRules.cs) | View models carry data out and never in |
+| ELG020–ELG022 | [`Diagnostics`](Diagnostics.cs) | Feature flags: never on an `IControlPlaneRequest`, a well-formed key, and requests sharing a key agree on it |
 | ET0001–ET0004, ET0006, ET0015 | [`ErrorHandlingAnalyzer`](ErrorHandlingAnalyzer.cs) | Errors are handled: exhaustive switches, a deconstructed error checked on the next statement, `PassOn` only to an outcome that lists every error |
 | ET0007–ET0013 | [`ErrorsAsValuesAnalyzer`](ErrorsAsValuesAnalyzer.cs) | Failure stays a value on a request's path: no `throw`, no `try`, no throwing or null-returning API (EF, `HttpClient`, `IDistributedCache`) outside an `[ErrorAdapter]` |
 | ET0014 | [`AccessDeclarationAnalyzer`](AccessDeclarationAnalyzer.cs) | Every routed request says who may call it |
@@ -55,7 +56,7 @@ The analyzers are `DiagnosticAnalyzer`s over `IOperation`, not syntax, so they s
    - [`RouteConstantReader`](../VerticalSlice.EndpointWriter/RouteConstantReader.cs) finds the route constant.
    - [`ResponseAnalyzer`](../VerticalSlice.EndpointWriter/ResponseAnalyzer.cs) turns the handler's `Outcome<T, ...>` and the `[FailsWith]` of its filters and steps into `.Produces...` calls, one per status. It reports **ELG005** when an error has no status.
 4. [`MappingsEmitter`](../VerticalSlice.EndpointWriter/MappingsEmitter.cs) writes `<ViewModel>.Mapping.cs` (an EF-translatable projection plus `From`) and `GeneratedMappings.cs`. **ELG009–ELG015** cover a mapping it can't write: no source member, a bad `Mapping` rule, an unsupported collection, nullability, a type that isn't partial or is nested, a setter the projection can't use.
-5. Any error stops the run, including **ELG020** (a feature with no `Features.<X>` folder). **Nothing is written on failure**, so a half-broken build never leaves half-written files. Otherwise it deletes its own files that are no longer produced and rewrites every target, unchanged ones included: the fresh timestamps tell MSBuild the step is up to date, and the stamp file is written last. It lists what it wrote in `-l:` so MSBuild can add new files to `Compile`.
+5. Any error stops the run, including **ELG023** (a feature with no `Features.<X>` folder). **Nothing is written on failure**, so a half-broken build never leaves half-written files. Otherwise it deletes its own files that are no longer produced and rewrites every target, unchanged ones included: the fresh timestamps tell MSBuild the step is up to date, and the stamp file is written last. It lists what it wrote in `-l:` so MSBuild can add new files to `Compile`.
 
 [`TypeNames`](../VerticalSlice.EndpointWriter/TypeNames.cs) shortens `global::` names when the short name still means the same type in that file. That keeps the committed files readable.
 
@@ -70,7 +71,7 @@ All in `apps/api/tests/VerticalSlice.Api.Tests.Integration`:
 | `Errors/ExhaustivenessTests.cs`, `OutcomeTests.cs` | The generated unions: arity, exhaustiveness, `PassOn` |
 | `GeneratedRegistrationsTests.cs`, `GeneratedMappingsTests.cs` | The API's actual generated output, read back through the running app's metadata |
 
-Not covered by tests: the writer's process-level behaviour (response-file parsing, write-nothing-on-failure, ELG020). The CI step that fails on drift in the committed files is the safety net. A test that runs `Program` against a temp directory would close the gap.
+Not covered by tests: the writer's process-level behaviour (response-file parsing, write-nothing-on-failure, ELG023). The CI step that fails on drift in the committed files is the safety net. A test that runs `Program` against a temp directory would close the gap.
 
 ## Changing it safely
 

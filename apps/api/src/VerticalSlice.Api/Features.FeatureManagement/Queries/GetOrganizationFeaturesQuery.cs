@@ -1,11 +1,11 @@
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
+using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using VerticalSlice.Api.Features.Organizations;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
-using VerticalSlice.Api.Features.UserManagement.Entities;
 namespace VerticalSlice.Api.Features.FeatureManagement.Queries;
 
 using GetOrganizationFeaturesOutcome = Outcome<
@@ -20,7 +20,7 @@ using GetOrganizationFeaturesOutcome = Outcome<
 )]
 public sealed record GetOrganizationFeaturesQuery(
         [FromRoute] OrganizationId OrganizationId
-    );
+    ) : IControlPlaneRequest;
 
 public sealed class GetOrganizationFeaturesQueryHandler(
         IApplicationDbContext dbContext,
@@ -39,29 +39,26 @@ public sealed class GetOrganizationFeaturesQueryHandler(
         if (!organizationVisible)
             return new OrganizationErrors.NotFound(request.OrganizationId);
 
-        // The organization's overrides are kept on its first member, its admin. No member means no organization:
-        // without this check it would look like one with no features.
-        (ApplicationUser admin, OrganizationErrors.NotFound? error) = await dbContext
+        // No member means no organization: without this check it would look like one with no features.
+        bool hasMembers = await dbContext
             .GetQueryable<OrganizationUser>()
-            .AsNoTracking()
-            .Where(organizationUser => organizationUser.OrganizationId == request.OrganizationId)
-            .OrderBy(organizationUser => organizationUser.CreatedOn)
-            .Select(organizationUser => organizationUser.User)
-            .FirstOrErrorAsync(
-                predicate: _ => true,
-                onMissing: () => new OrganizationErrors.NotFound(request.OrganizationId),
-                cancellationToken: cancellationToken);
+            .AnyAsync(organizationUser => organizationUser.OrganizationId == request.OrganizationId, cancellationToken);
 
-        if (error is OrganizationErrors.NotFound)
-            return error;
+        if (!hasMembers)
+            return new OrganizationErrors.NotFound(request.OrganizationId);
 
+        DateTime now = dateTimeService.UtcNow;
+
+        // The organization's own overrides, in their [StartsOnUtc, EndsOnUtc) window, the one the feature gate uses.
         FeatureViewModel[] features = await dbContext
             .GetQueryable<FeatureOverride>()
             .AsSplitQuery()
             .Where(featureOverride =>
-                featureOverride.UserId == admin.Id
-                && (featureOverride.StartsOnUtc != null && featureOverride.StartsOnUtc <= dateTimeService.UtcNow)
-                && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc >= dateTimeService.UtcNow)
+                featureOverride.Scope == FeatureScope.Organization
+                && featureOverride.OrganizationId == request.OrganizationId
+                && !featureOverride.Feature.IsDeprecated
+                && (featureOverride.StartsOnUtc == null || featureOverride.StartsOnUtc <= now)
+                && (featureOverride.EndsOnUtc == null || featureOverride.EndsOnUtc > now)
             )
             .ProjectToFeatureViewModel()
             .ToArrayAsync(cancellationToken);
