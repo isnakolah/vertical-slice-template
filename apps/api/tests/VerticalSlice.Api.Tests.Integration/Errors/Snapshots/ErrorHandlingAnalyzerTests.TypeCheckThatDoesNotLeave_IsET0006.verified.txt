@@ -1,0 +1,1 @@
+﻿ET0006 error 9:9 `var (value, error)`: 'if (error is TodoErrors.NotFound notFound)' must leave (return or throw); otherwise 'value' is read while it holds a default value

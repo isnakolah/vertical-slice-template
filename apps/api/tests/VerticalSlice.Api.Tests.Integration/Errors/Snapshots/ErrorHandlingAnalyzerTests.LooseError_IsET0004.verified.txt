@@ -1,0 +1,1 @@
+﻿ET0004 warning 6:26 `Loose`: 'Loose' should be nested in a static class named after its feature, such as 'TodoErrors'

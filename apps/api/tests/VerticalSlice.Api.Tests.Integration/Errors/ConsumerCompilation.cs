@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
 using VerticalSlice.Generator;
 
 namespace VerticalSlice.Api.Tests.Integration.Errors;
@@ -62,9 +64,24 @@ internal static class ConsumerCompilation
             .OrderBy(d => d.Location.SourceSpan.Start)
             .ThenBy(d => d.Id, StringComparer.Ordinal);
 
-        // TODO(human): turn each diagnostic into one line of the snapshot and join them with "\n".
-        throw new NotImplementedException();
+        return string.Join("\n", ordered.Select(DescribeOne));
     }
+
+    // "ET0006 error 9:47 `error is TodoErrors.NotFound notFound`: <message>". The position is 1-based and counts the
+    // prepended usings, so it moves only when the snippet does. The flagged code shows what fired without the reader
+    // counting lines, and the message is read invariantly so a machine's culture can't change the snapshot.
+    private static string DescribeOne(Diagnostic diagnostic)
+    {
+        LinePosition start = diagnostic.Location.GetLineSpan().StartLinePosition;
+        string flagged = diagnostic.Location.SourceTree?.GetText().ToString(diagnostic.Location.SourceSpan) ?? "";
+        string severity = diagnostic.Severity.ToString().ToLowerInvariant();
+
+        return $"{diagnostic.Id} {severity} {start.Line + 1}:{start.Character + 1} `{OneLine(flagged)}`: "
+            + diagnostic.GetMessage(CultureInfo.InvariantCulture);
+    }
+
+    // A flagged declaration can span lines; the snapshot keeps one finding per line.
+    private static string OneLine(string code) => string.Join(' ', code.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static async Task<ImmutableArray<Diagnostic>> AnalyzeCompilation(CSharpCompilation compilation, params DiagnosticAnalyzer[] analyzers)
     {

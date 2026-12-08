@@ -1,0 +1,1 @@
+﻿ET0006 error 9:9 `var (value, error)`: 'error is TodoErrors.NotFound notFound' doesn't cover every error 'error' can hold, so 'value' may be a default value; check 'if (error is not null)' and switch over it
