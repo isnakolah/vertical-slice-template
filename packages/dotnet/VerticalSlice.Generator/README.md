@@ -40,6 +40,7 @@ The type facts flow through a syntax provider, so editing one file re-collects t
 | ELG016 | [`NamingRules`](NamingRules.cs) | `DTO` is written in capitals |
 | ELG017–ELG019 | [`ViewModelRules`](ViewModelRules.cs) | View models carry data out and never in |
 | ELG020–ELG022 | [`Diagnostics`](Diagnostics.cs) | Feature flags: never on an `IControlPlaneRequest`, a well-formed key, and requests sharing a key agree on it |
+| ELG024 | [`FeatureKeyAnalyzer`](FeatureKeyAnalyzer.cs) | A feature flag's key is a `const` in `FeatureKeys`, never a literal. An analyzer, as the generator only sees the key's value |
 | ET0001–ET0004, ET0006, ET0015 | [`ErrorHandlingAnalyzer`](ErrorHandlingAnalyzer.cs) | Errors are handled: exhaustive switches, a deconstructed error checked on the next statement, `PassOn` only to an outcome that lists every error |
 | ET0007–ET0013 | [`ErrorsAsValuesAnalyzer`](ErrorsAsValuesAnalyzer.cs) | Failure stays a value on a request's path: no `throw`, no `try`, no throwing or null-returning API (EF, `HttpClient`, `IDistributedCache`) outside an `[ErrorAdapter]` |
 | ET0014 | [`AccessDeclarationAnalyzer`](AccessDeclarationAnalyzer.cs) | Every routed request says who may call it |

@@ -14,7 +14,7 @@ using TodoCreateOutcome = Outcome<
     RequestErrors.Invalid>;
 
 [Authorize]
-[FeatureFlag("Features.Todos.TodoCreate", FeatureKind.Operational)]
+[FeatureFlag(FeatureKeys.Todos.Create, FeatureKind.Operational)]
 [CreateCommand(
     route: Routes.Todos.Collection,
     summary: "Create a todo",

@@ -7,8 +7,9 @@ namespace VerticalSlice.Kernel;
 /// </summary>
 /// <param name="key">
 /// The flag's name in the Feature table, such as <c>"Todos.Create"</c>: letters, digits, <c>_</c> and <c>-</c>, in
-/// segments joined by dots (ELG021). Written out, never derived from the class, so renaming code can't change it. A
-/// key that stops being declared is archived, not deleted, and keeps its stored state.
+/// segments joined by dots (ELG021). Pass a <c>const</c> declared in a class named <c>FeatureKeys</c>, such as
+/// <c>FeatureKeys.Todos.Complete</c>, never a literal (ELG024): the value is written once, by hand, so renaming code
+/// can't change it. A key that stops being declared is archived, not deleted, and keeps its stored state.
 /// </param>
 /// <param name="kind">What the flag is for, which decides its default. See <see cref="FeatureKind"/>.</param>
 /// <param name="group">The group stored with the feature. Synced at every startup.</param>

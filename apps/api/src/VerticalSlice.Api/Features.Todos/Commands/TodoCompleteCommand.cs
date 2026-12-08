@@ -13,7 +13,7 @@ using TodoCompleteOutcome = Outcome<
     PersistenceErrors.SaveFailed>;
 
 [Authorize]
-[FeatureFlag("Features.Todos.TodoComplete", FeatureKind.Operational)]
+[FeatureFlag(FeatureKeys.Todos.Complete, FeatureKind.Operational)]
 [ActionCommand(
     route: Routes.Todos.Complete,
     summary: "Complete a todo",

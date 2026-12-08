@@ -1,4 +1,3 @@
-using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.Todos.Entities;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,7 +9,7 @@ using TodoGetByIdOutcome = Outcome<
     TodoErrors.NotFound>;
 
 [Authorize]
-[FeatureFlag("Features.Todos.TodoGetById", FeatureKind.Operational)]
+[FeatureFlag(FeatureKeys.Todos.GetById, FeatureKind.Operational)]
 [Query(
     route: Routes.Todos.Item,
     summary: "Get a todo by ID",

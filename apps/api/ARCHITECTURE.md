@@ -132,7 +132,7 @@ A filter or step applies to a request only when the request satisfies the step's
 
 To add a step: write the class, constrain it (or add `[AppliesWhenImplemented]`), list it in `PipelineConfiguration.cs`, build, and commit the regenerated endpoint files.
 
-**Feature flags** are opt-in: a request carries `[FeatureFlag(key, kind)]` or is never gated, and one marked `IControlPlaneRequest` (sign-in, refresh, logout, the feature endpoints) can't carry one. Each server holds every flag in an immutable `FeatureSnapshot` and the gate decides from it with `FeatureRules.Decide`, with no I/O. Any save that changes a `Feature` or `FeatureOverride` writes a new token to the `FeatureConfigurationVersion` row in the same transaction; `FeatureSnapshotLoader` reads that row every `FeatureFlags:PollInterval` and reloads when it moved, and the toggle handlers reload at once. A failed read keeps the last snapshot; before the first load, flags take their declared default and `/health/ready` answers 503. [ADR 0005](../../docs/adr/0005-feature-flag-snapshot.md) has the reasoning.
+**Feature flags** are opt-in: a request carries `[FeatureFlag(FeatureKeys.<Feature>.<Name>, kind)]` or is never gated, and one marked `IControlPlaneRequest` (sign-in, refresh, logout, the feature endpoints) can't carry one. Each server holds every flag in an immutable `FeatureSnapshot` and the gate decides from it with `FeatureRules.Decide`, with no I/O. Any save that changes a `Feature` or `FeatureOverride` writes a new token to the `FeatureConfigurationVersion` row in the same transaction; `FeatureSnapshotLoader` reads that row every `FeatureFlags:PollInterval` and reloads when it moved, and the toggle handlers reload at once. A failed read keeps the last snapshot; before the first load, flags take their declared default and `/health/ready` answers 503. [ADR 0005](../../docs/adr/0005-feature-flag-snapshot.md) has the reasoning.
 
 Domain events are raised on entities (`IHasDomainEvent`) and published after `SaveChangesAsync` through `IEventPublisher`. The generated publisher runs each event's handlers in parallel on a background task with its own scope; failures are logged, never returned to the client.
 
@@ -195,6 +195,7 @@ Build diagnostics replace the old startup checks:
 - `ELG007` (error): a type listed in `[EndpointFilters]` or `[PipelineSteps]` isn't an accessible, non-abstract open generic of the right shape.
 - `ELG008` (error): a type the generator or endpoint writer finds by name (listed in `WellKnownNames` in `packages/dotnet/VerticalSlice.Generator/TypeFacts.cs`) isn't in the compilation, usually after a rename. Update the name there.
 - `ELG023` (error, from the endpoint writer): none of a feature's requests is in a `Features.<Feature>` folder, so its `<Feature>Endpoints.cs` has nowhere to go. Move them there; nothing is written until it's fixed.
+- `ELG024` (error, an analyzer): a `[FeatureFlag]` key isn't a `const` declared in `FeatureKeys` (or a class nested in it). Add the key to `Features.<Feature>/FeatureKeys.cs` and name that constant.
 
 `GeneratedRegistrationsTests` scans the assembly with reflection and fails if the generated code misses anything.
 
