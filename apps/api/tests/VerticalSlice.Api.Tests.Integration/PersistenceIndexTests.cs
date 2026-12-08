@@ -19,19 +19,20 @@ public class PersistenceIndexTests
         return context.GetService<IDesignTimeModel>().Model;
     }
 
-    [Fact(DisplayName = "FeatureOverride: the gate's lookup has an index with no filter, holding every column it reads")]
-    public void FeatureOverride_lookup_index_is_unfiltered_and_covering()
+    [Fact(DisplayName = "FeatureOverride: at most one live override per target, checked for every scope")]
+    public void FeatureOverride_target_is_unique_among_live_rows()
     {
         IEntityType entity = Model().FindEntityType(typeof(FeatureOverride))!;
 
-        IIndex lookup = entity.GetIndexes().Single(index => index.Name == "IX_FeatureOverride_Lookup");
+        IIndex target = entity.GetIndexes().Single(index => index.IsUnique);
 
-        lookup.Properties.Select(property => property.Name).Should().Equal(
+        target.Properties.Select(property => property.Name).Should().Equal(
             nameof(FeatureOverride.FeatureId), nameof(FeatureOverride.Scope), nameof(FeatureOverride.OrganizationId), nameof(FeatureOverride.UserId));
-        lookup.IsUnique.Should().BeFalse();
-        lookup.GetFilter().Should().BeNull(because: "a filter that OrganizationId and UserId are both set leaves out every organization and user override");
-        lookup.GetIncludeProperties().Should().BeEquivalentTo(
-            nameof(FeatureOverride.IsEnabled), nameof(FeatureOverride.StartsOnUtc), nameof(FeatureOverride.EndsOnUtc), nameof(FeatureOverride.IsDeleted));
+        // SQL Server's default filter for nullable columns, that both are set, would leave every organization and user
+        // override unchecked, as each sets only one of them.
+        target.GetFilter().Should().Be("[IsDeleted] = 0");
+        entity.GetIndexes().Should().NotContain(index => index.Name == "IX_FeatureOverride_Lookup",
+            because: "the gate decides from memory, so nothing reads overrides per request");
     }
 
     [Fact(DisplayName = "FeatureOverride: a user's overrides are found by an index on UserId")]

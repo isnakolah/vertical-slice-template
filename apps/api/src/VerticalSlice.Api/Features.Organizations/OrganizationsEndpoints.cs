@@ -7,7 +7,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using VerticalSlice.Api.Features.FeatureManagement;
 using VerticalSlice.Api.Features.Organizations;
 using VerticalSlice.Api.Features.Organizations.Commands;
 using VerticalSlice.Api.Features.Organizations.Queries;
@@ -38,10 +37,9 @@ internal static class OrganizationsEndpoints
                 .WithDescription("Creates an organization with the caller as its admin, and returns it with its URL in Location. A 409 names each of the slug, contact email and contact phone that another organization already uses.")
                 .RequireAuthorization()
                 .AddEndpointFilter<ValidationFilter<OrganizationCreateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<OrganizationCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<OrganizationCreateCommand>>()
                 .Produces<OrganizationViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // GET api/v1/organizations/{id}, from Routes.Organizations.Item
             endpoints.MapGet("api/v1/organizations/{id}", static async (
@@ -55,9 +53,8 @@ internal static class OrganizationsEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<GetOrganizationByIdQuery>>()
                 .AddEndpointFilter<ValidationFilter<GetOrganizationByIdQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<GetOrganizationByIdQuery>>()
                 .Produces<OrganizationViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid));
 
             // POST api/v1/organizations/{organizationId}/members, from Routes.Organizations.Members
             endpoints.MapPost("api/v1/organizations/{organizationId}/members", static async (
@@ -70,10 +67,9 @@ internal static class OrganizationsEndpoints
                 .RequireAuthorization()
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<ValidationFilter<OrganizationUserCreateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<OrganizationUserCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<OrganizationUserCreateCommand>>()
                 .Produces<OrganizationMemberViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RoleNotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RoleNotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             return app;
         }

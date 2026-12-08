@@ -13,7 +13,7 @@ using GetCurrentUserFeaturesOutcome = Outcome<
     summary: "Get current user's active features.",
     description: "Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name."
 )]
-public sealed record GetCurrentUserFeaturesQuery;
+public sealed record GetCurrentUserFeaturesQuery : IControlPlaneRequest;
 
 public sealed class GetCurrentUserFeaturesQueryHandler(
         ICurrentUserService currentUserService,

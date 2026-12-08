@@ -16,6 +16,7 @@ using TodoPatchOutcome = Outcome<
     RequestErrors.Invalid>;
 
 [Authorize]
+[FeatureFlag("Features.Todos.TodoPatch", FeatureKind.Operational)]
 [PatchCommand(
     route: Routes.Todos.Item,
     summary: "Update part of a todo",

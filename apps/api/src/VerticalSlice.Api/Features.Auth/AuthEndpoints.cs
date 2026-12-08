@@ -12,7 +12,6 @@ using VerticalSlice.Api.Features.Auth.Commands;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Auth.Queries;
 using VerticalSlice.Api.Features.Auth.ViewModels;
-using VerticalSlice.Api.Features.FeatureManagement;
 
 namespace VerticalSlice.Api;
 
@@ -39,9 +38,8 @@ internal static class AuthEndpoints
                 .WithDescription("Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist. The right password for an account that isn't active is a 401 auth.account_inactive.")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<ValidationFilter<LoginWithEmailCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<LoginWithEmailCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.InvalidCredentials, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
 
             // POST api/v1/auth/login/{provider}, from Routes.Auth.LoginWithProvider
             endpoints.MapPost("api/v1/auth/login/{provider}", static async (
@@ -53,9 +51,8 @@ internal static class AuthEndpoints
                 .WithDescription("Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns an access token, a refresh token and the user.")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<ValidationFilter<LoginWithProviderCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<LoginWithProviderCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.ProviderProfileIncomplete, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable, AuthErrors.ProviderProfileIncomplete, AuthErrors.AccountInactive, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
 
             // POST api/v1/auth/logout, from Routes.Auth.Logout
             endpoints.MapPost("api/v1/auth/logout", static async (
@@ -67,9 +64,8 @@ internal static class AuthEndpoints
                 .WithDescription("Revokes all of the current user's refresh tokens and answers 204, also when there was nothing left to revoke, so the call is safe to retry. Access tokens already issued keep working until they expire.")
                 .RequireAuthorization()
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
-                .AddEndpointFilter<FeatureGateFilter<LogoutCurrentUserCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<LogoutCurrentUserCommand>>()
-                .ProducesErrors<Outcome<Done, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<Done, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // POST api/v1/auth/refresh, from Routes.Auth.Refresh
             endpoints.MapPost("api/v1/auth/refresh", static async (
@@ -81,9 +77,8 @@ internal static class AuthEndpoints
                 .WithDescription("Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again.")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<ValidationFilter<RefreshAccessTokenCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<RefreshAccessTokenCommand>>()
                 .Produces<LoginResponseDTO>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<LoginResponseDTO, AuthErrors.RefreshTokenInvalid, AuthErrors.TokenSigningFailed, AuthErrors.SessionNotSaved, RequestErrors.Invalid>>(typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
 
             // POST api/v1/permissions, from Routes.Permissions.Collection
             endpoints.MapPost("api/v1/permissions", static async (
@@ -96,10 +91,9 @@ internal static class AuthEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<SystemAdminFilter<PermissionCreateCommand>>()
                 .AddEndpointFilter<ValidationFilter<PermissionCreateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<PermissionCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionCreateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNameTaken, AuthErrors.RoleNotFound, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNameTaken, AuthErrors.RoleNotFound, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // GET api/v1/permissions/{id}, from Routes.Permissions.Item
             endpoints.MapGet("api/v1/permissions/{id}", static async (
@@ -112,9 +106,8 @@ internal static class AuthEndpoints
                 .WithDescription("Returns a permission, with its version in ETag. Send that ETag in If-Match when you update it.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<PermissionGetByIdQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<PermissionGetByIdQuery>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid));
 
             // PUT api/v1/permissions/{id}, from Routes.Permissions.Item
             endpoints.MapPut("api/v1/permissions/{id}", static async (
@@ -127,9 +120,8 @@ internal static class AuthEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<SystemAdminFilter<PermissionUpdateCommand>>()
                 .AddEndpointFilter<ValidationFilter<PermissionUpdateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<PermissionUpdateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden));
 
             // PATCH api/v1/permissions/{id}, from Routes.Permissions.Item
             endpoints.MapPatch("api/v1/permissions/{id}", static async (
@@ -143,10 +135,9 @@ internal static class AuthEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<SystemAdminFilter<PermissionPatchCommand>>()
                 .AddEndpointFilter<ValidationFilter<PermissionPatchCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<PermissionPatchCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionPatchCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // POST api/v1/permissions/{id}/activate, from Routes.Permissions.Activate
             endpoints.MapPost("api/v1/permissions/{id}/activate", static async (
@@ -158,10 +149,9 @@ internal static class AuthEndpoints
                 .WithDescription("Activates the permission and returns it. A permission that's already active is returned unchanged, so the call is safe to retry. Only a system admin can; anyone else gets a 403.")
                 .RequireAuthorization()
                 .AddEndpointFilter<SystemAdminFilter<PermissionActivateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<PermissionActivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionActivateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // POST api/v1/permissions/{id}/deactivate, from Routes.Permissions.Deactivate
             endpoints.MapPost("api/v1/permissions/{id}/deactivate", static async (
@@ -173,10 +163,9 @@ internal static class AuthEndpoints
                 .WithDescription("Deactivates the permission and returns it. A permission that's already inactive is returned unchanged, so the call is safe to retry. Only a system admin can; anyone else gets a 403.")
                 .RequireAuthorization()
                 .AddEndpointFilter<SystemAdminFilter<PermissionDeactivateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<PermissionDeactivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionDeactivateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // POST api/v1/roles, from Routes.Roles.Collection
             endpoints.MapPost("api/v1/roles", static async (
@@ -189,10 +178,9 @@ internal static class AuthEndpoints
                 .RequireAuthorization()
                 .AddEndpointFilter<SystemAdminFilter<RoleCreateCommand>>()
                 .AddEndpointFilter<ValidationFilter<RoleCreateCommand>>()
-                .AddEndpointFilter<FeatureGateFilter<RoleCreateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<RoleCreateCommand>>()
                 .Produces<RoleViewModel>(StatusCodes.Status201Created)
-                .ProducesErrors<Outcome<RoleViewModel, AuthErrors.OrganizationNotFound, AuthErrors.RoleNameTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
+                .ProducesErrors<Outcome<RoleViewModel, AuthErrors.OrganizationNotFound, AuthErrors.RoleNameTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused));
 
             // GET api/v1/roles/{id}, from Routes.Roles.Item
             endpoints.MapGet("api/v1/roles/{id}", static async (
@@ -205,9 +193,8 @@ internal static class AuthEndpoints
                 .WithDescription("Returns a role of an organization you belong to, with its version in ETag; a system admin can read any. Another organization's role is a 404.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<RoleGetByIdQuery>>()
-                .AddEndpointFilter<FeatureGateFilter<RoleGetByIdQuery>>()
                 .Produces<RoleViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<RoleViewModel, AuthErrors.NoSuchRole>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+                .ProducesErrors<Outcome<RoleViewModel, AuthErrors.NoSuchRole>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid));
 
             return app;
         }

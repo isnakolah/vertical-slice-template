@@ -16,7 +16,7 @@ using LogoutCurrentUserOutcome = Outcome<
     summary: "Sign out the current user",
     description: "Revokes all of the current user's refresh tokens and answers 204, also when there was nothing left to revoke, so the call is safe to retry. Access tokens already issued keep working until they expire."
 )]
-public sealed record LogoutCurrentUserCommand;
+public sealed record LogoutCurrentUserCommand : IControlPlaneRequest;
 
 public sealed class LogoutCommandHandler(
         IApplicationDbContext dbContext,

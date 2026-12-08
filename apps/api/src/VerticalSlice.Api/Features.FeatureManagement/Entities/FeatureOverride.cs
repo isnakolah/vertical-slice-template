@@ -6,7 +6,7 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Entities;
 
 [StrongId] public readonly partial record struct FeatureOverrideId;
 
-public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideId>, IVersioned
+public sealed class FeatureOverride : IAuditableEntity<FeatureOverrideId>, IVersioned, IFeatureConfiguration
 {
     private FeatureOverride()
     {

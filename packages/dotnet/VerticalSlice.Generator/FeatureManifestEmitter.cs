@@ -5,8 +5,9 @@ using Microsoft.CodeAnalysis.CSharp;
 namespace VerticalSlice.Generator;
 
 /// <summary>
-/// Emits the list of gated requests. Keys are written to the Feature table at startup and read
-/// back by GetUserFeaturesQuery, so the key format here must not change.
+/// Emits the inventory of declared feature flags: one entry per request with a <c>[FeatureFlag]</c>. Startup writes a
+/// Feature row for each key and archives the rows of keys no longer listed. Requests without the attribute aren't
+/// listed, and aren't gated.
 /// </summary>
 internal static class FeatureManifestEmitter
 {
@@ -28,15 +29,13 @@ internal static class FeatureManifestEmitter
                 [
             """);
 
-        foreach (TypeFacts? type in types.Where(IsFeature))
+        foreach (TypeFacts type in types.Where(IsFlagged))
         {
-            string key = type.Feature?.Key ?? DefaultKey(type);
-            string group = type.Feature?.Group is { } value ? Literal(value) : "null";
-            // A request without [FeatureMetadata] starts enabled: only the attribute can say otherwise.
-            string enabledByDefault = (type.Feature?.EnabledByDefault ?? true) ? "true" : "false";
-            string description = type.Feature?.Description is { } text ? Literal(text) : "null";
+            FeatureFacts feature = type.Feature!;
+            string group = feature.Group is { } value ? Literal(value) : "null";
+            string description = feature.Description is { } text ? Literal(text) : "null";
 
-            source.AppendLine($"        new(typeof({type.Display}), {Literal(key)}, {group}, {enabledByDefault}, {description}),");
+            source.AppendLine($"        new(typeof({type.Display}), {Literal(feature.Key)}, FeatureKind.{feature.Kind}, {group}, {description}),");
         }
 
         source.AppendLine("""
@@ -47,30 +46,9 @@ internal static class FeatureManifestEmitter
         return source.ToString();
     }
 
-    private static bool IsFeature(TypeFacts type) =>
-        type is { IsClass: true, IsConcrete: true, IsReferenceable: true, IsOpenGeneric: false }
-        // A routed request answered by an Outcome is a plain record: its route is what makes it a feature.
-        && (type.Implementing(WellKnownNames.Request).Any() || type.Route is not null);
-
-    // Features.{area}.{name}, where area is the namespace segment after "Features".
-    private static string DefaultKey(TypeFacts type)
-    {
-        string[] parts = type.Namespace.Split('.');
-        string area = "App";
-
-        for (int i = 0; i < parts.Length - 1; i++)
-        {
-            if (parts[i] == "Features")
-            {
-                area = parts[i + 1];
-                break;
-            }
-        }
-
-        string name = type.Name.Replace("Command", "").Replace("Query", "");
-
-        return $"Features.{area}.{name}";
-    }
+    /// <summary>A request that declares a flag, in a form generated code can name.</summary>
+    public static bool IsFlagged(TypeFacts type) =>
+        type is { Feature: not null, IsClass: true, IsConcrete: true, IsReferenceable: true, IsOpenGeneric: false };
 
     private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, quote: true);
 }

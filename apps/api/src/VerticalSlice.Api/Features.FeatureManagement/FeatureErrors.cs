@@ -27,12 +27,19 @@ public static class FeatureErrors
     }
 
     /// <summary>
-    /// No feature is registered under the name being evaluated. Handled where it's found (the feature counts as off):
-    /// never sent to a client.
+    /// The flag configuration couldn't be read from the database. Handled where it's found: the server keeps deciding from
+    /// the snapshot it has, and tries again at its next poll. Never sent to a client.
     /// </summary>
-    public sealed record NotRegistered(string Name)
-        : NotFoundError(Prefix + "not_registered", "Feature not registered")
+    public sealed record ConfigurationUnavailable(Exception Cause)
+        : UnavailableError(Prefix + "configuration_unavailable", "Feature configuration unavailable", Cause)
     {
-        public override string Detail => $"No feature is registered under the name '{Name}'.";
+        public override string Detail => "The feature flag configuration couldn't be read from the database.";
+    }
+
+    /// <summary>This server hasn't loaded the flags yet, so it isn't ready for traffic. Only /health/ready answers with it.</summary>
+    public sealed record NotLoaded()
+        : UnavailableError(Prefix + "not_loaded", "Feature flags not loaded")
+    {
+        public override string Detail => "This server hasn't loaded the feature flag configuration yet. It retries every few seconds; send traffic to another server meanwhile.";
     }
 }

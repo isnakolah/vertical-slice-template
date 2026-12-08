@@ -13,7 +13,7 @@ using GetCurrentOrganizationFeaturesOutcome = Outcome<
     summary: "Retrieves all feature flags for the current organization.",
     description: "Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context."
 )]
-public sealed record GetCurrentOrganizationFeaturesQuery;
+public sealed record GetCurrentOrganizationFeaturesQuery : IControlPlaneRequest;
 
 public sealed class GetCurrentOrganizationFeaturesQueryHandler(
         ICurrentUserService currentUserService,

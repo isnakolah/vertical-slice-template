@@ -1,4 +1,3 @@
-using VerticalSlice.Api.Features.FeatureManagement.Events;
 using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
@@ -129,8 +128,6 @@ public sealed record Organization : IAuditableEntity<OrganizationId>, IVersioned
         orgUser.IsAdmin = true;
 
         OrganizationUsers.Add(orgUser);
-        
-        Events.Add(new SetupOrganizationAdminFeatureOverridesEvent(this, user));
     }
 
     public bool RemoveUser(OrganizationUser user) => OrganizationUsers.Remove(user);

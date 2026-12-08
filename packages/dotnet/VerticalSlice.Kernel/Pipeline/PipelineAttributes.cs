@@ -32,13 +32,22 @@ public sealed class AppliesWhenImplementedAttribute(Type openGeneric) : Attribut
 }
 
 /// <summary>
-/// The opposite: leaves out requests that implement <paramref name="marker"/>, and their OpenAPI operations with it, such
-/// as the kill switch, which the feature gate must never close.
+/// The opposite: leaves out requests that implement <paramref name="marker"/>, and their OpenAPI operations with it.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class SkipsWhenImplementedAttribute(Type marker) : Attribute
 {
     public Type Marker { get; } = marker;
+}
+
+/// <summary>
+/// Applies a filter or step only to requests that carry <paramref name="attribute"/>, such as the feature gate, which
+/// wraps only requests with a <see cref="FeatureFlagAttribute"/>. The attribute must be on the request type itself.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class AppliesWhenAttributedAttribute(Type attribute) : Attribute
+{
+    public Type Attribute { get; } = attribute;
 }
 
 /// <summary>

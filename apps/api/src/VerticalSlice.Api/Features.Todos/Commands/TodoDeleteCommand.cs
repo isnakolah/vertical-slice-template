@@ -12,6 +12,7 @@ using TodoDeleteOutcome = Outcome<
     PersistenceErrors.SaveFailed>;
 
 [Authorize]
+[FeatureFlag("Features.Todos.TodoDelete", FeatureKind.Operational)]
 [DeleteCommand(
     route: Routes.Todos.Item,
     summary: "Delete a todo",
