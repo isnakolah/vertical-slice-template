@@ -36,9 +36,13 @@ public class MappingsEmitterTests
         """;
 
     // ---- What's emitted ------------------------------------------------------------------------------
+    //
+    // Each case snapshots the whole file it emits (Snapshots/MappingsEmitterTests.*.verified.txt), so a change to
+    // any line shows up as a diff to review. A Should() left beside a snapshot states a rule the snapshot alone
+    // wouldn't explain.
 
     [Fact]
-    public void Members_MapByName_AndEnumsBecomeStrings()
+    public Task Members_MapByName_AndEnumsBecomeStrings()
     {
         string source = MappingOf("OrderDTO", """
             public enum Status { Open, Closed }
@@ -46,15 +50,11 @@ public class MappingsEmitterTests
             public sealed partial record OrderDTO : IViewModel<Order> { public int Id { get; init; } public string Status { get; init; } = ""; public string? Note { get; init; } }
             """);
 
-        source.Should().Contain("Id = from.Id,")
-            .And.Contain("Status = from.Status.ToString(),")
-            .And.Contain("Note = from.Note,")
-            .And.Contain("ProjectToOrderDTO()")
-            .And.Contain("ToOrderDTO()");
+        return Verify(source);
     }
 
     [Fact]
-    public void Members_Flatten_ThroughNavigations()
+    public Task Members_Flatten_ThroughNavigations()
     {
         string source = MappingOf("OrderDTO", """
             public sealed class Customer : IBaseEntity { public string Name { get; init; } = ""; }
@@ -62,11 +62,11 @@ public class MappingsEmitterTests
             public sealed partial record OrderDTO : IViewModel<Order> { public string CustomerName { get; init; } = ""; }
             """);
 
-        source.Should().Contain("CustomerName = from.Customer.Name,");
+        return Verify(source);
     }
 
     [Fact]
-    public void StrongIds_BecomeStrings_AndNullableOnesStayNull()
+    public Task StrongIds_BecomeStrings_AndNullableOnesStayNull()
     {
         string source = MappingOf("OrderDTO", """
             [StrongId] public readonly partial record struct OrderId;
@@ -74,12 +74,13 @@ public class MappingsEmitterTests
             public sealed partial record OrderDTO : IViewModel<Order> { public string Id { get; init; } = ""; public string? ParentId { get; init; } }
             """);
 
-        source.Should().Contain("Id = (string)from.Id,")
-            .And.Contain("ParentId = from.ParentId == null ? null : (string)from.ParentId.GetValueOrDefault(),", "EF reads .Value as a non-nullable column, which throws on NULL");
+        source.Should().Contain("ParentId = from.ParentId == null ? null : (string)from.ParentId.GetValueOrDefault(),", "EF reads .Value as a non-nullable column, which throws on NULL");
+
+        return Verify(source);
     }
 
     [Fact]
-    public void Rules_ReplaceConvention_ForTheMembersTheyAssign()
+    public Task Rules_ReplaceConvention_ForTheMembersTheyAssign()
     {
         string source = MappingOf("OrderDTO", """
             public sealed class Order : IBaseEntity { public int Id { get; init; } public string Name { get; init; } = ""; }
@@ -92,13 +93,13 @@ public class MappingsEmitterTests
             }
             """);
 
-        source.Should().Contain("Title = order.Name.ToUpper(),", "a rule is copied as written, with its own parameter name")
-            .And.Contain("Id = order.Id,")
-            .And.Contain("public static OrderDTO From(Order order)");
+        source.Should().Contain("Title = order.Name.ToUpper(),", "a rule is copied as written, with its own parameter name");
+
+        return Verify(source);
     }
 
     [Fact]
-    public void NestedCollections_AreInlinedInSql_AndCallFromInMemory()
+    public Task NestedCollections_AreInlinedInSql_AndCallFromInMemory()
     {
         string source = MappingOf("OrderDTO", """
             public sealed class Line : IBaseEntity { public string Sku { get; init; } = ""; }
@@ -111,15 +112,15 @@ public class MappingsEmitterTests
             public sealed partial record OrderDTO : IViewModel<Order> { public LineDTO[] Lines { get; init; } = []; }
             """);
 
-        (string? projection, string? inMemory) = Split(source);
+        (string? projection, _) = Split(source);
 
-        projection.Should().Contain("Lines = from.Lines.Select(line => new LineDTO")
-            .And.Contain("Code = line.Sku,", "the nested DTO's rule reads from the element, not from its own 'from'");
-        inMemory.Should().Contain("Lines = from.Lines.Select(line => global::LineDTO.From(line)).ToArray(),");
+        projection.Should().Contain("Code = line.Sku,", "the nested DTO's rule reads from the element, not from its own 'from'");
+
+        return Verify(source);
     }
 
     [Fact]
-    public void ToDTOCalls_InRules_AreInlinedInSql_AndKeptInMemory()
+    public Task ToDTOCalls_InRules_AreInlinedInSql_AndKeptInMemory()
     {
         string source = MappingOf("OrderDTO", """
             public sealed class Line : IBaseEntity { public string Sku { get; init; } = ""; public bool IsFirst { get; init; } }
@@ -132,22 +133,20 @@ public class MappingsEmitterTests
             }
             """);
 
-        (string? projection, string? inMemory) = Split(source);
-
-        projection.Should().Contain("First = from.Lines.Where(l => l.IsFirst).Select(l => new LineDTO")
-            .And.Contain("Sku = l.Sku,");
-        inMemory.Should().Contain("First = from.Lines.Where(l => l.IsFirst).Select(l => l.ToLineDTO()).FirstOrDefault(),");
+        return Verify(source);
     }
 
     [Fact]
-    public void MapIgnore_LeavesTheMemberOut()
+    public Task MapIgnore_LeavesTheMemberOut()
     {
         string source = MappingOf("OrderDTO", """
             public sealed class Order : IBaseEntity { public int Id { get; init; } }
             public sealed partial record OrderDTO : IViewModel<Order> { public int Id { get; init; } [MapIgnore] public string Group { get; set; } = ""; }
             """);
 
-        source.Should().NotContain("Group =");
+        source.Should().NotContain("Group =", "an absence is easy to miss in a snapshot");
+
+        return Verify(source);
     }
 
     [Fact]
@@ -274,7 +273,7 @@ public class MappingsEmitterTests
     // ---- Mapping by hand ------------------------------------------------------------------------------
 
     [Fact]
-    public void HandWrittenFrom_IsLeftOut_AndTheRestIsStillGenerated()
+    public Task HandWrittenFrom_IsLeftOut_AndTheRestIsStillGenerated()
     {
         string source = MappingOf("OrderViewModel", """
             public sealed class Order : IBaseEntity { public int Id { get; init; } }
@@ -288,6 +287,8 @@ public class MappingsEmitterTests
         source.Should().Contain("Projection =", "only From is written by hand")
             .And.NotContain("public static OrderViewModel From(")
             .And.Contain("public OrderViewModel ToOrderViewModel() => OrderViewModel.From(from);", "the extension calls the hand-written From");
+
+        return Verify(source);
     }
 
     [Fact]

@@ -1,0 +1,13 @@
+﻿{
+  Status: 405,
+  ContentType: application/problem+json,
+  Allow: GET, POST,
+  Body: {
+    type: /problems/request.method_not_allowed,
+    title: Method not allowed,
+    status: 405,
+    detail: This path doesn't take this method. Use one of the methods in the Allow header.,
+    code: request.method_not_allowed,
+    traceId: {Scrubbed}
+  }
+}

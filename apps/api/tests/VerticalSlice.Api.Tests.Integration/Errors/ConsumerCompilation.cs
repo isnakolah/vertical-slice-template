@@ -45,6 +45,23 @@ internal static class ConsumerCompilation
     public static Task<ImmutableArray<Diagnostic>> AnalyzeAccess(string source) =>
         AnalyzeCompilation(Create(Usings + source, withApp: true), new AccessDeclarationAnalyzer());
 
+    /// <summary>
+    /// The findings as the text a snapshot test approves: one line per diagnostic, in source order, so a change to
+    /// which rule fires, where, or what it tells the developer is a diff to review.
+    /// </summary>
+    public static string Describe(ImmutableArray<Diagnostic> diagnostics)
+    {
+        if (diagnostics.IsEmpty)
+            return "(no findings)";
+
+        IEnumerable<Diagnostic> ordered = diagnostics
+            .OrderBy(d => d.Location.SourceSpan.Start)
+            .ThenBy(d => d.Id, StringComparer.Ordinal);
+
+        // TODO(human): turn each diagnostic into one line of the snapshot and join them with "\n".
+        throw new NotImplementedException();
+    }
+
     private static async Task<ImmutableArray<Diagnostic>> AnalyzeCompilation(CSharpCompilation compilation, params DiagnosticAnalyzer[] analyzers)
     {
         Diagnostic[] errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();

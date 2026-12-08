@@ -1,0 +1,13 @@
+﻿{
+  Status: 401,
+  ContentType: application/problem+json,
+  WwwAuthenticate: Bearer,
+  Body: {
+    type: /problems/request.unauthenticated,
+    title: Authentication required,
+    status: 401,
+    detail: The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.,
+    code: request.unauthenticated,
+    traceId: {Scrubbed}
+  }
+}

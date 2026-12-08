@@ -1,0 +1,17 @@
+﻿{
+  Status: 400,
+  ContentType: application/problem+json,
+  Body: {
+    type: /problems/request.invalid,
+    title: The request is invalid,
+    status: 400,
+    detail: 1 field is invalid. Correct it and resend the request.,
+    errors: {
+      title: [
+        Title must not be empty.
+      ]
+    },
+    code: request.invalid,
+    traceId: {Scrubbed}
+  }
+}

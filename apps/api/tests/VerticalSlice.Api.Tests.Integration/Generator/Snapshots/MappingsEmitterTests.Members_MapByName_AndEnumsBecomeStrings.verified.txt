@@ -1,0 +1,44 @@
+﻿// Written by VerticalSlice.EndpointWriter from DTOs.cs
+// before each build. Don't edit this file: change the view model's members or its Mapping rules, or write
+// Projection or From in the view model yourself, and this file leaves that member out.
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using VerticalSlice.Kernel;
+
+partial record OrderDTO
+{
+    /// <summary>Reads a <see cref="Order"/> as this view model in SQL. Nested view models are inlined.</summary>
+    public static readonly System.Linq.Expressions.Expression<Func<Order, OrderDTO>> Projection =
+        from => new OrderDTO
+        {
+            Id = from.Id,
+            Status = from.Status.ToString(),
+            Note = from.Note,
+        };
+
+    /// <summary>Maps a <see cref="Order"/> already in memory. Navigations it reads must be loaded.</summary>
+    public static OrderDTO From(Order from) => new()
+    {
+        Id = from.Id,
+        Status = from.Status.ToString(),
+        Note = from.Note,
+    };
+}
+
+public static class OrderDTOMappings
+{
+    extension(IQueryable<Order> query)
+    {
+        /// <summary>Selects each row as a <see cref="OrderDTO"/>, in SQL.</summary>
+        public IQueryable<OrderDTO> ProjectToOrderDTO() => query.Select(OrderDTO.Projection);
+    }
+
+    extension(Order from)
+    {
+        /// <summary>Maps this <see cref="Order"/> to a <see cref="OrderDTO"/> in memory.</summary>
+        public OrderDTO ToOrderDTO() => OrderDTO.From(from);
+    }
+}

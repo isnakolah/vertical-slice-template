@@ -1,0 +1,12 @@
+﻿{
+  Status: 406,
+  ContentType: application/problem+json,
+  Body: {
+    type: /problems/request.not_acceptable,
+    title: Not acceptable,
+    status: 406,
+    detail: The API only sends JSON. Send Accept: application/json, or leave Accept out.,
+    code: request.not_acceptable,
+    traceId: {Scrubbed}
+  }
+}

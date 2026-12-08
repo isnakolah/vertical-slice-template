@@ -28,6 +28,7 @@
         <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="Verify.Xunit" />
         <PackageReference Include="xunit" />
         <PackageReference Include="xunit.runner.visualstudio">
           <PrivateAssets>all</PrivateAssets>
@@ -38,6 +39,9 @@
     <ItemGroup>
         <Using Include="Xunit"/>
         <Using Include="AwesomeAssertions"/>
+        <!-- Verify.Xunit adds both. VerifyTests is removed: its Conversion clashes with Roslyn's in the compiled-in generator files. -->
+        <Using Include="VerifyXunit"/>
+        <Using Remove="VerifyTests"/>
         <Using Include="VerticalSlice.Kernel"/>
         <Using Include="VerticalSlice.Api.Tests.Integration.Web"/>
     </ItemGroup>

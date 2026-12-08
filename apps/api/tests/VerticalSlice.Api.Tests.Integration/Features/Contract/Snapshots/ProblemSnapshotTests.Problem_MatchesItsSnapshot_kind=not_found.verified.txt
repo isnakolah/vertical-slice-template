@@ -1,0 +1,12 @@
+﻿{
+  Status: 404,
+  ContentType: application/problem+json,
+  Body: {
+    type: /problems/todo.not_found,
+    title: Todo not found,
+    status: 404,
+    detail: No todo with id '{UnknownId}' exists in your organization.,
+    code: todo.not_found,
+    traceId: {Scrubbed}
+  }
+}

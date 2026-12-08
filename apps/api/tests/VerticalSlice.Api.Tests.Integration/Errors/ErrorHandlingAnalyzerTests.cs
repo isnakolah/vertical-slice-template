@@ -205,10 +205,7 @@ public class ErrorHandlingAnalyzerTests
             }
             """);
 
-        diagnostics.Should().ContainSingle();
-        diagnostics[0].Id.Should().Be("ET0004");
-        diagnostics[0].Severity.Should().Be(DiagnosticSeverity.Warning);
-        diagnostics[0].GetMessage().Should().Contain("Loose");
+        await Verify(ConsumerCompilation.Describe(diagnostics));
     }
 
     [Theory(DisplayName = "ET0006: deconstructions that are checked straight away are accepted")]
@@ -255,8 +252,7 @@ public class ErrorHandlingAnalyzerTests
         ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(
             Method("var (value, error) = outcome; if (error is TodoErrors.NotFound notFound) return notFound.Code; return value;"));
 
-        diagnostics.Should().ContainSingle().Which.Id.Should().Be("ET0006");
-        diagnostics[0].GetMessage().Should().Contain("doesn't cover every error");
+        await Verify(ConsumerCompilation.Describe(diagnostics));
     }
 
     [Fact(DisplayName = "ET0006: a type check that doesn't leave is an error")]
@@ -265,7 +261,7 @@ public class ErrorHandlingAnalyzerTests
         ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze(SingleErrorMethod(
             "var (value, error) = outcome; if (error is TodoErrors.NotFound notFound) Console.WriteLine(notFound); return value;"));
 
-        diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain("must leave");
+        await Verify(ConsumerCompilation.Describe(diagnostics));
     }
 
     [Theory(DisplayName = "ET0015: passing errors on to an outcome that covers each one is accepted")]

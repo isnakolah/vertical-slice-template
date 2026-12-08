@@ -1,0 +1,12 @@
+﻿{
+  Status: 404,
+  ContentType: application/problem+json,
+  Body: {
+    type: /problems/request.route_not_found,
+    title: No such endpoint,
+    status: 404,
+    detail: No endpoint has this path. Check the URL against the API's OpenAPI document.,
+    code: request.route_not_found,
+    traceId: {Scrubbed}
+  }
+}

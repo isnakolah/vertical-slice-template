@@ -1,0 +1,12 @@
+﻿{
+  Status: 415,
+  ContentType: application/problem+json,
+  Body: {
+    type: /problems/request.unsupported_media_type,
+    title: Unsupported content type,
+    status: 415,
+    detail: This endpoint reads application/json. Send the body in that format, with Content-Type: application/json.,
+    code: request.unsupported_media_type,
+    traceId: {Scrubbed}
+  }
+}
