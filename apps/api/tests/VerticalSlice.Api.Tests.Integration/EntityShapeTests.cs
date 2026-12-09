@@ -13,7 +13,7 @@ public class EntityShapeTests
     [Fact(DisplayName = "Entities: every mapped entity is a class, not a record")]
     public void Entities_AreNotRecords()
     {
-        Type[] entities = TestDbContexts.SqlServer().Model.GetEntityTypes()
+        Type[] entities = TestDbContexts.Relational().Model.GetEntityTypes()
             .Select(entityType => entityType.ClrType)
             .Where(type => type.Assembly == typeof(Program).Assembly)
             .Distinct()

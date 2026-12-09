@@ -107,7 +107,7 @@ public static class PersistenceOutcomeExtensions
         {
             ArgumentNullException.ThrowIfNull(dbContext);
 
-            // SQL Server's error numbers become these exceptions through EntityFramework.Exceptions (UseExceptionProcessor).
+            // The database's error codes become these exceptions through EntityFramework.Exceptions (UseExceptionProcessor).
             try
             {
                 await dbContext.SaveChangesAsync(cancellationToken);
@@ -116,7 +116,13 @@ public static class PersistenceOutcomeExtensions
             }
             catch (UniqueConstraintException exception)
             {
+#if (UseSqlite)
+                return new PersistenceErrors.Duplicate(ReportedProperties(exception.ConstraintProperties is { Count: > 0 } properties
+                    ? properties
+                    : SqliteConstraintColumns(exception.InnerException?.Message)));
+#else
                 return new PersistenceErrors.Duplicate(ReportedProperties(exception.ConstraintProperties));
+#endif
             }
             catch (ReferenceConstraintException exception)
             {
@@ -148,4 +154,16 @@ public static class PersistenceOutcomeExtensions
                 property.StartsWith("Normalized", StringComparison.Ordinal) && property.Length > "Normalized".Length
                     ? property["Normalized".Length..]
                     : property)];
+#if (UseSqlite)
+
+    /// <summary>
+    /// The columns SQLite names when it refuses a row, such as <c>NormalizedEmail</c> in "UNIQUE constraint failed:
+    /// ApplicationUser.NormalizedEmail". SQLite names no index, so EntityFramework.Exceptions can't tell the properties
+    /// itself. Each column is named for its property.
+    /// </summary>
+    public static IReadOnlyList<string> SqliteConstraintColumns(string? message) =>
+        message is null || System.Text.RegularExpressions.Regex.Match(message, "constraint failed: (?<columns>[^']+)") is not { Success: true } match
+            ? []
+            : [.. match.Groups["columns"].Value.Split(", ").Select(column => column[(column.IndexOf('.') + 1)..])];
+#endif
 }

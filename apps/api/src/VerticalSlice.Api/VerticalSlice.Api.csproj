@@ -9,8 +9,34 @@
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     </PropertyGroup>
 
-    <ItemGroup>
+    <!-- The database provider, and the package that turns its constraint errors into typed exceptions for SaveChangesOrErrorAsync. -->
+    <!--#if (UseSqlServer)-->
+    <ItemGroup Condition="'$(Database)' == 'SqlServer'">
+        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
         <PackageReference Include="EntityFrameworkCore.Exceptions.SqlServer" />
+    </ItemGroup>
+    <!--#endif-->
+    <!--#if (UsePostgres)-->
+    <ItemGroup Condition="'$(Database)' == 'Postgres'">
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+        <PackageReference Include="EntityFrameworkCore.Exceptions.PostgreSQL" />
+    </ItemGroup>
+    <!--#endif-->
+    <!--#if (UseSqlite)-->
+    <ItemGroup Condition="'$(Database)' == 'Sqlite'">
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+        <PackageReference Include="EntityFrameworkCore.Exceptions.Sqlite" />
+    </ItemGroup>
+    <!--#endif-->
+    <!--#if (TemplateSource)-->
+    <!-- Each database has its own migrations, in a folder named for it: only the chosen one's is compiled. -->
+    <ItemGroup>
+        <Compile Remove="Common/Persistence/Migrations/**" />
+        <Compile Include="Common/Persistence/Migrations/$(Database)/**/*.cs" />
+    </ItemGroup>
+    <!--#endif-->
+
+    <ItemGroup>
         <PackageReference Include="Hashids.net" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
@@ -18,7 +44,6 @@
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
         <PackageReference Include="Serilog.AspNetCore" />
         <PackageReference Include="Serilog.Sinks.Async" />
         <PackageReference Include="Serilog.Sinks.Seq" />

@@ -191,20 +191,35 @@ enter_project_directory() {
 
 load_env_file
 
-# Function to start SQL Server container
-start_sql_server_container() {
-    print_info "Starting SQL Server container..."
-    
+# The database's service in docker-compose.yml, or nothing when the database is a file (SQLite).
+#if (UseSqlServer)
+database_service=sqlserver
+##elif (UsePostgres)
+#database_service=postgres
+##elif (UseSqlite)
+#database_service=
+#endif
+
+# Function to start the database container
+start_database_container() {
+    if [ -z "$database_service" ]; then
+        print_info "The database is a file the API creates: no container to start"
+        return 0
+    fi
+
+    local container="verticalslice-$database_service"
+    print_info "Starting the $database_service container..."
+
     # First try to start existing container by the correct name
-    if docker start verticalslice-sqlserver > /dev/null 2>&1; then
-        print_success "SQL Server container started successfully"
+    if docker start "$container" > /dev/null 2>&1; then
+        print_success "The $database_service container started successfully"
     else
         print_info "Container doesn't exist or failed to start, creating with docker-compose..."
         # If container doesn't exist, create it with docker compose
-        if docker compose --env-file "$app_root/.env" -f "$compose_file" up -d sqlserver > /dev/null 2>&1; then
-            print_success "SQL Server container created and started successfully"
+        if docker compose --env-file "$app_root/.env" -f "$compose_file" up -d "$database_service" > /dev/null 2>&1; then
+            print_success "The $database_service container was created and started"
         else
-            print_error "Failed to create/start SQL Server container"
+            print_error "Failed to create or start the $database_service container"
             print_info "Please check $compose_file and Docker daemon status"
             return 1
         fi
@@ -214,10 +229,10 @@ start_sql_server_container() {
     sleep 2
 
     # Verify the container is running
-    if docker ps --filter "name=verticalslice-sqlserver" --filter "status=running" | grep -q verticalslice-sqlserver; then
-        print_success "SQL Server container is running"
+    if docker ps --filter "name=$container" --filter "status=running" | grep -q "$container"; then
+        print_success "The $database_service container is running"
     else
-        print_warning "SQL Server container may not be fully ready yet"
+        print_warning "The $database_service container may not be fully ready yet"
     fi
 }
 

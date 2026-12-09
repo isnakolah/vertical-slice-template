@@ -9,6 +9,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+#if (UsePostgres)
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+#endif
 
 namespace VerticalSlice.Api;
 
@@ -204,6 +207,12 @@ public sealed class ApplicationDbContext(
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Conventions.Add(_ => new StrongIdConvention());
+#if (UsePostgres)
+
+        // Times are stored as UTC without an offset, as SQL Server's datetime2 stores them. Npgsql's default,
+        // timestamp with time zone, refuses a DateTime whose Kind isn't Utc.
+        configurationBuilder.Properties<DateTime>().HaveColumnType("timestamp without time zone");
+#endif
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -216,8 +225,8 @@ public sealed class ApplicationDbContext(
         {
             foreach (PropertyInfo property in entityType.ClrType.GetProperties())
             {
-                // Stored by name, which fits in 32: unbounded, the column is nvarchar(max), or nvarchar(450) once
-                // indexed. A length the entity's configuration sets itself is kept.
+                // Stored by name, which fits in 32: unbounded, the column would be the database's longest text type.
+                // A length the entity's configuration sets itself is kept.
                 if (property.PropertyType.IsEnum)
                 {
                     PropertyBuilder enumProperty = modelBuilder
@@ -311,9 +320,18 @@ file sealed class StrongIdConvention : IEntityTypeAddedConvention
                 string.Equals(clrProp.Name, "ID", StringComparison.Ordinal))
             {
                 propertyBuilder.ValueGenerated(ValueGenerated.OnAdd);
+#if (UseSqlServer)
                 propertyBuilder.HasAnnotation(
                     "SqlServer:ValueGenerationStrategy",
                     SqlServerValueGenerationStrategy.IdentityColumn);
+#elif (UsePostgres)
+                propertyBuilder.HasAnnotation(
+                    "Npgsql:ValueGenerationStrategy",
+                    NpgsqlValueGenerationStrategy.IdentityByDefaultColumn);
+#elif (UseSqlite)
+                // Set explicitly: EF's convention leaves it off a key with a value converter.
+                propertyBuilder.HasAnnotation("Sqlite:Autoincrement", true);
+#endif
             }
         }
     }

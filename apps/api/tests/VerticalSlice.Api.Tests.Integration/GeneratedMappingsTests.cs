@@ -21,7 +21,7 @@ public class GeneratedMappingsTests
     public void Projection_translates_to_SQL(string dto)
     {
         GeneratedMapping mapping = GeneratedMappings.All.Single(m => m.Destination.Name == dto);
-        using ApplicationDbContext context = SqlServerContext();
+        using ApplicationDbContext context = TestDbContexts.Relational();
 
         // Owned types, such as Address, can't be queried on their own: their owner's projection covers them.
         if (context.Model.FindEntityType(mapping.Source) is not { } entityType || entityType.IsOwned())
@@ -48,11 +48,11 @@ public class GeneratedMappingsTests
     [Fact]
     public void Organization_projection_reads_its_addresses_in_the_same_query()
     {
-        using ApplicationDbContext context = SqlServerContext();
+        using ApplicationDbContext context = TestDbContexts.Relational();
 
         string sql = context.Set<Organization>().ProjectToOrganizationViewModel().ToQueryString();
 
-        sql.Should().Contain("[OrganizationAddresses]").And.Contain("[State]");
+        sql.Should().Contain(Sql.Name("OrganizationAddresses")).And.Contain(Sql.Name("State"));
     }
 
     [Fact]
@@ -78,9 +78,6 @@ public class GeneratedMappingsTests
             Country = "US",
         });
     }
-
-    // SQL Server contexts are only used offline here: nothing below opens a connection.
-    private static ApplicationDbContext SqlServerContext() => TestDbContexts.SqlServer();
 
     private static IQueryable QueryOf(DbContext context, GeneratedMapping mapping)
     {

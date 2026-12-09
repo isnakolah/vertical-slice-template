@@ -10,7 +10,7 @@ The commands below run from `apps/api/`; the scripts work from any directory.
 
 ### Application Management
 ```bash
-# Start application with existing database (Docker + SQL Server setup)
+# Start the application, with its database in Docker (SQLite needs none)
 ./scripts/start-app.sh
 
 # Start with file watching and hot reload (Ctrl+R)
@@ -31,7 +31,7 @@ dotnet test
 
 ### Docker & Database
 ```bash
-# Start all Docker services (SQL Server, Seq, Redis)
+# Start all Docker services (the API, its database, Seq, Redis)
 docker compose up -d
 
 # Stop all Docker services
@@ -42,7 +42,7 @@ docker compose down
 ```
 
 ### EF Core Migrations
-Run from `apps/api/src/VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`). The app applies pending migrations when it starts, so there's no `database update` step.
+Run from `apps/api/src/VerticalSlice.Api/` (`dotnet tool restore` installs `dotnet-ef` from the repo's tool manifest). The app applies pending migrations when it starts, so there's no `database update` step.
 ```bash
 # Add a new migration
 dotnet ef migrations add <MigrationName> --output-dir Common/Persistence/Migrations
@@ -139,6 +139,13 @@ Domain events are raised on entities (`IHasDomainEvent`) and published after `Sa
 ### Database Migrations
 The app applies EF migrations from `Common/Persistence/Migrations` at startup, so a schema change needs a migration: `dotnet ef migrations add <Name> --project VerticalSlice.Api --startup-project VerticalSlice.Api --output-dir Common/Persistence/Migrations`. A test fails if the model and migrations differ. The in-memory provider has no migrations and uses `EnsureCreated`.
 
+The database is the one chosen with `dotnet new vertical-slice --database` (SQL Server, PostgreSQL or SQLite); `DatabaseProvider.Name` says which. The migrations start from one `Initial` migration made for it. Where the databases differ, the code says so in `#if (UseSqlServer)`-style blocks, which the template resolves when it makes the app ([ADR 0008](../../docs/adr/0008-database-choice.md)):
+
+- **Identity columns.** SQL Server and PostgreSQL have them. On SQLite, `UseIdentityColumn()` is `INTEGER PRIMARY KEY AUTOINCREMENT` and `IncludeProperties` does nothing (`SqliteModelBuilderExtensions` in `Common/Persistence/DatabaseProvider.cs`).
+- **NULLs in unique indexes.** The feature override index counts two empty columns as equal: SQL Server does by default, PostgreSQL with `NULLS NOT DISTINCT` (15 or later), and SQLite can't, so it has one partial index per kind of target.
+- **Times.** PostgreSQL stores `DateTime` as `timestamp without time zone`, as SQL Server's `datetime2` does, so a value's `Kind` doesn't matter.
+- **Text comparison.** SQL Server compares text case-insensitively by default; PostgreSQL and SQLite don't. Compare on a normalized column, as `ApplicationUser.NormalizedEmail` does, rather than relying on the collation.
+
 ### Paginated Lists
 Use `PageAsync` for list endpoints. It orders by the sort key with the ID breaking ties, lowers a larger `limit` to 100, and seeks past the row in the signed `cursor`. Avoid correlated subqueries or wide columns in the query that sorts: select the page's IDs first, then load those rows.
 
@@ -215,7 +222,7 @@ The sync updates the "VerticalSlice API" spec and its generated collection in th
 
 ### Key Technologies
 - **.NET 11** with C# nullable reference types enabled
-- **Entity Framework Core 11** with SQL Server
+- **Entity Framework Core 11** with SQL Server, PostgreSQL or SQLite
 - **Source-generated request pipelines** in place of a mediator library
 - **Source-generated validation** (`IValidatable`, no library) for input rules
 - **Generated view model mappings** (`<Name>ViewModel.Mapping.cs`, written by the endpoint writer) for every view model; there's no AutoMapper
@@ -227,7 +234,7 @@ The sync updates the "VerticalSlice API" spec and its generated collection in th
 
 ### Connection String Management
 - The development connection string is `ConnectionStrings__DefaultConnection` in `.env` (copy `.env.example`), so no password is committed
-- Set `DevDatabase__Provider=inmemory` to run without SQL Server
+- Set `DevDatabase__Provider=inmemory` to run without a database
 
 ### Database Reset Workflow
 ```bash
@@ -238,11 +245,11 @@ The sync updates the "VerticalSlice API" spec and its generated collection in th
 ```
 Migrations are committed. Never delete them to "reset": add a new one instead.
 
-### Docker SQL Server Container
-- Container name: `verticalslice-sqlserver` (port 1433)
-- Default SA password configured via environment variable `SA_PASSWORD`
-- Health checks configured for automatic recovery
-- Data persisted in Docker volume `mssql_data`
+### Docker Database Container
+- SQL Server: container `verticalslice-sqlserver` (port 1433), admin password `SA_PASSWORD`, data in the volume `mssql_data`
+- PostgreSQL: container `verticalslice-postgres` (port 5432), password `POSTGRES_PASSWORD`, data in the volume `postgres_data`
+- SQLite: no container. `dotnet run` keeps the file beside the project; in Docker it's in the volume `sqlite_data`
+- The API starts once the database's health check passes, and applies the migrations as it starts
 
 ## Service URLs & Endpoints
 
@@ -254,7 +261,7 @@ Migrations are committed. Never delete them to "reset": add a new one instead.
 ### Infrastructure Services
 - **Seq Logs UI**: http://localhost:8081 (admin/configured password)
 - **Seq API**: http://localhost:5341
-- **SQL Server**: localhost:1433
+- **Database**: localhost:1433 (SQL Server) or localhost:5432 (PostgreSQL)
 - **Redis**: localhost:6379
 
 ## Adding New Features

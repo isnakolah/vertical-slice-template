@@ -129,7 +129,7 @@ Write explicit types everywhere, outcome deconstructions included (`.editorconfi
 
 **A miss is an error, never a null.** A lookup that can find nothing returns the miss as an error the caller names (`FirstOrErrorAsync`, `FirstOrError`); `FirstOrDefault`, `SingleOrDefault`, `Find` and the like are ET0012 in feature code. When a miss isn't a failure (a first provider sign-in creates the account; a user with no organization still gets a token), check the error and return what a miss means, in a small helper, so ET0006 still holds: see `LoginWithProviderCommandHandler.FindOrCreateAccountAsync` and `TokenGenerator.ActiveOrganizationOfAsync`. Errors made only for this (`AuthErrors.AccountNotFound`, `AuthErrors.NoActiveOrganization`) are handled where they're found and never reach a client. Two places may still use `OrDefault`: a lambda that becomes an expression tree (SQL, where no row is a null column the projection shapes), and a view model's mapping.
 
-**Database errors.** [EntityFramework.Exceptions](https://github.com/Giorgi/EntityFramework.Exceptions) (`UseExceptionProcessor()` in `Program.cs`) turns SQL Server's error numbers into exceptions, and the save returns each one as a value. The first three are 409s:
+**Database errors.** [EntityFramework.Exceptions](https://github.com/Giorgi/EntityFramework.Exceptions) (`UseExceptionProcessor()` in `Program.cs`) turns the database's error codes (SQL Server, PostgreSQL or SQLite) into exceptions, and the save returns each one as a value. The first three are 409s:
 
 | Error | When |
 |---|---|
@@ -160,7 +160,7 @@ if (saveError != null)
     };
 ```
 
-Anything else the database refuses, such as a lost connection or a value too long for its column, is `PersistenceErrors.SaveFailed`: a 500. The in-memory database used in development and tests enforces no unique indexes or foreign keys, so these only happen on SQL Server.
+Anything else the database refuses, such as a lost connection or a value too long for its column, is `PersistenceErrors.SaveFailed`: a 500. SQLite doesn't check a column's length, so validate lengths on the request. The in-memory database used in development and tests enforces no unique indexes or foreign keys, so these only happen on a real database.
 
 ## On the wire
 

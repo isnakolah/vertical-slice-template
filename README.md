@@ -40,9 +40,12 @@ Four rules keep it that way:
 ```bash
 dotnet new install ~/dev/vertical-slice-template     # or the repo URL / path
 dotnet new vertical-slice -n Acme                     # creates ./Acme with Acme.slnx, apps/api/src/Acme.Api, packages/dotnet/Acme.Kernel, ...
+dotnet new vertical-slice -n Acme --database postgres # the same, on PostgreSQL: sqlserver (the default), postgres or sqlite
 ```
 
 `VerticalSlice` is replaced everywhere: in project and folder names, namespaces, and strings. The lowercase `verticalslice` (database, container, network) and uppercase `VERTICALSLICE` (env var prefixes) forms are replaced too.
+
+`--database` picks the database the app stores its data in. The app gets only that one: its EF Core provider, a single `Initial` migration made for it, its `docker-compose.yml` service and connection string, and its CI job. SQL Server and PostgreSQL (15 or later) run in a container; SQLite is a file beside the app, with nothing to run. Every database offered has a stable EF Core 11 provider, and one without isn't offered: MySQL isn't, until one ships. How the template keeps the three apart is in [ADR 0008](docs/adr/0008-database-choice.md).
 
 Secrets are placeholders in the `.env.example` files (values containing `replaced-by-dotnet-new`). `dotnet new` replaces each with a random value and writes a ready-to-run `.env` beside each example (`apps/api/.env` and the test project's), so a new project runs without setup. The placeholders are valid on their own, so this repository also runs after `cp .env.example .env`. They're for local development only: set real secrets in each deployed environment. The generated `.env.example` holds the same dev values as `.env`.
 
@@ -57,7 +60,7 @@ To update the installed template after changing it: `dotnet new install ~/dev/ve
 | `packages/dotnet/VerticalSlice.Generator` | Roslyn source generator: one pipeline per request (replaces MediatR), and validators for `IValidatable` requests and DTOs, registrations for handlers, EF configurations, options, cache key builders and the feature-flag manifest, all in the app's own root namespace; strongly typed IDs; the `Outcome<...>`/`Errors<...>` unions (into the kernel); the analyzer rules `ET0001`–`ET0015` for errors as values and declared access; build diagnostics `ELG001`–`ELG008` (`ELG005` and `ELG023` come from the endpoint writer), and `ELG016`: DTO is written in capitals in every name (`LoginResponseDTO`, `UserCreateRequestDTO`, `userDTO`); `ELG017`–`ELG019`: view models end in `ViewModel` and implement `IViewModel<TEntity>`, requests never take one, and they hold only values or other view models; `ELG020`–`ELG022`: a feature flag is never on an `IControlPlaneRequest`, its key is well formed, and requests sharing a key agree on it; `ELG024`: a feature flag names its key as a `const` in `FeatureKeys`, never a literal. |
 | `packages/dotnet/VerticalSlice.EndpointWriter` | Runs before compile and writes each feature's minimal API mappings to `Features.<Feature>/<Feature>Endpoints.cs`, plus `Common/Pipeline/EndpointMappings.cs`. Also writes `<Name>ViewModel.Mapping.cs` beside each partial view model in a feature's `ViewModels/` folder (nested under it in the IDE): a SQL `Projection`, an in-memory `From`, and `ProjectTo<Name>ViewModel()` / `To<Name>ViewModel()` extensions. Write `Projection` or `From` in the view model to map it by hand, and that member is left out; with every mapping listed in `Common/Mappings/GeneratedMappings.cs`. A member with no source fails the build (`ELG009`–`ELG015`; rules are described on `Mapping.cs` in the kernel). All committed, don't edit. |
 | `packages/dotnet/VerticalSlice.Build` | `VerticalSlice.App.targets`, imported at the end of an app's project file: references the kernel, generator and endpoint writer, and runs the writer before each compile. |
-| `apps/api/tests/VerticalSlice.Api.Tests.Integration` | xUnit + `WebApplicationFactory` tests against the in-memory provider, plus the analyzer and generator tests (including a second, in-memory app built on the kernel: `SecondAppTests`). `SqlServer/` holds the tests only a real server can show (unique indexes, the version token, migrations): they run when `SQLSERVER_TESTS_CONNECTION` is set, as in CI's `sql-server` job, and are skipped otherwise. |
+| `apps/api/tests/VerticalSlice.Api.Tests.Integration` | xUnit + `WebApplicationFactory` tests against the in-memory provider, plus the analyzer and generator tests (including a second, in-memory app built on the kernel: `SecondAppTests`). The tests that read SQL or the model use the app's database provider offline. `Database/` holds the tests only a real database can show (unique indexes, the version token, migrations): on SQLite they always run, on a temp file; on SQL Server and PostgreSQL they run when `DATABASE_TESTS_CONNECTION` names a server, as in CI's `database-*` job, and are skipped otherwise. |
 
 Platform features included:
 - **Auth**: email/password and OAuth (Google, Facebook, Twitter, Instagram, LinkedIn), JWT with refresh tokens, roles and permissions, and a rate-limited credential policy.
@@ -163,10 +166,10 @@ When `v2` replaces an endpoint, its `v1` answers carry `Deprecation: @<unix time
 Every script works from any directory.
 
 ```bash
-bash apps/api/scripts/start-app.sh                 # starts SQL Server in Docker, then the API at https://localhost:57293/swagger
-bash apps/api/scripts/start-app.sh --db-mode local # use an existing SQL Server, or set DevDatabase__Provider=inmemory in apps/api/.env
+bash apps/api/scripts/start-app.sh                 # starts the database in Docker (none for SQLite), then the API at https://localhost:57293/swagger
+bash apps/api/scripts/start-app.sh --db-mode local # use a database that's already running, or set DevDatabase__Provider=inmemory in apps/api/.env
 bash apps/api/scripts/start-watch.sh               # dotnet watch
-cd apps/api && docker compose up -d --build        # API + SQL Server + Seq + Redis
+cd apps/api && docker compose up -d --build        # API + its database + Seq + Redis
 ```
 
 `apps/api/.env` is generated by `dotnet new`; add email/OAuth settings to it when you need them. `dotnet run` (it searches up from the project folder) and `docker compose` both read it.
@@ -184,13 +187,13 @@ This is the one recipe for adding a slice or changing an endpoint; the other gui
 1. **Write the slice.** Copy `Features.Todos` to `Features.<Feature>` and rename it. The namespace must be `VerticalSlice.Api.Features.<Feature>.*`. To put a request behind a flag, add its key as a `const` to `Features.<Feature>/FeatureKeys.cs` (a `partial class FeatureKeys` with one nested class per feature, as `Routes` has) and give the request `[FeatureFlag(FeatureKeys.<Feature>.<Name>, FeatureKind.Release)]`. The value is stored, so never change it once shipped; renaming the constant is safe. A literal key fails the build (`ELG024`). Each request is a public record with a route attribute (`[Query]`, `[CreateCommand]`, `[ActionCommand]`, `[UpdateCommand]`, `[PatchCommand]` or `[DeleteCommand]`) and `[Authorize]` or `[AllowAnonymous]`. Its handler implements `IRequestHandler<TRequest, Outcome<TValue, ...errors>>`. Expected failures are sealed records in `<Feature>Errors.cs` ([errors guide](packages/dotnet/VerticalSlice.Kernel/Errors/README.md#adding-an-endpoint-this-way)), input rules go on the request or DTO through `IValidatable` ([validation guide](packages/dotnet/VerticalSlice.Kernel/Validation/README.md)), and checks that need the database go in the handler.
 2. **Build:** `dotnet build`. Fix every `ELG`/`ET` diagnostic it reports; never suppress the `ET` ones.
 3. **Commit what the build writes**, in the same change: `Features.<Feature>/<Feature>Endpoints.cs`, `Common/Pipeline/EndpointMappings.cs`, each `ViewModels/<Name>ViewModel.Mapping.cs` and `Common/Mappings/GeneratedMappings.cs`. Don't edit them by hand. CI builds and fails if any of them changes.
-4. **Add a migration** if an entity or its configuration changed. From `apps/api/src/VerticalSlice.Api/` (needs `dotnet tool install --global dotnet-ef`):
+4. **Add a migration** if an entity or its configuration changed. From `apps/api/src/VerticalSlice.Api/` (`dotnet tool restore` installs `dotnet-ef` from the repo's tool manifest):
 
    ```bash
    dotnet ef migrations add <Name> --output-dir Common/Persistence/Migrations
    ```
 
-   The app applies migrations when it starts, so there's no `dotnet ef database update` step. `PersistenceTests` fails until the migrations match the model. Never edit or delete a committed migration: add another.
+   The app applies migrations when it starts, so there's no `dotnet ef database update` step. `PersistenceTests` fails until the migrations match the model. Never edit or delete a committed migration: add another. In this template repository, which keeps migrations for every database, run `bash apps/api/scripts/add-migration.sh <Name>` from the repo root instead: it adds one for each.
 5. **Freeze the operation IDs.** Add one line per new endpoint, `METHOD /route OperationId`, to `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/operations.txt`, keeping it sorted. Renaming or removing a line is a breaking change (see [Versioning](#versioning)).
 6. **Update the contract.** `bash apps/api/scripts/export-openapi.sh` rewrites `contracts/openapi/api.json`. Review the diff: it's what clients see. Commit it with the change.
 7. **Test it.** Add tests under `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`). Before the first run in this repository: `cp apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example apps/api/tests/VerticalSlice.Api.Tests.Integration/.env`. Then run `dotnet test` from the repo root.

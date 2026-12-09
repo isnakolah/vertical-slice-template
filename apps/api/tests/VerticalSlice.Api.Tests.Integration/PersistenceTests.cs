@@ -5,20 +5,20 @@ using Microsoft.EntityFrameworkCore;
 namespace VerticalSlice.Api.Tests.Integration;
 
 /// <summary>
-/// Covers behaviour the in-memory database hides or that only shows on stored data: SQL Server's temporary
+/// Covers behaviour the in-memory database hides or that only shows on stored data: the relational provider's temporary
 /// keys, migrations staying in step with the model, and paging across pages.
 /// </summary>
 public class PersistenceTests
 {
-    // SQL Server contexts are only used offline here: nothing below opens a connection.
-    private static ApplicationDbContext SqlServerContext() => TestDbContexts.SqlServer();
+    // Relational contexts are only used offline here: nothing below opens a connection.
+    private static ApplicationDbContext RelationalContext() => TestDbContexts.Relational();
 
     private static ApplicationDbContext InMemoryContext() => TestDbContexts.InMemory();
 
     [Fact]
     public void Several_new_rows_of_a_type_can_be_added_to_one_context()
     {
-        using ApplicationDbContext context = SqlServerContext();
+        using ApplicationDbContext context = RelationalContext();
 
         Action add = () =>
         {
@@ -32,17 +32,9 @@ public class PersistenceTests
     [Fact]
     public void Migrations_match_the_model()
     {
-        using ApplicationDbContext context = SqlServerContext();
+        using ApplicationDbContext context = RelationalContext();
 
         context.Database.HasPendingModelChanges().Should().BeFalse("run 'dotnet ef migrations add' after changing the model");
-    }
-
-    [Fact]
-    public void Baseline_marked_on_a_database_made_before_migrations_is_the_migration_that_exists()
-    {
-        using ApplicationDbContext context = SqlServerContext();
-
-        DatabaseMigrations.BaselineMigrationIdOf(context).Should().EndWith("_Baseline");
     }
 
     [Theory]

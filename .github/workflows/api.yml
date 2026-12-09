@@ -31,6 +31,16 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+#if (TemplateSource)
+    # The template's own repo builds and tests each database `dotnet new vertical-slice --database` offers. MSBuild
+    # reads the Database variable as the property Database.props switches on.
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [SqlServer, Postgres, Sqlite]
+    env:
+      Database: ${{ matrix.database }}
+#endif
     steps:
       - uses: actions/checkout@v4
 
@@ -61,9 +71,10 @@ jobs:
       - name: Test
         run: dotnet test VerticalSlice.slnx --no-build
 
-  # The tests marked [SqlServerFact], against a real SQL Server: unique indexes, the version token and the migrations,
+#if (UseSqlServer)
+  # The tests marked [DatabaseFact], against a real SQL Server: unique indexes, the version token and the migrations,
   # which the in-memory provider the other tests use doesn't enforce. Each run makes and drops its own database.
-  sql-server:
+  database-sqlserver:
     runs-on: ubuntu-latest
     services:
       mssql:
@@ -79,7 +90,10 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     env:
-      SQLSERVER_TESTS_CONNECTION: Server=127.0.0.1,1433;User Id=sa;Password=Ci_only_password123;TrustServerCertificate=True
+      DATABASE_TESTS_CONNECTION: Server=127.0.0.1,1433;User Id=sa;Password=Ci_only_password123;TrustServerCertificate=True
+#if (TemplateSource)
+      Database: SqlServer
+#endif
     steps:
       - uses: actions/checkout@v4
 
@@ -91,7 +105,48 @@ jobs:
         run: cp apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example apps/api/tests/VerticalSlice.Api.Tests.Integration/.env
 
       - name: Test against SQL Server
-        run: dotnet test VerticalSlice.slnx --filter "Category=SqlServer"
+        run: dotnet test VerticalSlice.slnx --filter "Category=Database"
+
+#endif
+#if (UsePostgres)
+  # The tests marked [DatabaseFact], against a real PostgreSQL: unique indexes, the version token and the migrations,
+  # which the in-memory provider the other tests use doesn't enforce. Each run makes and drops its own database.
+  database-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: Ci_only_password123
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_TESTS_CONNECTION: Host=127.0.0.1;Port=5432;Username=postgres;Password=Ci_only_password123
+#if (TemplateSource)
+      Database: Postgres
+#endif
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Prepare test settings
+        run: cp apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example apps/api/tests/VerticalSlice.Api.Tests.Integration/.env
+
+      - name: Test against PostgreSQL
+        run: dotnet test VerticalSlice.slnx --filter "Category=Database"
+
+#endif
+#if (UseSqlite)
+  # SQLite's [DatabaseFact] tests need no server: build-and-test runs them, on a file in the temp folder.
+#endif
 
   # The committed contract is what clients (and packages/ts clients generated from it) build against.
   contract:

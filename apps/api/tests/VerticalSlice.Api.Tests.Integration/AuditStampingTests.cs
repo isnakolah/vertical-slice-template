@@ -109,7 +109,7 @@ public class AuditStampingTests
     [Fact(DisplayName = "Audit: every auditable entity maps the audit fields the context sets")]
     public void AuditFields_AreMapped()
     {
-        using ApplicationDbContext context = TestDbContexts.SqlServer();
+        using ApplicationDbContext context = TestDbContexts.Relational();
         string[] fields =
         [
             nameof(Feature.CreatedOn), nameof(Feature.CreatedById),

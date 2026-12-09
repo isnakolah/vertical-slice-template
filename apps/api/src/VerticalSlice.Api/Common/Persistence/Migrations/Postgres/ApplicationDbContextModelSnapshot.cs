@@ -2,9 +2,8 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using VerticalSlice.Api;
 
 #nullable disable
@@ -12,70 +11,73 @@ using VerticalSlice.Api;
 namespace VerticalSlice.Api.Common.Persistence.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261206201344_IndexesForLookups")]
-partial class _20261206201344_IndexesForLookups
+partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 {
-    /// <inheritdoc />
-    protected override void BuildTargetModel(ModelBuilder modelBuilder)
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261208233501_Initial";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasAnnotation("ProductVersion", "11.0.0")
-            .HasAnnotation("Relational:MaxIdentifierLength", 128);
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-        SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Description")
                     .HasMaxLength(1024)
-                    .HasColumnType("nvarchar(1024)");
+                    .HasColumnType("character varying(1024)");
 
                 b.Property<string>("Group")
                     .IsRequired()
                     .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)");
+                    .HasColumnType("character varying(128)");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsDeprecated")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsEnabled")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsKillSwitch")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("nvarchar(256)");
+                    .HasColumnType("character varying(256)");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -91,60 +93,80 @@ partial class _20261206201344_IndexesForLookups
                 b.ToTable("Feature");
             });
 
+        modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureConfigurationVersion", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.ToTable("FeatureConfigurationVersion");
+
+                b.HasData(
+                    new
+                    {
+                        Id = 1,
+                        Token = new Guid("00000000-0000-0000-0000-000000000000")
+                    });
+            });
+
         modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureOverride", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<DateTime?>("EndsOnUtc")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int>("FeatureId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool?>("IsEnabled")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("OrganizationId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<int?>("RolloutPercentage")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<string>("Scope")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("character varying(32)");
 
                 b.Property<DateTime?>("StartsOnUtc")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -158,15 +180,13 @@ partial class _20261206201344_IndexesForLookups
 
                 var index = b.HasIndex("FeatureId", "IsEnabled");
 
-                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "LastUpdatedOn", "LastUpdatedById" });
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "LastUpdatedOn", "LastUpdatedById" });
 
-                b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
+                var index0 = b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
                     .IsUnique()
-                    .HasFilter("[OrganizationId] IS NOT NULL AND [UserId] IS NOT NULL");
+                    .HasFilter("\"IsDeleted\" = FALSE");
 
-                var index0 = b.HasIndex(new[] { "FeatureId", "Scope", "OrganizationId", "UserId" }, "IX_FeatureOverride_Lookup");
-
-                SqlServerIndexBuilderExtensions.IncludeProperties(index0, new[] { "IsEnabled", "StartsOnUtc", "EndsOnUtc", "IsDeleted" });
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index0, false);
 
                 b.ToTable("FeatureOverride");
             });
@@ -175,61 +195,61 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<string>("ContactEmail")
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("ContactPhone")
                     .HasMaxLength(20)
-                    .HasColumnType("nvarchar(20)");
+                    .HasColumnType("character varying(20)");
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Description")
                     .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("character varying(500)");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("LogoUrl")
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("Slug")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("nvarchar(50)");
+                    .HasColumnType("character varying(50)");
 
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("character varying(32)");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -237,7 +257,7 @@ partial class _20261206201344_IndexesForLookups
 
                 b.Property<string>("WebsiteUrl")
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("character varying(200)");
 
                 b.HasKey("Id");
 
@@ -251,52 +271,52 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<bool>("IsAdmin")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("OrganizationEmail")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text");
 
                 b.Property<int>("OrganizationId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<string>("OrganizationPhone")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text");
 
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("character varying(32)");
 
                 b.Property<int>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 
@@ -305,7 +325,7 @@ partial class _20261206201344_IndexesForLookups
                 var index = b.HasIndex("UserId", "OrganizationId")
                     .IsUnique();
 
-                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "Status", "IsDeleted", "IsAdmin" });
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "Status", "IsDeleted", "IsAdmin" });
 
                 b.ToTable("OrganizationUser");
             });
@@ -314,48 +334,48 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<DateTime?>("CompletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<bool>("IsCompleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Notes")
                     .HasMaxLength(2000)
-                    .HasColumnType("nvarchar(2000)");
+                    .HasColumnType("character varying(2000)");
 
                 b.Property<int>("OrganizationId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("character varying(200)");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -372,71 +392,76 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Email")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("FirstName")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)");
 
                 b.Property<bool>("IsActive")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsEmailVerified")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsSystemAdmin")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<string>("LastName")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<string>("NormalizedEmail")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("character varying(500)");
 
                 b.Property<string>("PhoneNumber")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("character varying(32)");
 
                 b.Property<string>("ProfileImageUrl")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text");
 
                 b.Property<string>("ProviderName")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -446,73 +471,131 @@ partial class _20261206201344_IndexesForLookups
 
                 var index = b.HasIndex("CreatedOn");
 
-                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "FirstName", "LastName", "Email", "IsActive", "IsDeleted" });
-
-                b.HasIndex("Email")
-                    .IsUnique();
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "FirstName", "LastName", "Email", "IsActive", "IsDeleted" });
 
                 b.HasIndex("FirstName");
 
                 b.HasIndex("LastName");
+
+                b.HasIndex("NormalizedEmail")
+                    .IsUnique();
 
                 b.HasIndex("PhoneNumber");
 
                 b.ToTable("ApplicationUser");
             });
 
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserEmailToken", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<string>("Purpose")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<DateTime?>("UsedAt")
+                    .HasColumnType("timestamp without time zone");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId", "Purpose", "UsedAt");
+
+                b.ToTable("ApplicationUserEmailToken");
+            });
+
         modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<DateTime>("ExpiresAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Provider")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)");
 
                 b.Property<int?>("ReplacedByTokenId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("RevokedAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Scope")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text");
 
                 b.Property<string>("TokenHash")
                     .IsRequired()
                     .HasMaxLength(512)
-                    .HasColumnType("nvarchar(512)");
+                    .HasColumnType("character varying(512)");
 
                 b.Property<int>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 
@@ -528,53 +611,52 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<DateTime>("ExpiresAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("ReplacedByTokenId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("RevokedAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("TokenHash")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("character varying(200)");
 
                 b.Property<int>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 
                 b.HasIndex("ReplacedByTokenId")
-                    .IsUnique()
-                    .HasFilter("[ReplacedByTokenId] IS NOT NULL");
+                    .IsUnique();
 
                 b.HasIndex("TokenHash")
                     .IsUnique();
@@ -588,43 +670,43 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(250)
-                    .HasColumnType("nvarchar(250)");
+                    .HasColumnType("character varying(250)");
 
                 b.Property<bool>("IsActive")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -639,41 +721,41 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<DateTime?>("ExpiresOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int>("PermissionId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<string>("SettingsType")
                     .IsRequired()
                     .HasMaxLength(34)
-                    .HasColumnType("nvarchar(34)");
+                    .HasColumnType("character varying(34)");
 
                 b.HasKey("Id");
 
@@ -690,46 +772,46 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(250)
-                    .HasColumnType("nvarchar(250)");
+                    .HasColumnType("character varying(250)");
 
                 b.Property<bool>("IsActive")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)");
 
                 b.Property<int>("OrganizationId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -746,36 +828,36 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int>("PermissionId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<int>("RoleId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 
@@ -790,36 +872,36 @@ partial class _20261206201344_IndexesForLookups
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                 b.Property<int>("ApplicationUserId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp without time zone");
 
                 b.Property<int>("RoleId")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 
@@ -873,68 +955,68 @@ partial class _20261206201344_IndexesForLookups
                     {
                         var id = b1.Property<int>("Id")
                             .ValueGeneratedOnAdd()
-                            .HasColumnType("int");
+                            .HasColumnType("integer");
 
-                        SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                        NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
                         b1.Property<string>("City")
                             .IsRequired()
                             .HasMaxLength(100)
-                            .HasColumnType("nvarchar(100)");
+                            .HasColumnType("character varying(100)");
 
                         b1.Property<string>("Country")
                             .IsRequired()
                             .HasMaxLength(100)
-                            .HasColumnType("nvarchar(100)");
+                            .HasColumnType("character varying(100)");
 
                         b1.Property<int?>("CreatedById")
-                            .HasColumnType("int");
+                            .HasColumnType("integer");
 
                         b1.Property<DateTime>("CreatedOn")
-                            .HasColumnType("datetime2");
+                            .HasColumnType("timestamp without time zone");
 
                         b1.Property<int?>("DeletedById")
-                            .HasColumnType("int");
+                            .HasColumnType("integer");
 
                         b1.Property<DateTime?>("DeletedOn")
-                            .HasColumnType("datetime2");
+                            .HasColumnType("timestamp without time zone");
 
                         b1.Property<bool>("IsDeleted")
-                            .HasColumnType("bit");
+                            .HasColumnType("boolean");
 
                         b1.Property<bool>("IsPrimary")
                             .ValueGeneratedOnAdd()
-                            .HasColumnType("bit")
+                            .HasColumnType("boolean")
                             .HasDefaultValue(false);
 
                         b1.Property<int?>("LastUpdatedById")
-                            .HasColumnType("int");
+                            .HasColumnType("integer");
 
                         b1.Property<DateTime?>("LastUpdatedOn")
-                            .HasColumnType("datetime2");
+                            .HasColumnType("timestamp without time zone");
 
                         b1.Property<int>("OrganizationId")
-                            .HasColumnType("int");
+                            .HasColumnType("integer");
 
                         b1.Property<string>("PostalCode")
                             .IsRequired()
                             .HasMaxLength(20)
-                            .HasColumnType("nvarchar(20)");
+                            .HasColumnType("character varying(20)");
 
                         b1.Property<string>("State")
                             .IsRequired()
                             .HasMaxLength(100)
-                            .HasColumnType("nvarchar(100)");
+                            .HasColumnType("character varying(100)");
 
                         b1.Property<string>("Street")
                             .IsRequired()
                             .HasMaxLength(200)
-                            .HasColumnType("nvarchar(200)");
+                            .HasColumnType("character varying(200)");
 
                         b1.Property<string>("Type")
                             .IsRequired()
                             .HasMaxLength(50)
-                            .HasColumnType("nvarchar(50)");
+                            .HasColumnType("character varying(50)");
 
                         b1.HasKey("Id");
 
@@ -975,6 +1057,17 @@ partial class _20261206201344_IndexesForLookups
                     .HasForeignKey("OrganizationId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserEmailToken", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>

@@ -10,9 +10,22 @@ namespace VerticalSlice.Api.Tests.Integration;
 /// </summary>
 internal static class TestDbContexts
 {
-    /// <summary>For translating queries to SQL with <c>ToQueryString()</c>. Nothing opens a connection.</summary>
-    public static ApplicationDbContext SqlServer(ICurrentUserService? user = null) =>
-        new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer("Server=unused").Options, null!, null!, user ?? TestUser.SignedIn(1));
+    /// <summary>
+    /// On the app's database provider, for reading the model and translating queries to SQL with <c>ToQueryString()</c>.
+    /// Nothing opens a connection.
+    /// </summary>
+    public static ApplicationDbContext Relational(ICurrentUserService? user = null) =>
+        new(UseProvider(new DbContextOptionsBuilder<ApplicationDbContext>()).Options, null!, null!, user ?? TestUser.SignedIn(1));
+
+    /// <summary>The app's database provider, with a connection string it can read and nothing ever connects to.</summary>
+    public static DbContextOptionsBuilder<ApplicationDbContext> UseProvider(DbContextOptionsBuilder<ApplicationDbContext> options) =>
+#if (UseSqlServer)
+        options.UseSqlServer("Server=unused");
+#elif (UsePostgres)
+        options.UseNpgsql("Host=unused");
+#elif (UseSqlite)
+        options.UseSqlite("Data Source=unused");
+#endif
 
     /// <summary>A fresh in-memory database.</summary>
     public static ApplicationDbContext InMemory(ICurrentUserService? user = null) =>

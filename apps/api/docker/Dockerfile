@@ -18,25 +18,13 @@ RUN dotnet publish apps/api/src/VerticalSlice.Api/VerticalSlice.Api.csproj -c Re
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
-# Install necessary packages for SQL Server connection testing
-# Install curl for health checks and SQL Server command-line tools
-RUN apt-get update && apt-get install -y \
-    curl \
-    gnupg \
-    && curl https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg \
-    && curl https://packages.microsoft.com/config/debian/12/prod.list | tee /etc/apt/sources.list.d/mssql-release.list \
-    && apt-get update \
-    && ACCEPT_EULA=Y apt-get install -y mssql-tools18 unixodbc-dev \
-    && rm -rf /var/lib/apt/lists/* \
-    && echo 'export PATH="$PATH:/opt/mssql-tools18/bin"' >> ~/.bashrc
+# curl, for the compose file's health check.
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy published application
 COPY --from=build /app/publish .
 
-# Copy entrypoint script and wait-for-sql utility
-COPY apps/api/docker/entrypoint.sh /entrypoint.sh
-COPY apps/api/docker/wait-for-sql.sh /usr/local/bin/wait-for-sql.sh
-RUN chmod +x /entrypoint.sh && chmod +x /usr/local/bin/wait-for-sql.sh
-
-# Set the entrypoint
-ENTRYPOINT ["/entrypoint.sh"]
+# The API applies the migrations as it starts. docker-compose.yml starts it once the database answers; elsewhere, start
+# it after the database, or let the orchestrator restart it until the database is up.
+ENTRYPOINT ["dotnet", "VerticalSlice.Api.dll"]

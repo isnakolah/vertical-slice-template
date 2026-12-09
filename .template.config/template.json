@@ -8,7 +8,7 @@
   ],
   "identity": "VerticalSlice.Template",
   "name": "Vertical Slice API",
-  "description": "A .NET 11 vertical-slice Web API: source-generated request pipelines, registrations and endpoints, strongly typed IDs, JWT/OAuth auth, organizations, feature flags, caching, EF Core migrations, Docker, Postman sync and integration tests. Ships with a Todos placeholder slice.",
+  "description": "A .NET 11 vertical-slice Web API: source-generated request pipelines, registrations and endpoints, strongly typed IDs, JWT/OAuth auth, organizations, feature flags, caching, EF Core migrations on SQL Server, PostgreSQL or SQLite, Docker, Postman sync and integration tests. Ships with a Todos placeholder slice.",
   "shortName": "vertical-slice",
   "tags": {
     "language": "C#",
@@ -17,6 +17,53 @@
   "sourceName": "VerticalSlice",
   "preferNameDirectory": true,
   "symbols": {
+    "database": {
+      "type": "parameter",
+      "datatype": "choice",
+      "defaultValue": "sqlserver",
+      "description": "The database the API stores its data in. The app gets that provider, its initial migration, its docker-compose service and its CI job, and nothing of the others.",
+      "choices": [
+        { "choice": "sqlserver", "description": "SQL Server" },
+        { "choice": "postgres", "description": "PostgreSQL 15 or later" },
+        { "choice": "sqlite", "description": "SQLite, a file beside the app: no server to run" }
+      ]
+    },
+    "UseSqlServer": {
+      "type": "computed",
+      "value": "(database == \"sqlserver\")"
+    },
+    "UsePostgres": {
+      "type": "computed",
+      "value": "(database == \"postgres\")"
+    },
+    "UseSqlite": {
+      "type": "computed",
+      "value": "(database == \"sqlite\")"
+    },
+    "TemplateSource": {
+      "type": "computed",
+      "value": "(false)",
+      "_comment": "Blocks under #if (TemplateSource) are for the template's own repo, which builds every database (Database.props): a generated app never has them."
+    },
+    "sqlServerReferencesCondition": {
+      "type": "generated",
+      "generator": "constant",
+      "parameters": { "value": "" },
+      "replaces": " Condition=\"'$(Database)' == 'SqlServer'\"",
+      "description": "The provider's packages are always referenced in a generated app, which has only its own."
+    },
+    "postgresReferencesCondition": {
+      "type": "generated",
+      "generator": "constant",
+      "parameters": { "value": "" },
+      "replaces": " Condition=\"'$(Database)' == 'Postgres'\""
+    },
+    "sqliteReferencesCondition": {
+      "type": "generated",
+      "generator": "constant",
+      "parameters": { "value": "" },
+      "replaces": " Condition=\"'$(Database)' == 'Sqlite'\""
+    },
     "nameUpper": {
       "type": "generated",
       "generator": "casing",
@@ -60,7 +107,7 @@
         "defaultFormat": "N"
       },
       "replaces": "dev-sa-password-replaced-by-dotnet-new",
-      "description": "SQL Server sa password, after its fixed 'Sa1-' prefix that meets the complexity rules."
+      "description": "The database container's admin password (SQL Server's sa, PostgreSQL's postgres), after its fixed prefix: 'Sa1-' meets SQL Server's complexity rules."
     },
     "seqAdminPassword": {
       "type": "generated",
@@ -72,8 +119,39 @@
       "description": "Seq first-run admin password, after its fixed 'Seq1-' prefix."
     }
   },
+  "SpecialCustomOperations": {
+    "**/.env.example": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "if": [ "#if" ],
+            "else": [ "#else" ],
+            "elseif": [ "#elif" ],
+            "endif": [ "#endif" ],
+            "actionableIf": [ "##if" ],
+            "actionableElse": [ "##else" ],
+            "actionableElseif": [ "##elif" ],
+            "actions": [ "uncomment" ],
+            "trim": true,
+            "wholeLine": true,
+            "evaluator": "C++"
+          }
+        },
+        {
+          "type": "replacement",
+          "configuration": { "original": "#", "replacement": "", "id": "uncomment" }
+        }
+      ]
+    }
+  },
   "sources": [
     {
+      "rename": {
+        "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/SqlServer/": "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/",
+        "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/Postgres/": "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/",
+        "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/Sqlite/": "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/"
+      },
       "modifiers": [
         {
           "exclude": [
@@ -91,8 +169,25 @@
             "docs/research/**",
             ".claude/**",
             ".openidea/**",
-            ".opencode/node_modules/**"
+            ".opencode/node_modules/**",
+            "Database.props",
+            "apps/api/scripts/add-migration.sh",
+            "**/*.db",
+            "**/*.db-shm",
+            "**/*.db-wal"
           ]
+        },
+        {
+          "condition": "(!UseSqlServer)",
+          "exclude": [ "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/SqlServer/**" ]
+        },
+        {
+          "condition": "(!UsePostgres)",
+          "exclude": [ "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/Postgres/**" ]
+        },
+        {
+          "condition": "(!UseSqlite)",
+          "exclude": [ "apps/api/src/VerticalSlice.Api/Common/Persistence/Migrations/Sqlite/**" ]
         }
       ]
     },

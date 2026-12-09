@@ -46,7 +46,7 @@ public class NormalizedEmailTests
     [Fact(DisplayName = "NormalizedEmail: unique-indexed, so one account per address and lookups by it use the index")]
     public void NormalizedEmail_HasAUniqueIndex()
     {
-        IEntityType user = TestDbContexts.SqlServer().Model.FindEntityType(typeof(ApplicationUser))!;
+        IEntityType user = TestDbContexts.Relational().Model.FindEntityType(typeof(ApplicationUser))!;
 
         user.GetIndexes().Should().ContainSingle(index =>
             index.IsUnique && index.Properties.Count == 1 && index.Properties[0].Name == nameof(ApplicationUser.NormalizedEmail));

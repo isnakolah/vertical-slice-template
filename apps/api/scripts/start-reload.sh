@@ -109,11 +109,11 @@ trap cleanup INT TERM
 # Check if we're in the correct directory
 enter_project_directory
 
-# Ensure Docker is running (for SQL Server dependency)
+# Ensure Docker is running (for the database container)
 ensure_docker_running_common
 
-# Start SQL Server container
-start_sql_server_container
+# Start the database container
+start_database_container
 
 # Initial application start
 start_app

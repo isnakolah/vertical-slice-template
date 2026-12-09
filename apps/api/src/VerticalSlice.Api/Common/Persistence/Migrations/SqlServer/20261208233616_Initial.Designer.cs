@@ -12,8 +12,8 @@ using VerticalSlice.Api;
 namespace VerticalSlice.Api.Common.Persistence.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261208033038_NormalizedEmail")]
-partial class _20261208033038_NormalizedEmail
+[Migration("20261208233616_Initial")]
+partial class _20261208233616_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -91,6 +91,26 @@ partial class _20261208033038_NormalizedEmail
                 b.ToTable("Feature");
             });
 
+        modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureConfigurationVersion", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.ToTable("FeatureConfigurationVersion");
+
+                b.HasData(
+                    new
+                    {
+                        Id = 1,
+                        Token = new Guid("00000000-0000-0000-0000-000000000000")
+                    });
+            });
+
         modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureOverride", b =>
             {
                 var id = b.Property<int>("Id")
@@ -162,11 +182,7 @@ partial class _20261208033038_NormalizedEmail
 
                 b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
                     .IsUnique()
-                    .HasFilter("[OrganizationId] IS NOT NULL AND [UserId] IS NOT NULL");
-
-                var index0 = b.HasIndex(new[] { "FeatureId", "Scope", "OrganizationId", "UserId" }, "IX_FeatureOverride_Lookup");
-
-                SqlServerIndexBuilderExtensions.IncludeProperties(index0, new[] { "IsEnabled", "StartsOnUtc", "EndsOnUtc", "IsDeleted" });
+                    .HasFilter("[IsDeleted] = 0");
 
                 b.ToTable("FeatureOverride");
             });

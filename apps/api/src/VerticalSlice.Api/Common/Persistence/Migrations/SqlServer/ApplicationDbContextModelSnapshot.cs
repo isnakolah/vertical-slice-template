@@ -3,7 +3,6 @@ using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VerticalSlice.Api;
 
@@ -12,11 +11,14 @@ using VerticalSlice.Api;
 namespace VerticalSlice.Api.Common.Persistence.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261202065559_AdminRoles")]
-partial class AdminRoles
+partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 {
-    /// <inheritdoc />
-    protected override void BuildTargetModel(ModelBuilder modelBuilder)
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261208233616_Initial";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
@@ -91,6 +93,26 @@ partial class AdminRoles
                 b.ToTable("Feature");
             });
 
+        modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureConfigurationVersion", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("Token")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.ToTable("FeatureConfigurationVersion");
+
+                b.HasData(
+                    new
+                    {
+                        Id = 1,
+                        Token = new Guid("00000000-0000-0000-0000-000000000000")
+                    });
+            });
+
         modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureOverride", b =>
             {
                 var id = b.Property<int>("Id")
@@ -137,7 +159,8 @@ partial class AdminRoles
 
                 b.Property<string>("Scope")
                     .IsRequired()
-                    .HasColumnType("nvarchar(450)");
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<DateTime?>("StartsOnUtc")
                     .HasColumnType("datetime2");
@@ -161,7 +184,7 @@ partial class AdminRoles
 
                 b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
                     .IsUnique()
-                    .HasFilter("[OrganizationId] IS NOT NULL AND [UserId] IS NOT NULL");
+                    .HasFilter("[IsDeleted] = 0");
 
                 b.ToTable("FeatureOverride");
             });
@@ -223,7 +246,8 @@ partial class AdminRoles
 
                 b.Property<string>("Status")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -286,7 +310,8 @@ partial class AdminRoles
 
                 b.Property<string>("Status")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
 
                 b.Property<int>("UserId")
                     .HasColumnType("int");
@@ -295,7 +320,10 @@ partial class AdminRoles
 
                 b.HasIndex("OrganizationId");
 
-                b.HasIndex("UserId");
+                var index = b.HasIndex("UserId", "OrganizationId")
+                    .IsUnique();
+
+                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "Status", "IsDeleted", "IsAdmin" });
 
                 b.ToTable("OrganizationUser");
             });
@@ -411,6 +439,11 @@ partial class AdminRoles
                 b.Property<DateTime?>("LastUpdatedOn")
                     .HasColumnType("datetime2");
 
+                b.Property<string>("NormalizedEmail")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
                 b.Property<string>("PasswordHash")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -438,16 +471,74 @@ partial class AdminRoles
 
                 SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "FirstName", "LastName", "Email", "IsActive", "IsDeleted" });
 
-                b.HasIndex("Email")
-                    .IsUnique();
-
                 b.HasIndex("FirstName");
 
                 b.HasIndex("LastName");
 
+                b.HasIndex("NormalizedEmail")
+                    .IsUnique();
+
                 b.HasIndex("PhoneNumber");
 
                 b.ToTable("ApplicationUser");
+            });
+
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserEmailToken", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int?>("CreatedById")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("DeletedById")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("DeletedOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
+
+                b.Property<int?>("LastUpdatedById")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("LastUpdatedOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Purpose")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTime?>("UsedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId", "Purpose", "UsedAt");
+
+                b.ToTable("ApplicationUserEmailToken");
             });
 
         modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>
@@ -965,6 +1056,17 @@ partial class AdminRoles
                     .HasForeignKey("OrganizationId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserEmailToken", b =>
+            {
+                b.HasOne("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("VerticalSlice.Api.Features.UserManagement.Entities.ApplicationUserOAuthRefreshToken", b =>

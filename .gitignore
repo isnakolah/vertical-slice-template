@@ -13,5 +13,10 @@ dist/
 .env
 !.env.example
 
+# A local SQLite database, with its journal files.
+*.db
+*.db-shm
+*.db-wal
+
 # Verify snapshot tests: what a failing run produced, for review. The approved .verified.* files are committed.
 *.received.*

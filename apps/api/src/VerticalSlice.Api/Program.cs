@@ -1,4 +1,10 @@
+#if (UseSqlServer)
 using EntityFramework.Exceptions.SqlServer;
+#elif (UsePostgres)
+using EntityFramework.Exceptions.PostgreSQL;
+#elif (UseSqlite)
+using EntityFramework.Exceptions.Sqlite;
+#endif
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.FeatureManagement;
@@ -24,7 +30,7 @@ builder.Host.UseSerilog((ctx, cfg) =>
 
 string? devDatabaseProvider = builder.Configuration.GetValue<string>("DevDatabase:Provider");
 bool useInMemoryDatabase = string.Equals(devDatabaseProvider, "inmemory", StringComparison.OrdinalIgnoreCase);
-Console.WriteLine($"[startup] Database provider: {(useInMemoryDatabase ? "inmemory" : "sqlserver")}");
+Console.WriteLine($"[startup] Database provider: {(useInMemoryDatabase ? "inmemory" : DatabaseProvider.Name)}");
 
 builder.Services.AddDbContext<IApplicationDbContext, ApplicationDbContext>(options =>
 {
@@ -35,10 +41,20 @@ builder.Services.AddDbContext<IApplicationDbContext, ApplicationDbContext>(optio
         return;
     }
 
-    // UseExceptionProcessor turns SQL Server's error numbers into typed exceptions (UniqueConstraintException, ...),
+    string? connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+    // UseExceptionProcessor turns the database's error codes into typed exceptions (UniqueConstraintException, ...),
     // which SaveChangesOrErrorAsync returns as PersistenceErrors. The in-memory database enforces no constraints.
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"))
+#if (UseSqlServer)
+    options.UseSqlServer(connectionString)
         .UseExceptionProcessor();
+#elif (UsePostgres)
+    options.UseNpgsql(connectionString)
+        .UseExceptionProcessor();
+#elif (UseSqlite)
+    options.UseSqlite(connectionString)
+        .UseExceptionProcessor();
+#endif
 });
 
 // camelCase members (the web default), enums as strings, and null members left out rather than sent as null.
@@ -220,4 +236,3 @@ app.MapEndpoints();
 Console.WriteLine("[startup] Starting request pipeline");
 app.Run();
 
-public partial class Program;

@@ -1,7 +1,7 @@
+using VerticalSlice.Api.Features.FeatureManagement.Entities;
+using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 // The app's global alias for what SaveChangesOrErrorAsync returns; global aliases don't cross assemblies.
 using SaveErrors = VerticalSlice.Kernel.Errors<
     VerticalSlice.Api.PersistenceErrors.Duplicate,
@@ -9,23 +9,22 @@ using SaveErrors = VerticalSlice.Kernel.Errors<
     VerticalSlice.Api.PersistenceErrors.Changed,
     VerticalSlice.Api.PersistenceErrors.SaveFailed>;
 
-namespace VerticalSlice.Api.Tests.Integration.SqlServer;
+namespace VerticalSlice.Api.Tests.Integration.Database;
 
 /// <summary>
-/// What the in-memory provider can't show: the migrations run on SQL Server, the unique index on
-/// <see cref="ApplicationUser.NormalizedEmail"/> refuses a case-only duplicate, and the version token refuses a stale
-/// save, each coming back from <c>SaveChangesOrErrorAsync</c> as the error a client sees. Skipped without
-/// <see cref="SqlServerFactAttribute.ConnectionVariable"/>.
+/// What the in-memory provider can't show, on the app's real database: the migrations apply and match the model, the
+/// unique indexes refuse what they should, and the version token refuses a stale save, each coming back from
+/// <c>SaveChangesOrErrorAsync</c> as the error a client sees.
 /// </summary>
-[Trait("Category", "SqlServer")]
-public sealed class SqlServerPersistenceTests(SqlServerDatabase database) : IClassFixture<SqlServerDatabase>
+[Trait("Category", "Database")]
+public sealed class DatabasePersistenceTests(TestDatabase database) : IClassFixture<TestDatabase>
 {
     private static string UniqueEmail(string local) => $"{local}-{Guid.NewGuid():N}@Example.com";
 
     private static ApplicationUser NewUser(string email) =>
         ApplicationUser.Create("Ann", "Lee", email, phoneNumber: "", passwordHash: "hash");
 
-    [SqlServerFact(DisplayName = "SQL Server: every migration applies, and none is missing for the model")]
+    [DatabaseFact(DisplayName = "Database: every migration applies, and none is missing for the model")]
     public async Task Migrations_ApplyAndMatchTheModel()
     {
         await using ApplicationDbContext context = database.NewContext();
@@ -34,7 +33,7 @@ public sealed class SqlServerPersistenceTests(SqlServerDatabase database) : ICla
         context.Database.HasPendingModelChanges().Should().BeFalse();
     }
 
-    [SqlServerFact(DisplayName = "SQL Server: an email differing only in case is a duplicate, reported against 'Email'")]
+    [DatabaseFact(DisplayName = "Database: an email differing only in case is a duplicate, reported against 'Email'")]
     public async Task CaseOnlyDuplicateEmail_IsDuplicateOnEmail()
     {
         string email = UniqueEmail("ann");
@@ -55,7 +54,7 @@ public sealed class SqlServerPersistenceTests(SqlServerDatabase database) : ICla
             .Which.Properties.Should().Equal("Email");
     }
 
-    [SqlServerFact(DisplayName = "SQL Server: a save based on a stale read is Changed, and the first save stands")]
+    [DatabaseFact(DisplayName = "Database: a save based on a stale read is Changed, and the first save stands")]
     public async Task StaleSave_IsChanged()
     {
         string email = UniqueEmail("stale");
@@ -86,28 +85,32 @@ public sealed class SqlServerPersistenceTests(SqlServerDatabase database) : ICla
             .FirstName.Should().Be("Theirs");
     }
 
-    [SqlServerFact(DisplayName = "SQL Server: the NormalizedEmail migration fills the column from rows already there")]
-    public async Task NormalizedEmailMigration_BackfillsExistingRows()
+    [DatabaseFact(DisplayName = "Database: a second live override for everyone, or for one user, is a duplicate")]
+    public async Task SecondLiveOverrideForATarget_IsDuplicate()
     {
-        string email = UniqueEmail("Backfill.MixedCase");
+        // The targets with an empty column: the index must count two empty columns as equal to refuse these.
+        Feature feature = Feature.Create(group: "tests", name: $"feature-{Guid.NewGuid():N}");
+        ApplicationUser user = NewUser(UniqueEmail("override"));
 
-        await using ApplicationDbContext context = database.NewContext();
-        context.Add(NewUser(email));
-        (await context.SaveChangesOrErrorAsync(CancellationToken.None)).Should().BeNull();
+        await using (ApplicationDbContext setup = database.NewContext())
+        {
+            setup.Add(feature);
+            setup.Add(user);
+            (await setup.SaveChangesOrErrorAsync(CancellationToken.None)).Should().BeNull();
 
-        IMigrator migrator = context.GetService<IMigrator>();
-        List<string> migrations = context.Database.GetMigrations().ToList();
-        int normalizedEmail = migrations.FindIndex(id => id.EndsWith("_NormalizedEmail", StringComparison.Ordinal));
-        normalizedEmail.Should().BePositive("the NormalizedEmail migration and one before it exist");
+            setup.Add(FeatureOverride.Create(feature.Id, FeatureScope.System, isEnabled: true));
+            setup.Add(FeatureOverride.Create(feature.Id, FeatureScope.User, userId: user.Id, isEnabled: true));
+            (await setup.SaveChangesOrErrorAsync(CancellationToken.None)).Should().BeNull("one override per target is allowed");
+        }
 
-        // Down drops the column, so going back up runs the backfill over a row written without it.
-        await migrator.MigrateAsync(migrations[normalizedEmail - 1]);
-        await migrator.MigrateAsync(migrations[^1]);
+        await using (ApplicationDbContext forEveryone = database.NewContext())
+        {
+            forEveryone.Add(FeatureOverride.Create(feature.Id, FeatureScope.System, isEnabled: false));
+            (await forEveryone.SaveChangesOrErrorAsync(CancellationToken.None))!.Value.Value.Should().BeOfType<PersistenceErrors.Duplicate>();
+        }
 
-        string stored = await context.Database
-            .SqlQuery<string>($"SELECT [NormalizedEmail] AS [Value] FROM [ApplicationUser] WHERE [Email] = {email}")
-            .SingleAsync();
-
-        stored.Should().Be(ApplicationUser.NormalizeEmail(email));
+        await using ApplicationDbContext forTheUser = database.NewContext();
+        forTheUser.Add(FeatureOverride.Create(feature.Id, FeatureScope.User, userId: user.Id, isEnabled: false));
+        (await forTheUser.SaveChangesOrErrorAsync(CancellationToken.None))!.Value.Value.Should().BeOfType<PersistenceErrors.Duplicate>();
     }
 }

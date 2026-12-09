@@ -8,7 +8,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/dev-common.sh"
 
 DB_MODE=${VERTICALSLICE_DEV_DB_MODE:-docker}
-DB_PROVIDER=${VERTICALSLICE_DEV_DB_PROVIDER:-sqlserver}
+DB_PROVIDER=${VERTICALSLICE_DEV_DB_PROVIDER:-${DevDatabase__Provider:-$database_service}}
 APP_URLS=${VERTICALSLICE_DEV_URLS:-https://localhost:57293}
 
 # Check if we're in the right directory
@@ -18,15 +18,15 @@ case "$DB_MODE" in
     docker)
         print_info "Using Docker-managed development services"
         ensure_docker_running_common
-        start_sql_server_container
+        start_database_container
         ;;
     local)
         print_info "Using locally managed development services"
-        print_info "Using database provider: ${DB_PROVIDER}"
+        print_info "Using database provider: ${DB_PROVIDER:-file}"
         if [ "$DB_PROVIDER" = "inmemory" ]; then
             print_info "Running API with the in-memory development database"
         else
-            print_info "Assuming SQL Server and any optional supporting services are already running"
+            print_info "Assuming the database and any optional supporting services are already running"
         fi
         if [ -z "${VERTICALSLICE_DEV_URLS:-}" ]; then
             APP_URLS="http://localhost:57293"

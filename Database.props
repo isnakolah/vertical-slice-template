@@ -1,0 +1,22 @@
+<Project>
+  <!--
+    The database the API is built for: SqlServer (the default), Postgres or Sqlite. Only the template's own repo has
+    this switch, so it can build and test every database the template's database option offers. A generated
+    app has only the one it was made for, and neither this file nor any of the conditions on it.
+
+      dotnet build -p:Database=Postgres
+      Database=Postgres dotnet ef migrations add <Name>   (dotnet ef takes MSBuild properties from the environment)
+
+    Each value turns on the C# symbol Use<Database>, which the code's `#if (UsePostgres)` blocks test: the template
+    engine evaluates the same blocks when it generates an app, and keeps only the chosen one.
+  -->
+  <PropertyGroup>
+    <Database Condition="'$(Database)' == ''">SqlServer</Database>
+    <DefineConstants>$(DefineConstants);Use$(Database)</DefineConstants>
+  </PropertyGroup>
+
+  <Target Name="CheckDatabase" BeforeTargets="Restore;CollectPackageReferences;CoreCompile"
+          Condition="'$(Database)' != 'SqlServer' And '$(Database)' != 'Postgres' And '$(Database)' != 'Sqlite'">
+    <Error Text="Database is '$(Database)'. It must be SqlServer, Postgres or Sqlite." />
+  </Target>
+</Project>

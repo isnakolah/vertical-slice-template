@@ -16,72 +16,69 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208033038_NormalizedEmail";
+    public override string LastMigrationId => "20261208234633_Initial";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
-            .HasAnnotation("Relational:MaxIdentifierLength", 128);
-
-        SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
 
         modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.Feature", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Description")
                     .HasMaxLength(1024)
-                    .HasColumnType("nvarchar(1024)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Group")
                     .IsRequired()
                     .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsDeprecated")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsEnabled")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsKillSwitch")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(256)
-                    .HasColumnType("nvarchar(256)");
+                    .HasColumnType("TEXT");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("bigint");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -96,10 +93,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("VerticalSlice.Api.Features.FeatureManagement.Entities.FeatureConfigurationVersion", b =>
             {
                 b.Property<int>("Id")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<Guid>("Token")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("TEXT");
 
                 b.HasKey("Id");
 
@@ -117,60 +114,61 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("EndsOnUtc")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("FeatureId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool?>("IsEnabled")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("OrganizationId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("RolloutPercentage")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Scope")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("StartsOnUtc")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("bigint");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -178,13 +176,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("UserId");
 
-                var index = b.HasIndex("FeatureId", "IsEnabled");
+                b.HasIndex("FeatureId", "IsEnabled");
 
-                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "LastUpdatedOn", "LastUpdatedById" });
-
-                b.HasIndex("FeatureId", "Scope", "OrganizationId", "UserId")
+                b.HasIndex("FeatureId", "Scope")
                     .IsUnique()
-                    .HasFilter("[IsDeleted] = 0");
+                    .HasFilter("\"IsDeleted\" = 0 AND \"OrganizationId\" IS NULL AND \"UserId\" IS NULL");
+
+                b.HasIndex("FeatureId", "Scope", "OrganizationId")
+                    .IsUnique()
+                    .HasFilter("\"IsDeleted\" = 0 AND \"OrganizationId\" IS NOT NULL AND \"UserId\" IS NULL");
+
+                b.HasIndex("FeatureId", "Scope", "UserId")
+                    .IsUnique()
+                    .HasFilter("\"IsDeleted\" = 0 AND \"OrganizationId\" IS NULL AND \"UserId\" IS NOT NULL");
 
                 b.ToTable("FeatureOverride");
             });
@@ -193,69 +197,70 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<string>("ContactEmail")
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("ContactPhone")
                     .HasMaxLength(20)
-                    .HasColumnType("nvarchar(20)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Description")
                     .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("LogoUrl")
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Slug")
                     .IsRequired()
                     .HasMaxLength(50)
-                    .HasColumnType("nvarchar(50)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("TEXT");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("bigint");
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("WebsiteUrl")
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("TEXT");
 
                 b.HasKey("Id");
 
@@ -269,61 +274,60 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsAdmin")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("OrganizationEmail")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("OrganizationId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("OrganizationPhone")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
                 b.HasIndex("OrganizationId");
 
-                var index = b.HasIndex("UserId", "OrganizationId")
+                b.HasIndex("UserId", "OrganizationId")
                     .IsUnique();
-
-                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "Status", "IsDeleted", "IsAdmin" });
 
                 b.ToTable("OrganizationUser");
             });
@@ -332,52 +336,53 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<DateTime?>("CompletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsCompleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Notes")
                     .HasMaxLength(2000)
-                    .HasColumnType("nvarchar(2000)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("OrganizationId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("TEXT");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("bigint");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -390,86 +395,85 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Email")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("FirstName")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsActive")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsEmailVerified")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsSystemAdmin")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("LastName")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("NormalizedEmail")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("PhoneNumber")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("ProfileImageUrl")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("ProviderName")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("TEXT");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("bigint");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
-                var index = b.HasIndex("CreatedOn");
-
-                SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "FirstName", "LastName", "Email", "IsActive", "IsDeleted" });
+                b.HasIndex("CreatedOn");
 
                 b.HasIndex("FirstName");
 
@@ -487,49 +491,50 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<DateTime>("ExpiresAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Purpose")
                     .IsRequired()
                     .HasMaxLength(32)
-                    .HasColumnType("nvarchar(32)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("TokenHash")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("UsedAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -545,55 +550,56 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<DateTime>("ExpiresAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Provider")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("ReplacedByTokenId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("RevokedAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Scope")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("TokenHash")
                     .IsRequired()
                     .HasMaxLength(512)
-                    .HasColumnType("nvarchar(512)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -609,53 +615,53 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<DateTime>("ExpiresAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("ReplacedByTokenId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("RevokedAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("TokenHash")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("UserId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
                 b.HasIndex("ReplacedByTokenId")
-                    .IsUnique()
-                    .HasFilter("[ReplacedByTokenId] IS NOT NULL");
+                    .IsUnique();
 
                 b.HasIndex("TokenHash")
                     .IsUnique();
@@ -669,47 +675,48 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(250)
-                    .HasColumnType("nvarchar(250)");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsActive")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("TEXT");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("bigint");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -720,41 +727,42 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<DateTime?>("ExpiresOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("PermissionId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("SettingsType")
                     .IsRequired()
                     .HasMaxLength(34)
-                    .HasColumnType("nvarchar(34)");
+                    .HasColumnType("TEXT");
 
                 b.HasKey("Id");
 
@@ -771,50 +779,51 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasMaxLength(250)
-                    .HasColumnType("nvarchar(250)");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsActive")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("OrganizationId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
-                    .HasColumnType("bigint");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -827,36 +836,37 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("PermissionId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int>("RoleId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -871,36 +881,37 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER")
+                    .HasAnnotation("Sqlite:Autoincrement", true);
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                 b.Property<int>("ApplicationUserId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("CreatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime>("CreatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int?>("DeletedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("DeletedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<bool>("IsDeleted")
-                    .HasColumnType("bit");
+                    .HasColumnType("INTEGER");
 
                 b.Property<int?>("LastUpdatedById")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.Property<DateTime?>("LastUpdatedOn")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("TEXT");
 
                 b.Property<int>("RoleId")
-                    .HasColumnType("int");
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
@@ -954,68 +965,69 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     {
                         var id = b1.Property<int>("Id")
                             .ValueGeneratedOnAdd()
-                            .HasColumnType("int");
+                            .HasColumnType("INTEGER")
+                            .HasAnnotation("Sqlite:Autoincrement", true);
 
-                        SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+                        SqlitePropertyBuilderExtensions.UseAutoincrement(id);
 
                         b1.Property<string>("City")
                             .IsRequired()
                             .HasMaxLength(100)
-                            .HasColumnType("nvarchar(100)");
+                            .HasColumnType("TEXT");
 
                         b1.Property<string>("Country")
                             .IsRequired()
                             .HasMaxLength(100)
-                            .HasColumnType("nvarchar(100)");
+                            .HasColumnType("TEXT");
 
                         b1.Property<int?>("CreatedById")
-                            .HasColumnType("int");
+                            .HasColumnType("INTEGER");
 
                         b1.Property<DateTime>("CreatedOn")
-                            .HasColumnType("datetime2");
+                            .HasColumnType("TEXT");
 
                         b1.Property<int?>("DeletedById")
-                            .HasColumnType("int");
+                            .HasColumnType("INTEGER");
 
                         b1.Property<DateTime?>("DeletedOn")
-                            .HasColumnType("datetime2");
+                            .HasColumnType("TEXT");
 
                         b1.Property<bool>("IsDeleted")
-                            .HasColumnType("bit");
+                            .HasColumnType("INTEGER");
 
                         b1.Property<bool>("IsPrimary")
                             .ValueGeneratedOnAdd()
-                            .HasColumnType("bit")
+                            .HasColumnType("INTEGER")
                             .HasDefaultValue(false);
 
                         b1.Property<int?>("LastUpdatedById")
-                            .HasColumnType("int");
+                            .HasColumnType("INTEGER");
 
                         b1.Property<DateTime?>("LastUpdatedOn")
-                            .HasColumnType("datetime2");
+                            .HasColumnType("TEXT");
 
                         b1.Property<int>("OrganizationId")
-                            .HasColumnType("int");
+                            .HasColumnType("INTEGER");
 
                         b1.Property<string>("PostalCode")
                             .IsRequired()
                             .HasMaxLength(20)
-                            .HasColumnType("nvarchar(20)");
+                            .HasColumnType("TEXT");
 
                         b1.Property<string>("State")
                             .IsRequired()
                             .HasMaxLength(100)
-                            .HasColumnType("nvarchar(100)");
+                            .HasColumnType("TEXT");
 
                         b1.Property<string>("Street")
                             .IsRequired()
                             .HasMaxLength(200)
-                            .HasColumnType("nvarchar(200)");
+                            .HasColumnType("TEXT");
 
                         b1.Property<string>("Type")
                             .IsRequired()
                             .HasMaxLength(50)
-                            .HasColumnType("nvarchar(50)");
+                            .HasColumnType("TEXT");
 
                         b1.HasKey("Id");
 

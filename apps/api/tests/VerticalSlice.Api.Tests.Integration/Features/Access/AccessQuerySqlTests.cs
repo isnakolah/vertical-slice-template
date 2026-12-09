@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.RegularExpressions;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -6,18 +7,21 @@ using Microsoft.EntityFrameworkCore;
 namespace VerticalSlice.Api.Tests.Integration.Features.Access;
 
 /// <summary>
-/// The access rules as SQL Server gets them, offline. The endpoint tests run on the in-memory provider, which would
-/// also accept a query SQL Server can't be sent. Whether the caller is a system admin is a query of its own, answered
+/// The access rules as the app's database gets them, offline. The endpoint tests run on the in-memory provider, which would
+/// also accept a query the database can't be sent. Whether the caller is a system admin is a query of its own, answered
 /// here as each test says, and asked once per scope.
 /// </summary>
 public class AccessQuerySqlTests
 {
-    private const string SystemAdminColumn = "[IsSystemAdmin] = CAST(1 AS bit)";
+    private static readonly Regex IsSystemAdmin = Sql.IsTrue("IsSystemAdmin");
+    private static readonly Regex IsAdmin = Sql.IsTrue("IsAdmin");
+    private static readonly string IsActive = $"{Sql.Name("Status")} = {Sql.Text("Active")}";
+    private static readonly string FromMemberships = $"FROM {Sql.Name("OrganizationUser")}";
 
-    private static (CurrentUserAccess Access, ScriptedSqlServer Database) Caller(bool isSystemAdmin)
+    private static (CurrentUserAccess Access, ScriptedDatabase Database) Caller(bool isSystemAdmin)
     {
         TestUser caller = TestUser.SignedIn(7);
-        ScriptedSqlServer database = new ScriptedSqlServer(caller, sql => Answer(sql, isSystemAdmin));
+        ScriptedDatabase database = new ScriptedDatabase(caller, sql => Answer(sql, isSystemAdmin));
 
         return (new CurrentUserAccess(database.Context, caller), database);
     }
@@ -25,10 +29,10 @@ public class AccessQuerySqlTests
     // The system-admin lookup gets the answer the test asked for; an admin check that asks it with the organization
     // gets a row saying why only if the caller is one. Any other question, about memberships, gets no.
     private static DataTable Answer(string sql, bool isSystemAdmin) =>
-        !sql.Contains(SystemAdminColumn) ? ScriptedSqlServer.Scalar(false)
-        : !sql.Contains("UNION") ? ScriptedSqlServer.Scalar(isSystemAdmin)
-        : isSystemAdmin ? ScriptedSqlServer.Scalar(1)
-        : ScriptedSqlServer.Empty<int>();
+        !IsSystemAdmin.IsMatch(sql) ? ScriptedDatabase.Scalar(false)
+        : !sql.Contains("UNION") ? ScriptedDatabase.Scalar(isSystemAdmin)
+        : isSystemAdmin ? ScriptedDatabase.Scalar(1)
+        : ScriptedDatabase.Empty<int>();
 
     [Fact(DisplayName = "Access SQL: visible users are a semi-join on the caller's memberships, with no system-admin test in it")]
     public async Task VisibleUsers_ForAMember_AreASemiJoin()
@@ -39,10 +43,10 @@ public class AccessQuerySqlTests
         IQueryable<ApplicationUser> visible = await access.VisibleUsersAsync(CancellationToken.None);
         string sql = visible.Where(user => user.Id == userId).OrderBy(user => user.Id).Take(5).ToQueryString();
 
-        sql.Should().Contain("[Status] = N'Active'")
-            .And.Contain("FROM [OrganizationUser]")
+        sql.Should().Contain(IsActive)
+            .And.Contain(FromMemberships)
             .And.Contain("UNION ALL")
-            .And.NotContain(SystemAdminColumn);
+            .And.NotMatchRegex(IsSystemAdmin);
     }
 
     [Fact(DisplayName = "Access SQL: a system admin's visible users, organizations and memberships have no access predicate")]
@@ -50,11 +54,11 @@ public class AccessQuerySqlTests
     {
         (CurrentUserAccess access, _) = Caller(isSystemAdmin: true);
 
-        (await access.VisibleUsersAsync(CancellationToken.None)).ToQueryString().Should().NotContain("[OrganizationUser]");
-        (await access.ManagedMembershipsAsync(CancellationToken.None)).ToQueryString().Should().NotContain("[IsAdmin] = CAST(1 AS bit)");
+        (await access.VisibleUsersAsync(CancellationToken.None)).ToQueryString().Should().NotContain(Sql.Name("OrganizationUser"));
+        (await access.ManagedMembershipsAsync(CancellationToken.None)).ToQueryString().Should().NotMatchRegex(IsAdmin);
 
         string organizations = (await access.VisibleOrganizationsAsync(CancellationToken.None)).ToQueryString();
-        organizations.Should().NotContain("[OrganizationUser]").And.Contain("[o].[IsDeleted] = CAST(0 AS bit)");
+        organizations.Should().NotContain(Sql.Name("OrganizationUser")).And.Contain(Sql.IsFalse("o", "IsDeleted"));
     }
 
     [Fact(DisplayName = "Access SQL: visible organizations keep the soft-delete filter")]
@@ -64,7 +68,7 @@ public class AccessQuerySqlTests
 
         string sql = (await access.VisibleOrganizationsAsync(CancellationToken.None)).ToQueryString();
 
-        sql.Should().Contain("[Status] = N'Active'").And.Contain("[o].[IsDeleted] = CAST(0 AS bit)").And.NotContain(SystemAdminColumn);
+        sql.Should().Contain(IsActive).And.Contain(Sql.IsFalse("o", "IsDeleted")).And.NotMatchRegex(IsSystemAdmin);
     }
 
     [Fact(DisplayName = "Access SQL: managed memberships are those of organizations the caller is an admin of")]
@@ -74,7 +78,7 @@ public class AccessQuerySqlTests
 
         string sql = (await access.ManagedMembershipsAsync(CancellationToken.None)).ToQueryString();
 
-        sql.Should().Contain("[IsAdmin] = CAST(1 AS bit)").And.Contain("[Status] = N'Active'").And.NotContain(SystemAdminColumn);
+        sql.Should().MatchRegex(IsAdmin).And.Contain(IsActive).And.NotMatchRegex(IsSystemAdmin);
     }
 
     [Theory(DisplayName = "Access SQL: whether the caller is a system admin is asked once per scope, however many checks use it")]
@@ -82,7 +86,7 @@ public class AccessQuerySqlTests
     [InlineData(true)]
     public async Task SystemAdmin_IsAskedOncePerScope(bool isSystemAdmin)
     {
-        (CurrentUserAccess access, ScriptedSqlServer database) = Caller(isSystemAdmin);
+        (CurrentUserAccess access, ScriptedDatabase database) = Caller(isSystemAdmin);
 
         await access.VisibleUsersAsync(CancellationToken.None);
         await access.VisibleOrganizationsAsync(CancellationToken.None);
@@ -90,7 +94,7 @@ public class AccessQuerySqlTests
         RequestErrors.Forbidden? forbidden = await access.RequireSystemAdminAsync(CancellationToken.None);
 
         forbidden.Should().Be(isSystemAdmin ? null : new RequestErrors.Forbidden());
-        database.Commands.Should().ContainSingle().Which.Should().Contain(SystemAdminColumn);
+        database.Commands.Should().ContainSingle().Which.Should().MatchRegex(IsSystemAdmin);
     }
 
     [Theory(DisplayName = "Access SQL: an admin check asks about the organization and the system admin in one query, and remembers the second")]
@@ -98,13 +102,13 @@ public class AccessQuerySqlTests
     [InlineData(true)]
     public async Task RequireAdminOf_IsOneQuery(bool isSystemAdmin)
     {
-        (CurrentUserAccess access, ScriptedSqlServer database) = Caller(isSystemAdmin);
+        (CurrentUserAccess access, ScriptedDatabase database) = Caller(isSystemAdmin);
 
         RequestErrors.Forbidden? ofOrganization = await access.RequireAdminOfAsync(new OrganizationId(3), CancellationToken.None);
 
         ofOrganization.Should().Be(isSystemAdmin ? null : new RequestErrors.Forbidden());
         database.Commands.Should().ContainSingle()
-            .Which.Should().Contain(SystemAdminColumn).And.Contain("[IsAdmin] = CAST(1 AS bit)").And.Contain("UNION");
+            .Which.Should().MatchRegex(IsSystemAdmin).And.MatchRegex(IsAdmin).And.Contain("UNION");
 
         // Known now: the next checks don't ask again.
         (await access.RequireSystemAdminAsync(CancellationToken.None)).Should().Be(ofOrganization);
@@ -116,6 +120,6 @@ public class AccessQuerySqlTests
         database.Commands.Should().HaveCount(isSystemAdmin ? 1 : 2);
 
         if (!isSystemAdmin)
-            database.Commands[1].Should().Contain("[IsAdmin] = CAST(1 AS bit)").And.NotContain(SystemAdminColumn);
+            database.Commands[1].Should().MatchRegex(IsAdmin).And.NotMatchRegex(IsSystemAdmin);
     }
 }

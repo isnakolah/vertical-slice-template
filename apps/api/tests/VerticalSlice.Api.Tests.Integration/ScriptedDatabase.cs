@@ -6,19 +6,18 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace VerticalSlice.Api.Tests.Integration;
 
 /// <summary>
-/// A SQL Server <see cref="ApplicationDbContext"/> that never connects: each command is recorded and answered by
+/// An <see cref="ApplicationDbContext"/> on the app's database provider that never connects: each command is recorded and answered by
 /// <see cref="Answer"/>. For counting the queries a piece of code sends, and reading the SQL it sends, offline.
 /// </summary>
-internal sealed class ScriptedSqlServer
+internal sealed class ScriptedDatabase
 {
     private readonly Recorder _recorder;
 
-    public ScriptedSqlServer(ICurrentUserService user, Func<string, DataTable> answer)
+    public ScriptedDatabase(ICurrentUserService user, Func<string, DataTable> answer)
     {
         _recorder = new Recorder(answer);
         Context = new ApplicationDbContext(
-            new DbContextOptionsBuilder<ApplicationDbContext>()
-                .UseSqlServer("Server=unused")
+            TestDbContexts.UseProvider(new DbContextOptionsBuilder<ApplicationDbContext>())
                 .AddInterceptors(_recorder)
                 .Options,
             null!,
