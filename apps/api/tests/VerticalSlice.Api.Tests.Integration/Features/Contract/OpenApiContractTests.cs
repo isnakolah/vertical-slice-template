@@ -241,7 +241,9 @@ public class OpenApiContractTests(CustomWebApplicationFactory factory) : IClassF
 
         actual.Should().Equal(frozen, because:
             "generated clients and agents name their methods after operation IDs, so removing or renaming one breaks them. "
-            + "For a new endpoint, add its line to Features/Contract/operations.txt; for the rest, see Versioning in README.md");
+            + "Building the API adds a new endpoint's line to Features/Contract/operations.txt (on Windows or CI, run "
+            + "apps/api/scripts/export-openapi.sh with OPENAPI_OPERATIONS_FILE set); it never removes one, so a line the "
+            + "API no longer serves is a removed or renamed operation: see Versioning in README.md");
     }
 
     private void ShouldBeComplete(JsonNode? example, IOpenApiSchema schema, string where)

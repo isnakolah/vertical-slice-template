@@ -10,7 +10,7 @@ What the apps in this repo agree on with each other and with their clients. Chan
 After changing an endpoint, from the repo root:
 
 ```bash
-bash apps/api/scripts/export-openapi.sh        # rewrites contracts/openapi/api.json
+bash apps/api/scripts/export-openapi.sh        # rewrites contracts/openapi/api.json (dotnet build also does)
 bash tools/scripts/check-contracts.sh          # every app's committed document matches its code
 bash tools/scripts/lint-openapi.sh             # every document follows .spectral.yaml (needs Node)
 ```

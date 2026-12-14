@@ -13,8 +13,8 @@ To add a feature or change an endpoint, follow [Add a feature](README.md#add-a-f
 
 1. `dotnet build`, and fix every `ELG`/`ET` diagnostic it reports.
 2. Commit the files the build writes (`*Endpoints.cs`, `EndpointMappings.cs`, `*.Mapping.cs`, `GeneratedMappings.cs`) in the same change.
-3. Add a migration when an entity changes, and a line in `Features/Contract/operations.txt` for each new endpoint. In the template's own repo, which keeps migrations for SQL Server, PostgreSQL and SQLite, use `bash apps/api/scripts/add-migration.sh <Name>`; code that differs by database goes in `#if (UseSqlServer)`-style blocks, built with `dotnet build -p:Database=Postgres` (see `docs/adr/0008-database-choice.md`).
-4. Run `bash apps/api/scripts/export-openapi.sh` when an endpoint changes, and commit the `contracts/openapi/api.json` diff; CI fails when it drifts.
+3. Add a migration when an entity changes. In the template's own repo, which keeps migrations for SQL Server, PostgreSQL and SQLite, use `bash apps/api/scripts/add-migration.sh <Name>`; code that differs by database goes in `#if (UseSqlServer)`-style blocks, built with `dotnet build -p:Database=Postgres` (see `docs/adr/0008-database-choice.md`).
+4. Commit the `contracts/openapi/api.json` and `Features/Contract/operations.txt` diffs: building the API rewrites the first and adds each new endpoint to the second (the `ExportOpenApi` target runs `apps/api/scripts/export-openapi.sh`); CI fails when either drifts. It never removes an `operations.txt` line: a removed or renamed operation is a breaking change, and the contract test fails until it's handled per Versioning in the README. On Windows or CI the build skips the export, so run the script by hand there.
 5. `dotnet test` from the repo root (first copy `apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example` to `.env` beside it).
 
 ## Where things go

@@ -31,7 +31,7 @@ The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag key
 
 ## After adding or changing a slice
 
-Follow [Add a feature](../../../../../README.md#add-a-feature) in the root README: build, commit the files the build writes, add a migration, add the endpoint to `operations.txt`, and test.
+Follow [Add a feature](../../../../../README.md#add-a-feature) in the root README: build, commit the files the build writes (including `operations.txt` and `api.json`), add a migration, and test.
 
 ## Removing Todos
 

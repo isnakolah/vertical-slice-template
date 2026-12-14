@@ -79,5 +79,5 @@ Not covered by tests: the writer's process-level behaviour (response-file parsin
 1. Add the failing test first (a snippet in `Errors/` or `Generator/`).
 2. Change the code. The generator targets netstandard2.0: the language is the latest (`IsExternalInit` is polyfilled in `TypeFacts.cs`), but the BCL is old, so no `Index`/`Range` on strings and arrays and no newer APIs.
 3. Run `dotnet build` from the repo root. The writer regenerates the committed files, and the diff in `*Endpoints.cs` and `*.Mapping.cs` is your change seen from the app.
-4. Run `dotnet test`. If a response changed, run `bash apps/api/scripts/export-openapi.sh` too.
+4. Run `dotnet test`. If a response changed, the build has rewritten `contracts/openapi/api.json`: commit that diff too.
 5. When the IDE shows stale generator output, restart its analyzer process. Rider and VS cache the generator assembly; `dotnet build` doesn't.

@@ -89,4 +89,24 @@
 
     <Import Project="$(RepoRoot)packages/dotnet/VerticalSlice.Build/VerticalSlice.App.targets" />
 
+    <!--
+      After each build, rewrites contracts/openapi/api.json from the app just built, and adds each new operation to the
+      contract tests' operations.txt (never removing one: that's a breaking change the tests catch), so neither needs
+      editing by hand: commit the diff a build leaves. It runs only when the build produced a new dll. Skipped on CI
+      (check-contracts.sh compares instead of writing), on Windows (the script needs bash, curl and jq), when building
+      for a database other than the default, and with -p:ExportOpenApi=false. A failed export warns; it doesn't fail the build.
+    -->
+    <PropertyGroup>
+        <OpenApiExportScript>$(MSBuildProjectDirectory)/../../scripts/export-openapi.sh</OpenApiExportScript>
+        <OpenApiDocument>$(RepoRoot)contracts/openapi/api.json</OpenApiDocument>
+        <OpenApiOperationsFile>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../tests/VerticalSlice.Api.Tests.Integration/Features/Contract/operations.txt'))</OpenApiOperationsFile>
+        <ExportOpenApi Condition="'$(ExportOpenApi)' == '' And ('$(CI)' == 'true' Or $([MSBuild]::IsOSPlatform('Windows')) Or ('$(Database)' != '' And '$(Database)' != 'SqlServer'))">false</ExportOpenApi>
+    </PropertyGroup>
+
+    <Target Name="ExportOpenApi" AfterTargets="Build"
+            Condition="'$(ExportOpenApi)' != 'false' And '$(DesignTimeBuild)' != 'true' And Exists('$(OpenApiExportScript)')"
+            Inputs="$(TargetPath)" Outputs="$(OpenApiDocument)">
+        <Exec Command="bash &quot;$(OpenApiExportScript)&quot; &quot;$(OpenApiDocument)&quot;" EnvironmentVariables="OPENAPI_APP_DLL=$(TargetPath);OPENAPI_OPERATIONS_FILE=$(OpenApiOperationsFile)" ContinueOnError="WarnAndContinue" />
+    </Target>
+
 </Project>

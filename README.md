@@ -155,7 +155,7 @@ These are **breaking**, and go in `/api/v2`, with `v1` still running beside it:
 
 When `v2` replaces an endpoint, its `v1` answers carry `Deprecation: @<unix time>` (RFC 9745), `Link: <https://...>; rel="deprecation"` to the migration guide, and, once the date is set, `Sunset: <HTTP date>` (RFC 8594), at least six months after the deprecation. After that date it answers 410. Nothing is deprecated today, so no endpoint sends these.
 
-`operations.txt` in the contract tests (`apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/`) lists every endpoint and its operation ID, and a test fails when one changes, because generated clients and AI agents name their methods after them.
+`operations.txt` in the contract tests (`apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/`) lists every endpoint and its operation ID, and a test fails when one changes, because generated clients and AI agents name their methods after them. Building the API adds new endpoints to it; it never removes or rewrites a line, so a removed or renamed operation still fails the test.
 
 **Accepted risk.** `POST /api/v1/auth/register` answers a taken email or phone number with 409 `user.details_taken`, which tells a caller that the account exists. It's kept because the sign-up form needs to say which field to change. The endpoint is rate-limited (20 requests per 10 seconds per IP) to slow down enumeration. A product that has to hide account existence should answer 202 and send the details by email instead.
 
@@ -194,8 +194,8 @@ This is the one recipe for adding a slice or changing an endpoint; the other gui
    ```
 
    The app applies migrations when it starts, so there's no `dotnet ef database update` step. `PersistenceTests` fails until the migrations match the model. Never edit or delete a committed migration: add another. In this template repository, which keeps migrations for every database, run `bash apps/api/scripts/add-migration.sh <Name>` from the repo root instead: it adds one for each.
-5. **Freeze the operation IDs.** Add one line per new endpoint, `METHOD /route OperationId`, to `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/operations.txt`, keeping it sorted. Renaming or removing a line is a breaking change (see [Versioning](#versioning)).
-6. **Update the contract.** `bash apps/api/scripts/export-openapi.sh` rewrites `contracts/openapi/api.json`. Review the diff: it's what clients see. Commit it with the change.
+5. **Freeze the operation IDs.** The build adds a `METHOD /route OperationId` line for each new endpoint to `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/operations.txt`; commit it. Renaming or removing a line is a breaking change (see [Versioning](#versioning)).
+6. **Update the contract.** Building the API rewrites `contracts/openapi/api.json` (on Windows, run `bash apps/api/scripts/export-openapi.sh` yourself). Review the diff: it's what clients see. Commit it with the change.
 7. **Test it.** Add tests under `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/<Feature>/` (see `TodoCrudTests`). Before the first run in this repository: `cp apps/api/tests/VerticalSlice.Api.Tests.Integration/.env.example apps/api/tests/VerticalSlice.Api.Tests.Integration/.env`. Then run `dotnet test` from the repo root.
 8. **Optionally**, copy the `04 Todos` folder in the [Postman journeys](#postman) for the new feature.
 
