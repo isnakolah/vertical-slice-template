@@ -66,4 +66,10 @@ public sealed class Todo : IAuditableEntity<TodoId>, IVersioned, IOrganizationOw
         IsCompleted = true;
         CompletedOn = completedOn;
     }
+
+    public void Reopen()
+    {
+        IsCompleted = false;
+        CompletedOn = null;
+    }
 }

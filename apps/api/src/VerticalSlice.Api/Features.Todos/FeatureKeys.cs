@@ -12,6 +12,7 @@ public static partial class FeatureKeys
         public const string Update   = "Features.Todos.TodoUpdate";
         public const string Patch    = "Features.Todos.TodoPatch";
         public const string Complete = "Features.Todos.TodoComplete";
+        public const string Reopen   = "Features.Todos.TodoReopen";
         public const string Delete   = "Features.Todos.TodoDelete";
     }
 }

@@ -36,6 +36,7 @@ POST /api/v1/permissions/{id}/deactivate PermissionDeactivateCommand
 POST /api/v1/roles RoleCreateCommand
 POST /api/v1/todos TodoCreateCommand
 POST /api/v1/todos/{id}/complete TodoCompleteCommand
+POST /api/v1/todos/{id}/reopen TodoReopenCommand
 POST /api/v1/users/{id}/activate UserActivateCommand
 PUT /api/v1/features/{featureId}/kill-switch FeatureKillSwitchCommand
 PUT /api/v1/features/{featureId}/organizations/{organizationId} ToggleOrganizationFeatureCommand

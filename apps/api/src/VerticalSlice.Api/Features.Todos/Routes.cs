@@ -7,5 +7,6 @@ public partial class Routes
         public const string Collection = "api/v1/todos";
         public const string Item       = "api/v1/todos/{id}";
         public const string Complete   = "api/v1/todos/{id}/complete";
+        public const string Reopen     = "/api/v1/todos/{id}/reopen";
     }
 }

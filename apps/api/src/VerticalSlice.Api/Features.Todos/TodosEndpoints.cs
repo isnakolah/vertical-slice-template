@@ -28,6 +28,20 @@ internal static class TodosEndpoints
                 .WithTags("Todos")
                 .AddEndpointFilter<ExceptionHandlingFilter>();
 
+            // POST /api/v1/todos/{id}/reopen, from Routes.Todos.Reopen
+            endpoints.MapPost("/api/v1/todos/{id}/reopen", static async (
+                    [FromServices] IRequestPipeline<TodoReopenCommand, Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] TodoReopenCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("TodoReopenCommand")
+                .WithSummary("Reopen a todo")
+                .WithDescription("Marks a completed todo in one of the current user's organizations as open again, clears its completion time and returns it. Reopening a todo that's already open succeeds and changes nothing, so the call is safe to retry.")
+                .RequireAuthorization()
+                .AddEndpointFilter<FeatureGateFilter<TodoReopenCommand>>()
+                .AddEndpointFilter<IdempotencyFilter<TodoReopenCommand>>()
+                .Produces<TodoViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+
             // GET api/v1/todos, from Routes.Todos.Collection
             endpoints.MapGet("api/v1/todos", static async (
                     [FromServices] IRequestPipeline<TodoGetListQuery, Outcome<Page<TodoViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>> pipeline,
