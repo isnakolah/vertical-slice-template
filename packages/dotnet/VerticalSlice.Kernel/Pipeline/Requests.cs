@@ -18,6 +18,13 @@ public interface IRequest<TResponse>;
 /// </summary>
 public interface IRequestHandler<in TRequest, TResponse>
 {
+    /// <summary>Handles the request.</summary>
+    /// <param name="request">The request, already validated.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <remarks>
+    /// Called by the pipeline; to send a request, use <see cref="IRequestPipeline{TRequest, TResponse}"/>. Over HTTP, only
+    /// queries are cancelled when the client disconnects.
+    /// </remarks>
     Task<TResponse> HandleAsync(TRequest request, CancellationToken cancellationToken);
 }
 
@@ -27,6 +34,10 @@ public interface IRequestHandler<in TRequest, TResponse>
 /// </summary>
 public interface IRequestPipeline<in TRequest, TResponse>
 {
+    /// <summary>Validates and handles a request.</summary>
+    /// <param name="request">The request to send.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <remarks>Endpoint filters don't run, so their access checks and feature flags aren't applied.</remarks>
     Task<TResponse> SendAsync(TRequest request, CancellationToken cancellationToken);
 }
 
@@ -37,5 +48,9 @@ public interface IRequestPipeline<in TRequest, TResponse>
 public interface IPipelineStep<TRequest, TResponse>
     where TRequest : notnull
 {
+    /// <summary>Runs the step around the rest of the pipeline.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="next">A function that runs the rest of the pipeline, ending with the handler.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     Task<TResponse> HandleAsync(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken);
 }

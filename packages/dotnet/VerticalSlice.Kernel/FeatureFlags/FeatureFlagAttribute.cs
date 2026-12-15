@@ -21,9 +21,16 @@ public sealed class FeatureFlagAttribute(
     string? group = null,
     string? description = null) : Attribute
 {
+    /// <summary>The flag's name in the Feature table, such as <c>Todos.Create</c>.</summary>
     public string Key => key;
+
+    /// <summary>What the flag is for, which decides its default.</summary>
     public FeatureKind Kind => kind;
+
+    /// <summary>The group stored with the feature, or null for none.</summary>
     public string? Group => group;
+
+    /// <summary>What the feature queries say about it, or null for nothing.</summary>
     public string? Description => description;
 
     /// <summary>
@@ -43,6 +50,7 @@ public enum FeatureKind
     Operational,
 }
 
+/// <summary>The state each <see cref="FeatureKind"/> starts in.</summary>
 public static class FeatureKindExtensions
 {
     extension(FeatureKind kind)

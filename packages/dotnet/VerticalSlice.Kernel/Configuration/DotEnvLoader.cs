@@ -1,9 +1,13 @@
 namespace VerticalSlice.Kernel;
 
+/// <summary>Reads local settings from a <c>.env</c> file into environment variables, for development and tests.</summary>
 public static class DotEnvLoader
 {
     private const string DefaultFileName = ".env";
 
+    /// <summary>Loads the nearest <c>.env</c> file, searching upwards from the current directory.</summary>
+    /// <param name="overwriteExisting"><see langword="true"/> to replace variables that are already set; otherwise, <see langword="false"/>.</param>
+    /// <remarks>Call it before the configuration is built. It does nothing if there's no file.</remarks>
     public static void LoadFromCurrentDirectory(bool overwriteExisting = false)
     {
         string? envFilePath = FindInParents(Directory.GetCurrentDirectory(), DefaultFileName);

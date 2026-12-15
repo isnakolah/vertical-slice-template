@@ -6,7 +6,10 @@ namespace VerticalSlice.Kernel;
 /// </summary>
 public static class Policies
 {
+    /// <summary>The minimum length of a password. The message in <c>Password</c> repeats it.</summary>
     public const int PasswordMinLength = 8;
+
+    /// <summary>The maximum length of a password. The message in <c>Password</c> repeats it.</summary>
     public const int PasswordMaxLength = 100;
 
     extension(Field<string?> field)

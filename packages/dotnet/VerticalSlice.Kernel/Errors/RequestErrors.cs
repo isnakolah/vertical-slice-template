@@ -7,6 +7,7 @@ public static class RequestErrors
     /// The request breaks its rules (<see cref="IValidatable"/>), or its query string names a parameter the endpoint
     /// doesn't take (<see cref="UnknownQueryParametersFilter{TRequest}"/>). Every field at fault is named.
     /// </summary>
+    /// <param name="FieldErrors">The messages for each field at fault.</param>
     public sealed record Invalid(ValidationErrors FieldErrors)
         : ValidationError("request.invalid", "The request is invalid"), IHasFieldErrors
     {

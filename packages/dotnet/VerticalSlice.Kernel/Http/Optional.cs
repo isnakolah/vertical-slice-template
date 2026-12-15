@@ -3,16 +3,18 @@ using System.Text.Json.Serialization;
 
 namespace VerticalSlice.Kernel;
 
-/// <summary>
-/// A member of a JSON Merge Patch body (RFC 7396) that may be absent. System.Text.Json can't otherwise tell a member
-/// that wasn't sent from one sent as <c>null</c>: absent leaves <see cref="IsSet"/> false (leave the field as it is),
-/// while a value, <c>null</c> included, sets it (<c>null</c> clears a nullable field).
-/// </summary>
+/// <summary>A member of a JSON Merge Patch body (RFC 7396) that may be absent.</summary>
+/// <typeparam name="T">The member's type; nullable if clients may clear it.</typeparam>
+/// <remarks>
+/// It tells a member that wasn't sent (<see cref="IsSet"/> is false) from one sent as <c>null</c>, which clears the field.
+/// </remarks>
 [JsonConverter(typeof(OptionalJsonConverterFactory))]
 public readonly record struct Optional<T>
 {
     private readonly T _value;
 
+    /// <summary>Initializes a member that was sent.</summary>
+    /// <param name="value">The value sent, which can be null.</param>
     public Optional(T value)
     {
         _value = value;
@@ -26,8 +28,10 @@ public readonly record struct Optional<T>
     public T Value => _value;
 
     /// <summary>The value sent, or <paramref name="current"/> when the member was absent.</summary>
+    /// <param name="current">The field's current value.</param>
     public T Or(T current) => IsSet ? _value : current;
 
+    /// <summary>Wraps a value as one that was sent.</summary>
     public static implicit operator Optional<T>(T value) => new(value);
 
     public override string ToString() => IsSet ? _value?.ToString() ?? "null" : "(unset)";

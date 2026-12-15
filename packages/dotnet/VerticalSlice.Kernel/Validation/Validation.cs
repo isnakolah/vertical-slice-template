@@ -7,6 +7,8 @@ namespace VerticalSlice.Kernel;
 /// </summary>
 public static class Validation
 {
+    /// <summary>Checks <paramref name="value"/> against its rules and returns every failure: none when it's valid.</summary>
+    /// <param name="value">The request, DTO or message to check. A type with no rules is always valid.</param>
     /// <param name="utcNow">The time rules compare against. Defaults to now: pass a fixed time in tests.</param>
     public static ValidationErrors Check<T>(T value, DateTime? utcNow = null) where T : class
     {
@@ -30,11 +32,14 @@ public static class Validation
 
     /// <summary>Called by the generated validators when the assembly loads.</summary>
     /// <remarks>Called by the generated validators (Validators.g.cs in each app), not by hand.</remarks>
+    /// <param name="validate">The type's generated validator. It replaces one registered before.</param>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static void Register<T>(Action<T, Rules> validate) => Generated<T>.Validate = validate;
 
     /// <summary>Calls a type's own rules without boxing a struct. Used by generated validators.</summary>
     /// <remarks>Called by the generated validators (Validators.g.cs in each app), not by hand.</remarks>
+    /// <param name="value">The object whose <see cref="IValidatable.Validate"/> to run.</param>
+    /// <param name="rules">Where its failures go.</param>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static void Own<T>(T value, Rules rules) where T : IValidatable => value.Validate(rules);
 

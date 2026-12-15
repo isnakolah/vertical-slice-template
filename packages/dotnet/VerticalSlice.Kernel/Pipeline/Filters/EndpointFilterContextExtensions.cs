@@ -1,5 +1,6 @@
 namespace VerticalSlice.Kernel;
 
+/// <summary>For writing an endpoint filter: reaches the request it runs for.</summary>
 public static class EndpointFilterContextExtensions
 {
     extension(EndpointFilterInvocationContext context)

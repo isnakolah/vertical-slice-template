@@ -16,11 +16,15 @@ namespace VerticalSlice.Kernel;
 /// <item><c>X-Content-Type-Options: nosniff</c>.</item>
 /// </list>
 /// </summary>
+/// <param name="next">The next middleware in the pipeline.</param>
 public sealed class ApiHeadersMiddleware(RequestDelegate next)
 {
+    /// <summary>The response header that carries the request's ID.</summary>
     public const string RequestIdHeader = "Request-Id";
     private const string ItemKey = "VerticalSlice.RequestId";
 
+    /// <summary>Adds the headers just before the response starts, then runs the rest of the app. ASP.NET calls it.</summary>
+    /// <param name="context">The request being answered.</param>
     public Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -43,6 +47,7 @@ public sealed class ApiHeadersMiddleware(RequestDelegate next)
     }
 
     /// <summary>The request's ID: its trace ID when it's traced, otherwise ASP.NET's own identifier. Fixed per request.</summary>
+    /// <param name="context">The request's context.</param>
     public static string RequestIdOf(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -75,6 +80,8 @@ public static class ProblemDetailsConventions
     /// to the <c>Request-Id</c> header; on a 401, the <c>WWW-Authenticate: Bearer</c> challenge RFC 9110 requires; and on
     /// a 503, <c>Retry-After</c> (<see cref="UnavailableRetryAfterSeconds"/>).
     /// </summary>
+    /// <param name="context">The problem to complete, and its request.</param>
+    /// <param name="typeBaseUri">The base of each <c>type</c> URI, or null for relative URIs.</param>
     public static void Customize(ProblemDetailsContext context, string? typeBaseUri)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -109,9 +116,14 @@ public static class ProblemDetailsConventions
 /// </summary>
 public static class StatusCodeProblems
 {
+    /// <summary>The <c>code</c> of a 405: the path exists, but not with this method.</summary>
     public const string MethodNotAllowedCode = "request.method_not_allowed";
+
+    /// <summary>The <c>code</c> of a 406: the client's <c>Accept</c> rules out JSON.</summary>
     public const string NotAcceptableCode = "request.not_acceptable";
 
+    /// <summary>Writes the problem body for a response that has none. Pass it to <c>UseStatusCodePages</c>.</summary>
+    /// <param name="context">The context of the response to complete.</param>
     public static Task WriteAsync(StatusCodeContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -170,8 +182,11 @@ public static class StatusCodeProblems
 /// Answers 406 when <c>Accept</c> rules out JSON, the only thing the API sends, such as <c>Accept: application/xml</c>.
 /// Without it the client would get JSON it said it can't read. No <c>Accept</c> means anything will do.
 /// </summary>
+/// <param name="next">The next middleware in the pipeline.</param>
 public sealed class AcceptMiddleware(RequestDelegate next)
 {
+    /// <summary>Refuses an <c>/api</c> request that doesn't accept JSON, or runs the next middleware.</summary>
+    /// <param name="context">The request's context.</param>
     public Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -216,6 +231,7 @@ public static class RateLimitConventions
     /// or the client's IP for anonymous requests such as sign-in and registration. Null when neither is known, as for
     /// an in-process test client, which then isn't limited.
     /// </summary>
+    /// <param name="context">The request's context, after authentication.</param>
     public static string? PartitionOf(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -228,6 +244,9 @@ public static class RateLimitConventions
             : null;
     }
 
+    /// <summary>Answers a request over its limit. Set it as the rate limiter's <c>OnRejected</c>.</summary>
+    /// <param name="context">The context of the rejected request.</param>
+    /// <param name="cancellationToken">A cancellation token. Not used.</param>
     public static async ValueTask OnRejected(OnRejectedContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);

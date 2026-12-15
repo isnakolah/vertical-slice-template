@@ -16,5 +16,6 @@ public sealed record Page<T>(
 public static class Page
 {
     /// <summary>A whole, small collection sent in one page: <c>{ "data": [...] }</c>, with no <c>nextCursor</c>.</summary>
+    /// <param name="items">All the items.</param>
     public static Page<T> Of<T>(IReadOnlyList<T> items) => new(items, NextCursor: null);
 }

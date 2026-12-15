@@ -15,6 +15,7 @@ public sealed class UnknownQueryParametersFilter<TRequest> : IEndpointFilter
     // The names the request binds from the query: each member's own name, or the one its [FromQuery] gives it.
     private static readonly HashSet<string> Known = KnownNames();
 
+    /// <inheritdoc/>
     public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         IQueryCollection query = context.HttpContext.Request.Query;

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace VerticalSlice.Kernel;
 
+/// <summary>Registers what the kernel itself needs. Every app calls it once, at startup.</summary>
 public static class KernelServices
 {
     extension(IServiceCollection services)

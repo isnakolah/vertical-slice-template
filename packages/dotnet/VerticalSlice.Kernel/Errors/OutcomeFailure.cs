@@ -11,6 +11,8 @@ public static class OutcomeFailure
     /// The outcome holding <paramref name="error"/>, when <typeparamref name="TResponse"/> lists the error's type;
     /// otherwise false.
     /// </summary>
+    /// <param name="error">The error.</param>
+    /// <param name="response">When this method returns <see langword="true"/>, the failed outcome.</param>
     public static bool TryCreate<TResponse>(Error error, out TResponse response)
         where TResponse : IOutcomeFactory<TResponse>
     {

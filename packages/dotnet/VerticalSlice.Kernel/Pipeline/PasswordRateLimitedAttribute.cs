@@ -7,5 +7,6 @@ namespace VerticalSlice.Kernel;
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class PasswordRateLimitedAttribute : Attribute
 {
+    /// <summary>The name of the policy, which the app must register in <c>AddRateLimiter</c>.</summary>
     public const string PolicyName = "password";
 }

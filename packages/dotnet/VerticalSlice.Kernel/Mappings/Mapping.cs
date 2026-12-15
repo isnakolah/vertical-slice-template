@@ -17,6 +17,9 @@ namespace VerticalSlice.Kernel;
 /// and generates the rest. A hand-written <c>Projection</c> must be a lambda, so view models that nest this one can
 /// inline it, and the generated <c>From</c> then compiles it.
 /// </summary>
+/// <param name="from">The entity being mapped.</param>
+/// <typeparam name="TFrom">The entity.</typeparam>
+/// <typeparam name="TTo">The view model.</typeparam>
 public delegate TTo Mapping<in TFrom, out TTo>(TFrom from);
 
 /// <summary>Leaves a view model member out of its generated mapping, such as one the handler fills in afterwards.</summary>
@@ -24,4 +27,8 @@ public delegate TTo Mapping<in TFrom, out TTo>(TFrom from);
 public sealed class MapIgnoreAttribute : Attribute;
 
 /// <summary>One generated mapping, listed in <c>GeneratedMappings.All</c> so tests can check every one of them.</summary>
+/// <param name="Source">The entity.</param>
+/// <param name="Destination">The view model.</param>
+/// <param name="Projection">The mapping as SQL runs it: the view model's <c>Projection</c>.</param>
+/// <param name="Map">The same mapping in memory: the view model's <c>From</c>, taking and returning <see cref="object"/>.</param>
 public sealed record GeneratedMapping(Type Source, Type Destination, LambdaExpression Projection, Func<object, object> Map);

@@ -6,6 +6,7 @@ namespace VerticalSlice.Kernel;
 /// </summary>
 public sealed record Done
 {
+    /// <summary>The single instance.</summary>
     public static readonly Done Value = new();
 
     private Done()

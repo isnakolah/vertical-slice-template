@@ -41,15 +41,19 @@ public interface IOutcomeFactory<TSelf> : IOutcome
     where TSelf : IOutcomeFactory<TSelf>
 {
     /// <summary>The outcome holding <paramref name="error"/>, when the outcome lists the error's type; otherwise false.</summary>
+    /// <param name="error">The error.</param>
+    /// <param name="outcome">When this method returns <see langword="true"/>, the failed outcome.</param>
     static abstract bool TryFromError(Error error, out TSelf outcome);
 
     /// <summary>The success value's type, to read one back from storage.</summary>
     static abstract Type SuccessType { get; }
 
     /// <summary>The outcome holding <paramref name="value"/>, which must be a <see cref="SuccessType"/>.</summary>
+    /// <param name="value">The success value. One of any other type throws.</param>
     static abstract TSelf FromSuccess(object value);
 }
 
+/// <summary>Extension methods for reading any outcome.</summary>
 public static class OutcomeExtensions
 {
     extension(IOutcome outcome)
@@ -71,7 +75,9 @@ public static class OutcomeExtensions
     extension<T>(IOutcome<T> outcome)
         where T : notnull
     {
-        /// <summary>Leaves the outcome by handling both tracks. Errors are seen as their common base type.</summary>
+        /// <summary>Converts the outcome to a single value.</summary>
+        /// <param name="onSuccess">A function to convert the success value.</param>
+        /// <param name="onFailure">A function to convert the error.</param>
         public TOut Match<TOut>(Func<T, TOut> onSuccess, Func<Error, TOut> onFailure)
         {
             ArgumentNullException.ThrowIfNull(outcome);

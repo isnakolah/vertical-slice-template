@@ -6,5 +6,6 @@ namespace VerticalSlice.Kernel;
 /// </summary>
 public interface IVersioned
 {
+    /// <summary>Gets the version, which the save sets to 1 and then increments on every change.</summary>
     long Version { get; }
 }

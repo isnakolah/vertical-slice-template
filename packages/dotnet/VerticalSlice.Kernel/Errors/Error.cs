@@ -39,37 +39,47 @@ public closed record Error(string Code, string Message)
 }
 
 /// <summary>Input that is malformed or breaks a rule about its shape.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 /// <param name="Field">camelCase JSON path of the offending field, such as <c>todo.title</c>; null when the problem isn't one field's.</param>
 public abstract record ValidationError(string Code, string Message, string? Field = null) : Error(Code, Message);
 
 /// <summary>The caller couldn't be authenticated, such as a wrong password or an expired token.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 public abstract record UnauthorizedError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The caller is known but may not do this, such as a feature that's switched off for them.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 public abstract record ForbiddenError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The requested resource does not exist, or the caller can't see it.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 public abstract record NotFoundError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The request conflicts with the resource's current state.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 public abstract record ConflictError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The request was conditional (<c>If-Match</c>) and the resource has changed since the client read it.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 public abstract record PreconditionFailedError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The body is in a content type the endpoint doesn't read, such as form data sent to a JSON endpoint.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 public abstract record UnsupportedMediaTypeError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The request is well formed but can't be applied as sent, such as an idempotency key reused for another payload.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 public abstract record UnprocessableError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>The caller has sent too many requests; the response says when to retry.</summary>
+/// <inheritdoc cref="Error" path="/param"/>
 public abstract record TooManyRequestsError(string Code, string Message) : Error(Code, Message);
 
 /// <summary>
 /// A service the request depends on is down or not answering, and the same request can work later. The response's
 /// <c>Retry-After</c> says when to try again.
 /// </summary>
+/// <inheritdoc cref="Error" path="/param"/>
 /// <param name="Cause">What was thrown, for logs and traces only; null when nothing was.</param>
 public abstract record UnavailableError(string Code, string Message, Exception? Cause = null) : Error(Code, Message);
 
@@ -78,6 +88,7 @@ public abstract record UnavailableError(string Code, string Message, Exception? 
 /// The client always gets <see cref="ServerErrors.Unexpected"/> (<c>server.error</c>) in its place;
 /// <see cref="ServerErrorLoggingStep{TRequest, TResponse}"/> logs the specific code and the cause.
 /// </summary>
+/// <inheritdoc cref="Error" path="/param"/>
 /// <param name="Cause">What was thrown, for logs and traces only; null when nothing was.</param>
 public abstract record UnexpectedError(string Code, string Message, Exception? Cause = null) : Error(Code, Message);
 
@@ -91,6 +102,7 @@ public abstract record UnexpectedError(string Code, string Message, Exception? C
 /// </summary>
 public interface IHasFieldErrors
 {
+    /// <summary>Gets the messages for each field at fault.</summary>
     ValidationErrors FieldErrors { get; }
 }
 
@@ -104,5 +116,6 @@ public interface IHasFieldErrors
 /// </summary>
 public interface IHasRetryAfter
 {
+    /// <summary>Gets how long to wait before trying again.</summary>
     TimeSpan RetryAfter { get; }
 }

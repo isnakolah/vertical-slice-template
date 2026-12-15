@@ -3,6 +3,7 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace VerticalSlice.Kernel;
 
+/// <summary>Makes an app's OpenAPI document follow the conventions every API here shares.</summary>
 public static class OpenApiContract
 {
     extension(SwaggerGenOptions options)

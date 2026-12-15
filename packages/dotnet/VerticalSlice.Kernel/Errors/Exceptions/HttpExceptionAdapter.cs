@@ -10,10 +10,12 @@ namespace VerticalSlice.Kernel;
 /// <see cref="RequestErrors.UnsupportedMediaType"/>; anything else is logged and becomes
 /// <see cref="ServerErrors.Unexpected"/>.
 /// </summary>
+/// <param name="logger">The logger for unexpected exceptions.</param>
 public sealed partial class HttpExceptionAdapter(
         ILogger<HttpExceptionAdapter> logger
     ) : Microsoft.AspNetCore.Diagnostics.IExceptionHandler
 {
+    /// <inheritdoc/>
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         Error error = exception switch

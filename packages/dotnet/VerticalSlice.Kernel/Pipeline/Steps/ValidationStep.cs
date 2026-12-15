@@ -6,6 +6,7 @@ namespace VerticalSlice.Kernel;
 /// A broken request is answered with <see cref="RequestErrors.Invalid"/>, which every validated request's outcome
 /// lists (ET0011), so the sender handles it like any other error.
 /// </summary>
+/// <param name="clock">The time rules compare dates with: <see cref="Rules.Now"/>.</param>
 [AppliesWhenValidated]
 public sealed class ValidationStep<TRequest, TResponse>(
         IDateTimeService clock
@@ -13,6 +14,7 @@ public sealed class ValidationStep<TRequest, TResponse>(
     where TRequest : class
     where TResponse : IOutcomeFactory<TResponse>
 {
+    /// <inheritdoc/>
     public Task<TResponse> HandleAsync(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken)
     {
         ValidationErrors errors = Validation.Check(request, clock.UtcNow);

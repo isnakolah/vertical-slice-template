@@ -4,6 +4,7 @@ namespace VerticalSlice.Kernel;
 public static class ETag
 {
     /// <summary>The strong tag for a version: the number in quotes, such as <c>"7"</c>.</summary>
+    /// <param name="version">The resource's <see cref="IVersioned.Version"/>.</param>
     public static string Of(long version) => $"\"{version}\"";
 
     /// <summary>
@@ -11,6 +12,8 @@ public static class ETag
     /// for a conditional update, so it passes; <c>*</c> passes for any existing resource. Otherwise one of the listed tags
     /// must equal the current one under strong comparison, so a weak tag (<c>W/"7"</c>) never matches.
     /// </summary>
+    /// <param name="ifMatch">The request's <c>If-Match</c> header; null passes.</param>
+    /// <param name="currentVersion">The resource's current version.</param>
     /// <returns>Null when the update may go ahead, or the 412 to answer with.</returns>
     public static RequestErrors.PreconditionFailed? Check(string? ifMatch, long currentVersion)
     {
@@ -29,6 +32,8 @@ public static class ETag
     }
 
     /// <summary>Whether an <c>If-None-Match</c> header names the tag, so a GET can answer 304 Not Modified (weak comparison).</summary>
+    /// <param name="ifNoneMatch">The request's <c>If-None-Match</c> header; null doesn't match.</param>
+    /// <param name="etag">The current version's tag, from <see cref="Of"/>.</param>
     public static bool NoneMatchHits(string? ifNoneMatch, string etag)
     {
         if (string.IsNullOrWhiteSpace(ifNoneMatch))

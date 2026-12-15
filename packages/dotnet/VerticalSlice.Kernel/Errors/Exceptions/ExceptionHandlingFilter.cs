@@ -4,11 +4,13 @@ namespace VerticalSlice.Kernel;
 /// The last net: a fault no adapter turned into a value (a bug, an outage nothing anticipated) is answered by its
 /// exception handler, ending at <see cref="ServerErrors.Unexpected"/>, so even a fault has the problem shape.
 /// </summary>
+/// <param name="serviceProvider">Where the <see cref="IExceptionHandler{TException}"/> for what was thrown is found.</param>
 [ErrorAdapter]
 public sealed class ExceptionHandlingFilter(
         IServiceProvider serviceProvider
     ) : IEndpointFilter
 {
+    /// <inheritdoc/>
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         try

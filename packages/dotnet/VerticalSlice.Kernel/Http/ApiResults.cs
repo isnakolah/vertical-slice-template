@@ -11,9 +11,12 @@ namespace VerticalSlice.Kernel;
 public static class ApiResults
 {
     /// <summary>200 with the value as the body.</summary>
+    /// <param name="value">The value to send.</param>
     public static ResourceResult<T> Ok<T>(T value) => new(StatusCodes.Status200OK, value, location: null);
 
     /// <summary>201 with the value as the body and <paramref name="location"/> in the <c>Location</c> header.</summary>
+    /// <param name="location">The new resource's path, already escaped.</param>
+    /// <param name="value">The new resource.</param>
     public static ResourceResult<T> Created<T>(string location, T value) => new(StatusCodes.Status201Created, value, location);
 }
 
@@ -27,18 +30,24 @@ public sealed class ResourceResult<T> : IResult, IStatusCodeHttpResult, IValueHt
         Location = location;
     }
 
+    /// <summary>Gets the HTTP status code.</summary>
     public int StatusCode { get; }
 
     int? IStatusCodeHttpResult.StatusCode => StatusCode;
 
+    /// <summary>Gets the resource sent as the body.</summary>
     public T Value { get; }
 
     object? IValueHttpResult.Value => Value;
 
+    /// <summary>Gets the <c>Location</c> header, or null if it isn't a create.</summary>
     public string? Location { get; }
 
+    /// <summary>Gets the content type, always JSON.</summary>
     public string ContentType => "application/json";
 
+    /// <summary>Writes the response, or a 304 if the client already has this version.</summary>
+    /// <param name="httpContext">The request's context.</param>
     public async Task ExecuteAsync(HttpContext httpContext)
     {
         ArgumentNullException.ThrowIfNull(httpContext);

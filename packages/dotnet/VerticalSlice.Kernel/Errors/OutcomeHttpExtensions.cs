@@ -45,12 +45,14 @@ public static class OutcomeHttpExtensions
     }
 
     /// <summary>A wait as <c>Retry-After</c> sends it: whole seconds, rounded up, at least 1.</summary>
+    /// <param name="wait">The time to wait.</param>
     public static int RetryAfterSeconds(TimeSpan wait) => Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
 
     /// <summary>
     /// Gets the HTTP status for an error type without an instance, for documentation. It reuses
     /// <see cref="ToStatusCode"/> on an uninitialized instance, so statuses stay defined in one place.
     /// </summary>
+    /// <param name="errorType">The concrete error type, such as <c>typeof(TodoErrors.NotFound)</c>.</param>
     public static int StatusCodeOf(Type errorType)
     {
         ArgumentNullException.ThrowIfNull(errorType);
@@ -99,6 +101,7 @@ public static class OutcomeHttpExtensions
             return problem;
         }
 
+        /// <summary>Converts the error to an <c>application/problem+json</c> response.</summary>
         public ProblemHttpResult ToProblem() => TypedResults.Problem(error.ToProblemDetails());
     }
 
@@ -106,6 +109,7 @@ public static class OutcomeHttpExtensions
         where T : notnull
     {
         /// <summary>Converts any outcome to a typed result: <paramref name="onSuccess"/>'s, or the error's problem details.</summary>
+        /// <param name="onSuccess">A function to create the success response, such as <c>value => ApiResults.Ok(value)</c>.</param>
         public Results<TSuccess, ProblemHttpResult> ToHttpResult<TSuccess>(Func<T, TSuccess> onSuccess)
             where TSuccess : IResult =>
             outcome.Match<T, Results<TSuccess, ProblemHttpResult>>(value => onSuccess(value), error => error.ToProblem());
@@ -145,6 +149,8 @@ public static class OutcomeHttpExtensions
     }
 
     /// <summary>The outcome's error types, grouped by the status each maps to, in status order.</summary>
+    /// <param name="outcomeType">The outcome type, such as <c>typeof(Outcome&lt;Todo, TodoErrors.NotFound&gt;)</c>.</param>
+    /// <param name="filterErrors">The error types the endpoint's filters add.</param>
     public static IReadOnlyList<(int Status, Type[] Errors)> ErrorResponsesOf(Type outcomeType, params Type[] filterErrors)
     {
         ArgumentNullException.ThrowIfNull(outcomeType);
@@ -173,6 +179,7 @@ public static class OutcomeHttpExtensions
     /// The code an error type always sends, such as <c>todo.not_found</c>, read from an instance built with default
     /// arguments: an error's code is fixed by its type, never by what it carries. Every 500 sends the same one.
     /// </summary>
+    /// <param name="errorType">The concrete error type, such as <c>typeof(TodoErrors.NotFound)</c>.</param>
     public static string CodeOf(Type errorType)
     {
         ArgumentNullException.ThrowIfNull(errorType);
@@ -197,6 +204,10 @@ public static class OutcomeHttpExtensions
 /// Which errors an endpoint answers a status with, such as <c>TodoErrors.NotFound</c> for 404, the codes they send
 /// and whether the body carries an <c>errors</c> map. ErrorResponsesOperationFilter turns it into the OpenAPI response.
 /// </summary>
+/// <param name="StatusCode">The status these errors share, such as 404.</param>
+/// <param name="Description">Their names, such as <c>TodoErrors.NotFound</c>, joined with commas.</param>
+/// <param name="Codes">The codes they send, such as <c>todo.not_found</c>, each once.</param>
+/// <param name="HasFieldErrors">Whether any of them can name the fields at fault, in the body's <c>errors</c>.</param>
 public sealed record ErrorResponseMetadata(int StatusCode, string Description, IReadOnlyList<string> Codes, bool HasFieldErrors)
 {
     /// <summary>The error types themselves, for the examples: one problem for each.</summary>
