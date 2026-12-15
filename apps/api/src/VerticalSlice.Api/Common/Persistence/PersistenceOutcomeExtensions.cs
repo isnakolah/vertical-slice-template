@@ -26,10 +26,10 @@ public static class PersistenceOutcomeExtensions
     extension<T>(IQueryable<T> source)
         where T : notnull
     {
-        /// <summary>
-        /// The first row matching <paramref name="predicate"/>, read in SQL, or the error <paramref name="onMissing"/>
-        /// builds when none does. The error is only built on a miss.
-        /// </summary>
+        /// <summary>Returns the first row that satisfies a condition, or an error if there's none.</summary>
+        /// <param name="predicate">A function to test each row for a condition. It's translated to SQL.</param>
+        /// <param name="onMissing">A function to create the error, such as <c>() => new TodoErrors.NotFound(request.Id)</c>.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         public async Task<Outcome<T, TError>> FirstOrErrorAsync<TError>(
             Expression<Func<T, bool>> predicate,
             Func<TError> onMissing,
@@ -44,10 +44,9 @@ public static class PersistenceOutcomeExtensions
             return found is [T first] ? first : onMissing();
         }
 
-        /// <summary>
-        /// The first row of the query as it stands (filtered, ordered and projected already), or the error
-        /// <paramref name="onMissing"/> builds when it has none.
-        /// </summary>
+        /// <summary>Returns the first row of the query, or an error if there's none.</summary>
+        /// <param name="onMissing">A function to create the error, such as <c>() => new TodoErrors.NotFound(request.Id)</c>.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         public async Task<Outcome<T, TError>> FirstOrErrorAsync<TError>(
             Func<TError> onMissing,
             CancellationToken cancellationToken)
@@ -61,6 +60,8 @@ public static class PersistenceOutcomeExtensions
         }
 
         /// <summary>Not for queries: it would read every row into memory to test them there. Use <c>FirstOrErrorAsync</c>.</summary>
+        /// <param name="predicate">Pass it to <c>FirstOrErrorAsync</c> instead, where it runs in SQL.</param>
+        /// <param name="onMissing">Pass it to <c>FirstOrErrorAsync</c> instead.</param>
         [Obsolete("FirstOrError tests rows in memory. Use FirstOrErrorAsync, which runs in SQL.", error: true)]
         public Outcome<T, TError> FirstOrError<TError>(Func<T, bool> predicate, Func<TError> onMissing)
             where TError : Error =>
@@ -71,10 +72,9 @@ public static class PersistenceOutcomeExtensions
     extension<T>(IEnumerable<T> source)
         where T : notnull
     {
-        /// <summary>
-        /// The first item in memory matching <paramref name="predicate"/>, or the error <paramref name="onMissing"/>
-        /// builds when none does: the in-memory twin of <c>FirstOrErrorAsync</c>, for collections already loaded.
-        /// </summary>
+        /// <summary>Returns the first item of a loaded collection that satisfies a condition, or an error if there's none.</summary>
+        /// <param name="predicate">A function to test each item for a condition.</param>
+        /// <param name="onMissing">A function to create the error.</param>
         public Outcome<T, TError> FirstOrError<TError>(Func<T, bool> predicate, Func<TError> onMissing)
             where TError : Error
         {
@@ -101,6 +101,7 @@ public static class PersistenceOutcomeExtensions
         /// database refuses (<see cref="PersistenceErrors.SaveFailed"/>, a 500 with a general message). A save has no
         /// value to return, so like Go's <c>err</c> the result is the error alone.
         /// </summary>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         [ErrorAdapter]
         public async Task<SaveErrors?> SaveChangesOrErrorAsync(
             CancellationToken cancellationToken)
@@ -147,6 +148,7 @@ public static class PersistenceOutcomeExtensions
     /// <see cref="Features.UserManagement.Entities.ApplicationUser.NormalizedEmail"/>) is a column for comparing, never
     /// sent, so a clash on it is reported against <c>&lt;Name&gt;</c>, the field the client sent.
     /// </summary>
+    /// <param name="properties">The entity's property names; null returns an empty list.</param>
     public static IReadOnlyList<string> ReportedProperties(IReadOnlyList<string>? properties) =>
         properties is null
             ? []
@@ -161,6 +163,7 @@ public static class PersistenceOutcomeExtensions
     /// ApplicationUser.NormalizedEmail". SQLite names no index, so EntityFramework.Exceptions can't tell the properties
     /// itself. Each column is named for its property.
     /// </summary>
+    /// <param name="message">SQLite's error message; null returns an empty list.</param>
     public static IReadOnlyList<string> SqliteConstraintColumns(string? message) =>
         message is null || System.Text.RegularExpressions.Regex.Match(message, "constraint failed: (?<columns>[^']+)") is not { Success: true } match
             ? []

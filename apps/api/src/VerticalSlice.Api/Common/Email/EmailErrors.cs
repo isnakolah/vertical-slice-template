@@ -17,6 +17,7 @@ public static class EmailErrors
         public override string Detail => "The recipient isn't a valid email address. Use one like name@example.com.";
     }
 
+    /// <summary>The subject is empty or only spaces.</summary>
     public sealed record SubjectMissing()
         : ValidationError("email.subject_missing", "The email has no subject")
     {
@@ -30,7 +31,8 @@ public static class EmailErrors
         public override string Detail => "The email wasn't sent because no SMTP server is configured. Set the Email settings.";
     }
 
-    /// <summary>The SMTP server refused or couldn't be reached. <paramref name="Cause"/> is logged, never sent.</summary>
+    /// <summary>The SMTP server refused or couldn't be reached.</summary>
+    /// <param name="Cause">What SMTP threw. It's logged, never sent to the client.</param>
     public sealed record SendFailed(Exception Cause)
         : UnexpectedError("email.send_failed", "The email couldn't be sent", Cause)
     {

@@ -15,5 +15,6 @@ public interface ISystemAdminRequest;
 /// </summary>
 public interface ISelfOrAdminRequest
 {
+    /// <summary>The user the request is about, usually from the route: not who is calling.</summary>
     ApplicationUserId UserId { get; }
 }

@@ -39,6 +39,7 @@ public static class PersistenceErrors
             ? "A value in the request must be unique and is already in use. Change it and resend the request."
             : FieldErrors.Summary("already in use", "Change");
 
+        /// <summary>One message for each property, such as <c>Contact email is already in use.</c>; none when the database didn't say which.</summary>
         public ValidationErrors FieldErrors
         {
             get
@@ -72,11 +73,8 @@ public static class PersistenceErrors
         public override string Detail => "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.";
     }
 
-    /// <summary>
-    /// The database refused the save for any other reason: a lost connection, retries used up, a value too long for
-    /// its column. The client gets only a general message; <paramref name="Cause"/> is for logs and traces, and is
-    /// never written to the response.
-    /// </summary>
+    /// <summary>The database refused the save for any other reason, such as a lost connection.</summary>
+    /// <param name="Cause">The exception, for logs. It's never sent to the client.</param>
     public sealed record SaveFailed(Exception Cause)
         : UnexpectedError(Prefix + "save_failed", "The request couldn't be saved", Cause)
     {

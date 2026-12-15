@@ -15,6 +15,7 @@ namespace VerticalSlice.Api;
 /// the request ends, then nobody. Either way a read answers for the principal there at that moment, as it would
 /// without the cache.
 /// </remarks>
+/// <param name="httpContextAccessor">Where the request's user is read. Outside a request there's none, and nobody is signed in.</param>
 public sealed class CurrentUserService(
         IHttpContextAccessor httpContextAccessor
     ) : ICurrentUserService
@@ -24,20 +25,25 @@ public sealed class CurrentUserService(
 
     private ClaimsPrincipal? User => httpContextAccessor.HttpContext?.User;
 
+    /// <inheritdoc/>
     public string Name =>
         User?.FindFirst(ClaimTypes.Name)?.Value
         ?? string.Empty;
 
+    /// <inheritdoc/>
     public ApplicationUserId UserId =>
         Parse(ref _userId, ClaimTypes.NameIdentifier, static value => value);
 
+    /// <inheritdoc/>
     public string Email =>
         User?.FindFirst(ClaimTypes.Email)?.Value
         ?? string.Empty;
 
+    /// <inheritdoc/>
     public OrganizationId OrganizationId =>
         Parse(ref _organizationId, "organizationId", static value => value);
 
+    /// <inheritdoc/>
     public IEnumerable<RoleId> RolesIDs =>
         User?
             .FindAll(ClaimTypes.Role)

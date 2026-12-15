@@ -12,6 +12,9 @@ namespace VerticalSlice.Api;
 /// <remarks>
 /// Decides from this server's in-memory snapshot, so it does no I/O and can't fail because the database can't be reached.
 /// </remarks>
+/// <param name="flags">This server's copy of the flags.</param>
+/// <param name="currentUser">Who is calling, and for which organization: a flag can be on for either alone.</param>
+/// <param name="clock">The time an override's start and end are compared with.</param>
 [AppliesWhenAttributed(typeof(FeatureFlagAttribute))]
 [FailsWith(typeof(FeatureErrors.Disabled))]
 public sealed class FeatureGateFilter<TRequest>(
@@ -24,6 +27,7 @@ public sealed class FeatureGateFilter<TRequest>(
     // Read once per request type. The attribute isn't inherited, as the generator's check isn't either.
     private static readonly FeatureFlagAttribute? Flag = typeof(TRequest).GetCustomAttribute<FeatureFlagAttribute>(inherit: false);
 
+    /// <inheritdoc/>
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         // The endpoint writer adds this filter only to requests with the attribute.

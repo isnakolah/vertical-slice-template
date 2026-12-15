@@ -30,6 +30,9 @@ namespace VerticalSlice.Api;
 /// attempt. A request without a key never touches the cache.
 /// </para>
 /// </remarks>
+/// <param name="cache">The cache for claims and responses, shared by every server.</param>
+/// <param name="currentUser">The user the key belongs to.</param>
+/// <param name="logger">The logger.</param>
 [SkipsWhenImplemented(typeof(INotReplayableRequest))]
 [AppliesToMethods("Post", "Patch")]
 [FailsWith(typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable))]
@@ -40,7 +43,10 @@ public sealed class IdempotencyFilter<TRequest>(
     ) : IEndpointFilter
     where TRequest : class
 {
+    /// <summary>The request header that carries the client's key: <see cref="IdempotencyHeaders.Key"/>.</summary>
     public const string HeaderName = IdempotencyHeaders.Key;
+
+    /// <summary>The response header that marks a replay: <see cref="IdempotencyHeaders.Replayed"/>.</summary>
     public const string ReplayedHeaderName = IdempotencyHeaders.Replayed;
     private const int MaxKeyLength = 255;
     private static readonly TimeSpan Retention = TimeSpan.FromHours(24);
@@ -49,6 +55,7 @@ public sealed class IdempotencyFilter<TRequest>(
     private static readonly TimeSpan ClaimLifetime = TimeSpan.FromMinutes(2);
     private static readonly ConcurrentDictionary<string, byte> InFlight = new();
 
+    /// <inheritdoc/>
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         HttpContext http = context.HttpContext;

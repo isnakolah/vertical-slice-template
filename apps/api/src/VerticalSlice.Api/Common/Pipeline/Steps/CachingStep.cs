@@ -5,6 +5,10 @@ using Microsoft.Extensions.Caching.Distributed;
 namespace VerticalSlice.Api;
 
 /// <summary>Read-through cache for requests that have an <see cref="ICacheKeyBuilder{TRequest}"/>.</summary>
+/// <param name="keyBuilder">The builder of the request's cache key.</param>
+/// <param name="distributedCache">The cache for responses.</param>
+/// <param name="logger">The logger.</param>
+/// <remarks>Only successes are cached. If the cache is down, the handler answers.</remarks>
 [AppliesWhenImplemented(typeof(ICacheKeyBuilder<>))]
 public sealed class CachingStep<TRequest, TResponse>(
         ICacheKeyBuilder<TRequest> keyBuilder,
@@ -14,6 +18,7 @@ public sealed class CachingStep<TRequest, TResponse>(
     where TRequest : notnull
     where TResponse : IOutcomeFactory<TResponse>
 {
+    /// <inheritdoc/>
     public async Task<TResponse> HandleAsync(TRequest request, Func<CancellationToken, Task<TResponse>> next, CancellationToken cancellationToken)
     {
         string key = await keyBuilder.BuildAsync(request, cancellationToken);

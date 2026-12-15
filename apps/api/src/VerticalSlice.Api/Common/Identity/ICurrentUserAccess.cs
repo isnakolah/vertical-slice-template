@@ -22,21 +22,35 @@ namespace VerticalSlice.Api;
 /// </remarks>
 public interface ICurrentUserAccess
 {
-    /// <summary>The users the caller can see. Start from this rather than from every user, and the rest are never found.</summary>
+    /// <summary>Returns a query over the users the caller can see.</summary>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     Task<IQueryable<ApplicationUser>> VisibleUsersAsync(CancellationToken cancellationToken);
 
-    /// <summary>The organizations the caller is an active member of; every one, for a system admin.</summary>
+    /// <summary>Returns a query over the organizations the caller is an active member of, or all of them for a system admin.</summary>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     Task<IQueryable<Organization>> VisibleOrganizationsAsync(CancellationToken cancellationToken);
 
-    /// <summary>The memberships the caller manages: of organizations they're an admin of; every one, for a system admin.</summary>
+    /// <summary>Returns a query over the memberships of organizations the caller administers, or all of them for a system admin.</summary>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     Task<IQueryable<OrganizationUser>> ManagedMembershipsAsync(CancellationToken cancellationToken);
 
-    /// <summary>Null for a system admin, otherwise the 403.</summary>
+    /// <summary>Requires the caller to be a system admin.</summary>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>Null if the caller is allowed; otherwise, the error.</returns>
+    /// <remarks>To restrict a whole request to system admins, mark it <see cref="ISystemAdminRequest"/>.</remarks>
     Task<RequestErrors.Forbidden?> RequireSystemAdminAsync(CancellationToken cancellationToken);
 
-    /// <summary>Null when the caller is an admin of the organization, or a system admin; otherwise the 403.</summary>
+    /// <summary>Requires the caller to be an admin of an organization, or a system admin.</summary>
+    /// <param name="organizationId">The organization to check.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>Null if the caller is allowed; otherwise, the error.</returns>
+    /// <remarks>An organization that doesn't exist is refused too. To answer 404, look it up first.</remarks>
     Task<RequestErrors.Forbidden?> RequireAdminOfAsync(OrganizationId organizationId, CancellationToken cancellationToken);
 
-    /// <summary>Null when the caller is an admin of an organization the user belongs to, or a system admin; otherwise the 403.</summary>
+    /// <summary>Requires the caller to be an admin of an organization the user belongs to, or a system admin.</summary>
+    /// <param name="userId">The user to check.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>Null if the caller is allowed; otherwise, the error.</returns>
+    /// <remarks>Callers who aren't admins are refused even for themselves. To answer 404 for a missing user, look them up first.</remarks>
     Task<RequestErrors.Forbidden?> RequireAdminOfAsync(ApplicationUserId userId, CancellationToken cancellationToken);
 }

@@ -4,12 +4,16 @@ using Microsoft.Extensions.Options;
 
 namespace VerticalSlice.Api;
 
+/// <summary>Sends email with .NET's SMTP client. Inject <see cref="IEmailService"/> rather than this.</summary>
+/// <param name="emailSettings">The server, account and sender to use.</param>
+/// <param name="logger">The logger. Email bodies are never logged.</param>
 public sealed class EmailService(
         IOptions<EmailSettings> emailSettings,
         ILogger<EmailService> logger
     ) : IEmailService
 {
-    /// <summary>Sends the email and returns null, or why it wasn't sent. SMTP's exceptions become <see cref="EmailErrors.SendFailed"/>.</summary>
+    /// <inheritdoc/>
+    /// <remarks>SMTP's exceptions become <see cref="EmailErrors.SendFailed"/>.</remarks>
     [ErrorAdapter]
     public async Task<SendEmailErrors?> SendAsync(string toEmail, string subject, string htmlMessage)
     {

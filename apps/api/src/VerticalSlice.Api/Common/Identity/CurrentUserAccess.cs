@@ -11,6 +11,8 @@ namespace VerticalSlice.Api;
 /// it. The scopes below branch on it in C#: a system admin's query has no access predicate at all, and anyone else's
 /// is a semi-join on their own memberships, which the database can answer with index seeks.
 /// </remarks>
+/// <param name="dbContext">Where memberships and the system admin flag are read.</param>
+/// <param name="currentUser">Who is calling: only their ID is taken from the token.</param>
 public sealed class CurrentUserAccess(
         IApplicationDbContext dbContext,
         ICurrentUserService currentUser
@@ -47,6 +49,7 @@ public sealed class CurrentUserAccess(
     private async Task<bool> IsSystemAdminAsync(CancellationToken cancellationToken) =>
         _isSystemAdmin ??= await CallerAsSystemAdmin().AnyAsync(cancellationToken);
 
+    /// <inheritdoc/>
     public async Task<IQueryable<ApplicationUser>> VisibleUsersAsync(CancellationToken cancellationToken)
     {
         IQueryable<ApplicationUser> users = dbContext.GetQueryable<ApplicationUser>();
@@ -68,6 +71,7 @@ public sealed class CurrentUserAccess(
         return users.Where(user => visibleIds.Contains(user.Id));
     }
 
+    /// <inheritdoc/>
     public async Task<IQueryable<Organization>> VisibleOrganizationsAsync(CancellationToken cancellationToken)
     {
         // Replaces the tenant filter with the same rule plus the system admin's exception.
@@ -83,6 +87,7 @@ public sealed class CurrentUserAccess(
         return organizations.Where(organization => mine.Contains(organization.Id));
     }
 
+    /// <inheritdoc/>
     public async Task<IQueryable<OrganizationUser>> ManagedMembershipsAsync(CancellationToken cancellationToken)
     {
         IQueryable<OrganizationUser> memberships = dbContext.GetQueryable<OrganizationUser>();
@@ -95,14 +100,17 @@ public sealed class CurrentUserAccess(
         return memberships.Where(membership => administered.Contains(membership.OrganizationId));
     }
 
+    /// <inheritdoc/>
     public async Task<RequestErrors.Forbidden?> RequireSystemAdminAsync(CancellationToken cancellationToken) =>
         await IsSystemAdminAsync(cancellationToken) ? null : new RequestErrors.Forbidden();
 
+    /// <inheritdoc/>
     public Task<RequestErrors.Forbidden?> RequireAdminOfAsync(OrganizationId organizationId, CancellationToken cancellationToken) =>
         RequireSystemAdminOrAnyOfAsync(
             CallersMemberships().Where(member => member.IsAdmin && member.OrganizationId == organizationId),
             cancellationToken);
 
+    /// <inheritdoc/>
     public Task<RequestErrors.Forbidden?> RequireAdminOfAsync(ApplicationUserId userId, CancellationToken cancellationToken)
     {
         IQueryable<OrganizationId> administered = AdministeredOrganizationIds();

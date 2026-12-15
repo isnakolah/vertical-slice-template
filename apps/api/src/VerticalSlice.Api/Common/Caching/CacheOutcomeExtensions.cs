@@ -18,6 +18,8 @@ public static class CacheOutcomeExtensions
     extension(IDistributedCache cache)
     {
         /// <summary>The string cached under <paramref name="key"/>, or why there isn't one.</summary>
+        /// <param name="key">The key to read.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         [ErrorAdapter]
         public async Task<Outcome<string, CacheErrors.Miss, CacheErrors.Unavailable>> GetStringOrErrorAsync(
             string key,
@@ -36,6 +38,10 @@ public static class CacheOutcomeExtensions
         }
 
         /// <summary>Caches <paramref name="value"/>, and returns null, or the store's failure.</summary>
+        /// <param name="key">The key to write. An existing entry is replaced.</param>
+        /// <param name="value">The text to store, usually JSON.</param>
+        /// <param name="options">The options for the entry, including its expiry.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         [ErrorAdapter]
         public async Task<CacheErrors.Unavailable?> SetStringOrErrorAsync(
             string key,
@@ -56,6 +62,8 @@ public static class CacheOutcomeExtensions
         }
 
         /// <summary>Removes what's cached under <paramref name="key"/>, if anything, and returns null, or the store's failure.</summary>
+        /// <param name="key">The key to remove.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         [ErrorAdapter]
         public async Task<CacheErrors.Unavailable?> RemoveOrErrorAsync(
             string key,

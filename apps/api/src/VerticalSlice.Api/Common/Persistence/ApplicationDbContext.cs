@@ -15,6 +15,14 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace VerticalSlice.Api;
 
+/// <summary>The EF Core context behind <see cref="IApplicationDbContext"/>, which features inject instead.</summary>
+/// <param name="options">The options for this context.</param>
+/// <param name="dateTimeService">The clock for the audit fields.</param>
+/// <param name="publisher">The publisher for the events entities raise.</param>
+/// <param name="currentUserService">The user for the audit fields and the tenant filter.</param>
+/// <remarks>
+/// Each save also sets the audit fields, increments versions, turns deletes into soft deletes and publishes events.
+/// </remarks>
 public sealed class ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options,
         IDateTimeService dateTimeService,
@@ -33,26 +41,31 @@ public sealed class ApplicationDbContext(
                 "This query is scoped to the signed-in user's organizations, but no user is signed in. " +
                 "If it's meant to read across organizations, as sign-in does, add .IgnoreQueryFilters([QueryFilters.Tenant]).");
 
+    /// <inheritdoc/>
     public IQueryable<T> GetQueryable<T>() where T : class, IBaseEntity
     {
         return Set<T>().AsQueryable();
     }
 
+    /// <inheritdoc/>
     public new void Add<T>(T entity) where T : IBaseEntity
     {
         base.Add(entity);
     }
 
+    /// <inheritdoc/>
     public new void Update<T>(T entity) where T : IBaseEntity
     {
         base.Update(entity);
     }
 
+    /// <inheritdoc/>
     public void Delete<T>(T entity) where T : IBaseEntity
     {
         Remove(entity);
     }
 
+    /// <inheritdoc/>
     public void AddRange<T>(IEnumerable<T> entities) where T : IBaseEntity
     {
         foreach (T entity in entities)
@@ -61,16 +74,19 @@ public sealed class ApplicationDbContext(
         }
     }
 
+    /// <inheritdoc/>
     public void RemoveRange<T>(IEnumerable<T> entities) where T : IBaseEntity
     {
         base.RemoveRange(entities);
     }
 
+    /// <inheritdoc/>
     public void RemoveRange<T>(params T[] entities) where T : IBaseEntity
     {
         base.RemoveRange(entities);
     }
 
+    /// <inheritdoc/>
     public new async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         // Changes are detected once, here. Every write below goes through the change tracker, which records it as it's

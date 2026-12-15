@@ -9,6 +9,7 @@ public static class CacheErrors
     /// Nothing is cached under the key: never there, expired or evicted. Handled where it's found (read as "start
     /// afresh"), so it never reaches a client.
     /// </summary>
+    /// <param name="Key">The key that was looked up, for logs.</param>
     public sealed record Miss(string Key)
         : NotFoundError(Prefix + "miss", "Nothing is cached under the key")
     {

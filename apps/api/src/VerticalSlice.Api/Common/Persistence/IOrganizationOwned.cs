@@ -9,5 +9,6 @@ namespace VerticalSlice.Api;
 /// </summary>
 public interface IOrganizationOwned
 {
+    /// <summary>The organization the row belongs to, set when it's created, usually from <see cref="ICurrentUserService.OrganizationId"/>.</summary>
     OrganizationId OrganizationId { get; }
 }

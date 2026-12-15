@@ -4,10 +4,13 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace VerticalSlice.Api;
 
+/// <summary>The API's own services that nothing generated registers: the OpenAPI document.</summary>
 public static class ServiceRegistrationExtensions
 {
     extension(IServiceCollection services)
     {
+        /// <summary>Adds the OpenAPI document, with the conventions in <see cref="OpenApiContract"/>.</summary>
+        /// <param name="configuration">The app's configuration. Not used yet.</param>
         public IServiceCollection RegisterServices(IConfiguration configuration)
         {
             AddSwaggerGen(services);

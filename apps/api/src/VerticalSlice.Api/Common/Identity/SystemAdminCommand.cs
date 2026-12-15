@@ -23,9 +23,14 @@ public static class SystemAdminCommand
     private const string EmailKey = "DevDatabase:SystemAdmin:Email";
     private const string PasswordKey = "DevDatabase:SystemAdmin:Password";
 
+    /// <summary>Determines whether the process was started to run this command.</summary>
+    /// <param name="args">The process's arguments.</param>
     public static bool IsRequested(string[] args) => args is [Grant or Revoke, ..];
 
-    /// <summary>Runs the command and returns the process's exit code: 0 when the person is as asked.</summary>
+    /// <summary>Runs the command and writes the result to the console.</summary>
+    /// <param name="args">The command, then the email of a registered user.</param>
+    /// <param name="services">The app's services.</param>
+    /// <returns>The exit code: 0 for success, 1 if the user isn't registered or couldn't be saved, 2 for wrong arguments.</returns>
     public static async Task<int> RunAsync(string[] args, IServiceProvider services)
     {
         if (args is not [string command, string email] || string.IsNullOrWhiteSpace(email))
@@ -83,6 +88,8 @@ public static class SystemAdminCommand
     /// Registers a system admin with the configured email and password, for local runs and API checks against the
     /// in-memory database. Does nothing unless both are set.
     /// </summary>
+    /// <param name="configuration">The configuration to read <c>DevDatabase:SystemAdmin</c> from.</param>
+    /// <param name="services">The app's services.</param>
     public static async Task SeedForInMemoryDatabaseAsync(IConfiguration configuration, IServiceProvider services)
     {
         if (configuration[EmailKey] is not { Length: > 0 } email || configuration[PasswordKey] is not { Length: > 0 } password)

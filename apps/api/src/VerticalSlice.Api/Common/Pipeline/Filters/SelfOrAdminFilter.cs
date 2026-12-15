@@ -9,6 +9,8 @@ namespace VerticalSlice.Api;
 /// can't see them, as for an ID that doesn't exist, and 403 <see cref="RequestErrors.Forbidden"/> when they can but
 /// aren't an admin of theirs. Runs before any cached response is looked up, so one is never served to the wrong caller.
 /// </summary>
+/// <param name="access">Decides whom the caller can see and manage.</param>
+/// <param name="currentUser">Who is calling: a request about themselves passes without asking the database.</param>
 [FailsWith(typeof(UserErrors.NotFound), typeof(RequestErrors.Forbidden))]
 public sealed class SelfOrAdminFilter<TRequest>(
         ICurrentUserAccess access,
@@ -16,6 +18,7 @@ public sealed class SelfOrAdminFilter<TRequest>(
     ) : IEndpointFilter
     where TRequest : class, ISelfOrAdminRequest
 {
+    /// <inheritdoc/>
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         TRequest request = context.Request<TRequest>();
