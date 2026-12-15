@@ -6,6 +6,9 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 namespace VerticalSlice.Api.Features.Auth.Services;
 
 /// <summary>LinkedIn sign-in over LinkedIn's OAuth 2.0 API. Failures come back as errors from <see cref="OAuthHttpAdapter"/>.</summary>
+/// <param name="httpClientFactory">The factory that creates the HTTP client.</param>
+/// <param name="configuration">The configuration that holds the credentials.</param>
+/// <param name="logger">The logger.</param>
 public sealed class LinkedInOAuthService(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
@@ -19,8 +22,10 @@ public sealed class LinkedInOAuthService(
 
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient($"{OAuthProvider.LinkedIn}OAuth");
 
+    /// <inheritdoc/>
     public OAuthProvider Provider => OAuthProvider.LinkedIn;
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> ExchangeCodeAsync(
         OAuthCodeDTO code, CancellationToken cancellationToken)
     {
@@ -47,10 +52,11 @@ public sealed class LinkedInOAuthService(
             cancellationToken: cancellationToken);
     }
 
-    /// <summary>
-    /// The profile, then the email in a second call. The email is optional: when that call fails the profile is
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Reads the profile, then the email in a second call. The email is optional: when that call fails the profile is
     /// returned without one, and the sign-in answers that the profile is incomplete.
-    /// </summary>
+    /// </remarks>
     public async Task<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> GetProfileAsync(
         string accessToken, CancellationToken cancellationToken)
     {
@@ -98,6 +104,7 @@ public sealed class LinkedInOAuthService(
             LastName: lastName);
     }
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(
         string refreshToken, CancellationToken cancellationToken)
     {

@@ -1,33 +1,20 @@
 namespace VerticalSlice.Api.Features.Auth.Services.Models;
 
-/// <summary>
-/// Data transfer object containing OAuth authorization code and related parameters
-/// required for token exchange with external providers.
-/// </summary>
+/// <summary>An authorization code, with what's needed to exchange it for a provider's tokens.</summary>
 public sealed record OAuthCodeDTO
 {
-    /// <summary>
-    /// The authorization code received from the OAuth provider after user consent.
-    /// </summary>
+    /// <summary>Gets the authorization code the provider issued after the user's consent.</summary>
     public string Code { get; init; } = string.Empty;
 
-    /// <summary>
-    /// The redirect URI that was registered with the OAuth provider and used in the authorization request.
-    /// </summary>
+    /// <summary>Gets the redirect URI used in the authorization request, which must be registered with the provider.</summary>
     public string RedirectUri { get; init; } = string.Empty;
 
-    /// <summary>
-    /// Optional state parameter used to prevent CSRF attacks and maintain application state.
-    /// </summary>
+    /// <summary>Gets the state sent with the authorization request, which prevents CSRF attacks.</summary>
     public string? State { get; init; }
 
-    /// <summary>
-    /// Optional code verifier for PKCE (Proof Key for Code Exchange) flow used by some providers.
-    /// </summary>
+    /// <summary>Gets the PKCE code verifier, for providers that use one.</summary>
     public string? CodeVerifier { get; init; }
 
-    /// <summary>
-    /// Optional scope parameter specifying the requested permissions/access levels.
-    /// </summary>
+    /// <summary>Gets the scopes that were requested.</summary>
     public string? Scope { get; init; }
 }

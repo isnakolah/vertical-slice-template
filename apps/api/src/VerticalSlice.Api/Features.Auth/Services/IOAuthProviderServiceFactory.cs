@@ -2,11 +2,10 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 
 namespace VerticalSlice.Api.Features.Auth.Services;
 
+/// <summary>Gets the service that calls an OAuth provider.</summary>
 public interface IOAuthProviderServiceFactory
 {
-    /// <summary>
-    /// The provider's service, or <see cref="AuthErrors.ProviderNotSupported"/> when it's
-    /// <see cref="OAuthProvider.Unknown"/>, has no service registered, or has no client ID and secret configured.
-    /// </summary>
+    /// <summary>Returns the provider's service, or an error if the provider isn't supported or configured.</summary>
+    /// <param name="provider">The provider to call.</param>
     Outcome<IOAuthProviderService, AuthErrors.ProviderNotSupported> GetProviderService(OAuthProvider provider);
 }

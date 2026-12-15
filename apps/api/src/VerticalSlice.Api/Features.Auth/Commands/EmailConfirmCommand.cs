@@ -11,13 +11,16 @@ using EmailConfirmOutcome = Outcome<
     RequestErrors.Invalid>;
 
 // Anonymous: the token says whose address it is, and the link may be opened on a device that isn't signed in.
+/// <summary>Confirm an email address</summary>
+/// <remarks>
+/// Redeems the token from a confirmation email and marks the account's address as confirmed: 204, also when it already
+/// was. Each token works once, for 24 hours, and only the newest one sent works. One that's unknown, expired, used or
+/// replaced is a 400 <see cref="AuthErrors.EmailTokenInvalid"/>: ask for a new email with
+/// <see cref="EmailConfirmResendCommand"/>.
+/// </remarks>
 [AllowAnonymous]
 [PasswordRateLimited]
-[ActionCommand(
-    route: Routes.Auth.ConfirmEmail,
-    summary: "Confirm an email address",
-    description: "Redeems the token from a confirmation email and marks the account's address as confirmed: 204, also when it already was. Each token works once, for 24 hours, and only the newest one sent works. One that's unknown, expired, used or replaced is a 400 auth.email_token_invalid: ask for a new email with POST api/v1/auth/email/confirm/resend."
-)]
+[ActionCommand(Routes.Auth.ConfirmEmail)]
 public sealed record EmailConfirmCommand(
         [FromBody] EmailTokenRequestDTO EmailTokenRequest
     ) : INotReplayableRequest;

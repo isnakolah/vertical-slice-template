@@ -15,13 +15,14 @@ using PermissionCreateOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Create a permission</summary>
+/// <remarks>
+/// Creates a permission with its name, description, optional role and permission types, and returns it with its URL in
+/// Location. A <see cref="AuthErrors.PermissionNameTaken">409</see> names a name that's already taken. Only a system admin
+/// can; anyone else gets a <see cref="RequestErrors.Forbidden">403</see>.
+/// </remarks>
 [Authorize]
-[CreateCommand(
-    route: Routes.Permissions.Collection,
-    summary: "Create a permission",
-    description: "Creates a permission with its name, description, optional role and permission types, and returns it with its URL in Location. A 409 names a name that's already taken. Only a system admin can; anyone else gets a 403.",
-    location: Routes.Permissions.Item
-)]
+[CreateCommand(Routes.Permissions.Collection, location: Routes.Permissions.Item)]
 public sealed record PermissionCreateCommand(
         [FromBody] PermissionCreateRequestDTO NewPermission
     ) : ISystemAdminRequest;

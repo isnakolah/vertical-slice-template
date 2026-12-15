@@ -17,13 +17,14 @@ using RoleCreateOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Create a role</summary>
+/// <remarks>
+/// Creates a role in an organization (<see cref="RoleCreateDTO.OrganizationId"/>, or the one you're signed in to) and returns
+/// it with its URL in Location. A <see cref="AuthErrors.RoleNameTaken">409</see> names a name the organization already uses.
+/// Only a system admin can create roles; anyone else gets a <see cref="RequestErrors.Forbidden">403</see>.
+/// </remarks>
 [Authorize]
-[CreateCommand(
-    route: Routes.Roles.Collection,
-    summary: "Create a role",
-    description: "Creates a role in an organization (organizationId, or the one you're signed in to) and returns it with its URL in Location. A 409 names a name the organization already uses. Only a system admin can create roles; anyone else gets a 403.",
-    location: Routes.Roles.Item
-)]
+[CreateCommand(Routes.Roles.Collection, location: Routes.Roles.Item)]
 public sealed record RoleCreateCommand(
         [FromBody] RoleCreateDTO RoleCreateDTO
     ) : ISystemAdminRequest;

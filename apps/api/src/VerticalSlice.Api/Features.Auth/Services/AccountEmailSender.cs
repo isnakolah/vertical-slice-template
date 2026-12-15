@@ -4,17 +4,22 @@ using VerticalSlice.Api.Features.UserManagement.Events;
 
 namespace VerticalSlice.Api;
 
-/// <summary>
-/// Sends the emails that carry a token: confirm the address, reset the password. For the event handlers, which run in
-/// the background with no client to answer, so a token not saved or an email not sent is logged, never thrown.
-/// </summary>
+/// <summary>Sends the account emails that carry a token.</summary>
+/// <remarks>For event handlers, which have no client to answer: a token not saved or an email not sent is only logged.</remarks>
 public interface IAccountEmailSender
 {
+    /// <summary>Sends a link to confirm the user's email address.</summary>
+    /// <param name="user">The user to send it to.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     Task SendEmailConfirmationAsync(ApplicationUser user, CancellationToken cancellationToken);
 
+    /// <summary>Sends a link to reset the user's password.</summary>
+    /// <param name="user">The user to send it to.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     Task SendPasswordResetAsync(ApplicationUser user, CancellationToken cancellationToken);
 }
 
+/// <inheritdoc/>
 public sealed class AccountEmailSender(
         IEmailTokenService emailTokenService,
         IApplicationDbContext dbContext,

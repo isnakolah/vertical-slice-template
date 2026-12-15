@@ -11,12 +11,13 @@ using PermissionDeactivateOutcome = Outcome<
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
+/// <summary>Deactivate a permission</summary>
+/// <remarks>
+/// Deactivates the permission and returns it. A permission that's already inactive is returned unchanged, so the call is safe
+/// to retry. Only a system admin can; anyone else gets a <see cref="RequestErrors.Forbidden">403</see>.
+/// </remarks>
 [Authorize]
-[ActionCommand(
-    route: Routes.Permissions.Deactivate,
-    summary: "Deactivate a permission",
-    description: "Deactivates the permission and returns it. A permission that's already inactive is returned unchanged, so the call is safe to retry. Only a system admin can; anyone else gets a 403."
-)]
+[ActionCommand(Routes.Permissions.Deactivate)]
 public sealed record PermissionDeactivateCommand(
         [FromRoute] PermissionId Id
     ) : ISystemAdminRequest;

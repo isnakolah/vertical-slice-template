@@ -13,26 +13,23 @@ public enum PasswordVerification
     SucceededRehashNeeded,
 }
 
+/// <summary>Hashes passwords and checks them against stored hashes.</summary>
 public interface IPasswordHasherService
 {
-    /// <summary>
-    /// Generates a salted hash for the given plaintext password, at the configured cost.
-    /// </summary>
-    /// <param name="password">The plaintext password.</param>
-    /// <returns>A formatted string containing iterations, salt, and hash.</returns>
+    /// <summary>Returns a salted hash of a password, at the configured cost.</summary>
+    /// <param name="password">The password to hash.</param>
+    /// <returns>The iterations, salt and hash, as <c>iterations.salt.hash</c>.</returns>
     string HashPassword(string password);
 
-    /// <summary>
-    /// Verifies a plaintext password against a stored hash. Takes as long as a real check even when the stored hash
-    /// is empty or malformed, so the response time doesn't say which accounts have a password.
-    /// </summary>
-    /// <param name="hashedPassword">The stored hash (iterations.salt.hash).</param>
-    /// <param name="password">The plaintext password to verify.</param>
+    /// <summary>Checks a password against a stored hash.</summary>
+    /// <param name="hashedPassword">The stored hash, from <see cref="HashPassword"/>.</param>
+    /// <param name="password">The password to check.</param>
+    /// <remarks>
+    /// An empty or malformed hash takes as long as a real one, so the response time doesn't say which accounts have a password.
+    /// </remarks>
     PasswordVerification VerifyPassword(string hashedPassword, string password);
 
-    /// <summary>
-    /// Does the work of a verification at the current cost and discards it: for a sign-in whose email has no account,
-    /// so it takes as long as one with the wrong password.
-    /// </summary>
+    /// <summary>Takes as long as a real check, for a sign-in whose email has no account.</summary>
+    /// <param name="password">The password that was sent.</param>
     void SimulateVerification(string password);
 }

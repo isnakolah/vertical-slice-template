@@ -14,12 +14,13 @@ using PermissionUpdateOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Replace a permission's description</summary>
+/// <remarks>
+/// Replaces the permission's description and returns it. Send its ETag in <paramref name="IfMatch"/> to update only the
+/// version you read. Only a system admin can; anyone else gets a <see cref="RequestErrors.Forbidden">403</see>.
+/// </remarks>
 [Authorize]
-[UpdateCommand(
-    route: Routes.Permissions.Item,
-    summary: "Replace a permission's description",
-    description: "Replaces the permission's description and returns it. Send its ETag in If-Match to update only the version you read. Only a system admin can; anyone else gets a 403."
-)]
+[UpdateCommand(Routes.Permissions.Item)]
 public sealed record PermissionUpdateCommand(
         [FromRoute] PermissionId Id,
         [FromBody] PermissionUpdateRequestDTO PermissionUpdateRequestDTO,

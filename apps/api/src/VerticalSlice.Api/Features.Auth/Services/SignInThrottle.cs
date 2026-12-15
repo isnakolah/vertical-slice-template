@@ -22,6 +22,10 @@ namespace VerticalSlice.Api;
 /// (<c>[PasswordRateLimited]</c>) still bounds how fast a guesser can go while it lasts.
 /// </para>
 /// </remarks>
+/// <param name="cache">The cache that holds the counts.</param>
+/// <param name="clock">The clock.</param>
+/// <param name="settings">The limits and lockout times.</param>
+/// <param name="logger">The logger.</param>
 public sealed class SignInThrottle(
         IDistributedCache cache,
         IDateTimeService clock,

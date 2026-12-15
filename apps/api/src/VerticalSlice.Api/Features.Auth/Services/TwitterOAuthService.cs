@@ -10,6 +10,9 @@ namespace VerticalSlice.Api.Features.Auth.Services;
 /// Twitter (X) sign-in over its OAuth 2.0 API, with PKCE. Twitter never shares an email, so a sign-in with it answers
 /// that the profile is incomplete. Failures come back as errors from <see cref="OAuthHttpAdapter"/>.
 /// </summary>
+/// <param name="httpClientFactory">The factory that creates the HTTP client.</param>
+/// <param name="configuration">The configuration that holds the credentials.</param>
+/// <param name="logger">The logger.</param>
 public sealed class TwitterOAuthService(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
@@ -21,8 +24,10 @@ public sealed class TwitterOAuthService(
 
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient($"{OAuthProvider.Twitter}OAuth");
 
+    /// <inheritdoc/>
     public OAuthProvider Provider => OAuthProvider.Twitter;
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> ExchangeCodeAsync(
         OAuthCodeDTO code, CancellationToken cancellationToken)
     {
@@ -54,6 +59,7 @@ public sealed class TwitterOAuthService(
             cancellationToken: cancellationToken);
     }
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> GetProfileAsync(
         string accessToken, CancellationToken cancellationToken)
     {
@@ -82,7 +88,8 @@ public sealed class TwitterOAuthService(
             PictureUrl: user.ProfileImageUrl);
     }
 
-    /// <summary>Not supported here: the client signs in with Twitter again.</summary>
+    /// <inheritdoc/>
+    /// <remarks>Not supported here: the client signs in with Twitter again.</remarks>
     public Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(
         string refreshToken, CancellationToken cancellationToken)
     {

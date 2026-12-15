@@ -7,13 +7,14 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using EmailConfirmResendOutcome = Outcome<Done, RequestErrors.Invalid>;
 
+/// <summary>Send a new confirmation email</summary>
+/// <remarks>
+/// Emails a new confirmation link to the address, if an account has it and it isn't confirmed yet, and answers 204 whether
+/// or not it does, so the response never says which accounts exist. The new link replaces any sent before.
+/// </remarks>
 [AllowAnonymous]
 [PasswordRateLimited]
-[ActionCommand(
-    route: Routes.Auth.ResendEmail,
-    summary: "Send a new confirmation email",
-    description: "Emails a new confirmation link to the address, if an account has it and it isn't confirmed yet, and answers 204 whether or not it does, so the response never says which accounts exist. The new link replaces any sent before."
-)]
+[ActionCommand(Routes.Auth.ResendEmail)]
 public sealed record EmailConfirmResendCommand(
         [FromBody] EmailAddressRequestDTO EmailAddressRequest
     ) : INotReplayableRequest;

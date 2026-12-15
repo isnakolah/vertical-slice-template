@@ -11,13 +11,16 @@ using PasswordResetOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Reset the password</summary>
+/// <remarks>
+/// Redeems the token from a password reset email and sets the new password, held to the same rules as a new account's: 204.
+/// It also signs the account out everywhere (every refresh token stops working), lifts a sign-in lockout and confirms the
+/// email address. It doesn't sign in: sign in with the new password. A token that's unknown, expired, used or replaced is a
+/// 400 <see cref="AuthErrors.ResetTokenInvalid"/>: ask for a new email.
+/// </remarks>
 [AllowAnonymous]
 [PasswordRateLimited]
-[ActionCommand(
-    route: Routes.Auth.ResetPassword,
-    summary: "Reset the password",
-    description: "Redeems the token from a password reset email and sets the new password, held to the same rules as a new account's: 204. It also signs the account out everywhere (every refresh token stops working), lifts a sign-in lockout and confirms the email address. It doesn't sign in: sign in with the new password. A token that's unknown, expired, used or replaced is a 400 auth.reset_token_invalid: ask for a new email."
-)]
+[ActionCommand(Routes.Auth.ResetPassword)]
 public sealed record PasswordResetCommand(
         [FromBody] PasswordResetRequestDTO PasswordResetRequest
     ) : INotReplayableRequest;

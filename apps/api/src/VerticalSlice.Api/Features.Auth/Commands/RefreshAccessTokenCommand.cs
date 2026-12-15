@@ -12,13 +12,18 @@ using RefreshAccessTokenOutcome = Outcome<
     RequestErrors.Invalid>;
 
 // Anonymous: the refresh token says whose session it is, and by the time it's needed the access token has expired.
+/// <summary>Refresh the access token</summary>
+/// <remarks>
+/// Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token
+/// is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each
+/// refresh token works once. One that's unknown, expired, revoked or already used is a 401
+/// <see cref="AuthErrors.RefreshTokenInvalid"/>: sign in again. Sending one that was already used also ends its session:
+/// every refresh token issued from it since, the latest included, stops working, so a stolen copy can't keep a session
+/// alive. The user's other sign-ins aren't affected.
+/// </remarks>
 [AllowAnonymous]
 [PasswordRateLimited]
-[ActionCommand(
-    route: Routes.Auth.Refresh,
-    summary: "Refresh the access token",
-    description: "Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token is needed, so it works after that one has expired, and it's the same for someone who signed in with a provider. Each refresh token works once. One that's unknown, expired, revoked or already used is a 401 auth.invalid_refresh_token: sign in again. Sending one that was already used also ends its session: every refresh token issued from it since, the latest included, stops working, so a stolen copy can't keep a session alive. The user's other sign-ins aren't affected."
-)]
+[ActionCommand(Routes.Auth.Refresh)]
 public sealed record RefreshAccessTokenCommand(
         [FromBody] RefreshTokenRequestDTO RefreshTokenRequest
     ) : INotReplayableRequest, IControlPlaneRequest;

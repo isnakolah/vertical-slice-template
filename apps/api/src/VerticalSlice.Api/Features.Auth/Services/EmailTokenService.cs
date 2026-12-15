@@ -6,6 +6,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api;
 
+/// <inheritdoc/>
 public sealed class EmailTokenService(
         IApplicationDbContext dbContext,
         IDateTimeService dateTimeService,

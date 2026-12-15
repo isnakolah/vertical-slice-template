@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace VerticalSlice.Api;
 
+/// <inheritdoc/>
 public sealed class RefreshTokenService(
         IApplicationDbContext dbContext,
         IDateTimeService dateTimeService,
@@ -102,6 +103,8 @@ public sealed class RefreshTokenService(
         return (refreshToken, new IssuedRefreshToken(rawToken, refreshToken.ExpiresAt));
     }
 
+    /// <summary>Computes the SHA-256 hash of a token, as Base64.</summary>
+    /// <param name="rawData">The raw token.</param>
     public static string ComputeSha256Hash(string rawData)
     {
         byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawData));

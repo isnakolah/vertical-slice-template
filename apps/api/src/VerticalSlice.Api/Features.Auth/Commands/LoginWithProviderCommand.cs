@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Auth.Services;
 using VerticalSlice.Api.Features.Auth.Services.Models;
@@ -22,15 +21,17 @@ using LoginWithProviderOutcome = Outcome<
     AuthErrors.SessionNotSaved,
     RequestErrors.Invalid>;
 
+/// <summary>Sign in with an external provider</summary>
+/// <remarks>
+/// Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns
+/// an access token, a refresh token and the user.
+/// </remarks>
+/// <param name="Provider">The provider to sign in with.</param>
 [AllowAnonymous]
 [PasswordRateLimited]
-[ActionCommand(
-    route: Routes.Auth.LoginWithProvider,
-    summary: "Sign in with an external provider",
-    description: "Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns an access token, a refresh token and the user."
-)]
+[ActionCommand(Routes.Auth.LoginWithProvider)]
 public sealed record LoginWithProviderCommand(
-        [FromRoute, Description("The provider to sign in with.")] OAuthProvider Provider,
+        [FromRoute] OAuthProvider Provider,
         [FromBody] LoginWithProviderRequestDTO Request
     ) : IValidatable, INotReplayableRequest, IControlPlaneRequest
 {

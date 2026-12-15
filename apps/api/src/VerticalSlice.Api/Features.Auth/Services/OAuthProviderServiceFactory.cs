@@ -4,11 +4,14 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 namespace VerticalSlice.Api.Features.Auth.Services;
 
 /// <summary>Resolves a provider's service from DI, where each is registered keyed by its <see cref="OAuthProvider"/>.</summary>
+/// <param name="serviceProvider">The service provider to resolve from.</param>
+/// <param name="configuration">The configuration that holds each provider's credentials.</param>
 public sealed class OAuthProviderServiceFactory(
         IServiceProvider serviceProvider,
         IConfiguration configuration
     ) : IOAuthProviderServiceFactory
 {
+    /// <inheritdoc/>
     public Outcome<IOAuthProviderService, AuthErrors.ProviderNotSupported> GetProviderService(OAuthProvider provider)
     {
         if (provider == OAuthProvider.Unknown || OAuthClientCredentials.From(configuration, provider) is null)

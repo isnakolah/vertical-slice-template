@@ -5,6 +5,9 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 namespace VerticalSlice.Api.Features.Auth.Services;
 
 /// <summary>Facebook sign-in over the Graph API. Failures come back as errors from <see cref="OAuthHttpAdapter"/>.</summary>
+/// <param name="httpClientFactory">The factory that creates the HTTP client.</param>
+/// <param name="configuration">The configuration that holds the credentials.</param>
+/// <param name="logger">The logger.</param>
 public sealed class FacebookOAuthService(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
@@ -17,8 +20,10 @@ public sealed class FacebookOAuthService(
 
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient($"{OAuthProvider.Facebook}OAuth");
 
+    /// <inheritdoc/>
     public OAuthProvider Provider => OAuthProvider.Facebook;
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> ExchangeCodeAsync(
         OAuthCodeDTO code, CancellationToken cancellationToken)
     {
@@ -44,6 +49,7 @@ public sealed class FacebookOAuthService(
             cancellationToken: cancellationToken);
     }
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> GetProfileAsync(
         string accessToken, CancellationToken cancellationToken)
     {
@@ -76,10 +82,11 @@ public sealed class FacebookOAuthService(
             PictureUrl: profile.Picture?.Data?.Url);
     }
 
-    /// <summary>
+    /// <inheritdoc/>
+    /// <remarks>
     /// Facebook has no refresh tokens: a long-lived access token is exchanged for a new one (fb_exchange_token), and
     /// the new access token stands in as the refresh token for next time.
-    /// </summary>
+    /// </remarks>
     public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(
         string refreshToken, CancellationToken cancellationToken)
     {

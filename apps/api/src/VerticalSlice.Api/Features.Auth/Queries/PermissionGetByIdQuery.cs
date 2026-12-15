@@ -8,12 +8,10 @@ using PermissionGetByIdOutcome = Outcome<
     PermissionViewModel,
     AuthErrors.PermissionNotFound>;
 
+/// <summary>Get a permission by ID</summary>
+/// <remarks>Returns a permission, with its version in ETag. Send that ETag in If-Match when you update it.</remarks>
 [Authorize]
-[Query(
-    route: Routes.Permissions.Item,
-    summary: "Get a permission by ID",
-    description: "Returns a permission, with its version in ETag. Send that ETag in If-Match when you update it."
-)]
+[Query(Routes.Permissions.Item)]
 public sealed record PermissionGetByIdQuery(
         [FromRoute] PermissionId Id
     );

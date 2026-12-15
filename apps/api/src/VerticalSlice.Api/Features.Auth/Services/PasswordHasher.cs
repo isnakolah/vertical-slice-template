@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace VerticalSlice.Api;
 
+/// <inheritdoc/>
 public sealed class PasswordHasher(IOptions<PasswordHashingSettings> settings) : IPasswordHasherService
 {
     private const int SaltSize = 16;    // 128 bits

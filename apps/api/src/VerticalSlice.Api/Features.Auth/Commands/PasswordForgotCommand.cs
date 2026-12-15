@@ -7,13 +7,15 @@ namespace VerticalSlice.Api.Features.Auth.Commands;
 
 using PasswordForgotOutcome = Outcome<Done, RequestErrors.Invalid>;
 
+/// <summary>Ask for a password reset email</summary>
+/// <remarks>
+/// Emails a link to reset the password to the address, if an account has it, and answers 204 whether or not one does, so the
+/// response never says which accounts exist. The link works once, for 30 minutes, and replaces any sent before. Redeem it
+/// with <see cref="PasswordResetCommand"/>.
+/// </remarks>
 [AllowAnonymous]
 [PasswordRateLimited]
-[ActionCommand(
-    route: Routes.Auth.ForgotPassword,
-    summary: "Ask for a password reset email",
-    description: "Emails a link to reset the password to the address, if an account has it, and answers 204 whether or not one does, so the response never says which accounts exist. The link works once, for 30 minutes, and replaces any sent before. Redeem it with POST api/v1/auth/password/reset."
-)]
+[ActionCommand(Routes.Auth.ForgotPassword)]
 public sealed record PasswordForgotCommand(
         [FromBody] EmailAddressRequestDTO EmailAddressRequest
     ) : INotReplayableRequest;

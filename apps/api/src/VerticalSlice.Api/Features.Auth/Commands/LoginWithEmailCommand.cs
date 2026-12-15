@@ -15,13 +15,18 @@ using LoginWithEmailOutcome = Outcome<
     AuthErrors.SessionNotSaved,
     RequestErrors.Invalid>;
 
+/// <summary>Sign in with email and password</summary>
+/// <remarks>
+/// Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are
+/// the same 401 <see cref="AuthErrors.InvalidCredentials"/>, so the response never says which accounts exist. The right
+/// password for an account that isn't active is a 401 <see cref="AuthErrors.AccountInactive"/>. After 5 failed sign-ins in a
+/// row for one email, from any client, sign-in with it is locked, whatever the password: a 429
+/// <see cref="AuthErrors.TooManyAttempts"/> with Retry-After, for 1 minute, doubling with each failure after that up to 15
+/// minutes. An email with no account is locked the same way. A successful sign-in clears the count.
+/// </remarks>
 [AllowAnonymous]
 [PasswordRateLimited]
-[ActionCommand(
-    route: Routes.Auth.Login,
-    summary: "Sign in with email and password",
-    description: "Returns an access token, a refresh token (each with its expiry) and the user. A wrong password and an unknown email are the same 401 auth.invalid_credentials, so the response never says which accounts exist. The right password for an account that isn't active is a 401 auth.account_inactive. After 5 failed sign-ins in a row for one email, from any client, sign-in with it is locked, whatever the password: a 429 auth.too_many_attempts with Retry-After, for 1 minute, doubling with each failure after that up to 15 minutes. An email with no account is locked the same way. A successful sign-in clears the count."
-)]
+[ActionCommand(Routes.Auth.Login)]
 public sealed record LoginWithEmailCommand(
         [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDTO
     ) : INotReplayableRequest, IControlPlaneRequest;

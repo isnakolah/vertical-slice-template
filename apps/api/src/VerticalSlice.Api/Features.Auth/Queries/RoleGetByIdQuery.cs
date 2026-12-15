@@ -9,12 +9,13 @@ using RoleGetByIdOutcome = Outcome<
     RoleViewModel,
     AuthErrors.NoSuchRole>;
 
+/// <summary>Get a role by ID</summary>
+/// <remarks>
+/// Returns a role of an organization you belong to, with its version in ETag; a system admin can read any. Another
+/// organization's role is a <see cref="AuthErrors.NoSuchRole">404</see>.
+/// </remarks>
 [Authorize]
-[Query(
-    route: Routes.Roles.Item,
-    summary: "Get a role by ID",
-    description: "Returns a role of an organization you belong to, with its version in ETag; a system admin can read any. Another organization's role is a 404."
-)]
+[Query(Routes.Roles.Item)]
 public sealed record RoleGetByIdQuery(
         [FromRoute] RoleId Id
     );

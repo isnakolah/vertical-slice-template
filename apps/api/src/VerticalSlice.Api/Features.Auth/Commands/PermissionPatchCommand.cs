@@ -14,12 +14,14 @@ using PermissionPatchOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Update part of a permission</summary>
+/// <remarks>
+/// Applies a JSON Merge Patch (application/merge-patch+json) to the permission: only the members sent change. Send its ETag
+/// in <paramref name="IfMatch"/> to update only the version you read. Only a system admin can; anyone else gets a
+/// <see cref="RequestErrors.Forbidden">403</see>.
+/// </remarks>
 [Authorize]
-[PatchCommand(
-    route: Routes.Permissions.Item,
-    summary: "Update part of a permission",
-    description: "Applies a JSON Merge Patch (application/merge-patch+json) to the permission: only the members sent change. Send its ETag in If-Match to update only the version you read. Only a system admin can; anyone else gets a 403."
-)]
+[PatchCommand(Routes.Permissions.Item)]
 public sealed record PermissionPatchCommand(
         [FromRoute] PermissionId Id,
         [FromBody] PermissionPatchRequestDTO PermissionPatchRequestDTO,

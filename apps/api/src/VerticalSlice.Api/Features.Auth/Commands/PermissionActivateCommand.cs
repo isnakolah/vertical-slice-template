@@ -11,12 +11,13 @@ using PermissionActivateOutcome = Outcome<
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
+/// <summary>Activate a permission</summary>
+/// <remarks>
+/// Activates the permission and returns it. A permission that's already active is returned unchanged, so the call is safe to
+/// retry. Only a system admin can; anyone else gets a <see cref="RequestErrors.Forbidden">403</see>.
+/// </remarks>
 [Authorize]
-[ActionCommand(
-    route: Routes.Permissions.Activate,
-    summary: "Activate a permission",
-    description: "Activates the permission and returns it. A permission that's already active is returned unchanged, so the call is safe to retry. Only a system admin can; anyone else gets a 403."
-)]
+[ActionCommand(Routes.Permissions.Activate)]
 public sealed record PermissionActivateCommand(
         [FromRoute] PermissionId Id
     ) : ISystemAdminRequest;

@@ -14,6 +14,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace VerticalSlice.Api;
 
+/// <inheritdoc/>
 public sealed class TokenGenerator(
         IOptions<JwtSettings> jwtSettings,
         IApplicationDbContext dbContext,

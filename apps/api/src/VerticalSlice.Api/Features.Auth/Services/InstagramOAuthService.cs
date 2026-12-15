@@ -8,6 +8,9 @@ namespace VerticalSlice.Api.Features.Auth.Services;
 /// Instagram sign-in over its OAuth API. Instagram never shares an email, so a sign-in with it answers that the profile
 /// is incomplete. Failures come back as errors from <see cref="OAuthHttpAdapter"/>.
 /// </summary>
+/// <param name="httpClientFactory">The factory that creates the HTTP client.</param>
+/// <param name="configuration">The configuration that holds the credentials.</param>
+/// <param name="logger">The logger.</param>
 public sealed class InstagramOAuthService(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
@@ -19,8 +22,10 @@ public sealed class InstagramOAuthService(
 
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient($"{OAuthProvider.Instagram}OAuth");
 
+    /// <inheritdoc/>
     public OAuthProvider Provider => OAuthProvider.Instagram;
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> ExchangeCodeAsync(
         OAuthCodeDTO code, CancellationToken cancellationToken)
     {
@@ -48,6 +53,7 @@ public sealed class InstagramOAuthService(
             cancellationToken: cancellationToken);
     }
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> GetProfileAsync(
         string accessToken, CancellationToken cancellationToken)
     {
@@ -76,7 +82,8 @@ public sealed class InstagramOAuthService(
             Name: profile.Username);
     }
 
-    /// <summary>Not supported here: the client signs in with Instagram again.</summary>
+    /// <inheritdoc/>
+    /// <remarks>Not supported here: the client signs in with Instagram again.</remarks>
     public Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(
         string refreshToken, CancellationToken cancellationToken)
     {

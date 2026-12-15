@@ -6,6 +6,9 @@ using VerticalSlice.Api.Features.UserManagement.Enums;
 namespace VerticalSlice.Api.Features.Auth.Services;
 
 /// <summary>Google sign-in over Google's OAuth 2.0 API. Failures come back as errors from <see cref="OAuthHttpAdapter"/>.</summary>
+/// <param name="httpClientFactory">The factory that creates the HTTP client.</param>
+/// <param name="configuration">The configuration that holds the credentials.</param>
+/// <param name="logger">The logger.</param>
 public sealed class GoogleOAuthService(
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
@@ -17,8 +20,10 @@ public sealed class GoogleOAuthService(
 
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient($"{OAuthProvider.Google}OAuth");
 
+    /// <inheritdoc/>
     public OAuthProvider Provider => OAuthProvider.Google;
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> ExchangeCodeAsync(
         OAuthCodeDTO code, CancellationToken cancellationToken)
     {
@@ -50,6 +55,7 @@ public sealed class GoogleOAuthService(
             cancellationToken: cancellationToken);
     }
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> GetProfileAsync(
         string accessToken, CancellationToken cancellationToken)
     {
@@ -83,6 +89,7 @@ public sealed class GoogleOAuthService(
             EmailVerified: profile.VerifiedEmail);
     }
 
+    /// <inheritdoc/>
     public async Task<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>> RefreshAsync(
         string refreshToken, CancellationToken cancellationToken)
     {
