@@ -111,13 +111,29 @@ public class OpenApiContractTests(CustomWebApplicationFactory factory) : IClassF
         Operation("/health/ready", HttpMethod.Get).Security.Should().BeNullOrEmpty();
     }
 
+    [Fact(DisplayName = "OpenAPI: every endpoint's text is in its request's doc comment, not its route attribute")]
+    public void EveryEndpoint_IsDocumentedInItsDocComment()
+    {
+        Type[] requests = typeof(Routes).Assembly.GetTypes()
+            .Where(type => type.IsDefined(typeof(QueryAttribute), inherit: false) || type.IsDefined(typeof(CommandAttribute), inherit: false))
+            .ToArray();
+
+        requests.Should().NotBeEmpty();
+
+        // The build accepts text in either place (ELG025 only refuses both, or neither), so this keeps them alike.
+        requests.Where(type => type.GetCustomAttributes(inherit: false)
+                .Any(attribute => attribute is QueryAttribute { Summary.Length: > 0 } or QueryAttribute { Description.Length: > 0 }
+                    or CommandAttribute { Summary.Length: > 0 } or CommandAttribute { Description.Length: > 0 }))
+            .Should().BeEmpty(because: "a doc comment shows on hover and links the names it uses; see \"Add a feature\" in README.md");
+    }
+
     [Fact(DisplayName = "OpenAPI: every parameter is named as it's sent and described")]
     public void EveryParameter_IsNamedAndDescribed()
     {
         foreach ((string name, OpenApiOperation operation) in Operations())
         foreach (IOpenApiParameter parameter in operation.Parameters ?? [])
         {
-            parameter.Description.Should().NotBeNullOrWhiteSpace(because: $"{name} takes {parameter.Name}: add [Description] to it if it's the feature's own");
+            parameter.Description.Should().NotBeNullOrWhiteSpace(because: $"{name} takes {parameter.Name}: add a <param> for it to the request's doc comment if it's the feature's own");
 
             if (parameter.In != ParameterLocation.Header)
                 parameter.Name.Should().MatchRegex("^[a-z][a-zA-Z0-9]*$", because: $"{name} takes it in camelCase");

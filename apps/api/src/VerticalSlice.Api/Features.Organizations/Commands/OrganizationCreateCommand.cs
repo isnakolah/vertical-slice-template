@@ -17,13 +17,14 @@ using OrganizationCreateOutcome = Outcome<
     CurrentUserErrors.NotFound,
     RequestErrors.Invalid>;
 
+/// <summary>Create an organization</summary>
+/// <remarks>
+/// Creates an organization with the caller as its admin, and returns it with its URL in Location. A
+/// <see cref="OrganizationErrors.DetailsTaken">409</see> names each of the slug, contact email and contact phone that another
+/// organization already uses.
+/// </remarks>
 [Authorize]
-[CreateCommand(
-    route: Routes.Organizations.Collection,
-    summary: "Create an organization",
-    description: "Creates an organization with the caller as its admin, and returns it with its URL in Location. A 409 names each of the slug, contact email and contact phone that another organization already uses.",
-    location: Routes.Organizations.Item
-)]
+[CreateCommand(Routes.Organizations.Collection, location: Routes.Organizations.Item)]
 public sealed record OrganizationCreateCommand(
         [FromBody] OrganizationCreateRequestDTO NewOrganizationRequestDTO
     );

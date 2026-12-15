@@ -21,14 +21,17 @@ using OrganizationUserCreateOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Add a member to an organization</summary>
+/// <remarks>
+/// Creates a user as a member of the organization, with the organization's own contact details for them and an optional role,
+/// and returns the membership with the new user's URL in Location. The user and the membership start inactive: activate them
+/// with <see cref="UserManagement.Commands.UserActivateCommand"/>. Needs an admin of the organization, or a system admin:
+/// another member gets a <see cref="RequestErrors.Forbidden">403</see>. Another organization is a
+/// <see cref="OrganizationErrors.NotFound">404</see>, as one that doesn't exist.
+/// </remarks>
 [Authorize]
 [PasswordRateLimited]
-[CreateCommand(
-    route: Routes.Organizations.Members,
-    summary: "Add a member to an organization",
-    description: "Creates a user as a member of the organization, with the organization's own contact details for them and an optional role, and returns the membership with the new user's URL in Location. The user and the membership start inactive: activate them with POST /users/{id}/activate. Needs an admin of the organization, or a system admin: another member gets a 403. Another organization is a 404, as one that doesn't exist.",
-    location: Routes.Organizations.MemberUser
-)]
+[CreateCommand(Routes.Organizations.Members, location: Routes.Organizations.MemberUser)]
 public sealed record OrganizationUserCreateCommand(
         [FromRoute] OrganizationId OrganizationId,
         [FromBody] OrganizationUserCreateDTO NewOrganizationUser

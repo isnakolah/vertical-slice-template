@@ -10,11 +10,13 @@ using GetOrganizationByIdOutcome = Outcome<
     OrganizationErrors.NotFound,
     RequestErrors.Invalid>;
 
+/// <summary>Get organization by ID</summary>
+/// <remarks>
+/// Returns an organization you belong to, with its version in ETag; a system admin can read any. Another organization is a
+/// <see cref="OrganizationErrors.NotFound">404</see>, the same as one that doesn't exist.
+/// </remarks>
 [Authorize]
-[Query(Routes.Organizations.Item,
-    summary: "Get organization by ID",
-    description: "Returns an organization you belong to, with its version in ETag; a system admin can read any. Another organization is a 404, the same as one that doesn't exist."
-)]
+[Query(Routes.Organizations.Item)]
 public sealed record GetOrganizationByIdQuery(
         [FromRoute] OrganizationId Id
     ) : IValidatable
