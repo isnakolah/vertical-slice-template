@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -21,7 +22,7 @@ namespace VerticalSlice.Kernel;
 /// <item><c>Location</c> on a 201, and <c>ETag</c> on any success whose body has a version (<see cref="IVersioned"/>).</item>
 /// <item>For a GET of a versioned resource, <c>If-None-Match</c> and the 304 it can answer with.</item>
 /// <item>For a POST or PATCH that takes one, the optional <c>Idempotency-Key</c> and the <c>Idempotent-Replayed</c> header on a replay
-/// (<see cref="IdempotencyFilter{TRequest}"/>).</item>
+/// (<see cref="IdempotencyHeaders"/>).</item>
 /// <item>For a rate-limited endpoint, the 429 problem and its <c>Retry-After</c>; and <c>Retry-After</c> on a 503.</item>
 /// </list>
 /// </summary>
@@ -29,7 +30,8 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
 {
     private const string ProblemContentType = "application/problem+json";
 
-    // What a parameter means on every endpoint that has it. One that's a feature's own carries [Description].
+    // What a parameter means on every endpoint that has it. A feature's own has a <param> in the request's doc comment,
+    // or a [Description], and either one wins over these.
     private static readonly Dictionary<string, string> SharedParameters = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["cursor"] = "The previous page's nextCursor. Leave it out for the first page. Only valid with the same sort and filters.",
@@ -113,28 +115,66 @@ internal sealed class HttpContractOperationFilter : IOperationFilter
 
     private static void DescribeParameters(OpenApiOperation operation, OperationFilterContext context)
     {
+        ISortKeys? sorts = SortKeysOfListRequest(context);
+
         foreach (OpenApiParameter parameter in (operation.Parameters ?? []).OfType<OpenApiParameter>())
         {
             // ASP.NET binds query names whatever their case, and reports them as the C# property is written.
             if (parameter.In == ParameterLocation.Query)
                 parameter.Name = JsonNamingPolicy.CamelCase.ConvertName(parameter.Name!);
 
-            parameter.Description = DescriptionOf(parameter, context) ?? parameter.Description;
+            string? own = OwnDescriptionOf(parameter, context);
+
+            parameter.Description = own ?? SharedDescriptionOf(parameter, context) ?? parameter.Description;
+
+            if (sorts is not null && parameter is { In: ParameterLocation.Query, Name: "sort" })
+                DescribeSortParameter(parameter, sorts, own);
         }
     }
 
-    private static string? DescriptionOf(OpenApiParameter parameter, OperationFilterContext context)
+    // A list request declares its sorts once (IPagedRequest<TSelf, TRow>.Sorts): the document lists them and the default.
+    private static ISortKeys? SortKeysOfListRequest(OperationFilterContext context)
     {
-        if (SharedParameters.TryGetValue(parameter.Name!, out string? shared))
-            return shared;
+        Type? request = context.ApiDescription.ParameterDescriptions
+            .Select(description => (description.ParameterDescriptor as IParameterInfoParameterDescriptor)?.ParameterInfo.Member.DeclaringType)
+            .FirstOrDefault(type => type is not null && type.GetInterfaces().Any(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IPagedRequest<,>)));
 
-        string? own = context.ApiDescription.ParameterDescriptions
+        return request?.GetProperty("Sorts", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as ISortKeys;
+    }
+
+    private static void DescribeSortParameter(OpenApiParameter parameter, ISortKeys sorts, string? own)
+    {
+        string[] values = [.. sorts.Fields.SelectMany(field => new[] { field, "-" + field })];
+
+        string fields = sorts.Fields.Count == 1
+            ? sorts.Fields[0]
+            : $"{string.Join(", ", sorts.Fields.Take(sorts.Fields.Count - 1))} or {sorts.Fields[^1]}";
+
+        parameter.Description = own ?? $"The field to sort by: {fields}, with a leading '-' for descending. {sorts.DefaultSort} when left out.";
+        parameter.Schema = new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Enum = [.. values.Select(value => (JsonNode)JsonValue.Create(value))],
+            Default = JsonValue.Create(sorts.DefaultSort),
+        };
+    }
+
+    private static string? OwnDescriptionOf(OpenApiParameter parameter, OperationFilterContext context) =>
+        context.ApiDescription.ActionDescriptor.EndpointMetadata
+            .OfType<ParameterDescriptionMetadata>()
+            .FirstOrDefault(described => string.Equals(described.Name, parameter.Name, StringComparison.OrdinalIgnoreCase))?.Description
+        ?? context.ApiDescription.ParameterDescriptions
             .Where(description => string.Equals(description.Name, parameter.Name, StringComparison.OrdinalIgnoreCase))
             .Select(description => (description.ParameterDescriptor as IParameterInfoParameterDescriptor)?.ParameterInfo.GetCustomAttribute<DescriptionAttribute>()?.Description)
             .FirstOrDefault();
 
-        if (own is not null || parameter.In != ParameterLocation.Path || !parameter.Name!.EndsWith("id", StringComparison.OrdinalIgnoreCase))
-            return own;
+    private static string? SharedDescriptionOf(OpenApiParameter parameter, OperationFilterContext context)
+    {
+        if (SharedParameters.TryGetValue(parameter.Name!, out string? shared))
+            return shared;
+
+        if (parameter.In != ParameterLocation.Path || !parameter.Name!.EndsWith("id", StringComparison.OrdinalIgnoreCase))
+            return null;
 
         // "{organizationId}" is the organization's; "{id}" is its collection's: /todos/{id} is a todo's.
         string owner = parameter.Name.Length > 2

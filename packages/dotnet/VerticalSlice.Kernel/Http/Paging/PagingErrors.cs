@@ -1,5 +1,6 @@
 namespace VerticalSlice.Kernel;
 
+/// <summary>What a list can refuse about a page. Every paged handler's outcome lists it.</summary>
 public static class PagingErrors
 {
     /// <summary>

@@ -10,6 +10,11 @@ public sealed class PageQuery<T>
     private readonly PageCursor _next;
     private readonly ICursorCodec _cursors;
 
+    /// <summary>Initializes a page. Handlers get one from <c>PageAsync</c>.</summary>
+    /// <param name="rows">The page's rows, plus one more if another page follows.</param>
+    /// <param name="limit">The maximum number of items on the page.</param>
+    /// <param name="next">The next page's cursor, without its last ID.</param>
+    /// <param name="cursors">The codec that encodes the cursor.</param>
     public PageQuery(IQueryable<T> rows, int limit, PageCursor next, ICursorCodec cursors)
     {
         Rows = rows;
@@ -25,6 +30,8 @@ public sealed class PageQuery<T>
     /// The page to send: at most the limit's items, and a <c>nextCursor</c> after the last of them only when the query
     /// found a row beyond it. An exactly full last page therefore ends the list without an extra empty request.
     /// </summary>
+    /// <param name="fetched">All the items <see cref="Rows"/> returned, including the extra one.</param>
+    /// <param name="idOf">A function to get an item's ID, the same one <c>PageAsync</c> pages by.</param>
     public Page<TItem> ToPage<TItem>(IReadOnlyList<TItem> fetched, Func<TItem, string> idOf)
     {
         ArgumentNullException.ThrowIfNull(fetched);

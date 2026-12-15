@@ -75,7 +75,13 @@ public class PersistenceTests
         IQueryable<Feature> filtered = context.Set<Feature>().Where(feature => feature.Name != "feature-00");
 
         (PageQuery<Feature> _, PagingErrors.InvalidCursor? error) = await filtered.PageAsync(
-            new PageRequest(cursor, Limit: 5), byName, filter: "", Cursors, feature => feature.Name, feature => feature.Id, CancellationToken.None);
+            request: new PageRequest(cursor, Limit: 5),
+            sort: byName,
+            filter: "",
+            cursors: Cursors,
+            sortKey: feature => feature.Name,
+            idSelector: feature => feature.Id,
+            cancellationToken: CancellationToken.None);
 
         // Was an empty page, which a client couldn't tell from the end of the list.
         error.Should().NotBeNull();
@@ -91,14 +97,20 @@ public class PersistenceTests
         async Task<PagingErrors.InvalidCursor?> Page(string token, SortOrder sort, string filter)
         {
             (PageQuery<Feature> _, PagingErrors.InvalidCursor? error) = await context.Set<Feature>().PageAsync(
-                new PageRequest(token, Limit: 5), sort, filter, Cursors, feature => feature.Name, feature => feature.Id, CancellationToken.None);
+                request: new PageRequest(token, Limit: 5),
+                sort: sort,
+                filter: filter,
+                cursors: Cursors,
+                sortKey: feature => feature.Name,
+                idSelector: feature => feature.Id,
+                cancellationToken: CancellationToken.None);
 
             return error;
         }
 
         (await Page(cursor, byName, filter: "")).Should().BeNull("the cursor was made for this list");
         (await Page(cursor, byName with { Descending = true }, filter: "")).Should().NotBeNull("a cursor holds the sort it was made for");
-        (await Page(cursor, byName, DataProtectionCursorCodec.HashFilters("other"))).Should().NotBeNull("a cursor holds the filters it was made for");
+        (await Page(cursor, byName, Paging.HashFilterValues("other"))).Should().NotBeNull("a cursor holds the filters it was made for");
         (await Page(cursor[..^2] + "xx", byName, filter: "")).Should().NotBeNull("a cursor is authenticated, so an edited one can't be read");
         (await Page("not-a-cursor", byName, filter: "")).Should().NotBeNull();
     }
@@ -141,7 +153,13 @@ public class PersistenceTests
         while (true)
         {
             (PageQuery<Feature> pageQuery, PagingErrors.InvalidCursor? error) = await query.PageAsync(
-                new PageRequest(cursor, Limit: 7), sort, filter: "", Cursors, sortKey, feature => feature.Id, CancellationToken.None);
+                request: new PageRequest(cursor, Limit: 7),
+                sort: sort,
+                filter: "",
+                cursors: Cursors,
+                sortKey: sortKey,
+                idSelector: feature => feature.Id,
+                cancellationToken: CancellationToken.None);
 
             error.Should().BeNull();
             Page<Feature> page = pageQuery.ToPage(await pageQuery.Rows.ToListAsync(), feature => feature.Id.ToString());
@@ -160,7 +178,13 @@ public class PersistenceTests
     private static async Task<string> FirstCursorAsync(IQueryable<Feature> query, SortOrder sort)
     {
         (PageQuery<Feature> pageQuery, PagingErrors.InvalidCursor? _) = await query.PageAsync(
-            new PageRequest(Cursor: null, Limit: 1), sort, filter: "", Cursors, feature => feature.Name, feature => feature.Id, CancellationToken.None);
+            request: new PageRequest(Cursor: null, Limit: 1),
+            sort: sort,
+            filter: "",
+            cursors: Cursors,
+            sortKey: feature => feature.Name,
+            idSelector: feature => feature.Id,
+            cancellationToken: CancellationToken.None);
 
         return pageQuery.ToPage(await pageQuery.Rows.ToListAsync(), feature => feature.Id.ToString()).NextCursor!;
     }
