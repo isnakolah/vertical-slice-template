@@ -15,10 +15,16 @@ public sealed record FeatureSnapshot(Guid Version, FrozenDictionary<string, Feat
     /// <summary>What a server holds before its first load succeeds. Every flag answers with its declared default.</summary>
     public static readonly FeatureSnapshot NotLoaded = new(Guid.Empty, FrozenDictionary<string, FeatureRuleSet>.Empty) { IsLoaded = false };
 
+    /// <summary>Gets whether this server has loaded the configuration.</summary>
     public bool IsLoaded { get; private init; } = true;
 }
 
 /// <summary>One feature's stored state and its overrides, at most one per target.</summary>
+/// <param name="IsEnabled">The feature's own state, when no override applies.</param>
+/// <param name="IsKillSwitch"><see langword="true"/> if the feature is off for everyone; otherwise, <see langword="false"/>.</param>
+/// <param name="System">The override for everyone, or null if there's none.</param>
+/// <param name="Organizations">The overrides for organizations.</param>
+/// <param name="Users">The overrides for users.</param>
 public sealed record FeatureRuleSet(
     bool IsEnabled,
     bool IsKillSwitch,
@@ -26,10 +32,14 @@ public sealed record FeatureRuleSet(
     FrozenDictionary<OrganizationId, OverrideRule> Organizations,
     FrozenDictionary<ApplicationUserId, OverrideRule> Users);
 
-/// <summary>An override's state and the window, <c>[StartsOnUtc, EndsOnUtc)</c> in UTC, in which it applies.</summary>
+/// <summary>An override's state and the window in which it applies.</summary>
+/// <param name="IsEnabled">The state to set, or null to set none.</param>
+/// <param name="StartsOnUtc">When the override starts, inclusive, or null for no start.</param>
+/// <param name="EndsOnUtc">When the override ends, exclusive, or null for no end.</param>
 public readonly record struct OverrideRule(bool? IsEnabled, DateTime? StartsOnUtc, DateTime? EndsOnUtc)
 {
-    /// <summary>The state the override sets at <paramref name="now"/>, or null when it's outside its window or sets none.</summary>
+    /// <summary>Returns the state the override sets at a time, or null if it sets none.</summary>
+    /// <param name="now">The time to check, in UTC.</param>
     public bool? StateAt(DateTime now) =>
         (StartsOnUtc is { } starts && starts > now) || (EndsOnUtc is { } ends && ends <= now)
             ? null
@@ -62,17 +72,24 @@ public enum FeatureReason
 }
 
 /// <summary>A flag's state for one caller, and why.</summary>
+/// <param name="Enabled"><see langword="true"/> if the feature is on for the caller; otherwise, <see langword="false"/>.</param>
+/// <param name="Reason">What decided the state.</param>
 public readonly record struct FeatureDecision(bool Enabled, FeatureReason Reason);
 
 /// <summary>How a flag's state is decided. No I/O and no clock of its own, so a table of cases covers it.</summary>
 public static class FeatureRules
 {
-    /// <summary>
-    /// The state of <paramref name="key"/> for a caller at <paramref name="now"/>. The kill switch wins; then an override
-    /// for the user, then one for their organization, then one for everyone; then the feature's stored state. An override
-    /// applies only inside its window, and only if it sets a state.
-    /// </summary>
-    /// <param name="declaredDefault">The request's declared default, for a key with no row or a snapshot not loaded yet.</param>
+    /// <summary>Decides a flag's state for a caller.</summary>
+    /// <param name="snapshot">The configuration to decide from.</param>
+    /// <param name="key">The feature's key.</param>
+    /// <param name="declaredDefault">The state to use if the key has no row or the snapshot isn't loaded.</param>
+    /// <param name="organizationId">The caller's organization, or null if they have none.</param>
+    /// <param name="userId">The caller, or null if they aren't signed in.</param>
+    /// <param name="now">The current time, in UTC.</param>
+    /// <remarks>
+    /// The kill switch wins; then an override for the user, for their organization and for everyone, in that order; then the
+    /// feature's stored state. An override applies only inside its window, and only if it sets a state.
+    /// </remarks>
     public static FeatureDecision Decide(
         FeatureSnapshot snapshot,
         string key,

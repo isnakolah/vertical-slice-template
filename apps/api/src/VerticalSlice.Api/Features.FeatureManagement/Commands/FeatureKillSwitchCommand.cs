@@ -16,12 +16,15 @@ using FeatureKillSwitchOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Set a feature's kill switch</summary>
+/// <remarks>
+/// With { "<see cref="FeatureKillSwitchDTO.Active"/>": true }, turns the feature off for everyone at once, whatever any
+/// organization's or user's state says. With false, what they say applies again: the switch never changes them. Returns the
+/// switch's state. Only a system admin can use it; anyone else gets a <see cref="RequestErrors.Forbidden">403</see>. Setting
+/// the state it already has succeeds, so the call is safe to retry.
+/// </remarks>
 [Authorize]
-[UpdateCommand(
-    route: Routes.Features.KillSwitch,
-    summary: "Set a feature's kill switch",
-    description: "With { \"active\": true }, turns the feature off for everyone at once, whatever any organization's or user's state says. With false, what they say applies again: the switch never changes them. Returns the switch's state. Only a system admin can use it; anyone else gets a 403. Setting the state it already has succeeds, so the call is safe to retry."
-)]
+[UpdateCommand(Routes.Features.KillSwitch)]
 public sealed record FeatureKillSwitchCommand(
         [FromRoute] FeatureId FeatureId,
         [FromBody] FeatureKillSwitchDTO State

@@ -7,12 +7,10 @@ using GetCurrentUserFeaturesOutcome = Outcome<
     IDictionary<string, IEnumerable<FeatureViewModel>>,
     CurrentUserErrors.NotFound>;
 
+/// <summary>Get current user's active features.</summary>
+/// <remarks>Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name.</remarks>
 [Authorize]
-[Query(
-    route: Routes.Features.CurrentUser,
-    summary: "Get current user's active features.",
-    description: "Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name."
-)]
+[Query(Routes.Features.CurrentUser)]
 public sealed record GetCurrentUserFeaturesQuery : IControlPlaneRequest;
 
 public sealed class GetCurrentUserFeaturesQueryHandler(

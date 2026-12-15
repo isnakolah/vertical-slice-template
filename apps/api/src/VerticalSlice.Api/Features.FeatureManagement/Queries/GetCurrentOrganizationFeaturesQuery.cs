@@ -7,12 +7,13 @@ using GetCurrentOrganizationFeaturesOutcome = Outcome<
     IDictionary<string, IEnumerable<FeatureViewModel>>,
     OrganizationErrors.NotFound>;
 
+/// <summary>Retrieves all feature flags for the current organization.</summary>
+/// <remarks>
+/// Fetches the current organization's features grouped by category, showing their enabled states and configuration details.
+/// Useful for determining active feature sets in the organization's context.
+/// </remarks>
 [Authorize]
-[Query(
-    route: Routes.Features.CurrentOrganization,
-    summary: "Retrieves all feature flags for the current organization.",
-    description: "Fetches the current organization's features grouped by category, showing their enabled states and configuration details. Useful for determining active feature sets in the organization's context."
-)]
+[Query(Routes.Features.CurrentOrganization)]
 public sealed record GetCurrentOrganizationFeaturesQuery : IControlPlaneRequest;
 
 public sealed class GetCurrentOrganizationFeaturesQueryHandler(

@@ -21,12 +21,15 @@ using ToggleUserFeatureOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Set a feature's state for a user</summary>
+/// <remarks>
+/// Turns the feature on or off for one user with { "<see cref="FeatureStateDTO.Enabled"/>": bool }, overriding the global and
+/// organization state for them, and returns the user's state. Needs an admin of an organization they belong to, or a system
+/// admin: a user you can see but don't manage is a <see cref="RequestErrors.Forbidden">403</see>, anyone else a
+/// <see cref="UserErrors.NotFound">404</see>. Setting the state the user already has succeeds, so the call is safe to retry.
+/// </remarks>
 [Authorize]
-[UpdateCommand(
-    route: Routes.Features.UserState,
-    summary: "Set a feature's state for a user",
-    description: "Turns the feature on or off for one user with { \"enabled\": bool }, overriding the global and organization state for them, and returns the user's state. Needs an admin of an organization they belong to, or a system admin: a user you can see but don't manage is a 403, anyone else a 404. Setting the state the user already has succeeds, so the call is safe to retry."
-)]
+[UpdateCommand(Routes.Features.UserState)]
 public sealed record ToggleUserFeatureCommand(
         [FromRoute] FeatureId FeatureId,
         [FromRoute] ApplicationUserId UserId,

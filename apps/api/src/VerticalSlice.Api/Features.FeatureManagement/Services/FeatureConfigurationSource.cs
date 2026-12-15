@@ -11,10 +11,12 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Services;
 /// <summary>Where the snapshot loader reads the flag configuration from.</summary>
 public interface IFeatureConfigurationSource
 {
-    /// <summary>The version token alone: one indexed row, read on every poll.</summary>
+    /// <summary>Reads only the version token: one indexed row, read on every poll.</summary>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     Task<Outcome<Guid, FeatureErrors.ConfigurationUnavailable>> ReadVersionAsync(CancellationToken cancellationToken);
 
-    /// <summary>The whole configuration, labelled with the version token read before it.</summary>
+    /// <summary>Reads the whole configuration, labelled with the version token read before it.</summary>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     Task<Outcome<FeatureSnapshot, FeatureErrors.ConfigurationUnavailable>> ReadSnapshotAsync(CancellationToken cancellationToken);
 }
 

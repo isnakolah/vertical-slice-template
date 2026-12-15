@@ -21,12 +21,16 @@ using ToggleOrganizationFeatureOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Set a feature's state for an organization</summary>
+/// <remarks>
+/// Turns the feature on or off for one organization with { "<see cref="FeatureStateDTO.Enabled"/>": bool }, overriding the
+/// global state for its members (a user's own override still wins), and returns the organization's state. Needs an admin of
+/// the organization, or a system admin: another member gets a <see cref="RequestErrors.Forbidden">403</see>, and an
+/// organization you're not a member of is a <see cref="OrganizationErrors.NotFound">404</see>. Setting the state it already
+/// has succeeds, so the call is safe to retry.
+/// </remarks>
 [Authorize]
-[UpdateCommand(
-    route: Routes.Features.OrganizationState,
-    summary: "Set a feature's state for an organization",
-    description: "Turns the feature on or off for one organization with { \"enabled\": bool }, overriding the global state for its members (a user's own override still wins), and returns the organization's state. Needs an admin of the organization, or a system admin: another member gets a 403, and an organization you're not a member of is a 404. Setting the state it already has succeeds, so the call is safe to retry."
-)]
+[UpdateCommand(Routes.Features.OrganizationState)]
 public sealed record ToggleOrganizationFeatureCommand(
         [FromRoute] FeatureId FeatureId,
         [FromRoute] OrganizationId OrganizationId,

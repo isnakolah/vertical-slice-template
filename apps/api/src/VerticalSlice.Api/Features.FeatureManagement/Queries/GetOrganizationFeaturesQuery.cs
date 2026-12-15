@@ -12,12 +12,14 @@ using GetOrganizationFeaturesOutcome = Outcome<
     IDictionary<string, IEnumerable<FeatureViewModel>>,
     OrganizationErrors.NotFound>;
 
+/// <summary>Get an organization's active features</summary>
+/// <remarks>
+/// Returns the organization's enabled, in-date feature overrides, grouped by feature area. An organization you're not a
+/// member of is a <see cref="OrganizationErrors.NotFound">404</see>, the same as one that doesn't exist; a system admin can
+/// read any.
+/// </remarks>
 [Authorize]
-[Query(
-    route: Routes.Features.Organization,
-    summary: "Get an organization's active features",
-    description: "Returns the organization's enabled, in-date feature overrides, grouped by feature area. An organization you're not a member of is a 404, the same as one that doesn't exist; a system admin can read any."
-)]
+[Query(Routes.Features.Organization)]
 public sealed record GetOrganizationFeaturesQuery(
         [FromRoute] OrganizationId OrganizationId
     ) : IControlPlaneRequest;
