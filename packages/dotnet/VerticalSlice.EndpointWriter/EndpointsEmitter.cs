@@ -28,8 +28,9 @@ internal static class EndpointsEmitter
         source.AsSpan(0, Math.Min(source.Length, 200)).Contains(Marker.AsSpan(), StringComparison.Ordinal);
 
     /// <summary>Returns one file per feature, followed by the file that maps them all.</summary>
+    /// <param name="docsOf">What a request's OpenAPI operation says, from its doc comment or its route attribute.</param>
     /// <param name="outcomeOf">The <c>Outcome&lt;...&gt;</c> a request's handler declares, or null when the request declares its own response.</param>
-    public static IReadOnlyList<EmittedFile> Emit(TypeFacts[] types, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, HandlerOutcome?> outcomeOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf, Func<TypeFacts, IReadOnlyList<string>> filterErrorsOf, TypeNames names)
+    public static IReadOnlyList<EmittedFile> Emit(TypeFacts[] types, Func<TypeFacts, EndpointDocs> docsOf, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, HandlerOutcome?> outcomeOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf, Func<TypeFacts, IReadOnlyList<string>> filterErrorsOf, TypeNames names)
     {
         IGrouping<string, TypeFacts>[] features = types
             .Where(t => t is { Route: not null, IsExported: true })
@@ -42,7 +43,7 @@ internal static class EndpointsEmitter
                 Feature: feature.Key,
                 FeatureDirectory: feature.Select(FeatureDirectoryOf).FirstOrDefault(directory => directory is not null),
                 FileName: $"{feature.Key}Endpoints.cs",
-                Source: EmitFeature(feature.Key, feature, responsesOf, outcomeOf, routeConstantOf, filtersOf, filterErrorsOf, names)))
+                Source: EmitFeature(feature.Key, feature, docsOf, responsesOf, outcomeOf, routeConstantOf, filtersOf, filterErrorsOf, names)))
             .ToList();
 
         files.Add(new EmittedFile(null, null, MappingsFileName, EmitMappings(features.Select(feature => feature.Key))));
@@ -79,7 +80,7 @@ internal static class EndpointsEmitter
         return source.ToString();
     }
 
-    private static string EmitFeature(string feature, IEnumerable<TypeFacts> requests, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, HandlerOutcome?> outcomeOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf, Func<TypeFacts, IReadOnlyList<string>> filterErrorsOf, TypeNames names)
+    private static string EmitFeature(string feature, IEnumerable<TypeFacts> requests, Func<TypeFacts, EndpointDocs> docsOf, Func<TypeFacts, ProducedResponse[]> responsesOf, Func<TypeFacts, HandlerOutcome?> outcomeOf, Func<TypeFacts, string?> routeConstantOf, Func<TypeFacts, IReadOnlyList<string>> filtersOf, Func<TypeFacts, IReadOnlyList<string>> filterErrorsOf, TypeNames names)
     {
         StringBuilder body = new StringBuilder();
 
@@ -102,7 +103,7 @@ internal static class EndpointsEmitter
             .ThenBy(request => Array.IndexOf(VerbOrder, request.Route!.Verb));
 
         foreach (TypeFacts? request in ordered)
-            EmitEndpoint(body, request, responsesOf(request), outcomeOf(request), routeConstantOf(request), filtersOf(request), filterErrorsOf(request));
+            EmitEndpoint(body, request, docsOf(request), responsesOf(request), outcomeOf(request), routeConstantOf(request), filtersOf(request), filterErrorsOf(request));
 
         body.AppendLine("""
                     return app;
@@ -141,7 +142,7 @@ internal static class EndpointsEmitter
         return result.ToString();
     }
 
-    private static void EmitEndpoint(StringBuilder source, TypeFacts type, ProducedResponse[] responses, HandlerOutcome? outcome, string? routeConstant, IReadOnlyList<string> filters, IReadOnlyList<string> filterErrors)
+    private static void EmitEndpoint(StringBuilder source, TypeFacts type, EndpointDocs docs, ProducedResponse[] responses, HandlerOutcome? outcome, string? routeConstant, IReadOnlyList<string> filters, IReadOnlyList<string> filterErrors)
     {
         RouteFacts route = type.Route!;
 
@@ -171,8 +172,11 @@ internal static class EndpointsEmitter
 
         // What it is, who may call it, what wraps it, and what it returns.
         source.AppendLine($"            .WithName({Literal(type.Name)})");
-        source.AppendLine($"            .WithSummary({Literal(route.Summary)})");
-        source.AppendLine($"            .WithDescription({Literal(route.Description)})");
+        source.AppendLine($"            .WithSummary({docs.Summary})");
+        source.AppendLine($"            .WithDescription({docs.Description})");
+
+        foreach (ParameterDocs parameter in docs.Parameters)
+            source.AppendLine($"            .DescribesParameter({Literal(parameter.Name)}, {parameter.Description})");
 
         if (route.Verb == "Patch")
             source.AppendLine("            .AcceptsMergePatch()");
@@ -242,7 +246,7 @@ internal static class EndpointsEmitter
     {
         source.AppendLine($$"""
             {{Marker}} before each build. Don't edit this file: change the
-            // route attribute on the request type or what its handler returns instead.
+            // request's doc comment or route attribute, or what its handler returns, instead.
             // No <auto-generated> tag: Rider leaves files with one out of its Endpoints window.
             #nullable enable
             #pragma warning disable CS0612, CS0618

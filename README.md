@@ -185,6 +185,32 @@ dotnet test     # in this template repository, first: cp apps/api/tests/Vertical
 This is the one recipe for adding a slice or changing an endpoint; the other guides link here. `apps/api/src/VerticalSlice.Api/Features.Todos` is a complete example, and [its README](apps/api/src/VerticalSlice.Api/Features.Todos/README.md) says what each file is for.
 
 1. **Write the slice.** Copy `Features.Todos` to `Features.<Feature>` and rename it. The namespace must be `VerticalSlice.Api.Features.<Feature>.*`. To put a request behind a flag, add its key as a `const` to `Features.<Feature>/FeatureKeys.cs` (a `partial class FeatureKeys` with one nested class per feature, as `Routes` has) and give the request `[FeatureFlag(FeatureKeys.<Feature>.<Name>, FeatureKind.Release)]`. The value is stored, so never change it once shipped; renaming the constant is safe. A literal key fails the build (`ELG024`). Each request is a public record with a route attribute (`[Query]`, `[CreateCommand]`, `[ActionCommand]`, `[UpdateCommand]`, `[PatchCommand]` or `[DeleteCommand]`) and `[Authorize]` or `[AllowAnonymous]`. Its handler implements `IRequestHandler<TRequest, Outcome<TValue, ...errors>>`. Expected failures are sealed records in `<Feature>Errors.cs` ([errors guide](packages/dotnet/VerticalSlice.Kernel/Errors/README.md#adding-an-endpoint-this-way)), input rules go on the request or DTO through `IValidatable` ([validation guide](packages/dotnet/VerticalSlice.Kernel/Validation/README.md)), and checks that need the database go in the handler.
+
+   Say what the endpoint does in a doc comment above the request's attributes. The build publishes it in the OpenAPI document, so write it for clients, and use `//` for notes to developers:
+
+   ```csharp
+   /// <summary>List an organization's members</summary>
+   /// <remarks>
+   /// Filter by <paramref name="Status"/>: <see cref="OrganizationUserStatus"/>. Another organization is a 404
+   /// <see cref="OrganizationErrors.NotFound"/>.
+   /// </remarks>
+   /// <param name="Status">Leave it out for all of them.</param>
+   [Authorize]
+   [Query(Routes.Organizations.Members)]
+   ```
+
+   Link names instead of typing them: the editor can follow and rename them, and clients see their own name for each one.
+
+   | Link to | Clients see |
+   |---|---|
+   | A parameter or property | The name it's sent with: `nextCursor` |
+   | An enum, or one of its members | Its values: `Pending, Active, Inactive or Suspended`, or the member's name |
+   | A constant | Its value |
+   | Another request | Its method and route: `GET /api/v1/todos` |
+   | An error | Its code: `organization.not_found` |
+   | Anything, with text inside the link | That text |
+
+   `<c>` and `<para>` work too. Anything else fails the build (`ELG025`), as does missing text. `cursor`, `limit`, `sort`, `q` and IDs are described already and need no `<param>`. Every endpoint is documented this way, and a test fails if one puts its text in the attribute (`summary:` and `description:`) instead. `OrganizationMemberGetListQuery` is the full example.
 2. **Build:** `dotnet build`. Fix every `ELG`/`ET` diagnostic it reports; never suppress the `ET` ones.
 3. **Commit what the build writes**, in the same change: `Features.<Feature>/<Feature>Endpoints.cs`, `Common/Pipeline/EndpointMappings.cs`, each `ViewModels/<Name>ViewModel.Mapping.cs` and `Common/Mappings/GeneratedMappings.cs`. Don't edit them by hand. CI builds and fails if any of them changes.
 4. **Add a migration** if an entity or its configuration changed. From `apps/api/src/VerticalSlice.Api/` (`dotnet tool restore` installs `dotnet-ef` from the repo's tool manifest):

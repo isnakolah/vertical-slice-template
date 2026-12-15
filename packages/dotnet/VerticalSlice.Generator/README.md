@@ -55,6 +55,7 @@ The analyzers are `DiagnosticAnalyzer`s over `IOperation`, not syntax, so they s
 2. Parse every source except the files it wrote last time (recognised by their header), because they may refer to types that are gone. Build a compilation. If the kernel's unions aren't among the references, add the text `OutcomeArities` renders.
 3. [`EndpointsEmitter`](../VerticalSlice.EndpointWriter/EndpointsEmitter.cs) groups requests by feature and writes one `MapXEndpoints` per feature beside its `Routes.cs`, plus the file that maps them all. For each request:
    - [`RouteConstantReader`](../VerticalSlice.EndpointWriter/RouteConstantReader.cs) finds the route constant.
+   - [`EndpointDocsReader`](../VerticalSlice.EndpointWriter/EndpointDocsReader.cs) reads the request's doc comment for `.WithSummary`, `.WithDescription` and `.DescribesParameter`, or the route attribute's text when there's no comment. It turns each `<see cref="..."/>` into what clients call that thing, and reports **ELG025** for text it can't publish. Only the writer can do this: the compiler drops doc comments when a project produces no documentation file, so the generator never sees them.
    - [`ResponseAnalyzer`](../VerticalSlice.EndpointWriter/ResponseAnalyzer.cs) turns the handler's `Outcome<T, ...>` and the `[FailsWith]` of its filters and steps into `.Produces...` calls, one per status. It reports **ELG005** when an error has no status.
 4. [`MappingsEmitter`](../VerticalSlice.EndpointWriter/MappingsEmitter.cs) writes `<ViewModel>.Mapping.cs` (an EF-translatable projection plus `From`) and `GeneratedMappings.cs`. **ELG009–ELG015** cover a mapping it can't write: no source member, a bad `Mapping` rule, an unsupported collection, nullability, a type that isn't partial or is nested, a setter the projection can't use.
 5. Any error stops the run, including **ELG023** (a feature with no `Features.<X>` folder). **Nothing is written on failure**, so a half-broken build never leaves half-written files. Otherwise it deletes its own files that are no longer produced and rewrites every target, unchanged ones included: the fresh timestamps tell MSBuild the step is up to date, and the stamp file is written last. It lists what it wrote in `-l:` so MSBuild can add new files to `Compile`.
@@ -67,7 +68,7 @@ All in `apps/api/tests/VerticalSlice.Api.Tests.Integration`:
 
 | Folder or file | Covers |
 |---|---|
-| `Generator/` | `MappingsEmitter`, `NamingRules`, `StepApplicability`, `ViewModelRules`, and `SecondAppTests` (an app with a different root namespace gets its own registrations) |
+| `Generator/` | `MappingsEmitter`, `EndpointDocsReader`, `NamingRules`, `StepApplicability`, `ViewModelRules`, and `SecondAppTests` (an app with a different root namespace gets its own registrations) |
 | `Errors/*AnalyzerTests.cs` | Each ET rule. `ConsumerCompilation` compiles a snippet against the real kernel with the analyzers loaded; a case is a snippet plus the IDs it should report |
 | `Errors/ExhaustivenessTests.cs`, `OutcomeTests.cs` | The generated unions: arity, exhaustiveness, `PassOn` |
 | `GeneratedRegistrationsTests.cs`, `GeneratedMappingsTests.cs` | The API's actual generated output, read back through the running app's metadata |

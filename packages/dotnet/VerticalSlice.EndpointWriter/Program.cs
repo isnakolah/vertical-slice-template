@@ -163,7 +163,8 @@ IReadOnlyList<string> FilterErrorsOf(TypeFacts request)
 
 ResponseAnalyzer analyzer = new ResponseAnalyzer(compilation, hasRules: Gets(WellKnownNames.ValidationFilter1));
 RouteConstantReader routeConstants = new RouteConstantReader(compilation);
-IReadOnlyList<EmittedFile> files = EndpointsEmitter.Emit(types, analyzer.Analyze, analyzer.OutcomeOf, routeConstants.Read, FiltersOf, FilterErrorsOf, new TypeNames(compilation, trees));
+EndpointDocsReader docs = new EndpointDocsReader(compilation);
+IReadOnlyList<EmittedFile> files = EndpointsEmitter.Emit(types, docs.Read, analyzer.Analyze, analyzer.OutcomeOf, routeConstants.Read, FiltersOf, FilterErrorsOf, new TypeNames(compilation, trees));
 
 // ELG023: a feature's file goes in its Features.<Feature> folder, beside its Routes.cs. With none of its requests in
 // one there's no home for it, and guessing one would scatter generated files; the folder is also where the feature
@@ -174,9 +175,9 @@ string[] unfiledErrors = files
     .ToArray();
 
 // Nothing is written on failure, so the last good files stay in place.
-if (analyzer.Errors.Count > 0 || dtoMappings.Errors.Count > 0 || unfiledErrors.Length > 0)
+if (analyzer.Errors.Count > 0 || docs.Errors.Count > 0 || dtoMappings.Errors.Count > 0 || unfiledErrors.Length > 0)
 {
-    foreach (string? error in analyzer.Errors.Concat(dtoMappings.Errors).Concat(unfiledErrors).Distinct())
+    foreach (string? error in analyzer.Errors.Concat(docs.Errors).Concat(dtoMappings.Errors).Concat(unfiledErrors).Distinct())
         Console.WriteLine(error);
 
     return 1;

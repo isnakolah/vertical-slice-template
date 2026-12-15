@@ -113,7 +113,7 @@ public sealed record UserCreateDTO : IValidatable
 }
 ```
 
-- **Messages** are the field's label plus the rule's requirement. Pass `message:` to replace the sentence, or `label:` when the property name doesn't read well. Messages never include values, so a `SensitiveString` can't leak.
+- **Messages** are the field's label plus the rule's requirement. Pass `message:` to a built-in rule to replace the sentence, or `label:` when the property name doesn't read well. `Must` has no text of its own, so its `message:` is what follows the label. Messages never include values, so a `SensitiveString` can't leak.
 - **One error per field**: a chain stops at its first failure. Policies built with `CheckAll`, such as `Password()`, report every unmet requirement instead.
 - **Generated, not written**: for each type with rules, the generator writes a validator that checks non-nullable reference members for null ("Title is required."), runs the rules of nested `IValidatable` members and collection items, then the type's own `Validate`. Error keys are JSON paths (`address.city`, `tags[2]`). A request's `[FromBody]` member is left out, because it's the JSON body.
 - **Rules that need the database** belong in the handler, never in `Validate`, and are returned as errors (see the [errors guide](../../packages/dotnet/VerticalSlice.Kernel/Errors/README.md)). A missing record: `FirstOrErrorAsync` with the feature's not-found error (404). A taken value: one query for every unique value, each clash added to a `Rules`, then one error that implements `IHasFieldErrors`, such as `new UserErrors.DetailsTaken(clashes.Errors)` (409, keyed like the 400).
@@ -147,7 +147,62 @@ The database is the one chosen with `dotnet new vertical-slice --database` (SQL 
 - **Text comparison.** SQL Server compares text case-insensitively by default; PostgreSQL and SQLite don't. Compare on a normalized column, as `ApplicationUser.NormalizedEmail` does, rather than relying on the collation.
 
 ### Paginated Lists
-Use `PageAsync` for list endpoints. It orders by the sort key with the ID breaking ties, lowers a larger `limit` to 100, and seeks past the row in the signed `cursor`. Avoid correlated subqueries or wide columns in the query that sorts: select the page's IDs first, then load those rows.
+A list endpoint's request implements `IPagedRequest<TSelf, TRow>`, declares its filters and its sorts, and checks them in `Validate`; the handler filters, pages and projects:
+
+```csharp
+/// <summary>List todos</summary>
+/// <remarks>Returns a page of todos. Filter by <paramref name="Completed"/>.</remarks>
+/// <param name="Completed">Leave it out for both.</param>
+[Authorize]
+[Query(Routes.Todos.Collection)]
+public sealed record TodoGetListQuery(
+        [FromQuery] bool? Completed = null,
+        [FromQuery] string? Cursor = null,
+        [FromQuery] int? Limit = null,
+        [FromQuery] string? Sort = null
+    ) : IPagedRequest<TodoGetListQuery, Todo>
+{
+    public static SortKeys<Todo> Sorts { get; } = SortKeys.From(TodoViewModel.Projection)
+        .AddDefaultDescending(todo => todo.CreatedAt)
+        .Add(todo => todo.Title);
+
+    public void Validate(Rules rules) => Paging.Validate(rules, this);
+}
+
+// In the handler:
+IQueryable<Todo> query = dbContext.GetQueryable<Todo>()
+    .ConditionalWhere(
+        condition: request.Completed.HasValue,
+        predicate: todo => todo.IsCompleted == request.Completed);
+
+(PageQuery<Todo> page, PagingErrors.InvalidCursor? error) = await query
+    .PageAsync(
+        request: request,
+        cursors: cursors,
+        idSelector: todo => todo.Id,
+        cancellationToken: cancellationToken);
+
+if (error is PagingErrors.InvalidCursor)
+    return error;
+
+TodoViewModel[] todos = await page.Rows.ProjectToTodoViewModel().ToArrayAsync(cancellationToken);
+
+return page.ToPage(todos, todo => todo.Id);
+```
+
+`Sorts` names members of the view model the list returns. Clients sort by the name the response has (`createdAt`), and the column comes from the view model's mapping (`CreatedAt = from.CreatedOn`), so neither is written again. A member that can be null is refused, because paging would skip rows. `Add("name", row => row.Column)` offers a sort by something the response doesn't show.
+
+Offer only sorts the database can do cheaply: a computed member such as `UpdatedAt`, or one read through a subquery such as a user's `Role`, can't use a plain index.
+
+`Validate` is required: a list request without one doesn't compile. `Paging.Validate(rules, this)` makes a `limit` below 1, or a `sort` that isn't in `Sorts`, a 400 before the handler runs. Rules for the request's own filters go after it, as in `OrganizationMemberGetListQuery`. A test checks that every list makes the call.
+
+The rest follows from `Sorts`:
+
+- `PageAsync` orders by the sort asked for, or the default, with the ID breaking ties. It lowers a larger `limit` to 100 and seeks past the row in the signed `cursor`.
+- A cursor works only with the filters it was issued for. `Paging.HashRequestFilters` hashes every request member except `cursor`, `limit` and `sort`, so a new filter is covered without being listed.
+- The OpenAPI document lists the sort values, both directions, and the default.
+
+Avoid correlated subqueries or wide columns in the query that sorts: select the page's IDs first, then load those rows.
 
 ### Query Filters
 Two named EF Core query filters apply to every query. Each is defined in its own file in `Common/Persistence/QueryFilters/`, and its name is a constant on `QueryFilters`.
@@ -203,6 +258,7 @@ Build diagnostics replace the old startup checks:
 - `ELG008` (error): a type the generator or endpoint writer finds by name (listed in `WellKnownNames` in `packages/dotnet/VerticalSlice.Generator/TypeFacts.cs`) isn't in the compilation, usually after a rename. Update the name there.
 - `ELG023` (error, from the endpoint writer): none of a feature's requests is in a `Features.<Feature>` folder, so its `<Feature>Endpoints.cs` has nowhere to go. Move them there; nothing is written until it's fixed.
 - `ELG024` (error, an analyzer): a `[FeatureFlag]` key isn't a `const` declared in `FeatureKeys` (or a class nested in it). Add the key to `Features.<Feature>/FeatureKeys.cs` and name that constant.
+- `ELG025` (error, from the endpoint writer): a routed request's OpenAPI text is missing or can't be published: no `<summary>` or `<remarks>`, a comment below the attributes or with an unescaped `<`, text in both the comment and the route attribute, a `<param>` that matches no parameter, or a link to something clients have no name for. The message says which. Nothing is written until it's fixed.
 
 `GeneratedRegistrationsTests` scans the assembly with reflection and fails if the generated code misses anything.
 

@@ -51,6 +51,7 @@
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\ValidatedTypes.cs" Link="Generator\ValidatedTypes.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\TypeFacts.cs" Link="Generator\TypeFacts.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.EndpointWriter\MappingsEmitter.cs" Link="Generator\MappingsEmitter.cs" />
+        <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.EndpointWriter\EndpointDocsReader.cs" Link="Generator\EndpointDocsReader.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\NamingRules.cs" Link="Generator\NamingRules.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\ViewModelRules.cs" Link="Generator\ViewModelRules.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\ErrorTypes.cs" Link="Generator\ErrorTypes.cs" />

@@ -59,8 +59,10 @@ using TodoCompleteOutcome = Outcome<
     PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed>;
 
+/// <summary>Complete a todo</summary>
+/// <remarks>Marks the todo as completed and returns it.</remarks>
 [Authorize]
-[ActionCommand(route: Routes.Todos.Complete, summary: "...", description: "...")]
+[ActionCommand(Routes.Todos.Complete)]
 public sealed record TodoCompleteCommand([FromRoute] TodoId Id);
 
 public sealed class TodoCompleteCommandHandler(IApplicationDbContext dbContext, IDateTimeService dateTime)
