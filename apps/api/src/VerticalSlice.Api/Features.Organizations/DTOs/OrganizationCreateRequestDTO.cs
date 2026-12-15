@@ -53,10 +53,8 @@ public sealed partial record OrganizationCreateRequestDTO : IValidatable
 
         rules.For(LogoUrl, label: "Logo URL").MaxLength(200).Url();
 
-        rules.For(Addresses).Must(
-            Addresses.Count(address => address is { Primary: true }) == 1,
-            "must have exactly one primary address",
-            "Exactly one address must be marked as primary.");
+        if (Addresses.Count(address => address is { Primary: true }) != 1)
+            rules.Add(nameof(Addresses), "Exactly one address must be marked as primary.");
     }
 
     [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$")]

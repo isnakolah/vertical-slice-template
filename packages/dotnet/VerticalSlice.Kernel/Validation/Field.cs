@@ -32,6 +32,7 @@ public readonly struct Field<T>
         HasFailed = hasFailed;
     }
 
+    /// <summary>Gets the value being checked.</summary>
     public T Value { get; }
 
     /// <summary>True once a rule in this chain has failed: later rules skip themselves.</summary>
@@ -43,7 +44,10 @@ public readonly struct Field<T>
     /// <summary>The rules being written: for rules that compare against <see cref="Rules.Now"/>.</summary>
     public Rules Rules => _rules;
 
-    /// <summary>Records a failure and stops the chain. The message is "{Label} {requirement}." unless <paramref name="message"/> replaces it.</summary>
+    /// <summary>Records a failure and skips the rest of the chain.</summary>
+    /// <param name="requirement">What the value must be, such as <c>"must be 50 characters or fewer"</c>.</param>
+    /// <param name="message">The full message to use instead of "{Label} {requirement}.".</param>
+    /// <remarks>Never include the value in the text: it could be a password.</remarks>
     public Field<T> Fail(string requirement, string? message = null)
     {
         _rules.Fail(_path, _index, message ?? $"{Label} {requirement}.");
@@ -51,18 +55,38 @@ public readonly struct Field<T>
         return new Field<T>(_rules, Value, _path, _label, _index, hasFailed: true);
     }
 
-    /// <summary>Fails with <paramref name="requirement"/> unless <paramref name="passes"/>. Pass a constant requirement here; build interpolated ones only on failure, through <see cref="Fail"/>.</summary>
+    /// <summary>Records a failure if the value is invalid.</summary>
+    /// <param name="passes"><see langword="true"/> if the value is valid; otherwise, <see langword="false"/>.</param>
+    /// <param name="requirement">What the value must be, such as <c>"must be a valid email address"</c>.</param>
+    /// <param name="message">The full message to use instead of "{Label} {requirement}.".</param>
+    /// <remarks>
+    /// For writing named rules; in a <c>Validate</c> method, use <see cref="Must"/>. If the requirement is interpolated, use
+    /// <see cref="Fail"/> so it's only built on failure.
+    /// </remarks>
     public Field<T> Check(bool passes, string requirement, string? message = null) =>
         HasFailed || passes ? this : Fail(requirement, message);
 
-    /// <summary>A one-off rule: <c>.Must(Quantity % PackSize == 0, "must be a multiple of the pack size")</c>.</summary>
-    public Field<T> Must(bool condition, string requirement, string? message = null) =>
-        Check(condition, requirement, message);
+    /// <summary>Requires a custom condition to be met.</summary>
+    /// <param name="condition"><see langword="true"/> if the value is valid; otherwise, <see langword="false"/>.</param>
+    /// <param name="message">The error message after the field's label, such as <c>"must be a multiple of the pack size"</c>.</param>
+    /// <remarks>
+    /// The condition is evaluated even if an earlier rule in the chain failed, so the value can still be null. To write the
+    /// whole sentence, use <see cref="Rules.Add"/>.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// rules.For(Quantity).Must(
+    ///     condition: Quantity % PackSize == 0,
+    ///     message: "must be a multiple of the pack size");
+    ///
+    /// // "quantity": ["Quantity must be a multiple of the pack size."]
+    /// </code>
+    /// </example>
+    public Field<T> Must(bool condition, string message) =>
+        Check(condition, requirement: message);
 
-    /// <summary>
-    /// For policies, where the user fixes everything at once: reports every requirement that fails, as one
-    /// message each, then stops the chain.
-    /// </summary>
+    /// <summary>Checks several requirements and reports every one that fails, as <see cref="Policies.Password"/> does.</summary>
+    /// <param name="requirements">The checks, such as <c>(hasDigit, "must contain a number")</c>.</param>
     public Field<T> CheckAll(params ReadOnlySpan<(bool Passes, string Requirement)> requirements)
     {
         if (HasFailed)

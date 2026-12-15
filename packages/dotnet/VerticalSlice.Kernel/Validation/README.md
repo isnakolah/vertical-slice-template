@@ -108,7 +108,9 @@ public void Validate(Rules rules)
     rules.For(DueDate).After(rules.Today);
 
     // A check that isn't a built-in rule: pass the condition and what it requires.
-    rules.For(Addresses).Must(Addresses.Count(a => a.IsPrimary) == 1, "must have exactly one primary address");
+    rules.For(Addresses).Must(
+        condition: Addresses.Count(a => a.IsPrimary) == 1,
+        message: "must have exactly one primary address");
 
     // Each item of a list, keyed by position: "tags[2]".
     rules.ForEach(Tags, tag => tag.NotEmpty().MaxLength(30));
@@ -133,7 +135,8 @@ Things to know:
 
 ## Built-in rules
 
-Every rule takes an optional `message:`. Requirements are what follows the label: "First name *must not be empty*."
+Every built-in rule takes an optional `message:` that replaces the whole sentence. Requirements are what follows the
+label: "First name *must not be empty*."
 
 **Text** (`StringRules.cs`, on `string?` and `SensitiveString`):
 
@@ -175,8 +178,10 @@ value ("greater than 0").
 **Collections** (`ComparisonRules.cs`): `NotEmpty()`, `MinCount(n)`, `MaxCount(n)`. For rules on each item, use
 `rules.ForEach`.
 
-**Building blocks** (`Field.cs`), for checks with no named rule: `Check(condition, requirement)` (or its alias `Must`),
-`Fail(requirement)`, and `CheckAll((condition, requirement), ...)` to report several requirements at once.
+**Building blocks** (`Field.cs`), for checks with no named rule: `Must(condition, message)`, whose message follows the
+label, in a `Validate` method; `Check(passes, requirement)` and `Fail(requirement)` when writing a named rule; and
+`CheckAll((condition, requirement), ...)` to report several requirements at once. To write the whole sentence yourself, use
+`rules.Add(nameof(Member), "...")`.
 
 ## Messages, labels and keys
 
@@ -343,6 +348,7 @@ public static partial class SlugRules
 - **Keep the requirement a constant, or interpolate only inside `Fail`:** messages are built on failure, so a valid
   request doesn't pay for them. `$"must be {max} characters or fewer"` inside the failing branch is fine.
 - **Rules for other types** work the same way: `this Field<DateOnly> field`, `this Field<TId> field where TId : struct, IStronglyTypedId`.
+- **Document every parameter** with a `<param>`, `message` included: a short noun phrase, as in `StringRules`. It's what shows when someone hovers the argument's name at a call.
 
 **A new policy** reports several requirements at once, as `Password()` does: work out each condition, then call
 `field.NotEmpty().CheckAll((ok1, "requirement 1"), (ok2, "requirement 2"))`.
@@ -443,7 +449,7 @@ and that each endpoint documents what its handler returns.
 | `.DependentRules(...)` | `if (!rules.For(X).NotEmpty().HasFailed) { ... }` |
 | `RuleForEach(x => x.Items)` | `rules.ForEach(Items, item => ...)` |
 | `.SetValidator(new ChildValidator())` | Nothing: a member that's `IValidatable` is checked automatically |
-| `.Must(predicate)` | `.Must(condition, "requirement")` |
+| `.Must(predicate).WithMessage("...")` | `.Must(condition: ..., message: "must be ...")`; the label is added in front |
 | `.MustAsync(...)` with a database call | The handler: a 404 or 409, see above |
 | `.EmailAddress()`, `.Matches(...)`, `.IsInEnum()`, `.MaximumLength(n)` | `.Email()`, `.Matches(...)`, `.IsInEnum()`, `.MaxLength(n)` |
 | `validator.Validate(x)` | `Validation.Check(x)` |
