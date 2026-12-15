@@ -12,12 +12,15 @@ using UserDeleteOutcome = Outcome<
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
+/// <summary>Delete your account</summary>
+/// <remarks>
+/// Soft-deletes your account and frees its email for a new one. Only you can delete your account: someone you can see is a
+/// <see cref="RequestErrors.Forbidden">403</see>, anyone else a <see cref="UserErrors.NotFound">404</see>. An account that is
+/// already deleted is a <see cref="UserErrors.NotFound">404</see>: a client retrying after a timeout should treat that as
+/// gone.
+/// </remarks>
 [Authorize]
-[DeleteCommand(
-    route: Routes.Users.Item,
-    summary: "Delete your account",
-    description: "Soft-deletes your account and frees its email for a new one. Only you can delete your account: someone you can see is a 403, anyone else a 404. An account that is already deleted is a 404: a client retrying after a timeout should treat that as gone."
-)]
+[DeleteCommand(Routes.Users.Item)]
 public sealed record UserDeleteCommand(
         [FromRoute] ApplicationUserId Id,
         [FromHeader(Name = "If-Match")] string? IfMatch = null

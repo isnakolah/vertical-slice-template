@@ -6,12 +6,10 @@ using PermissionTypesOutcome = Outcome<
     Page<PermissionType>,
     ServerErrors.Unexpected>;
 
+/// <summary>Get all permission types</summary>
+/// <remarks>Returns every permission type name, as { <see cref="Page{T}.Data"/> }. The list isn't paged.</remarks>
 [Authorize]
-[Query(
-    route: Routes.Permissions.Types,
-    summary: "Get all permission types",
-    description: "Returns every permission type name, as { data }. The list isn't paged."
-)]
+[Query(Routes.Permissions.Types)]
 public sealed record PermissionTypesQuery;
 
 // Reading an enum's names can't fail, but an Outcome needs at least one error: ServerErrors.Unexpected is the one

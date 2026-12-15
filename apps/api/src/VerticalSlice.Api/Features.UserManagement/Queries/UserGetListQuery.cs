@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Linq.Expressions;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -12,27 +10,37 @@ using UserGetListOutcome = Outcome<
     PagingErrors.InvalidCursor,
     RequestErrors.Invalid>;
 
+/// <summary>List users</summary>
+/// <remarks>
+/// Returns a page of the users you can see (yourself, and the people in your organizations; everyone, for a system admin) as
+/// { <see cref="Page{T}.Data"/>, <see cref="Page{T}.NextCursor"/> }. Pass <see cref="Page{T}.NextCursor"/> back as
+/// <paramref name="Cursor"/> for the next page; it's left out on the last page. Filter by <paramref name="Active"/> and by
+/// <paramref name="Q"/>, which matches the start of a first name, last name or email. <paramref name="Sort"/> is
+/// <see cref="UserViewModel.CreatedAt"/>, <see cref="UserViewModel.FirstName"/>, <see cref="UserViewModel.LastName"/> or
+/// <see cref="UserViewModel.Email"/>, with a leading '-' for descending (default
+/// -<see cref="UserViewModel.CreatedAt"/>). <paramref name="Limit"/> is at least 1 (default
+/// <see cref="Paging.DefaultLimit"/>); more than <see cref="Paging.MaxLimit"/> is lowered to <see cref="Paging.MaxLimit"/>.
+/// </remarks>
+/// <param name="Active">
+/// <see langword="true"/> for active users only, <see langword="false"/> for inactive ones only. Leave it out for both.
+/// </param>
 [Authorize]
-[Query(
-    route: Routes.Users.Collection,
-    summary: "List users",
-    description: "Returns a page of the users you can see (yourself, and the people in your organizations; everyone, for a system admin) as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by active and by q, which matches the start of a first name, last name or email. sort is createdAt, firstName, lastName or email, with a leading '-' for descending (default -createdAt). limit is at least 1 (default 20); more than 100 is lowered to 100."
-)]
+[Query(Routes.Users.Collection)]
 public sealed record UserGetListQuery(
-        [FromQuery, Description("true for active users only, false for inactive ones only. Leave it out for both.")] bool? Active = null,
+        [FromQuery] bool? Active = null,
         [FromQuery] string? Q = null,
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,
         [FromQuery] string? Sort = null
-    ) : IPagedRequest, IValidatable
+    ) : IPagedRequest<UserGetListQuery, ApplicationUser>
 {
-    public static readonly string[] SortFields = ["createdAt", "firstName", "lastName", "email"];
-    public const string DefaultSort = "-createdAt";
+    public static SortKeys<ApplicationUser> Sorts { get; } = SortKeys.From(UserViewModel.Projection)
+        .AddDefaultDescending(user => user.CreatedAt)
+        .Add(user => user.FirstName)
+        .Add(user => user.LastName)
+        .Add(user => user.Email);
 
-    public void Validate(Rules rules)
-    {
-        Paging.Validate(rules, Limit, Sort, SortFields);
-    }
+    public void Validate(Rules rules) => Paging.Validate(rules, this);
 }
 
 public sealed class UserGetListQueryHandler(
@@ -55,16 +63,12 @@ public sealed class UserGetListQueryHandler(
                     || user.LastName.StartsWith(request.Q!)
                     || user.Email.StartsWith(request.Q!));
 
-        SortOrder sort = SortOrder.Parse(request.Sort, UserGetListQuery.DefaultSort);
-        string filter = DataProtectionCursorCodec.HashFilters(request.Active, request.Q);
-
-        (PageQuery<ApplicationUser> page, PagingErrors.InvalidCursor? error) = await (sort.Field switch
-        {
-            "firstName" => Page(user => user.FirstName),
-            "lastName" => Page(user => user.LastName),
-            "email" => Page(user => user.Email),
-            _ => Page(user => user.CreatedOn),
-        });
+        (PageQuery<ApplicationUser> page, PagingErrors.InvalidCursor? error) = await query
+            .PageAsync(
+                request: request,
+                cursors: cursors,
+                idSelector: user => user.Id,
+                cancellationToken: cancellationToken);
 
         if (error is PagingErrors.InvalidCursor)
             return error;
@@ -74,8 +78,5 @@ public sealed class UserGetListQueryHandler(
             .ToArrayAsync(cancellationToken);
 
         return page.ToPage(users, user => user.Id);
-
-        Task<Outcome<PageQuery<ApplicationUser>, PagingErrors.InvalidCursor>> Page<TKey>(Expression<Func<ApplicationUser, TKey>> sortKey) =>
-            query.PageAsync(request, sort, filter, cursors, sortKey, user => user.Id, cancellationToken);
     }
 }

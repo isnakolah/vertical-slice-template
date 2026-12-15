@@ -17,12 +17,16 @@ using UserPatchOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Update part of your profile</summary>
+/// <remarks>
+/// Applies a JSON Merge Patch (application/merge-patch+json) to your profile: only the members sent change. Only you can
+/// change your profile: someone you can see is a <see cref="RequestErrors.Forbidden">403</see>, anyone else a
+/// <see cref="UserErrors.NotFound">404</see>. A <see cref="UserErrors.DetailsTaken">409</see> names each of the email and
+/// phone number that belongs to someone else. Send the user's ETag in <paramref name="IfMatch"/> to update only the version
+/// you read.
+/// </remarks>
 [Authorize]
-[PatchCommand(
-    route: Routes.Users.Item,
-    summary: "Update part of your profile",
-    description: "Applies a JSON Merge Patch (application/merge-patch+json) to your profile: only the members sent change. Only you can change your profile: someone you can see is a 403, anyone else a 404. A 409 names each of the email and phone number that belongs to someone else. Send the user's ETag in If-Match to update only the version you read."
-)]
+[PatchCommand(Routes.Users.Item)]
 public sealed record UserPatchCommand(
         [FromRoute] ApplicationUserId Id,
         [FromBody] UserPatchRequestDTO UserPatchRequest,

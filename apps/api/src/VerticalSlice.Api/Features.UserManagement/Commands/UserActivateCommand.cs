@@ -16,12 +16,15 @@ using UserActivateOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Activate a member's account</summary>
+/// <remarks>
+/// Activates the user, and their pending membership of each organization you manage, and returns them. Needs an admin of an
+/// organization they belong to, or a system admin: a user you can see but don't manage is a
+/// <see cref="RequestErrors.Forbidden">403</see>, anyone else a <see cref="UserErrors.NotFound">404</see>. Activating a user
+/// who is already active succeeds without a change, so the call is safe to retry.
+/// </remarks>
 [Authorize]
-[ActionCommand(
-    route: Routes.Users.Activate,
-    summary: "Activate a member's account",
-    description: "Activates the user, and their pending membership of each organization you manage, and returns them. Needs an admin of an organization they belong to, or a system admin: a user you can see but don't manage is a 403, anyone else a 404. Activating a user who is already active succeeds without a change, so the call is safe to retry."
-)]
+[ActionCommand(Routes.Users.Activate)]
 public sealed record UserActivateCommand(
         [FromRoute] ApplicationUserId Id
     ) : IValidatable

@@ -16,14 +16,15 @@ using SoloUserCreateOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Register a new user account</summary>
+/// <remarks>
+/// Creates an active user with their own organization and SoloUser role, and returns the user with its URL in Location. A 409
+/// <see cref="UserErrors.DetailsTaken"/> names each of the email and phone number already in use: an accepted, rate-limited
+/// account-enumeration risk (see README).
+/// </remarks>
 [AllowAnonymous]
 [PasswordRateLimited]
-[CreateCommand(
-    route: Routes.Auth.Register,
-    summary: "Register a new user account",
-    description: "Creates an active user with their own organization and SoloUser role, and returns the user with its URL in Location. A 409 user.details_taken names each of the email and phone number already in use: an accepted, rate-limited account-enumeration risk (see README).",
-    location: Routes.Users.Item
-)]
+[CreateCommand(Routes.Auth.Register, location: Routes.Users.Item)]
 public sealed record SoloUserCreateCommand(
         [FromBody] UserCreateRequestDTO UserCreateRequestDTO
     ) : INotReplayableRequest;

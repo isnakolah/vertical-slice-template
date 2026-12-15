@@ -7,12 +7,10 @@ using UserGetCurrentOutcome = Outcome<
     UserViewModel,
     UserErrors.NotFound>;
 
+/// <summary>Get the current authenticated user</summary>
+/// <remarks>Retrieves the profile of the currently authenticated user based on their authentication token.</remarks>
 [Authorize]
-[Query(
-    route: Routes.Users.Current,
-    summary: "Get the current authenticated user",
-    description: "Retrieves the profile of the currently authenticated user based on their authentication token."
-)]
+[Query(Routes.Users.Current)]
 public sealed record UserGetCurrentQuery;
 
 public sealed class UserGetCurrentQueryHandler(

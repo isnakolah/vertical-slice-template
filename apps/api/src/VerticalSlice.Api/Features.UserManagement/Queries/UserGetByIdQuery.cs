@@ -8,12 +8,14 @@ using UserGetByIdOutcome = Outcome<
     UserViewModel,
     UserErrors.NotFound>;
 
+/// <summary>Get a user by ID</summary>
+/// <remarks>
+/// Returns yourself, or someone in an organization you belong to, with their version in ETag. Anyone else is a
+/// <see cref="UserErrors.NotFound">404</see>, the same as an ID that doesn't exist. Send that ETag in If-None-Match to get
+/// 304 when it hasn't changed.
+/// </remarks>
 [Authorize]
-[Query(
-    route: Routes.Users.Item,
-    summary: "Get a user by ID",
-    description: "Returns yourself, or someone in an organization you belong to, with their version in ETag. Anyone else is a 404, the same as an ID that doesn't exist. Send that ETag in If-None-Match to get 304 when it hasn't changed."
-)]
+[Query(Routes.Users.Item)]
 public sealed record UserGetByIdQuery(
         [FromRoute] ApplicationUserId Id
     );

@@ -9,12 +9,15 @@ using UserGetPermissionsOutcome = Outcome<
     Page<PermissionViewModel>,
     UserErrors.NotFound>;
 
+/// <summary>Get permissions for a user</summary>
+/// <remarks>
+/// Returns the permissions the user holds through their roles, as { <see cref="Page{T}.Data"/> }. The list isn't paged. You
+/// can read your own; someone else's needs an admin of an organization they belong to, or a system admin. A user you can see
+/// but don't manage is a <see cref="RequestErrors.Forbidden">403</see>, anyone else a
+/// <see cref="UserErrors.NotFound">404</see>.
+/// </remarks>
 [Authorize]
-[Query(
-    route: Routes.Users.Permissions,
-    summary: "Get permissions for a user",
-    description: "Returns the permissions the user holds through their roles, as { data }. The list isn't paged. You can read your own; someone else's needs an admin of an organization they belong to, or a system admin. A user you can see but don't manage is a 403, anyone else a 404."
-)]
+[Query(Routes.Users.Permissions)]
 public sealed record UserGetPermissionsQuery(
         [FromRoute] ApplicationUserId UserId
     ) : ISelfOrAdminRequest;

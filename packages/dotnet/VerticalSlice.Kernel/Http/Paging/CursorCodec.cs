@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 
@@ -9,14 +8,20 @@ namespace VerticalSlice.Kernel;
 /// What a page cursor holds: the last row's ID, the sort it was read in, and a hash of the filters. Never the tenant or
 /// the caller: those come from the token on every page, so a cursor can't be replayed into someone else's list.
 /// </summary>
+/// <param name="LastId">The ID of the last row sent.</param>
+/// <param name="Sort">The sort the page was read in, such as <c>-createdAt</c>.</param>
+/// <param name="Filter">The hash of the filters, from <see cref="Paging.HashRequestFilters"/>.</param>
 public sealed record PageCursor(string LastId, string Sort, string Filter);
 
 /// <summary>Turns a <see cref="PageCursor"/> into an opaque, tamper-evident string and back.</summary>
 public interface ICursorCodec
 {
+    /// <summary>Encodes a cursor as URL-safe text.</summary>
+    /// <param name="cursor">The cursor to encode.</param>
     string Encode(PageCursor cursor);
 
     /// <summary>The cursor in <paramref name="token"/>, or <see cref="PagingErrors.InvalidCursor"/> for one this server didn't issue.</summary>
+    /// <param name="token">The text to decode.</param>
     Outcome<PageCursor, PagingErrors.InvalidCursor> Decode(string token);
 }
 
@@ -24,10 +29,12 @@ public interface ICursorCodec
 /// Protects cursors with ASP.NET Data Protection, so they can't be read or altered by a client: base64 alone would let
 /// a client edit the ID and walk the table. Keys rotate with the app's Data Protection keys.
 /// </summary>
+/// <param name="provider">The Data Protection provider, whose keys every server must share.</param>
 public sealed class DataProtectionCursorCodec(IDataProtectionProvider provider) : ICursorCodec
 {
     private readonly IDataProtector _protector = provider.CreateProtector("VerticalSlice.Api.Paging.Cursor.v1");
 
+    /// <inheritdoc/>
     public string Encode(PageCursor cursor)
     {
         ArgumentNullException.ThrowIfNull(cursor);
@@ -37,6 +44,7 @@ public sealed class DataProtectionCursorCodec(IDataProtectionProvider provider) 
         return Base64UrlEncode(_protector.Protect(json));
     }
 
+    /// <inheritdoc/>
     [ErrorAdapter]
     public Outcome<PageCursor, PagingErrors.InvalidCursor> Decode(string token)
     {
@@ -60,17 +68,6 @@ public sealed class DataProtectionCursorCodec(IDataProtectionProvider provider) 
         {
             return new PagingErrors.InvalidCursor();
         }
-    }
-
-    /// <summary>A short, stable hash of a list's filters, so a cursor can only be used with the filters it was issued for.</summary>
-    public static string HashFilters(params ReadOnlySpan<object?> filters)
-    {
-        StringBuilder text = new StringBuilder();
-
-        foreach (object? filter in filters)
-            text.Append(filter?.ToString() ?? "∅").Append('\u001f');
-
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())), 0, 8);
     }
 
     private static string Base64UrlEncode(byte[] bytes) =>
