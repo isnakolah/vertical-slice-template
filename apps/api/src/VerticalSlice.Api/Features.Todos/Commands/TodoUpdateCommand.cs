@@ -15,13 +15,14 @@ using TodoUpdateOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Replace a todo</summary>
+/// <remarks>
+/// Replaces the <see cref="TodoCreateDTO.Title"/> and <see cref="TodoCreateDTO.Notes"/> of a todo in one of the current
+/// user's organizations. Send its ETag in <paramref name="IfMatch"/> to update only the version you read.
+/// </remarks>
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.Update, FeatureKind.Operational)]
-[UpdateCommand(
-    route: Routes.Todos.Item,
-    summary: "Replace a todo",
-    description: "Replaces the title and notes of a todo in one of the current user's organizations. Send its ETag in If-Match to update only the version you read."
-)]
+[UpdateCommand(Routes.Todos.Item)]
 public sealed record TodoUpdateCommand(
         [FromRoute] TodoId Id,
         [FromBody] TodoCreateDTO Todo,

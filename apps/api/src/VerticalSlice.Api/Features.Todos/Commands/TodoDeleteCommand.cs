@@ -11,13 +11,14 @@ using TodoDeleteOutcome = Outcome<
     PersistenceErrors.ReferenceMissing,
     PersistenceErrors.SaveFailed>;
 
+/// <summary>Delete a todo</summary>
+/// <remarks>
+/// Soft-deletes a todo in one of the current user's organizations. A todo that's already deleted is a
+/// <see cref="TodoErrors.NotFound">404</see>: a client retrying after a timeout should treat that as gone.
+/// </remarks>
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.Delete, FeatureKind.Operational)]
-[DeleteCommand(
-    route: Routes.Todos.Item,
-    summary: "Delete a todo",
-    description: "Soft-deletes a todo in one of the current user's organizations. A todo that's already deleted is a 404: a client retrying after a timeout should treat that as gone."
-)]
+[DeleteCommand(Routes.Todos.Item)]
 public sealed record TodoDeleteCommand(
         [FromRoute] TodoId Id,
         [FromHeader(Name = "If-Match")] string? IfMatch = null

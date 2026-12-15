@@ -8,13 +8,14 @@ using TodoGetByIdOutcome = Outcome<
     TodoViewModel,
     TodoErrors.NotFound>;
 
+/// <summary>Get a todo by ID</summary>
+/// <remarks>
+/// Returns a todo from one of the current user's organizations, with its version in ETag. Send that ETag in If-None-Match to
+/// get 304 when it hasn't changed.
+/// </remarks>
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.GetById, FeatureKind.Operational)]
-[Query(
-    route: Routes.Todos.Item,
-    summary: "Get a todo by ID",
-    description: "Returns a todo from one of the current user's organizations, with its version in ETag. Send that ETag in If-None-Match to get 304 when it hasn't changed."
-)]
+[Query(Routes.Todos.Item)]
 public sealed record TodoGetByIdQuery(
         [FromRoute] TodoId Id
     );

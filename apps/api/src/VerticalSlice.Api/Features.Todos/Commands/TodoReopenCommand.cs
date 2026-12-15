@@ -12,13 +12,14 @@ using TodoReopenOutcome = Outcome<
     PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed>;
 
+/// <summary>Reopen a todo</summary>
+/// <remarks>
+/// Marks a completed todo in one of the current user's organizations as open again, clears its completion time and returns
+/// it. Reopening a todo that's already open succeeds and changes nothing, so the call is safe to retry.
+/// </remarks>
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.Reopen, FeatureKind.Operational)]
-[ActionCommand(
-    route: Routes.Todos.Reopen,
-    summary: "Reopen a todo",
-    description: "Marks a completed todo in one of the current user's organizations as open again, clears its completion time and returns it. Reopening a todo that's already open succeeds and changes nothing, so the call is safe to retry."
-)]
+[ActionCommand(Routes.Todos.Reopen)]
 public sealed record TodoReopenCommand(
     [FromRoute] TodoId Id
 );

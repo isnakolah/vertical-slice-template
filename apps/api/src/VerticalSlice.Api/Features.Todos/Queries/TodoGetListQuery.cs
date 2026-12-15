@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Linq.Expressions;
 using VerticalSlice.Api.Features.Todos.Entities;
 using VerticalSlice.Api.Features.Todos.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -12,28 +10,35 @@ using TodoGetListOutcome = Outcome<
     PagingErrors.InvalidCursor,
     RequestErrors.Invalid>;
 
+/// <summary>List todos</summary>
+/// <remarks>
+/// Returns a page of todos in the current user's organization as
+/// { <see cref="Page{T}.Data"/>, <see cref="Page{T}.NextCursor"/> }. Pass <see cref="Page{T}.NextCursor"/> back as
+/// <paramref name="Cursor"/> for the next page; it's left out on the last page. Filter by <paramref name="Completed"/> and by
+/// <paramref name="Q"/>, which matches the start of the title. <paramref name="Sort"/> is
+/// <see cref="TodoViewModel.CreatedAt"/> or <see cref="TodoViewModel.Title"/>, with a leading '-' for descending (default
+/// -<see cref="TodoViewModel.CreatedAt"/>). <paramref name="Limit"/> is at least 1 (default
+/// <see cref="Paging.DefaultLimit"/>); more than <see cref="Paging.MaxLimit"/> is lowered to <see cref="Paging.MaxLimit"/>.
+/// </remarks>
+/// <param name="Completed">
+/// <see langword="true"/> for completed todos only, <see langword="false"/> for open ones only. Leave it out for both.
+/// </param>
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.GetList, FeatureKind.Operational)]
-[Query(
-    route: Routes.Todos.Collection,
-    summary: "List todos",
-    description: "Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by completed and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is at least 1 (default 20); more than 100 is lowered to 100."
-)]
+[Query(Routes.Todos.Collection)]
 public sealed record TodoGetListQuery(
-        [FromQuery, Description("true for completed todos only, false for open ones only. Leave it out for both.")] bool? Completed = null,
+        [FromQuery] bool? Completed = null,
         [FromQuery] string? Q = null,
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,
         [FromQuery] string? Sort = null
-    ) : IPagedRequest, IValidatable
+    ) : IPagedRequest<TodoGetListQuery, Todo>
 {
-    public static readonly string[] SortFields = ["createdAt", "title"];
-    public const string DefaultSort = "-createdAt";
+    public static SortKeys<Todo> Sorts { get; } = SortKeys.From(TodoViewModel.Projection)
+        .AddDefaultDescending(todo => todo.CreatedAt)
+        .Add(todo => todo.Title);
 
-    public void Validate(Rules rules)
-    {
-        Paging.Validate(rules, Limit, Sort, SortFields);
-    }
+    public void Validate(Rules rules) => Paging.Validate(rules, this);
 }
 
 public sealed class TodoGetListQueryHandler(
@@ -52,14 +57,12 @@ public sealed class TodoGetListQueryHandler(
                 condition: !string.IsNullOrWhiteSpace(request.Q),
                 predicate: todo => todo.Title.StartsWith(request.Q!));
 
-        SortOrder sort = SortOrder.Parse(request.Sort, TodoGetListQuery.DefaultSort);
-        string filter = DataProtectionCursorCodec.HashFilters(request.Completed, request.Q);
-
-        (PageQuery<Todo> page, PagingErrors.InvalidCursor? error) = await (sort.Field switch
-        {
-            "title" => Page(todo => todo.Title),
-            _ => Page(todo => todo.CreatedOn),
-        });
+        (PageQuery<Todo> page, PagingErrors.InvalidCursor? error) = await query
+            .PageAsync(
+                request: request,
+                cursors: cursors,
+                idSelector: todo => todo.Id,
+                cancellationToken: cancellationToken);
 
         if (error is PagingErrors.InvalidCursor)
             return error;
@@ -69,8 +72,5 @@ public sealed class TodoGetListQueryHandler(
             .ToArrayAsync(cancellationToken);
 
         return page.ToPage(todos, todo => todo.Id);
-
-        Task<Outcome<PageQuery<Todo>, PagingErrors.InvalidCursor>> Page<TKey>(Expression<Func<Todo, TKey>> sortKey) =>
-            query.PageAsync(request, sort, filter, cursors, sortKey, todo => todo.Id, cancellationToken);
     }
 }

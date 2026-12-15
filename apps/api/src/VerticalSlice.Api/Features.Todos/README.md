@@ -21,7 +21,7 @@ Each request shows one part of the HTTP contract. Copy the one that fits:
 |---|---|---|
 | `TodoCreateCommand` | `[CreateCommand(location: Routes.Todos.Item)]` | `201` with the todo, `Location` and `ETag`. Retrying with the same `Idempotency-Key` replays the first response |
 | `TodoGetByIdQuery` | `[Query]` | `200` with `ETag`; `If-None-Match` with the current ETag gets `304` |
-| `TodoGetListQuery` | `[Query]` | Cursor paging: `Page<TodoViewModel>` sent as `{ data, nextCursor }`, with `cursor`, `limit` (over 100 is lowered to 100), `sort` and `q` (`IPagedRequest`, `Paging.Validate`, `PageAsync`). Any other query parameter is a 400 |
+| `TodoGetListQuery` | `[Query]` | Cursor paging: `Page<TodoViewModel>` sent as `{ data, nextCursor }`, with `cursor`, `limit` (over 100 is lowered to 100), `sort` and `q` (`IPagedRequest<TSelf, TRow>` with its `Sorts`, then `PageAsync`; see Paginated Lists in `apps/api/ARCHITECTURE.md`). Any other query parameter is a 400 |
 | `TodoUpdateCommand` | `[UpdateCommand]` (PUT) | Replaces the todo; an optional `If-Match` that names an old version is a 412 (`ETag.Check`) |
 | `TodoPatchCommand` | `[PatchCommand]` | JSON Merge Patch (RFC 7396), sent as `application/merge-patch+json` and nothing else: a member left out keeps its value, `null` clears it (`Optional<T>`) |
 | `TodoDeleteCommand` | `[DeleteCommand]` | Returns `Done`: `204` with no body |

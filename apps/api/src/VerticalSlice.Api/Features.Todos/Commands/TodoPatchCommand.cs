@@ -15,13 +15,15 @@ using TodoPatchOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Update part of a todo</summary>
+/// <remarks>
+/// Applies a JSON Merge Patch (application/merge-patch+json) to a todo: only the members sent change, and
+/// "<see cref="TodoPatchDTO.Notes"/>": null clears the notes. Send its ETag in <paramref name="IfMatch"/> to update only the
+/// version you read.
+/// </remarks>
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.Patch, FeatureKind.Operational)]
-[PatchCommand(
-    route: Routes.Todos.Item,
-    summary: "Update part of a todo",
-    description: "Applies a JSON Merge Patch (application/merge-patch+json) to a todo: only the members sent change, and \"notes\": null clears the notes. Send its ETag in If-Match to update only the version you read."
-)]
+[PatchCommand(Routes.Todos.Item)]
 public sealed record TodoPatchCommand(
         [FromRoute] TodoId Id,
         [FromBody] TodoPatchDTO Todo,

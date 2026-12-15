@@ -13,14 +13,14 @@ using TodoCreateOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
+/// <summary>Create a todo</summary>
+/// <remarks>
+/// Creates a todo in the current user's organization and returns it, with its URL in Location. Send an Idempotency-Key to
+/// retry safely.
+/// </remarks>
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.Create, FeatureKind.Operational)]
-[CreateCommand(
-    route: Routes.Todos.Collection,
-    summary: "Create a todo",
-    description: "Creates a todo in the current user's organization and returns it, with its URL in Location. Send an Idempotency-Key to retry safely.",
-    location: Routes.Todos.Item
-)]
+[CreateCommand(Routes.Todos.Collection, location: Routes.Todos.Item)]
 public sealed record TodoCreateCommand([FromBody] TodoCreateDTO Todo);
 
 public sealed class TodoCreateCommandHandler(

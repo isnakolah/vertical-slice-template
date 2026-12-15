@@ -12,13 +12,14 @@ using TodoCompleteOutcome = Outcome<
     PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed>;
 
+/// <summary>Complete a todo</summary>
+/// <remarks>
+/// Marks a todo in one of the current user's organizations as completed and returns it. Completing a todo that's already
+/// completed succeeds and keeps its first completion time, so the call is safe to retry.
+/// </remarks>
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.Complete, FeatureKind.Operational)]
-[ActionCommand(
-    route: Routes.Todos.Complete,
-    summary: "Complete a todo",
-    description: "Marks a todo in one of the current user's organizations as completed and returns it. Completing a todo that's already completed succeeds and keeps its first completion time, so the call is safe to retry."
-)]
+[ActionCommand(Routes.Todos.Complete)]
 public sealed record TodoCompleteCommand(
         [FromRoute] TodoId Id
     );
