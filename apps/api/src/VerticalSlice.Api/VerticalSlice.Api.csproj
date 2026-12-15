@@ -39,11 +39,15 @@
     <ItemGroup>
         <PackageReference Include="Hashids.net" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+        <!-- Override the vulnerable transitive version from IdentityModel (GHSA-jhxf-6qff-p2jg). -->
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+        <!-- Keep relational consumers on the same EF Core patch when a provider still depends on 11.0.0. -->
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
         <PackageReference Include="Serilog.AspNetCore" />
         <PackageReference Include="Serilog.Sinks.Async" />
         <PackageReference Include="Serilog.Sinks.Seq" />
