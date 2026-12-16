@@ -1,0 +1,147 @@
+# @flow Finish a todo and reopen it
+# @as Member
+
+### Write the todo
+# @name writeTheTodo
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "notes": "The fern needs the most.",
+  "title": "Water the plants {{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("title contains Water the plants", function () {
+  client.assert(String(response.body.title).indexOf("Water the plants") >= 0);
+});
+client.test("notes is The fern needs the most.", function () {
+  client.assert(response.body.notes === "The fern needs the most.");
+});
+client.test("completed is false", function () {
+  client.assert(response.body.completed === false);
+});
+client.test("completedAt is not set", function () {
+  client.assert(response.body.completedAt == null);
+});
+client.global.set("todoId", response.body.id);
+client.global.set("todoTitle", response.body.title);
+%}
+
+### Find it among the open ones
+# @name findItAmongTheOpenOnes
+GET {{host}}/api/v1/todos?completed=false&sort=-createdAt
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("one of data has id {{todoId}}", function () {
+  client.assert(Object.values(response.body.data).flat().map((x) => x.id).map(String).includes(String(client.global.get("todoId"))));
+});
+%}
+
+### Complete it
+# @name completeIt
+POST {{host}}/api/v1/todos/{{todoId}}/complete
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("completed is true", function () {
+  client.assert(response.body.completed === true);
+});
+client.test("completedAt is set", function () {
+  client.assert(response.body.completedAt != null);
+});
+client.global.set("completedAt", response.body.completedAt);
+%}
+
+### Complete it once more
+# @name completeItOnceMore
+POST {{host}}/api/v1/todos/{{todoId}}/complete
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("completed is true", function () {
+  client.assert(response.body.completed === true);
+});
+client.test("completedAt is {{completedAt}}", function () {
+  client.assert(String(response.body.completedAt) === String(client.global.get("completedAt")));
+});
+%}
+
+### Read it back as completed
+# @name readItBackAsCompleted
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("title is {{todoTitle}}", function () {
+  client.assert(String(response.body.title) === String(client.global.get("todoTitle")));
+});
+client.test("completed is true", function () {
+  client.assert(response.body.completed === true);
+});
+client.test("completedAt is {{completedAt}}", function () {
+  client.assert(String(response.body.completedAt) === String(client.global.get("completedAt")));
+});
+%}
+
+### Reopen it
+# @name reopenIt
+POST {{host}}/api/v1/todos/{{todoId}}/reopen
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("completed is false", function () {
+  client.assert(response.body.completed === false);
+});
+client.test("completedAt is not set", function () {
+  client.assert(response.body.completedAt == null);
+});
+%}
+
+### Read it back as open
+# @name readItBackAsOpen
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("notes is The fern needs the most.", function () {
+  client.assert(response.body.notes === "The fern needs the most.");
+});
+client.test("completed is false", function () {
+  client.assert(response.body.completed === false);
+});
+client.test("completedAt is not set", function () {
+  client.assert(response.body.completedAt == null);
+});
+%}

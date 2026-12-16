@@ -1,0 +1,77 @@
+# @flow Fix the capitals in your name
+# @as Visitor
+
+### See who you are
+# @name seeWhoYouAre
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+client.test("role is SoloUser", function () {
+  client.assert(response.body.role === "SoloUser");
+});
+client.global.set("userId", response.body.id);
+%}
+
+### Save your last name in a hurry
+# @name saveYourLastNameInAHurry
+PATCH {{host}}/api/v1/users/{{userId}}
+Content-Type: application/merge-patch+json
+
+{
+  "lastName": "mckay"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("lastName is mckay", function () {
+  client.assert(response.body.lastName === "mckay");
+});
+%}
+
+### Fix its capitals
+# @name fixItsCapitals
+PATCH {{host}}/api/v1/users/{{userId}}
+Content-Type: application/merge-patch+json
+
+{
+  "lastName": "McKay"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("lastName is McKay", function () {
+  client.assert(response.body.lastName === "McKay");
+});
+%}
+
+### Read it back
+# @name readItBack
+GET {{host}}/api/v1/users/{{userId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("lastName is McKay", function () {
+  client.assert(response.body.lastName === "McKay");
+});
+%}

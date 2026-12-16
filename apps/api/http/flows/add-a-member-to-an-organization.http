@@ -1,0 +1,200 @@
+# @flow Add a member to an organization
+# @as Member
+
+### Create the organization
+# @name createTheOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "1 Main Street",
+      "type": "Office"
+    }
+  ],
+  "name": "Members Ltd",
+  "slug": "members-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Members Ltd", function () {
+  client.assert(response.body.name === "Members Ltd");
+});
+client.test("slug contains members-", function () {
+  client.assert(String(response.body.slug).indexOf("members-") >= 0);
+});
+client.global.set("organizationId", response.body.id);
+client.global.set("slug", response.body.slug);
+%}
+
+### Add the member
+# @name addTheMember
+POST {{host}}/api/v1/organizations/{{organizationId}}/members
+Content-Type: application/json
+
+{
+  "newUser": {
+    "email": "linus@{{slug}}.example",
+    "firstName": "Linus",
+    "lastName": "Newcomer",
+    "password": "Correct-Horse-7",
+    "phoneNumber": "+3{{$timestamp}}{{$randomInt}}"
+  },
+  "organizationEmail": "linus@{{slug}}.example",
+  "organizationPhone": "+2{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("firstName is Linus", function () {
+  client.assert(response.body.firstName === "Linus");
+});
+client.test("lastName is Newcomer", function () {
+  client.assert(response.body.lastName === "Newcomer");
+});
+client.test("organizationId is {{organizationId}}", function () {
+  client.assert(String(response.body.organizationId) === String(client.global.get("organizationId")));
+});
+client.test("organizationEmail contains linus@members-", function () {
+  client.assert(String(response.body.organizationEmail).indexOf("linus@members-") >= 0);
+});
+client.test("organizationPhone contains +2", function () {
+  client.assert(String(response.body.organizationPhone).indexOf("+2") >= 0);
+});
+client.test("body.status is Pending", function () {
+  client.assert(response.body.status === "Pending");
+});
+client.global.set("newcomerEmail", response.body.organizationEmail);
+client.global.set("newcomerId", response.body.userId);
+%}
+
+### Sign in as them too early
+# @name signInAsThemTooEarly
+# @as none
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{newcomerEmail}}",
+  "password": "Correct-Horse-7"
+}
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is auth.account_inactive", function () {
+  client.assert(response.body.code === "auth.account_inactive");
+});
+%}
+
+### Activate them
+# @name activateThem
+POST {{host}}/api/v1/users/{{newcomerId}}/activate
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{newcomerId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("newcomerId")));
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+%}
+
+### Open their profile
+# @name openTheirProfile
+GET {{host}}/api/v1/users/{{newcomerId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{newcomerId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("newcomerId")));
+});
+client.test("email is {{newcomerEmail}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("newcomerEmail")));
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+%}
+
+### Sign in as them
+# @name signInAsThem
+# @as none
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{newcomerEmail}}",
+  "password": "Correct-Horse-7"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("tokenType is Bearer", function () {
+  client.assert(response.body.tokenType === "Bearer");
+});
+client.test("user.id is {{newcomerId}}", function () {
+  client.assert(String(response.body.user.id) === String(client.global.get("newcomerId")));
+});
+%}
+
+### Find them among the active members
+# @name findThemAmongTheActiveMembers
+GET {{host}}/api/v1/organizations/{{organizationId}}/members?status=Active
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 2", function () {
+  client.assert(response.body.data.length === 2);
+});
+client.test("one of data has userId {{newcomerId}}", function () {
+  client.assert(Object.values(response.body.data).flat().map((x) => x.userId).map(String).includes(String(client.global.get("newcomerId"))));
+});
+%}
+
+### Add them again
+# @name addThemAgain
+POST {{host}}/api/v1/organizations/{{organizationId}}/members
+Content-Type: application/json
+
+{
+  "newUser": {
+    "email": "{{newcomerEmail}}",
+    "firstName": "Linus",
+    "lastName": "Newcomer",
+    "password": "Correct-Horse-7",
+    "phoneNumber": "+5{{$timestamp}}{{$randomInt}}"
+  },
+  "organizationEmail": "{{newcomerEmail}}",
+  "organizationPhone": "+4{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 409", function () {
+  client.assert(response.status === 409);
+});
+client.test("code is organization.member_details_taken", function () {
+  client.assert(response.body.code === "organization.member_details_taken");
+});
+%}

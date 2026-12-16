@@ -1,0 +1,162 @@
+# @flow Update your profile
+# @as Visitor
+
+### See who you are
+# @name seeWhoYouAre
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+client.test("role is SoloUser", function () {
+  client.assert(response.body.role === "SoloUser");
+});
+client.global.set("ownEmail", response.body.email);
+client.global.set("ownPhone", response.body.phoneNumber);
+client.global.set("userId", response.body.id);
+%}
+
+### Open your profile
+# @name openYourProfile
+GET {{host}}/api/v1/users/{{userId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("email is {{ownEmail}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("ownEmail")));
+});
+client.global.set("firstVersion", response.headers.valueOf("ETag"));
+%}
+
+### Replace your name
+# @name replaceYourName
+PUT {{host}}/api/v1/users/{{userId}}
+Content-Type: application/json
+If-Match: {{firstVersion}}
+
+{
+  "email": "{{ownEmail}}",
+  "firstName": "Vera",
+  "lastName": "Traveller",
+  "phoneNumber": "{{ownPhone}}",
+  "profileImageUrl": "https://app.example.com/people/vera.png"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("firstName is Vera", function () {
+  client.assert(response.body.firstName === "Vera");
+});
+client.test("lastName is Traveller", function () {
+  client.assert(response.body.lastName === "Traveller");
+});
+client.test("email is {{ownEmail}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("ownEmail")));
+});
+client.test("phoneNumber is {{ownPhone}}", function () {
+  client.assert(String(response.body.phoneNumber) === String(client.global.get("ownPhone")));
+});
+%}
+
+### Change it from the old version
+# @name changeItFromTheOldVersion
+PATCH {{host}}/api/v1/users/{{userId}}
+Content-Type: application/merge-patch+json
+If-Match: {{firstVersion}}
+
+{
+  "firstName": "Toolate"
+}
+
+> {%
+client.test("Status is 412", function () {
+  client.assert(response.status === 412);
+});
+client.test("code is request.precondition_failed", function () {
+  client.assert(response.body.code === "request.precondition_failed");
+});
+%}
+
+### Change only your first name
+# @name changeOnlyYourFirstName
+PATCH {{host}}/api/v1/users/{{userId}}
+Content-Type: application/merge-patch+json
+
+{
+  "firstName": "Victor"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("firstName is Victor", function () {
+  client.assert(response.body.firstName === "Victor");
+});
+client.test("lastName is Traveller", function () {
+  client.assert(response.body.lastName === "Traveller");
+});
+%}
+
+### Change your email to something that isn't one
+# @name changeYourEmailToSomethingThatIsnTOne
+PATCH {{host}}/api/v1/users/{{userId}}
+Content-Type: application/merge-patch+json
+
+{
+  "email": "not-an-email"
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.invalid", function () {
+  client.assert(response.body.code === "request.invalid");
+});
+client.test("errors.email is set", function () {
+  client.assert(response.body.errors.email != null);
+});
+%}
+
+### Read it back
+# @name readItBack
+GET {{host}}/api/v1/users/{{userId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("firstName is Victor", function () {
+  client.assert(response.body.firstName === "Victor");
+});
+client.test("lastName is Traveller", function () {
+  client.assert(response.body.lastName === "Traveller");
+});
+client.test("email is {{ownEmail}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("ownEmail")));
+});
+client.test("phoneNumber is {{ownPhone}}", function () {
+  client.assert(String(response.body.phoneNumber) === String(client.global.get("ownPhone")));
+});
+%}

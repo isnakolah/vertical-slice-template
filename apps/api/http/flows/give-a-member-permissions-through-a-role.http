@@ -1,0 +1,182 @@
+# @flow Give a member permissions through a role
+# @as System admin
+
+### Create the organization
+# @name createTheOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "1 Main Street",
+      "type": "Office"
+    }
+  ],
+  "name": "Finance Ltd",
+  "slug": "finance-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Finance Ltd", function () {
+  client.assert(response.body.name === "Finance Ltd");
+});
+client.test("slug contains finance-", function () {
+  client.assert(String(response.body.slug).indexOf("finance-") >= 0);
+});
+client.global.set("organizationId", response.body.id);
+client.global.set("slug", response.body.slug);
+%}
+
+### Create the role
+# @name createTheRole
+POST {{host}}/api/v1/roles
+Content-Type: application/json
+
+{
+  "description": "Keeps the books.",
+  "name": "Accountant {{$uuid}}",
+  "organizationId": "{{organizationId}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name contains Accountant", function () {
+  client.assert(String(response.body.name).indexOf("Accountant") >= 0);
+});
+client.test("description is Keeps the books.", function () {
+  client.assert(response.body.description === "Keeps the books.");
+});
+client.global.set("roleId", response.body.id);
+%}
+
+### Create its permission
+# @name createItsPermission
+POST {{host}}/api/v1/permissions
+Content-Type: application/json
+
+{
+  "description": "Send the money.",
+  "name": "Pay invoices {{$uuid}}",
+  "permissionTypes": [
+    "RoleBased"
+  ],
+  "roleId": "{{roleId}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name contains Pay invoices", function () {
+  client.assert(String(response.body.name).indexOf("Pay invoices") >= 0);
+});
+client.test("description is Send the money.", function () {
+  client.assert(response.body.description === "Send the money.");
+});
+client.test("roleId is {{roleId}}", function () {
+  client.assert(String(response.body.roleId) === String(client.global.get("roleId")));
+});
+client.global.set("permissionId", response.body.id);
+%}
+
+### Add the member with that role
+# @name addTheMemberWithThatRole
+POST {{host}}/api/v1/organizations/{{organizationId}}/members
+Content-Type: application/json
+
+{
+  "newUser": {
+    "email": "penny@{{slug}}.example",
+    "firstName": "Penny",
+    "lastName": "Counter",
+    "password": "Correct-Horse-7",
+    "phoneNumber": "+7{{$timestamp}}{{$randomInt}}"
+  },
+  "organizationEmail": "penny@{{slug}}.example",
+  "organizationPhone": "+6{{$timestamp}}{{$randomInt}}",
+  "roleId": "{{roleId}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("firstName is Penny", function () {
+  client.assert(response.body.firstName === "Penny");
+});
+client.test("organizationId is {{organizationId}}", function () {
+  client.assert(String(response.body.organizationId) === String(client.global.get("organizationId")));
+});
+client.test("organizationEmail contains penny@finance-", function () {
+  client.assert(String(response.body.organizationEmail).indexOf("penny@finance-") >= 0);
+});
+client.test("organizationPhone contains +6", function () {
+  client.assert(String(response.body.organizationPhone).indexOf("+6") >= 0);
+});
+client.global.set("pennyId", response.body.userId);
+%}
+
+### Activate them
+# @name activateThem
+POST {{host}}/api/v1/users/{{pennyId}}/activate
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{pennyId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("pennyId")));
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+%}
+
+### See their role
+# @name seeTheirRole
+GET {{host}}/api/v1/users/{{pennyId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{pennyId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("pennyId")));
+});
+client.test("roleId is {{roleId}}", function () {
+  client.assert(String(response.body.roleId) === String(client.global.get("roleId")));
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+%}
+
+### See what they may do
+# @name seeWhatTheyMayDo
+GET {{host}}/api/v1/users/{{pennyId}}/permissions
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 1", function () {
+  client.assert(response.body.data.length === 1);
+});
+client.test("data[0].id is {{permissionId}}", function () {
+  client.assert(String(response.body.data[0].id) === String(client.global.get("permissionId")));
+});
+client.test("data[0].description is Send the money.", function () {
+  client.assert(response.body.data[0].description === "Send the money.");
+});
+%}

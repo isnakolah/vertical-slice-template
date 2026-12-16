@@ -1,0 +1,170 @@
+# @flow Edit a permission
+# @as System admin
+
+### See which types there are
+# @name seeWhichTypesThereAre
+GET {{host}}/api/v1/permissions/types
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 4", function () {
+  client.assert(response.body.data.length === 4);
+});
+client.test("data[0] is RoleBased", function () {
+  client.assert(response.body.data[0] === "RoleBased");
+});
+%}
+
+### Create the permission
+# @name createThePermission
+POST {{host}}/api/v1/permissions
+Content-Type: application/json
+
+{
+  "description": "Save a report as a file.",
+  "name": "Export reports {{$uuid}}",
+  "permissionTypes": [
+    "RoleBased"
+  ],
+  "roleId": null
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name contains Export reports", function () {
+  client.assert(String(response.body.name).indexOf("Export reports") >= 0);
+});
+client.test("description is Save a report as a file.", function () {
+  client.assert(response.body.description === "Save a report as a file.");
+});
+client.global.set("permissionId", response.body.id);
+client.global.set("permissionName", response.body.name);
+%}
+
+### Open it
+# @name openIt
+GET {{host}}/api/v1/permissions/{{permissionId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{permissionId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("permissionId")));
+});
+client.test("name is {{permissionName}}", function () {
+  client.assert(String(response.body.name) === String(client.global.get("permissionName")));
+});
+client.test("description is Save a report as a file.", function () {
+  client.assert(response.body.description === "Save a report as a file.");
+});
+client.global.set("firstVersion", response.headers.valueOf("ETag"));
+%}
+
+### Rewrite its description
+# @name rewriteItsDescription
+PUT {{host}}/api/v1/permissions/{{permissionId}}
+Content-Type: application/json
+If-Match: {{firstVersion}}
+
+{
+  "description": "Save a report as PDF."
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{permissionId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("permissionId")));
+});
+client.test("description is Save a report as PDF.", function () {
+  client.assert(response.body.description === "Save a report as PDF.");
+});
+%}
+
+### Change it from the old version
+# @name changeItFromTheOldVersion
+PATCH {{host}}/api/v1/permissions/{{permissionId}}
+Content-Type: application/merge-patch+json
+If-Match: {{firstVersion}}
+
+{
+  "description": "Too late."
+}
+
+> {%
+client.test("Status is 412", function () {
+  client.assert(response.status === 412);
+});
+client.test("code is request.precondition_failed", function () {
+  client.assert(response.body.code === "request.precondition_failed");
+});
+%}
+
+### Change it from any version
+# @name changeItFromAnyVersion
+PATCH {{host}}/api/v1/permissions/{{permissionId}}
+Content-Type: application/merge-patch+json
+
+{
+  "description": "Save a report as PDF or CSV."
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{permissionId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("permissionId")));
+});
+client.test("description is Save a report as PDF or CSV.", function () {
+  client.assert(response.body.description === "Save a report as PDF or CSV.");
+});
+%}
+
+### Read it back
+# @name readItBack
+GET {{host}}/api/v1/permissions/{{permissionId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{permissionId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("permissionId")));
+});
+client.test("name is {{permissionName}}", function () {
+  client.assert(String(response.body.name) === String(client.global.get("permissionName")));
+});
+client.test("description is Save a report as PDF or CSV.", function () {
+  client.assert(response.body.description === "Save a report as PDF or CSV.");
+});
+%}
+
+### Create another with the same name
+# @name createAnotherWithTheSameName
+POST {{host}}/api/v1/permissions
+Content-Type: application/json
+
+{
+  "description": "A copy.",
+  "name": "{{permissionName}}",
+  "permissionTypes": [
+    "RoleBased"
+  ],
+  "roleId": null
+}
+
+> {%
+client.test("Status is 409", function () {
+  client.assert(response.status === 409);
+});
+client.test("code is auth.permission_name_taken", function () {
+  client.assert(response.body.code === "auth.permission_name_taken");
+});
+%}

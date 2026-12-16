@@ -1,0 +1,182 @@
+# @flow Sign up and sign in
+# @as System admin
+
+### Sign up
+# @name signUp
+# @as none
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "ada-{{$uuid}}@example.com",
+  "firstName": "Ada",
+  "lastName": "Newman",
+  "password": "Correct-Horse-7",
+  "phoneNumber": "+1{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("firstName is Ada", function () {
+  client.assert(response.body.firstName === "Ada");
+});
+client.test("lastName is Newman", function () {
+  client.assert(response.body.lastName === "Newman");
+});
+client.test("email contains ada-", function () {
+  client.assert(String(response.body.email).indexOf("ada-") >= 0);
+});
+client.test("phoneNumber contains +1", function () {
+  client.assert(String(response.body.phoneNumber).indexOf("+1") >= 0);
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+client.test("emailVerified is false", function () {
+  client.assert(response.body.emailVerified === false);
+});
+client.global.set("email", response.body.email);
+client.global.set("userId", response.body.id);
+%}
+
+### Find the account as an admin
+# @name findTheAccountAsAnAdmin
+GET {{host}}/api/v1/users/{{userId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("email is {{email}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("email")));
+});
+client.test("role is SoloUser", function () {
+  client.assert(response.body.role === "SoloUser");
+});
+%}
+
+### Sign in
+# @name signIn
+# @as none
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "Correct-Horse-7"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("tokenType is Bearer", function () {
+  client.assert(response.body.tokenType === "Bearer");
+});
+client.test("accessToken is set", function () {
+  client.assert(response.body.accessToken != null);
+});
+client.test("refreshToken is set", function () {
+  client.assert(response.body.refreshToken != null);
+});
+client.test("user.id is {{userId}}", function () {
+  client.assert(String(response.body.user.id) === String(client.global.get("userId")));
+});
+%}
+
+### Sign in with the wrong password
+# @name signInWithTheWrongPassword
+# @as none
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "Wrong-Horse-7"
+}
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is auth.invalid_credentials", function () {
+  client.assert(response.body.code === "auth.invalid_credentials");
+});
+%}
+
+### Sign up again with the same email
+# @name signUpAgainWithTheSameEmail
+# @as none
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "firstName": "Ada",
+  "lastName": "Again",
+  "password": "Correct-Horse-7",
+  "phoneNumber": "+2{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 409", function () {
+  client.assert(response.status === 409);
+});
+client.test("code is user.details_taken", function () {
+  client.assert(response.body.code === "user.details_taken");
+});
+client.test("errors.email is set", function () {
+  client.assert(response.body.errors.email != null);
+});
+%}
+
+### Sign up with a weak password
+# @name signUpWithAWeakPassword
+# @as none
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "weak-{{$uuid}}@example.com",
+  "firstName": "Ada",
+  "lastName": "Weak",
+  "password": "abc",
+  "phoneNumber": "+3{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.invalid", function () {
+  client.assert(response.body.code === "request.invalid");
+});
+client.test("errors.password is set", function () {
+  client.assert(response.body.errors.password != null);
+});
+%}
+
+### Sign in with a provider nobody set up
+# @name signInWithAProviderNobodySetUp
+# @as none
+POST {{host}}/api/v1/auth/login/Unknown
+Content-Type: application/json
+
+{
+  "code": "any-code",
+  "redirectUri": "https://app.example.com/signed-in"
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is auth.provider_not_supported", function () {
+  client.assert(response.body.code === "auth.provider_not_supported");
+});
+%}

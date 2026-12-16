@@ -1,0 +1,50 @@
+{
+  "environment": "local",
+  "address": "https://localhost:57293",
+  "allowUntrustedLocalhost": true,
+  "openapi": "../../../contracts/openapi/api.json",
+  "runConfiguration": "VerticalSlice.Api: http",
+  "defaultProfile": "Member",
+  "profiles": {
+    "Member": {
+      "signIn": {
+        "file": "auth.http",
+        "request": "signIn",
+        "variables": { "email": "{{memberEmail}}", "password": "{{memberPassword}}" }
+      },
+      "refresh": { "file": "auth.http", "request": "refresh" },
+      "token": "accessToken",
+      "refreshToken": "refreshToken"
+    },
+    "Visitor": {
+      "signIn": {
+        "file": "auth.http",
+        "request": "signIn",
+        "variables": { "email": "{{visitorEmail}}", "password": "{{visitorPassword}}" }
+      },
+      "refresh": { "file": "auth.http", "request": "refresh" },
+      "token": "accessToken",
+      "refreshToken": "refreshToken"
+    },
+    "Leaver": {
+      "signIn": {
+        "file": "auth.http",
+        "request": "signIn",
+        "variables": { "email": "{{leaverEmail}}", "password": "{{leaverPassword}}" }
+      },
+      "refresh": { "file": "auth.http", "request": "refresh" },
+      "token": "accessToken",
+      "refreshToken": "refreshToken"
+    },
+    "System admin": {
+      "signIn": {
+        "file": "auth.http",
+        "request": "signIn",
+        "variables": { "email": "{{systemAdminEmail}}", "password": "{{systemAdminPassword}}" }
+      },
+      "refresh": { "file": "auth.http", "request": "refresh" },
+      "token": "accessToken",
+      "refreshToken": "refreshToken"
+    }
+  }
+}

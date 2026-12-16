@@ -1,0 +1,168 @@
+# @flow Recover an account
+# @as System admin
+
+### Sign up
+# @name signUp
+# @as none
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "otto-{{$uuid}}@example.com",
+  "firstName": "Otto",
+  "lastName": "Forgetful",
+  "password": "Correct-Horse-7",
+  "phoneNumber": "+4{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("firstName is Otto", function () {
+  client.assert(response.body.firstName === "Otto");
+});
+client.test("lastName is Forgetful", function () {
+  client.assert(response.body.lastName === "Forgetful");
+});
+client.test("email contains otto-", function () {
+  client.assert(String(response.body.email).indexOf("otto-") >= 0);
+});
+client.test("phoneNumber contains +4", function () {
+  client.assert(String(response.body.phoneNumber).indexOf("+4") >= 0);
+});
+client.global.set("email", response.body.email);
+client.global.set("userId", response.body.id);
+%}
+
+### Ask for a password reset
+# @name askForAPasswordReset
+# @as none
+POST {{host}}/api/v1/auth/password/forgot
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+
+> {%
+client.test("Status is 204", function () {
+  client.assert(response.status === 204);
+});
+%}
+
+### Ask for one without a real email
+# @name askForOneWithoutARealEmail
+# @as none
+POST {{host}}/api/v1/auth/password/forgot
+Content-Type: application/json
+
+{
+  "email": "not-an-email"
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.invalid", function () {
+  client.assert(response.body.code === "request.invalid");
+});
+%}
+
+### Reset it with a made-up token
+# @name resetItWithAMadeUpToken
+# @as none
+POST {{host}}/api/v1/auth/password/reset
+Content-Type: application/json
+
+{
+  "newPassword": "Better-Horse-8",
+  "token": "made-up-reset-token"
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is auth.reset_token_invalid", function () {
+  client.assert(response.body.code === "auth.reset_token_invalid");
+});
+%}
+
+### Ask for the confirmation email again
+# @name askForTheConfirmationEmailAgain
+# @as none
+POST {{host}}/api/v1/auth/email/confirm/resend
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+
+> {%
+client.test("Status is 204", function () {
+  client.assert(response.status === 204);
+});
+%}
+
+### Confirm the email with a made-up token
+# @name confirmTheEmailWithAMadeUpToken
+# @as none
+POST {{host}}/api/v1/auth/email/confirm
+Content-Type: application/json
+
+{
+  "token": "made-up-email-token"
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is auth.email_token_invalid", function () {
+  client.assert(response.body.code === "auth.email_token_invalid");
+});
+%}
+
+### See that nothing was confirmed
+# @name seeThatNothingWasConfirmed
+GET {{host}}/api/v1/users/{{userId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("email is {{email}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("email")));
+});
+client.test("emailVerified is false", function () {
+  client.assert(response.body.emailVerified === false);
+});
+%}
+
+### Sign in with the old password
+# @name signInWithTheOldPassword
+# @as none
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "Correct-Horse-7"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("tokenType is Bearer", function () {
+  client.assert(response.body.tokenType === "Bearer");
+});
+client.test("user.id is {{userId}}", function () {
+  client.assert(String(response.body.user.id) === String(client.global.get("userId")));
+});
+%}

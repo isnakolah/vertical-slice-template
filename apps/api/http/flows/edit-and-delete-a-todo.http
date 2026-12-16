@@ -1,0 +1,156 @@
+# @flow Edit and delete a todo
+# @as Member
+
+### Write the todo
+# @name writeTheTodo
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "notes": "Ask Sam for the date.",
+  "title": "Draft the invitation"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("title is Draft the invitation", function () {
+  client.assert(response.body.title === "Draft the invitation");
+});
+client.test("notes is Ask Sam for the date.", function () {
+  client.assert(response.body.notes === "Ask Sam for the date.");
+});
+client.global.set("todoId", response.body.id);
+%}
+
+### Open it
+# @name openIt
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("title is Draft the invitation", function () {
+  client.assert(response.body.title === "Draft the invitation");
+});
+client.test("ETag is set", function () {
+  client.assert(response.headers.valueOf("ETag") != null);
+});
+client.global.set("firstVersion", response.headers.valueOf("ETag"));
+%}
+
+### Rewrite it
+# @name rewriteIt
+PUT {{host}}/api/v1/todos/{{todoId}}
+Content-Type: application/json
+If-Match: {{firstVersion}}
+
+{
+  "notes": "The date is set.",
+  "title": "Send the invitation"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("title is Send the invitation", function () {
+  client.assert(response.body.title === "Send the invitation");
+});
+client.test("notes is The date is set.", function () {
+  client.assert(response.body.notes === "The date is set.");
+});
+%}
+
+### Change it from the old version
+# @name changeItFromTheOldVersion
+PATCH {{host}}/api/v1/todos/{{todoId}}
+Content-Type: application/merge-patch+json
+If-Match: {{firstVersion}}
+
+{
+  "notes": "Too late."
+}
+
+> {%
+client.test("Status is 412", function () {
+  client.assert(response.status === 412);
+});
+client.test("code is request.precondition_failed", function () {
+  client.assert(response.body.code === "request.precondition_failed");
+});
+%}
+
+### Change only its notes
+# @name changeOnlyItsNotes
+PATCH {{host}}/api/v1/todos/{{todoId}}
+Content-Type: application/merge-patch+json
+
+{
+  "notes": "Sent on Monday."
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("title is Send the invitation", function () {
+  client.assert(response.body.title === "Send the invitation");
+});
+client.test("notes is Sent on Monday.", function () {
+  client.assert(response.body.notes === "Sent on Monday.");
+});
+%}
+
+### Read it back
+# @name readItBack
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("title is Send the invitation", function () {
+  client.assert(response.body.title === "Send the invitation");
+});
+client.test("notes is Sent on Monday.", function () {
+  client.assert(response.body.notes === "Sent on Monday.");
+});
+%}
+
+### Delete it
+# @name deleteIt
+DELETE {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 204", function () {
+  client.assert(response.status === 204);
+});
+%}
+
+### Look for it after that
+# @name lookForItAfterThat
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 404", function () {
+  client.assert(response.status === 404);
+});
+client.test("code is todo.not_found", function () {
+  client.assert(response.body.code === "todo.not_found");
+});
+%}

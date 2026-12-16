@@ -1,0 +1,148 @@
+# @flow Keep work private from other organizations
+# @as Member
+
+### Write a todo
+# @name writeATodo
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "notes": "Nobody else may know.",
+  "title": "Plan the secret party"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("title is Plan the secret party", function () {
+  client.assert(response.body.title === "Plan the secret party");
+});
+client.test("notes is Nobody else may know.", function () {
+  client.assert(response.body.notes === "Nobody else may know.");
+});
+client.global.set("todoId", response.body.id);
+%}
+
+### Create an organization
+# @name createAnOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "1 Main Street",
+      "type": "Office"
+    }
+  ],
+  "name": "Secret Ltd",
+  "slug": "secret-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Secret Ltd", function () {
+  client.assert(response.body.name === "Secret Ltd");
+});
+client.test("slug contains secret-", function () {
+  client.assert(String(response.body.slug).indexOf("secret-") >= 0);
+});
+client.global.set("organizationId", response.body.id);
+%}
+
+### Open the todo as a visitor
+# @name openTheTodoAsAVisitor
+# @as Visitor
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 404", function () {
+  client.assert(response.status === 404);
+});
+client.test("code is todo.not_found", function () {
+  client.assert(response.body.code === "todo.not_found");
+});
+%}
+
+### Complete it as a visitor
+# @name completeItAsAVisitor
+# @as Visitor
+POST {{host}}/api/v1/todos/{{todoId}}/complete
+
+> {%
+client.test("Status is 404", function () {
+  client.assert(response.status === 404);
+});
+client.test("code is todo.not_found", function () {
+  client.assert(response.body.code === "todo.not_found");
+});
+%}
+
+### Delete it as a visitor
+# @name deleteItAsAVisitor
+# @as Visitor
+DELETE {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 404", function () {
+  client.assert(response.status === 404);
+});
+client.test("code is todo.not_found", function () {
+  client.assert(response.body.code === "todo.not_found");
+});
+%}
+
+### Open the organization as a visitor
+# @name openTheOrganizationAsAVisitor
+# @as Visitor
+GET {{host}}/api/v1/organizations/{{organizationId}}
+
+> {%
+client.test("Status is 404", function () {
+  client.assert(response.status === 404);
+});
+client.test("code is organization.not_found", function () {
+  client.assert(response.body.code === "organization.not_found");
+});
+%}
+
+### List its members as a visitor
+# @name listItsMembersAsAVisitor
+# @as Visitor
+GET {{host}}/api/v1/organizations/{{organizationId}}/members
+
+> {%
+client.test("Status is 404", function () {
+  client.assert(response.status === 404);
+});
+client.test("code is organization.not_found", function () {
+  client.assert(response.body.code === "organization.not_found");
+});
+%}
+
+### See that your todo is untouched
+# @name seeThatYourTodoIsUntouched
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("title is Plan the secret party", function () {
+  client.assert(response.body.title === "Plan the secret party");
+});
+client.test("completed is false", function () {
+  client.assert(response.body.completed === false);
+});
+%}

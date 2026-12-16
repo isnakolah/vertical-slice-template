@@ -1,0 +1,21 @@
+# How the IDE signs in for the profiles in api.json. Emails are in http-client.env.json, passwords in
+# http-client.private.env.json, which Git ignores.
+
+### Sign in
+# @name signIn
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Refresh the session
+# @name refresh
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}

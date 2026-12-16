@@ -1,0 +1,143 @@
+# @flow Stay signed in
+# @as System admin
+
+### Sign up
+# @name signUp
+# @as none
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "rosa-{{$uuid}}@example.com",
+  "firstName": "Rosa",
+  "lastName": "Returning",
+  "password": "Correct-Horse-7",
+  "phoneNumber": "+1{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("firstName is Rosa", function () {
+  client.assert(response.body.firstName === "Rosa");
+});
+client.test("lastName is Returning", function () {
+  client.assert(response.body.lastName === "Returning");
+});
+client.test("email contains rosa-", function () {
+  client.assert(String(response.body.email).indexOf("rosa-") >= 0);
+});
+client.test("phoneNumber contains +1", function () {
+  client.assert(String(response.body.phoneNumber).indexOf("+1") >= 0);
+});
+client.global.set("email", response.body.email);
+client.global.set("userId", response.body.id);
+%}
+
+### Find the account as an admin
+# @name findTheAccountAsAnAdmin
+GET {{host}}/api/v1/users/{{userId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("email is {{email}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("email")));
+});
+%}
+
+### Sign in
+# @name signIn
+# @as none
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "Correct-Horse-7"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("tokenType is Bearer", function () {
+  client.assert(response.body.tokenType === "Bearer");
+});
+client.test("user.id is {{userId}}", function () {
+  client.assert(String(response.body.user.id) === String(client.global.get("userId")));
+});
+client.global.set("firstToken", response.body.refreshToken);
+%}
+
+### Renew the session
+# @name renewTheSession
+# @as none
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{firstToken}}"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("tokenType is Bearer", function () {
+  client.assert(response.body.tokenType === "Bearer");
+});
+client.test("accessToken is set", function () {
+  client.assert(response.body.accessToken != null);
+});
+client.test("refreshToken is set", function () {
+  client.assert(response.body.refreshToken != null);
+});
+client.test("refreshToken is not {{firstToken}}", function () {
+  client.assert(String(response.body.refreshToken) !== String(client.global.get("firstToken")));
+});
+client.global.set("secondToken", response.body.refreshToken);
+%}
+
+### Use the first token again
+# @name useTheFirstTokenAgain
+# @as none
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{firstToken}}"
+}
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is auth.invalid_refresh_token", function () {
+  client.assert(response.body.code === "auth.invalid_refresh_token");
+});
+%}
+
+### Find that the newest token ended too
+# @name findThatTheNewestTokenEndedToo
+# @as none
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{secondToken}}"
+}
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is auth.invalid_refresh_token", function () {
+  client.assert(response.body.code === "auth.invalid_refresh_token");
+});
+%}

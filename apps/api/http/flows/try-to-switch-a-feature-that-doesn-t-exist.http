@@ -1,0 +1,129 @@
+# @flow Try to switch a feature that doesn't exist
+# @as System admin
+
+### See who you are
+# @name seeWhoYouAre
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+client.test("id is set", function () {
+  client.assert(response.body.id != null);
+});
+client.global.set("userId", response.body.id);
+%}
+
+### Create an organization
+# @name createAnOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "1 Main Street",
+      "type": "Office"
+    }
+  ],
+  "name": "Switches Ltd",
+  "slug": "switches-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Switches Ltd", function () {
+  client.assert(response.body.name === "Switches Ltd");
+});
+client.test("slug contains switches-", function () {
+  client.assert(String(response.body.slug).indexOf("switches-") >= 0);
+});
+client.global.set("organizationId", response.body.id);
+%}
+
+### Switch it off for everyone
+# @name switchItOffForEveryone
+PUT {{host}}/api/v1/features/unknown/kill-switch
+Content-Type: application/json
+
+{
+  "active": true
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.malformed", function () {
+  client.assert(response.body.code === "request.malformed");
+});
+client.test("errors.featureId is set", function () {
+  client.assert(response.body.errors.featureId != null);
+});
+%}
+
+### Switch it on for the organization
+# @name switchItOnForTheOrganization
+PUT {{host}}/api/v1/features/unknown/organizations/{{organizationId}}
+Content-Type: application/json
+
+{
+  "enabled": true
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.malformed", function () {
+  client.assert(response.body.code === "request.malformed");
+});
+client.test("errors.featureId is set", function () {
+  client.assert(response.body.errors.featureId != null);
+});
+%}
+
+### Switch it on for yourself
+# @name switchItOnForYourself
+PUT {{host}}/api/v1/features/unknown/users/{{userId}}
+Content-Type: application/json
+
+{
+  "enabled": true
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.malformed", function () {
+  client.assert(response.body.code === "request.malformed");
+});
+client.test("errors.featureId is set", function () {
+  client.assert(response.body.errors.featureId != null);
+});
+%}
+
+### See that the organization has none
+# @name seeThatTheOrganizationHasNone
+GET {{host}}/api/v1/features/organizations/{{organizationId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("body is set", function () {
+  client.assert(response.body != null);
+});
+%}

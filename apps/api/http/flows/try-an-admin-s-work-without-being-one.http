@@ -1,0 +1,85 @@
+# @flow Try an admin's work without being one
+# @as Member
+
+### See who you are
+# @name seeWhoYouAre
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("role is SoloUser", function () {
+  client.assert(response.body.role === "SoloUser");
+});
+client.global.set("userId", response.body.id);
+%}
+
+### Create a permission
+# @name createAPermission
+POST {{host}}/api/v1/permissions
+Content-Type: application/json
+
+{
+  "description": "Not for everyone.",
+  "name": "Do everything {{$uuid}}",
+  "permissionTypes": [
+    "RoleBased"
+  ],
+  "roleId": null
+}
+
+> {%
+client.test("Status is 403", function () {
+  client.assert(response.status === 403);
+});
+client.test("code is request.forbidden", function () {
+  client.assert(response.body.code === "request.forbidden");
+});
+%}
+
+### Create a role
+# @name createARole
+POST {{host}}/api/v1/roles
+Content-Type: application/json
+
+{
+  "description": "Not for everyone.",
+  "name": "Owner of everything {{$uuid}}"
+}
+
+> {%
+client.test("Status is 403", function () {
+  client.assert(response.status === 403);
+});
+client.test("code is request.forbidden", function () {
+  client.assert(response.body.code === "request.forbidden");
+});
+%}
+
+### See your own permissions
+# @name seeYourOwnPermissions
+GET {{host}}/api/v1/users/{{userId}}/permissions
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 0", function () {
+  client.assert(response.body.data.length === 0);
+});
+%}
+
+### See them signed out
+# @name seeThemSignedOut
+# @as none
+GET {{host}}/api/v1/users/{{userId}}/permissions
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}

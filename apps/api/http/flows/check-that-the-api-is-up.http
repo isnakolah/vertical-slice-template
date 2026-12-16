@@ -1,0 +1,41 @@
+# @flow Check that the API is up
+# @as none
+
+### Ask whether it runs
+# @name askWhetherItRuns
+GET {{host}}/health
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("body.status is Healthy", function () {
+  client.assert(response.body.status === "Healthy");
+});
+%}
+
+### Ask whether it is ready
+# @name askWhetherItIsReady
+GET {{host}}/health/ready
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("body.status is Healthy", function () {
+  client.assert(response.body.status === "Healthy");
+});
+%}
+
+### Ask for something that needs a sign-in
+# @name askForSomethingThatNeedsASignIn
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}

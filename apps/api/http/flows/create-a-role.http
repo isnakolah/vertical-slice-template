@@ -1,0 +1,100 @@
+# @flow Create a role
+# @as System admin
+
+### Create the role
+# @name createTheRole
+POST {{host}}/api/v1/roles
+Content-Type: application/json
+
+{
+  "description": "Leads a team.",
+  "name": "Team lead {{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name contains Team lead", function () {
+  client.assert(String(response.body.name).indexOf("Team lead") >= 0);
+});
+client.test("description is Leads a team.", function () {
+  client.assert(response.body.description === "Leads a team.");
+});
+client.global.set("roleId", response.body.id);
+client.global.set("roleName", response.body.name);
+%}
+
+### Open it
+# @name openIt
+GET {{host}}/api/v1/roles/{{roleId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{roleId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("roleId")));
+});
+client.test("name is {{roleName}}", function () {
+  client.assert(String(response.body.name) === String(client.global.get("roleName")));
+});
+client.test("description is Leads a team.", function () {
+  client.assert(response.body.description === "Leads a team.");
+});
+%}
+
+### Create another with the same name
+# @name createAnotherWithTheSameName
+POST {{host}}/api/v1/roles
+Content-Type: application/json
+
+{
+  "description": "A copy.",
+  "name": "{{roleName}}"
+}
+
+> {%
+client.test("Status is 409", function () {
+  client.assert(response.status === 409);
+});
+client.test("code is auth.role_name_taken", function () {
+  client.assert(response.body.code === "auth.role_name_taken");
+});
+%}
+
+### Create one without a name
+# @name createOneWithoutAName
+POST {{host}}/api/v1/roles
+Content-Type: application/json
+
+{
+  "description": "Nameless.",
+  "name": ""
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.invalid", function () {
+  client.assert(response.body.code === "request.invalid");
+});
+client.test("errors.name is set", function () {
+  client.assert(response.body.errors.name != null);
+});
+%}
+
+### Open it signed out
+# @name openItSignedOut
+# @as none
+GET {{host}}/api/v1/roles/{{roleId}}
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}

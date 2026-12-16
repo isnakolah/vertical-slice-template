@@ -1,0 +1,168 @@
+# @flow Try to change someone else's profile
+# @as Member
+
+### Create the organization
+# @name createTheOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "1 Main Street",
+      "type": "Office"
+    }
+  ],
+  "name": "Privacy Ltd",
+  "slug": "privacy-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Privacy Ltd", function () {
+  client.assert(response.body.name === "Privacy Ltd");
+});
+client.test("slug contains privacy-", function () {
+  client.assert(String(response.body.slug).indexOf("privacy-") >= 0);
+});
+client.global.set("organizationId", response.body.id);
+client.global.set("slug", response.body.slug);
+%}
+
+### Add a member
+# @name addAMember
+POST {{host}}/api/v1/organizations/{{organizationId}}/members
+Content-Type: application/json
+
+{
+  "newUser": {
+    "email": "pia@{{slug}}.example",
+    "firstName": "Pia",
+    "lastName": "Private",
+    "password": "Correct-Horse-7",
+    "phoneNumber": "+9{{$timestamp}}{{$randomInt}}"
+  },
+  "organizationEmail": "pia@{{slug}}.example",
+  "organizationPhone": "+8{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("firstName is Pia", function () {
+  client.assert(response.body.firstName === "Pia");
+});
+client.test("organizationId is {{organizationId}}", function () {
+  client.assert(String(response.body.organizationId) === String(client.global.get("organizationId")));
+});
+client.test("organizationEmail contains pia@privacy-", function () {
+  client.assert(String(response.body.organizationEmail).indexOf("pia@privacy-") >= 0);
+});
+client.test("organizationPhone contains +8", function () {
+  client.assert(String(response.body.organizationPhone).indexOf("+8") >= 0);
+});
+client.global.set("piaEmail", response.body.organizationEmail);
+client.global.set("piaId", response.body.userId);
+%}
+
+### Activate them
+# @name activateThem
+POST {{host}}/api/v1/users/{{piaId}}/activate
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{piaId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("piaId")));
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+%}
+
+### Replace their profile
+# @name replaceTheirProfile
+PUT {{host}}/api/v1/users/{{piaId}}
+Content-Type: application/json
+
+{
+  "email": "taken-{{$uuid}}@example.com",
+  "firstName": "Not",
+  "lastName": "Pia",
+  "phoneNumber": "+15550100999",
+  "profileImageUrl": "https://app.example.com/people/pia.png"
+}
+
+> {%
+client.test("Status is 403", function () {
+  client.assert(response.status === 403);
+});
+client.test("code is request.forbidden", function () {
+  client.assert(response.body.code === "request.forbidden");
+});
+%}
+
+### Change their email
+# @name changeTheirEmail
+PATCH {{host}}/api/v1/users/{{piaId}}
+Content-Type: application/merge-patch+json
+
+{
+  "email": "taken-{{$uuid}}@example.com"
+}
+
+> {%
+client.test("Status is 403", function () {
+  client.assert(response.status === 403);
+});
+client.test("code is request.forbidden", function () {
+  client.assert(response.body.code === "request.forbidden");
+});
+%}
+
+### Delete their account
+# @name deleteTheirAccount
+DELETE {{host}}/api/v1/users/{{piaId}}
+
+> {%
+client.test("Status is 403", function () {
+  client.assert(response.status === 403);
+});
+client.test("code is request.forbidden", function () {
+  client.assert(response.body.code === "request.forbidden");
+});
+%}
+
+### See that nothing changed
+# @name seeThatNothingChanged
+GET {{host}}/api/v1/users/{{piaId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{piaId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("piaId")));
+});
+client.test("firstName is Pia", function () {
+  client.assert(response.body.firstName === "Pia");
+});
+client.test("lastName is Private", function () {
+  client.assert(response.body.lastName === "Private");
+});
+client.test("email is {{piaEmail}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("piaEmail")));
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+%}

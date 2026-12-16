@@ -13,6 +13,9 @@ dist/
 .env
 !.env.example
 
+# Passwords of the accounts the API flows sign in with (apps/api/http).
+http-client.private.env.json
+
 # A local SQLite database, with its journal files.
 *.db
 *.db-shm

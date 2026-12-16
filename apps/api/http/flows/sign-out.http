@@ -1,0 +1,66 @@
+# @flow Sign out
+# @as Visitor
+
+### See that you are signed in
+# @name seeThatYouAreSignedIn
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+client.test("id is set", function () {
+  client.assert(response.body.id != null);
+});
+%}
+
+### Sign out
+# @name signOut
+POST {{host}}/api/v1/auth/logout
+
+> {%
+client.test("Status is 204", function () {
+  client.assert(response.status === 204);
+});
+%}
+
+### Sign out once more
+# @name signOutOnceMore
+POST {{host}}/api/v1/auth/logout
+
+> {%
+client.test("Status is 204", function () {
+  client.assert(response.status === 204);
+});
+%}
+
+### Sign out without a sign-in
+# @name signOutWithoutASignIn
+# @as none
+POST {{host}}/api/v1/auth/logout
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}
+
+### Ask who you are signed out
+# @name askWhoYouAreSignedOut
+# @as none
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}

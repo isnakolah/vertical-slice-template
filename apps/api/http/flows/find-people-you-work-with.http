@@ -1,0 +1,104 @@
+# @flow Find people you work with
+# @as Member
+
+### See who you are
+# @name seeWhoYouAre
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+client.test("role is SoloUser", function () {
+  client.assert(response.body.role === "SoloUser");
+});
+client.global.set("userEmail", response.body.email);
+client.global.set("userId", response.body.id);
+%}
+
+### Search by email
+# @name searchByEmail
+GET {{host}}/api/v1/users?q={{userEmail}}&active=true&sort=email
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 1", function () {
+  client.assert(response.body.data.length === 1);
+});
+client.test("data[0].id is {{userId}}", function () {
+  client.assert(String(response.body.data[0].id) === String(client.global.get("userId")));
+});
+%}
+
+### Open the one you found
+# @name openTheOneYouFound
+GET {{host}}/api/v1/users/{{userId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{userId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("userId")));
+});
+client.test("email is {{userEmail}}", function () {
+  client.assert(String(response.body.email) === String(client.global.get("userEmail")));
+});
+client.global.set("version", response.headers.valueOf("ETag"));
+%}
+
+### Open it again unchanged
+# @name openItAgainUnchanged
+GET {{host}}/api/v1/users/{{userId}}
+If-None-Match: {{version}}
+
+> {%
+client.test("Status is 304", function () {
+  client.assert(response.status === 304);
+});
+%}
+
+### Sort by something unknown
+# @name sortBySomethingUnknown
+GET {{host}}/api/v1/users?sort=shoeSize
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.invalid", function () {
+  client.assert(response.body.code === "request.invalid");
+});
+%}
+
+### Ask for a page that doesn't exist
+# @name askForAPageThatDoesnTExist
+GET {{host}}/api/v1/users?cursor=made-up
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is paging.invalid_cursor", function () {
+  client.assert(response.body.code === "paging.invalid_cursor");
+});
+%}
+
+### Search signed out
+# @name searchSignedOut
+# @as none
+GET {{host}}/api/v1/users
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}

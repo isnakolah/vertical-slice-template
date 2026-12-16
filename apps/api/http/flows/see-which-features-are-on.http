@@ -1,0 +1,116 @@
+# @flow See which features are on
+# @as Member
+
+### See who you are
+# @name seeWhoYouAre
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("role is SoloUser", function () {
+  client.assert(response.body.role === "SoloUser");
+});
+client.global.set("userId", response.body.id);
+%}
+
+### See your own features
+# @name seeYourOwnFeatures
+GET {{host}}/api/v1/features/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("body is set", function () {
+  client.assert(response.body != null);
+});
+%}
+
+### See them by your ID
+# @name seeThemByYourID
+GET {{host}}/api/v1/features/users/{{userId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("body is set", function () {
+  client.assert(response.body != null);
+});
+%}
+
+### See your organization's features
+# @name seeYourOrganizationSFeatures
+GET {{host}}/api/v1/features/organizations/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("body is set", function () {
+  client.assert(response.body != null);
+});
+%}
+
+### Create another organization
+# @name createAnotherOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "1 Main Street",
+      "type": "Office"
+    }
+  ],
+  "name": "Features Ltd",
+  "slug": "features-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Features Ltd", function () {
+  client.assert(response.body.name === "Features Ltd");
+});
+client.test("slug contains features-", function () {
+  client.assert(String(response.body.slug).indexOf("features-") >= 0);
+});
+client.global.set("organizationId", response.body.id);
+%}
+
+### See that one's features
+# @name seeThatOneSFeatures
+GET {{host}}/api/v1/features/organizations/{{organizationId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("body is set", function () {
+  client.assert(response.body != null);
+});
+%}
+
+### See your features signed out
+# @name seeYourFeaturesSignedOut
+# @as none
+GET {{host}}/api/v1/features/me
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}

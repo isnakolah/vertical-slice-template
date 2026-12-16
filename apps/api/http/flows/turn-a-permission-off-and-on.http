@@ -1,0 +1,107 @@
+# @flow Turn a permission off and on
+# @as System admin
+
+### Create the permission
+# @name createThePermission
+POST {{host}}/api/v1/permissions
+Content-Type: application/json
+
+{
+  "description": "Say yes to an invoice.",
+  "name": "Approve invoices {{$uuid}}",
+  "permissionTypes": [
+    "RoleBased"
+  ],
+  "roleId": null
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name contains Approve invoices", function () {
+  client.assert(String(response.body.name).indexOf("Approve invoices") >= 0);
+});
+client.test("description is Say yes to an invoice.", function () {
+  client.assert(response.body.description === "Say yes to an invoice.");
+});
+client.global.set("permissionId", response.body.id);
+%}
+
+### Turn it off
+# @name turnItOff
+POST {{host}}/api/v1/permissions/{{permissionId}}/deactivate
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{permissionId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("permissionId")));
+});
+client.test("active is false", function () {
+  client.assert(response.body.active === false);
+});
+%}
+
+### Read it back as off
+# @name readItBackAsOff
+GET {{host}}/api/v1/permissions/{{permissionId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{permissionId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("permissionId")));
+});
+client.test("active is false", function () {
+  client.assert(response.body.active === false);
+});
+%}
+
+### Turn it on
+# @name turnItOn
+POST {{host}}/api/v1/permissions/{{permissionId}}/activate
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{permissionId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("permissionId")));
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+%}
+
+### Read it back as on
+# @name readItBackAsOn
+GET {{host}}/api/v1/permissions/{{permissionId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{permissionId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("permissionId")));
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+%}
+
+### Turn it off signed out
+# @name turnItOffSignedOut
+# @as none
+POST {{host}}/api/v1/permissions/{{permissionId}}/deactivate
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}

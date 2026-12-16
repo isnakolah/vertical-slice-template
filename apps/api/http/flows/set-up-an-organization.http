@@ -1,0 +1,184 @@
+# @flow Set up an organization
+# @as Member
+
+### See who you are
+# @name seeWhoYouAre
+GET {{host}}/api/v1/users/me
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("role is SoloUser", function () {
+  client.assert(response.body.role === "SoloUser");
+});
+client.test("active is true", function () {
+  client.assert(response.body.active === true);
+});
+client.global.set("userId", response.body.id);
+%}
+
+### Create the organization
+# @name createTheOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "1 Main Street",
+      "type": "Office"
+    }
+  ],
+  "contactEmail": "garden-{{$uuid}}@example.com",
+  "description": "We grow vegetables.",
+  "name": "Garden Club",
+  "slug": "garden-{{$uuid}}",
+  "status": "Active"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Garden Club", function () {
+  client.assert(response.body.name === "Garden Club");
+});
+client.test("slug contains garden-", function () {
+  client.assert(String(response.body.slug).indexOf("garden-") >= 0);
+});
+client.test("description is We grow vegetables.", function () {
+  client.assert(response.body.description === "We grow vegetables.");
+});
+client.test("body.status is Active", function () {
+  client.assert(response.body.status === "Active");
+});
+client.test("contactEmail contains garden-", function () {
+  client.assert(String(response.body.contactEmail).indexOf("garden-") >= 0);
+});
+client.global.set("contactEmail", response.body.contactEmail);
+client.global.set("organizationId", response.body.id);
+client.global.set("slug", response.body.slug);
+%}
+
+### Open it
+# @name openIt
+GET {{host}}/api/v1/organizations/{{organizationId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{organizationId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("organizationId")));
+});
+client.test("slug is {{slug}}", function () {
+  client.assert(String(response.body.slug) === String(client.global.get("slug")));
+});
+client.test("name is Garden Club", function () {
+  client.assert(response.body.name === "Garden Club");
+});
+client.test("contactEmail is {{contactEmail}}", function () {
+  client.assert(String(response.body.contactEmail) === String(client.global.get("contactEmail")));
+});
+client.test("addresses[0].street is 1 Main Street", function () {
+  client.assert(response.body.addresses[0].street === "1 Main Street");
+});
+client.test("addresses[0].city is Springfield", function () {
+  client.assert(response.body.addresses[0].city === "Springfield");
+});
+%}
+
+### Find yourself among its members
+# @name findYourselfAmongItsMembers
+GET {{host}}/api/v1/organizations/{{organizationId}}/members
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 1", function () {
+  client.assert(response.body.data.length === 1);
+});
+client.test("data[0].userId is {{userId}}", function () {
+  client.assert(String(response.body.data[0].userId) === String(client.global.get("userId")));
+});
+client.test("data[0].status is Active", function () {
+  client.assert(response.body.data[0].status === "Active");
+});
+%}
+
+### Create another with the same slug
+# @name createAnotherWithTheSameSlug
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "2 Main Street",
+      "type": "Office"
+    }
+  ],
+  "name": "Garden Club Two",
+  "slug": "{{slug}}"
+}
+
+> {%
+client.test("Status is 409", function () {
+  client.assert(response.status === 409);
+});
+client.test("code is organization.details_taken", function () {
+  client.assert(response.body.code === "organization.details_taken");
+});
+client.test("errors.slug is set", function () {
+  client.assert(response.body.errors.slug != null);
+});
+%}
+
+### Create one without a name
+# @name createOneWithoutAName
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [],
+  "name": "",
+  "slug": "nameless-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.invalid", function () {
+  client.assert(response.body.code === "request.invalid");
+});
+client.test("errors.name is set", function () {
+  client.assert(response.body.errors.name != null);
+});
+%}
+
+### Open it signed out
+# @name openItSignedOut
+# @as none
+GET {{host}}/api/v1/organizations/{{organizationId}}
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}
