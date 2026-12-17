@@ -56,6 +56,39 @@ public class OutcomeTests
         act.Should().Throw<System.Diagnostics.UnreachableException>().WithMessage("*Changed*ET0015*");
     }
 
+    [Fact(DisplayName = "Errors: Replace answers the errors it names and PassOn passes the others on unchanged")]
+    public void Replace_AnswersTheNamedErrorsOnly()
+    {
+        Errors<TodoErrors.NotFound, PersistenceErrors.Changed> changed = Changed;
+        Errors<TodoErrors.NotFound, PersistenceErrors.Changed> notFound = NotFound;
+        RequestErrors.PreconditionFailed replacement = new();
+
+        Outcome<string, TodoErrors.NotFound, RequestErrors.PreconditionFailed> fromChanged = changed
+            .Replace((PersistenceErrors.Changed error) => replacement)
+            .PassOn<Outcome<string, TodoErrors.NotFound, RequestErrors.PreconditionFailed>>();
+        Outcome<string, TodoErrors.NotFound, RequestErrors.PreconditionFailed> fromNotFound = notFound
+            .Replace((PersistenceErrors.Changed error) => replacement)
+            .PassOn<Outcome<string, TodoErrors.NotFound, RequestErrors.PreconditionFailed>>();
+
+        fromChanged.Value.Should().Be(replacement);
+        fromNotFound.Value.Should().Be(NotFound, because: "an error that isn't replaced is passed on unchanged");
+    }
+
+    [Fact(DisplayName = "Errors: Replace can answer with success, and the first replacement that matches wins")]
+    public void Replace_CanSucceed_AndTheFirstMatchWins()
+    {
+        Errors<TodoErrors.NotFound, PersistenceErrors.Changed> errors = Changed;
+
+        Outcome<string, RequestErrors.PreconditionFailed> outcome = errors
+            .Replace((PersistenceErrors.Changed error) => "already gone")
+            .Replace((ConflictError error) => new RequestErrors.PreconditionFailed())
+            .Replace((TodoErrors.NotFound error) => "not there")
+            .PassOn<Outcome<string, RequestErrors.PreconditionFailed>>();
+
+        outcome.Value.Should().Be("already gone");
+        errors.Error.Should().Be(Changed);
+    }
+
     [Fact(DisplayName = "Outcome: with one error, the error half is that error type")]
     public void SingleError_DeconstructsToTheErrorItself()
     {

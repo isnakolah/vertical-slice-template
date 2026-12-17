@@ -46,15 +46,10 @@ public sealed class TodoDeleteCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // Changed or deleted by someone else in between: say so rather than claim the delete.
-                PersistenceErrors.Changed => new TodoErrors.NotFound(request.Id),
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        if (saveError is { } failed)
+            return failed
+                .Replace((PersistenceErrors.Changed changed) => new TodoErrors.NotFound(request.Id))
+                .PassOn<TodoDeleteOutcome>();
 
         return Done.Value;
     }

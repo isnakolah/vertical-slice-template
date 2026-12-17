@@ -4,8 +4,8 @@ using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
+
 namespace VerticalSlice.Api.Features.UserManagement.Commands;
 
 using SoloUserCreateOutcome = Outcome<
@@ -48,6 +48,7 @@ public sealed class SoloUserCreateCommandHandler(
             .ToListAsync(cancellationToken);
 
         Rules clashes = new Rules();
+        
         if (taken.Any(existing => existing.Email))
             clashes.Add(nameof(UserCreateRequestDTO.Email), "Email is already in use.");
         if (taken.Any(existing => existing.PhoneNumber))
@@ -94,15 +95,11 @@ public sealed class SoloUserCreateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
+        if (saveError is { } failed)
+            return failed
                 // Another request took the email between the check above and this insert: the same 409.
-                PersistenceErrors.Duplicate duplicate => new UserErrors.DetailsTaken(duplicate.FieldErrors),
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.Duplicate duplicate) => new UserErrors.DetailsTaken(duplicate.FieldErrors))
+                .PassOn<SoloUserCreateOutcome>();
 
         return user.ToUserViewModel();
     }

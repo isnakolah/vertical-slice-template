@@ -47,15 +47,11 @@ public sealed class LogoutCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+        if (saveError is { } failed)
+            return failed
                 // Refresh tokens have no concurrency token, so a change since the read means they were deleted: signed out.
-                PersistenceErrors.Changed => Done.Value,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.Changed changed) => Done.Value)
+                .PassOn<LogoutCurrentUserOutcome>();
 
         logger.LogInformation("User {UserId} logged out successfully at {Time}", currentUserService.UserId, dateTimeService.UtcNow);
 

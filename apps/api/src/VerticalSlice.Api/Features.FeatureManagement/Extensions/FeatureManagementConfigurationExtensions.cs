@@ -46,15 +46,9 @@ public static class FeatureManagementConfigurationExtensions
 
             SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(CancellationToken.None);
 
-            if (saveError != null)
+            if (saveError is { } failed)
             {
-                Error error = saveError switch
-                {
-                    PersistenceErrors.Duplicate duplicate => duplicate,
-                    PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                    PersistenceErrors.Changed changed => changed,
-                    PersistenceErrors.SaveFailed saveFailed => saveFailed,
-                };
+                Error error = failed.Error;
 
                 // Another instance starting at the same time registered the same features first, and SQL Server's
                 // unique index on the name refused this copy: the features are there, which is all this needs.

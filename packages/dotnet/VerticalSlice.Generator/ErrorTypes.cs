@@ -16,6 +16,7 @@ internal static class ErrorTypes
     public const string Outcome = "Outcome";
     public const string Errors = "Errors";
     public const string OutcomeInterface = "IOutcome";
+    public const string Replacements = "ErrorReplacements";
 
     /// <summary>Most errors one operation can declare; <c>Outcome</c>/<c>Errors</c> are generated up to this arity.</summary>
     public const int MaxErrors = 12;
@@ -37,6 +38,10 @@ internal static class ErrorTypes
 
     public static bool IsOutcomeInterface(ITypeSymbol? type) =>
         type is { Name: OutcomeInterface } && type.ContainingNamespace?.ToDisplayString() == Namespace;
+
+    /// <summary>Whether the type is the kernel's <c>ErrorReplacements</c>, which <c>Errors&lt;...&gt;.Replace</c> returns.</summary>
+    public static bool IsReplacements(ITypeSymbol? type) =>
+        type is { Name: Replacements } && type.ContainingNamespace?.ToDisplayString() == Namespace;
 
     public static bool InheritsFrom(ITypeSymbol? type, INamedTypeSymbol baseType)
     {

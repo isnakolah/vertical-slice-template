@@ -45,15 +45,13 @@ public sealed class EmailConfirmCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate => new AuthErrors.EmailTokenInvalid(),
+        if (saveError is { } failed)
+            return failed
+                .Replace((PersistenceErrors.Duplicate duplicate) => new AuthErrors.EmailTokenInvalid())
                 // The user was deleted, or the token redeemed by another request, since it was read.
-                PersistenceErrors.ReferenceMissing => new AuthErrors.EmailTokenInvalid(),
-                PersistenceErrors.Changed => new AuthErrors.EmailTokenInvalid(),
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.ReferenceMissing referenceMissing) => new AuthErrors.EmailTokenInvalid())
+                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.EmailTokenInvalid())
+                .PassOn<EmailConfirmOutcome>();
 
         return Done.Value;
     }

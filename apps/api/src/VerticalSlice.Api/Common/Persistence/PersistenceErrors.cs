@@ -8,19 +8,15 @@ global using SaveErrors = VerticalSlice.Kernel.Errors<
 namespace VerticalSlice.Api;
 
 /// <summary>
-/// The database's own refusals, returned by <c>SaveChangesOrErrorAsync</c>. A handler passes each one on, listing it
-/// in its <c>Outcome&lt;...&gt;</c>, or swaps in one of its feature's errors where the client needs a specific code:
+/// The database's own refusals, returned by <c>SaveChangesOrErrorAsync</c>. A handler passes them on with
+/// <c>PassOn</c>, after a <c>Replace</c> for each one the client needs a specific answer to:
 /// <code>
 /// SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 ///
-/// if (saveError != null)
-///     return saveError switch
-///     {
-///         PersistenceErrors.Duplicate duplicate => new OrganizationErrors.DetailsTaken(duplicate.FieldErrors),
-///         PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-///         PersistenceErrors.Changed changed => changed,
-///         PersistenceErrors.SaveFailed saveFailed => saveFailed,
-///     };
+/// if (saveError is { } failed)
+///     return failed
+///         .Replace((PersistenceErrors.Duplicate duplicate) => new OrganizationErrors.DetailsTaken(duplicate.FieldErrors))
+///         .PassOn&lt;OrganizationCreateOutcome&gt;();
 /// </code>
 /// </summary>
 public static class PersistenceErrors

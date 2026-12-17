@@ -57,15 +57,11 @@ internal static class UserProfileChange
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
+        if (saveError is { } failed)
+            return failed
                 // Another request took the email between the check above and this save: the same 409.
-                PersistenceErrors.Duplicate duplicate => new UserErrors.DetailsTaken(duplicate.FieldErrors),
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.Duplicate duplicate) => new UserErrors.DetailsTaken(duplicate.FieldErrors))
+                .PassOn<UserProfileChangeOutcome>();
 
         await publisher.Publish(new InvalidateUserCacheEvent(user.Id), cancellationToken);
 

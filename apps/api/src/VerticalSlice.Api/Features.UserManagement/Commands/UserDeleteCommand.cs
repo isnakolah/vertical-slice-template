@@ -61,15 +61,11 @@ public sealed class UserDeleteCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+        if (saveError is { } failed)
+            return failed
                 // Deleted by someone else in between: gone either way, but say so rather than claim the delete.
-                PersistenceErrors.Changed => new UserErrors.NotFound(request.Id),
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.Changed changed) => new UserErrors.NotFound(request.Id))
+                .PassOn<UserDeleteOutcome>();
 
         return Done.Value;
     }

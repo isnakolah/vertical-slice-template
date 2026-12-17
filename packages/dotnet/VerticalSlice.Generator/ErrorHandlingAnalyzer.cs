@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Collections.Generic;
 using System.Threading;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -62,7 +63,7 @@ public sealed class ErrorHandlingAnalyzer : DiagnosticAnalyzer
     public static readonly DiagnosticDescriptor PassOnUnlisted = new(
         "ET0015",
         "Errors passed on to an outcome that doesn't list them",
-        "'{0}' doesn't list {1}, so PassOn can't return it; add it to the outcome, or switch over the errors and map it to one the outcome lists",
+        "'{0}' doesn't list {1}, so PassOn can't return it; add it to the outcome, or answer it with Replace before PassOn",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -91,15 +92,17 @@ public sealed class ErrorHandlingAnalyzer : DiagnosticAnalyzer
             start.RegisterOperationAction(ctx => AnalyzeSwitchStatement(ctx, error), OperationKind.Switch);
             start.RegisterSymbolAction(ctx => AnalyzeType(ctx, error), SymbolKind.NamedType);
             start.RegisterSyntaxNodeAction(AnalyzeDeconstruction, SyntaxKind.ExpressionStatement);
-            start.RegisterOperationAction(AnalyzePassOn, OperationKind.Invocation);
+            start.RegisterOperationAction(ctx => AnalyzePassOn(ctx, error), OperationKind.Invocation);
         });
     }
 
     // `failed.PassOn<TOutcome>()` returns an Errors<...> union's error as TOutcome, through TOutcome.TryFromError,
     // which fails at run time for an error TOutcome doesn't list. This moves that failure to the build, so passing a
     // step's errors on stays as exhaustive as the switch it replaces: give the step another error and the call fails
-    // here until the outcome lists it.
-    private static void AnalyzePassOn(OperationAnalysisContext context)
+    // here until the outcome lists it. `failed.Replace((TReplaced replaced) => answer)...PassOn<TOutcome>()` answers
+    // TReplaced (and the errors that derive from it) itself, so the outcome lists the answer instead: one of its
+    // errors, or its success type.
+    private static void AnalyzePassOn(OperationAnalysisContext context, INamedTypeSymbol errorBase)
     {
         IInvocationOperation invocation = (IInvocationOperation)context.Operation;
         IMethodSymbol method = invocation.TargetMethod;
@@ -111,8 +114,32 @@ public sealed class ErrorHandlingAnalyzer : DiagnosticAnalyzer
             return; // A type parameter as TOutcome is checked where that generic method is called with a real outcome.
         }
 
+        string outcomeName = outcome.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        Location location = invocation.Syntax.GetLocation();
+
+        // The Replace calls between the errors and PassOn, each naming an error and the type of its answer.
+        List<(INamedTypeSymbol Replaced, ITypeSymbol Answer)> replacements = [];
+        IOperation? source = invocation.Instance ?? invocation.Arguments.FirstOrDefault()?.Value;
+
+        while (source is IInvocationOperation { TargetMethod: { Name: "Replace", TypeArguments.Length: 2 } replace } call
+            && (ErrorTypes.IsReplacements(replace.ContainingType) || ErrorTypes.IsGeneric(replace.ContainingType, ErrorTypes.Errors)))
+        {
+            if (replace.TypeArguments[0] is INamedTypeSymbol replaced)
+                replacements.Add((replaced, replace.TypeArguments[1]));
+
+            source = call.Instance;
+        }
+
         // The receiver: an Errors<...> for the union's own method, an Errors<...>? for the extension.
-        ITypeSymbol? receiver = invocation.Instance?.Type ?? invocation.Arguments.FirstOrDefault()?.Value.Type;
+        ITypeSymbol? receiver = source?.Type;
+
+        // Replacements kept in a variable, or returned from a method: their errors and answers can't be seen here.
+        if (ErrorTypes.IsReplacements(receiver))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(PassOnUnlisted, location, outcomeName,
+                "what replacements made elsewhere return (write Replace and PassOn as one expression)"));
+            return;
+        }
 
         if (receiver is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
             receiver = nullable.TypeArguments[0];
@@ -120,21 +147,27 @@ public sealed class ErrorHandlingAnalyzer : DiagnosticAnalyzer
         if (receiver is not INamedTypeSymbol errors || !ErrorTypes.IsGeneric(errors, ErrorTypes.Errors))
             return;
 
-        ImmutableArray<ITypeSymbol> passed = errors.TypeArguments;
         ImmutableArray<ITypeSymbol> listed = outcome.TypeArguments.RemoveAt(0); // The first is T, the success value.
-        string outcomeName = outcome.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
-        Location location = invocation.Syntax.GetLocation();
+
+        // What PassOn can be handed: each error no Replace names, then each answer.
+        IEnumerable<ITypeSymbol> passed = errors.TypeArguments
+            .Where(error => !replacements.Any(replacement => ErrorTypes.IsOrInheritsFrom(error, replacement.Replaced)))
+            .Concat(replacements.Select(replacement => replacement.Answer))
+            .Distinct<ITypeSymbol>(SymbolEqualityComparer.Default);
 
         // Covered the way TryFromError matches (`case TError failure`): by the error's own type or a kind it derives
-        // from. One diagnostic per missing error, as CS8509 names each missing case.
-        foreach (ITypeSymbol error in passed)
+        // from; a success answer by being the outcome's success type. One diagnostic per missing one, as CS8509 names
+        // each missing case.
+        foreach (ITypeSymbol type in passed)
         {
-            bool covered = listed.Any(candidate => candidate is INamedTypeSymbol named && ErrorTypes.IsOrInheritsFrom(error, named));
+            bool covered = ErrorTypes.IsOrInheritsFrom(type, errorBase)
+                ? listed.Any(candidate => candidate is INamedTypeSymbol named && ErrorTypes.IsOrInheritsFrom(type, named))
+                : SymbolEqualityComparer.Default.Equals(type, outcome.TypeArguments[0]);
 
             if (!covered)
             {
-                string errorName = error.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
-                context.ReportDiagnostic(Diagnostic.Create(PassOnUnlisted, location, outcomeName, errorName));
+                string typeName = type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                context.ReportDiagnostic(Diagnostic.Create(PassOnUnlisted, location, outcomeName, typeName));
             }
         }
     }

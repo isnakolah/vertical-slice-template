@@ -67,15 +67,11 @@ public sealed class PermissionCreateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
+        if (saveError is { } failed)
+            return failed
                 // Another request took the name between the check above and this insert: the same 409.
-                PersistenceErrors.Duplicate => new AuthErrors.PermissionNameTaken(NameTaken()),
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.Duplicate duplicate) => new AuthErrors.PermissionNameTaken(NameTaken()))
+                .PassOn<PermissionCreateOutcome>();
 
         return newPermission.ToPermissionViewModel() with
         {

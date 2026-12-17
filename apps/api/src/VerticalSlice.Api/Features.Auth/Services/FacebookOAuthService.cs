@@ -63,12 +63,8 @@ public sealed class FacebookOAuthService(
             logger: logger,
             cancellationToken: cancellationToken);
 
-        if (error != null)
-            return error switch
-            {
-                AuthErrors.ProviderRejected rejected => rejected,
-                AuthErrors.ProviderUnavailable unavailable => unavailable,
-            };
+        if (error is { } failed)
+            return failed.PassOn<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>>();
 
         if (string.IsNullOrEmpty(profile.Id))
             return OAuthHttpAdapter.Malformed(Provider, logger, "Facebook's profile has no id.");
@@ -110,12 +106,8 @@ public sealed class FacebookOAuthService(
             refreshTokenIfNoneIssued: null,
             cancellationToken: cancellationToken);
 
-        if (error != null)
-            return error switch
-            {
-                AuthErrors.ProviderRejected rejected => rejected,
-                AuthErrors.ProviderUnavailable unavailable => unavailable,
-            };
+        if (error is { } failed)
+            return failed.PassOn<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>>();
 
         return tokens with { RefreshToken = tokens.AccessToken };
     }

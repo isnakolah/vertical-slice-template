@@ -104,15 +104,14 @@ public sealed class LoginWithEmailCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate => new AuthErrors.SessionNotSaved(Cause: null),
+        if (saveError is { } failed)
+            return failed
+                .Replace((PersistenceErrors.Duplicate duplicate) => new AuthErrors.SessionNotSaved(Cause: null))
                 // The refresh token's user was deleted since it was read: there's no account to sign in to.
-                PersistenceErrors.ReferenceMissing => new AuthErrors.InvalidCredentials(),
-                PersistenceErrors.Changed => new AuthErrors.SessionNotSaved(Cause: null),
-                PersistenceErrors.SaveFailed saveFailed => new AuthErrors.SessionNotSaved(saveFailed.Cause),
-            };
+                .Replace((PersistenceErrors.ReferenceMissing referenceMissing) => new AuthErrors.InvalidCredentials())
+                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.SessionNotSaved(Cause: null))
+                .Replace((PersistenceErrors.SaveFailed saveFailed) => new AuthErrors.SessionNotSaved(saveFailed.Cause))
+                .PassOn<LoginWithEmailOutcome>();
 
         await signInThrottle.ResetAsync(email, cancellationToken);
 

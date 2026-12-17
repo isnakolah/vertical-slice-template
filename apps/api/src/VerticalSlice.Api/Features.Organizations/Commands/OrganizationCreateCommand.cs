@@ -114,15 +114,11 @@ public sealed class OrganizationCreateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
+        if (saveError is { } failed)
+            return failed
                 // Another request took a slug or contact detail between the check above and this insert: the same 409.
-                PersistenceErrors.Duplicate duplicate => new OrganizationErrors.DetailsTaken(duplicate.FieldErrors),
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.Duplicate duplicate) => new OrganizationErrors.DetailsTaken(duplicate.FieldErrors))
+                .PassOn<OrganizationCreateOutcome>();
 
         return newOrganization.ToOrganizationViewModel();
     }

@@ -91,15 +91,9 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError is not null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                // An override was changed by another request since it was read: the version is the concurrency token.
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+        // Changed: an override was changed by another request since it was read; the version is the concurrency token.
+        if (saveError is { } failed)
+            return failed.PassOn<ToggleOrganizationFeatureOutcome>();
 
         // The save gave the version row a new token, so every server picks the change up at its next poll. Reloading
         // here applies it on this server from the next request.

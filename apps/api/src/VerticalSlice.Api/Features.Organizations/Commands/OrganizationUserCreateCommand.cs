@@ -125,15 +125,11 @@ public sealed class OrganizationUserCreateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
+        if (saveError is { } failed)
+            return failed
                 // Another request took one of these details between the checks above and this insert: the same 409.
-                PersistenceErrors.Duplicate duplicate => new OrganizationErrors.MemberDetailsTaken(duplicate.FieldErrors),
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.Duplicate duplicate) => new OrganizationErrors.MemberDetailsTaken(duplicate.FieldErrors))
+                .PassOn<OrganizationUserCreateOutcome>();
 
         return newOrganizationUser.ToOrganizationMemberViewModel();
     }

@@ -7,7 +7,7 @@ namespace VerticalSlice.Kernel;
 // It deconstructs Go-style, and the error half keeps its closed set of cases:
 //
 //     var (todo, error) = await query.FirstOrErrorAsync(...);   // error : TodoErrors.NotFound? (Errors<...>? for 2+)
-//     if (error is TodoErrors.NotFound) return error;   // for 2+: a switch naming each error, or PassOn when all go on unchanged
+//     if (error is TodoErrors.NotFound) return error;   // for 2+: failed.PassOn<...>(), after a Replace for each one answered differently
 //     todo.Title ...                                // no `!`
 //
 // Like Go, `todo` is typed as present and holds default when `error` is set. The compiler can't link two out

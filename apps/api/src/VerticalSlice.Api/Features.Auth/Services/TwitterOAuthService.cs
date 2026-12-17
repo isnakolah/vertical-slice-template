@@ -72,12 +72,8 @@ public sealed class TwitterOAuthService(
             logger: logger,
             cancellationToken: cancellationToken);
 
-        if (error != null)
-            return error switch
-            {
-                AuthErrors.ProviderRejected rejected => rejected,
-                AuthErrors.ProviderUnavailable unavailable => unavailable,
-            };
+        if (error is { } failed)
+            return failed.PassOn<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>>();
 
         if (response.Data is not { Id: { Length: > 0 } id } user)
             return OAuthHttpAdapter.Malformed(Provider, logger, "Twitter's profile has no id.");

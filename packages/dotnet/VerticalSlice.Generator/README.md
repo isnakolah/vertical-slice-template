@@ -19,7 +19,7 @@ Both compile the shared files `ErrorTypes.cs`, `StepApplicability.cs`, `TypeFact
 
 [`AppNamespace`](AppNamespace.cs) decides first which side of the kernel a compilation is on:
 
-- **In the kernel** only [`OutcomeArities`](OutcomeArities.cs) runs. It renders `Outcome<T, E1..En>` and `Errors<E1..En>` for 1 to `ErrorTypes.MaxErrors` errors, each union with its instance `PassOn<TOutcome>()`. Raise the limit by changing that one constant.
+- **In the kernel** only [`OutcomeArities`](OutcomeArities.cs) runs. It renders `Outcome<T, E1..En>` and `Errors<E1..En>` for 1 to `ErrorTypes.MaxErrors` errors, each `Errors` union with its instance `PassOn<TOutcome>()`, `Replace(...)` (which returns the kernel's `ErrorReplacements`) and `Error`. Raise the limit by changing that one constant.
 - **In an app** [`RegistrationsGenerator`](RegistrationsGenerator.cs), the entry point, does the rest, in the app's `RootNamespace`:
 
 | Piece | Writes | Reads |

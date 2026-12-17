@@ -141,12 +141,8 @@ internal static class OAuthTokenRequests
                 logger: logger,
                 cancellationToken: cancellationToken);
 
-            if (error != null)
-                return error switch
-                {
-                    AuthErrors.ProviderRejected rejected => rejected,
-                    AuthErrors.ProviderUnavailable unavailable => unavailable,
-                };
+            if (error is { } failed)
+                return failed.PassOn<Outcome<OAuthTokens, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>>();
 
             if (string.IsNullOrEmpty(response.AccessToken))
                 return OAuthHttpAdapter.Malformed(provider, logger, $"{provider}'s token response has no access_token.");

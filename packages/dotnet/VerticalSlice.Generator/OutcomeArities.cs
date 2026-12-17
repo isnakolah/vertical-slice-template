@@ -49,7 +49,7 @@ internal static class OutcomeArities
         code.Append("    /// The error as the caller's outcome, for passing every error of a step on unchanged:\n");
         code.Append("    /// <c>if (saveError is { } failed) return failed.PassOn&lt;TodoCreateOutcome&gt;();</c>. Analyzer rule ET0015\n");
         code.Append("    /// checks at build time that <typeparamref name=\"TOutcome\"/> lists every error here, or a kind it derives\n");
-        code.Append("    /// from, so it can't fail at run time. To answer one of them differently, switch over the errors instead.\n");
+        code.Append("    /// from, so it can't fail at run time. To answer some of them differently, start with <see cref=\"Replace\"/>.\n");
         code.Append("    /// </summary>\n");
         code.Append($"    public TOutcome PassOn<TOutcome>() where TOutcome : {Kernel}.IOutcomeFactory<TOutcome>\n");
         code.Append("    {\n");
@@ -61,6 +61,21 @@ internal static class OutcomeArities
         code.Append($"            default: throw {Kernel}.OutcomeGuard.Uninitialized();\n");
         code.Append("        }\n");
         code.Append("    }\n");
+        code.Append('\n');
+        code.Append("    /// <summary>\n");
+        code.Append("    /// Returns the error with an answer to give instead when it's of a given type, such as a concurrent deletion\n");
+        code.Append("    /// answered with the feature's not-found error. Chain more <c>Replace</c> calls, then end with <c>PassOn</c>.\n");
+        code.Append("    /// </summary>\n");
+        code.Append("    /// <typeparam name=\"TReplaced\">The error to answer differently, or a kind it derives from.</typeparam>\n");
+        code.Append("    /// <typeparam name=\"TAnswer\">The answer: one of the caller's errors, or its success value.</typeparam>\n");
+        code.Append("    /// <param name=\"replace\">A function that returns the answer for that error, such as <c>(PersistenceErrors.Changed changed) =&gt; new TodoErrors.NotFound(request.Id)</c>.</param>\n");
+        code.Append($"    public {Kernel}.ErrorReplacements Replace<TReplaced, TAnswer>(global::System.Func<TReplaced, TAnswer> replace)\n");
+        code.Append($"        where TReplaced : {Kernel}.Error\n");
+        code.Append("        where TAnswer : notnull =>\n");
+        code.Append($"        new {Kernel}.ErrorReplacements(Error).Replace(replace);\n");
+        code.Append('\n');
+        code.Append("    /// <summary>Gets the error as the type every error derives from, for code that only reports it, such as a log line.</summary>\n");
+        code.Append($"    public {Kernel}.Error Error => Value as {Kernel}.Error ?? throw {Kernel}.OutcomeGuard.Uninitialized();\n");
         code.Append("}\n");
     }
 

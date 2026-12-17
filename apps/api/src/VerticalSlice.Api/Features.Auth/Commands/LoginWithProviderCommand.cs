@@ -65,23 +65,15 @@ public sealed class LoginWithProviderCommandHandler(
             },
             cancellationToken: cancellationToken);
 
-        if (exchangeError != null)
-            return exchangeError switch
-            {
-                AuthErrors.ProviderRejected rejected => rejected,
-                AuthErrors.ProviderUnavailable unavailable => unavailable,
-            };
+        if (exchangeError is { } exchangeFailed)
+            return exchangeFailed.PassOn<LoginWithProviderOutcome>();
 
         (OAuthUserInfo profile, OAuthProviderErrors? profileError) = await providerService.GetProfileAsync(
             accessToken: providerTokens.AccessToken,
             cancellationToken: cancellationToken);
 
-        if (profileError != null)
-            return profileError switch
-            {
-                AuthErrors.ProviderRejected rejected => rejected,
-                AuthErrors.ProviderUnavailable unavailable => unavailable,
-            };
+        if (profileError is { } profileFailed)
+            return profileFailed.PassOn<LoginWithProviderOutcome>();
 
         if (profile.Email is not string email || string.IsNullOrWhiteSpace(email))
         {
@@ -93,27 +85,22 @@ public sealed class LoginWithProviderCommandHandler(
         (ApplicationUser user, Errors<AuthErrors.AccountInactive, AuthErrors.ProviderProfileIncomplete>? accountError) =
             await FindOrCreateAccountAsync(email: email, profile: profile, provider: request.Provider, cancellationToken: cancellationToken);
 
-        if (accountError != null)
-            return accountError switch
-            {
-                AuthErrors.AccountInactive inactive => inactive,
-                AuthErrors.ProviderProfileIncomplete incomplete => incomplete,
-            };
+        if (accountError is { } accountFailed)
+            return accountFailed.PassOn<LoginWithProviderOutcome>();
 
         // Saved with the account, when it's new, so a sign-in stores all of its session or none of it.
         IssuedRefreshToken refreshToken = refreshTokenService.IssueRefreshToken(user);
 
         SaveErrors? saveError = await context.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
+        if (saveError is { } failed)
+            return failed
                 // Another sign-in with the same email created the account first. Trying again signs in to it.
-                PersistenceErrors.Duplicate => new AuthErrors.SessionNotSaved(Cause: null),
-                PersistenceErrors.ReferenceMissing => new AuthErrors.SessionNotSaved(Cause: null),
-                PersistenceErrors.Changed => new AuthErrors.SessionNotSaved(Cause: null),
-                PersistenceErrors.SaveFailed saveFailed => new AuthErrors.SessionNotSaved(saveFailed.Cause),
-            };
+                .Replace((PersistenceErrors.Duplicate duplicate) => new AuthErrors.SessionNotSaved(Cause: null))
+                .Replace((PersistenceErrors.ReferenceMissing referenceMissing) => new AuthErrors.SessionNotSaved(Cause: null))
+                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.SessionNotSaved(Cause: null))
+                .Replace((PersistenceErrors.SaveFailed saveFailed) => new AuthErrors.SessionNotSaved(saveFailed.Cause))
+                .PassOn<LoginWithProviderOutcome>();
 
         // After the save, because a new account's ID is assigned by it.
         (IssuedAccessToken accessToken, AuthErrors.TokenSigningFailed? signError) = await tokenGenerator.GenerateUserTokenAsync(

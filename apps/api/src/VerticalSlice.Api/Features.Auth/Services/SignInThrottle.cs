@@ -112,13 +112,11 @@ public sealed class SignInThrottle(
     {
         (string stored, Errors<CacheErrors.Miss, CacheErrors.Unavailable>? error) = await cache.GetStringOrErrorAsync(Key(normalizedEmail), cancellationToken);
 
-        if (error != null)
-            return error switch
-            {
+        if (error is { } failed)
+            return failed
                 // Never failed, or forgotten since: a clean slate.
-                CacheErrors.Miss => State.None,
-                CacheErrors.Unavailable unavailable => unavailable,
-            };
+                .Replace((CacheErrors.Miss miss) => State.None)
+                .PassOn<Outcome<State, CacheErrors.Unavailable>>();
 
         return StateFrom(stored);
     }

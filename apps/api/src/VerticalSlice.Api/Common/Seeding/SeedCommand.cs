@@ -107,17 +107,9 @@ public static class SeedCommand
 
         SaveErrors? saveError = await seeder.SeedAsync(password);
 
-        if (saveError != null)
+        if (saveError is { } failed)
         {
-            Error failure = saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
-
-            Console.Error.WriteLine($"[seed] The database refused a save ({failure.Code}): {failure.Detail}. What was saved before it stays.");
+            Console.Error.WriteLine($"[seed] The database refused a save ({failed.Error.Code}): {failed.Error.Detail}. What was saved before it stays.");
             return false;
         }
 

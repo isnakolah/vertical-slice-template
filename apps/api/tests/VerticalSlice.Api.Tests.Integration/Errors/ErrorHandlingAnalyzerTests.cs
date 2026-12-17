@@ -312,6 +312,46 @@ public class ErrorHandlingAnalyzerTests
             diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain(missing);
     }
 
+    [Theory(DisplayName = "ET0015: after Replace, the outcome must list the errors left and every answer")]
+    [InlineData(".Replace((PersistenceErrors.Changed changed) => new TodoErrors.NotFound(default))", "Outcome<int, TodoErrors.NotFound>", null)]
+    [InlineData(".Replace((ConflictError conflict) => new TodoErrors.NotFound(default))", "Outcome<int, TodoErrors.NotFound>", null)] // A kind replaces every error of that kind.
+    [InlineData(".Replace((PersistenceErrors.Changed changed) => 0)", "Outcome<int, TodoErrors.NotFound>", null)] // A success answer.
+    [InlineData(".Replace((PersistenceErrors.Changed changed) => new RequestErrors.PreconditionFailed()).Replace((TodoErrors.NotFound notFound) => 0)", "Outcome<int, RequestErrors.PreconditionFailed>", null)]
+    [InlineData(".Replace((TodoErrors.NotFound notFound) => 0)", "Outcome<int, TodoErrors.NotFound>", "Changed")] // An error left over.
+    [InlineData(".Replace((PersistenceErrors.Changed changed) => new RequestErrors.PreconditionFailed())", "Outcome<int, TodoErrors.NotFound>", "PreconditionFailed")] // An answer not listed.
+    [InlineData(".Replace((PersistenceErrors.Changed changed) => \"gone\")", "Outcome<int, TodoErrors.NotFound>", "string")] // A success of another type.
+    public async Task PassOnAfterReplace_IsChecked(string replacements, string target, string? missing)
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static {{target}} Pass({{Errors}} errors) => errors{{replacements}}.PassOn<{{target}}>();
+            }
+            """);
+
+        if (missing is null)
+            diagnostics.Should().BeEmpty();
+        else
+            diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain(missing);
+    }
+
+    [Fact(DisplayName = "ET0015: replacements kept in a variable can't be checked, so PassOn on them is an error")]
+    public async Task PassOnReplacementsFromAVariable_IsET0015()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await ConsumerCompilation.Analyze($$"""
+            static class C
+            {
+                static Outcome<int, TodoErrors.NotFound> Pass({{Errors}} errors)
+                {
+                    ErrorReplacements replaced = errors.Replace((PersistenceErrors.Changed changed) => new TodoErrors.NotFound(default));
+                    return replaced.PassOn<Outcome<int, TodoErrors.NotFound>>();
+                }
+            }
+            """);
+
+        diagnostics.Should().ContainSingle().Which.GetMessage().Should().Contain("one expression");
+    }
+
     private static string PassOnMethod(string target) => $$"""
         static class C
         {

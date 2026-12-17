@@ -63,17 +63,9 @@ public static class SystemAdminCommand
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(CancellationToken.None);
 
-        if (saveError != null)
+        if (saveError is { } failed)
         {
-            Error failure = saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-                PersistenceErrors.Changed changed => changed,
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
-
-            Console.Error.WriteLine($"{email} wasn't changed ({failure.Code}): {failure.Detail}");
+            Console.Error.WriteLine($"{email} wasn't changed ({failed.Error.Code}): {failed.Error.Detail}");
             return 1;
         }
 

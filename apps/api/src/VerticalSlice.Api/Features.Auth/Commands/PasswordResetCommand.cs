@@ -64,15 +64,13 @@ public sealed class PasswordResetCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate => new AuthErrors.ResetTokenInvalid(),
+        if (saveError is { } failed)
+            return failed
+                .Replace((PersistenceErrors.Duplicate duplicate) => new AuthErrors.ResetTokenInvalid())
                 // The user was deleted, or the token redeemed by another request, since it was read.
-                PersistenceErrors.ReferenceMissing => new AuthErrors.ResetTokenInvalid(),
-                PersistenceErrors.Changed => new AuthErrors.ResetTokenInvalid(),
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.ReferenceMissing referenceMissing) => new AuthErrors.ResetTokenInvalid())
+                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.ResetTokenInvalid())
+                .PassOn<PasswordResetOutcome>();
 
         // After the save: a lockout lifted for a password that didn't change would only help a guesser.
         await signInThrottle.ResetAsync(user.NormalizedEmail, cancellationToken);

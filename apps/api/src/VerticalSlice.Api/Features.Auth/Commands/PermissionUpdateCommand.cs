@@ -54,15 +54,11 @@ public sealed class PermissionUpdateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate duplicate => duplicate,
-                PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
+        if (saveError is { } failed)
+            return failed
                 // Changed or deleted by another request since the read.
-                PersistenceErrors.Changed => new AuthErrors.PermissionNotFound(request.Id),
-                PersistenceErrors.SaveFailed saveFailed => saveFailed,
-            };
+                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.PermissionNotFound(request.Id))
+                .PassOn<PermissionUpdateOutcome>();
 
         return permission.ToPermissionViewModel();
     }

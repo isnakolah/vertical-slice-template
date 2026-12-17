@@ -67,12 +67,8 @@ public sealed class InstagramOAuthService(
             logger: logger,
             cancellationToken: cancellationToken);
 
-        if (error != null)
-            return error switch
-            {
-                AuthErrors.ProviderRejected rejected => rejected,
-                AuthErrors.ProviderUnavailable unavailable => unavailable,
-            };
+        if (error is { } failed)
+            return failed.PassOn<Outcome<OAuthUserInfo, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>>();
 
         if (string.IsNullOrEmpty(profile.Id))
             return OAuthHttpAdapter.Malformed(Provider, logger, "Instagram's profile has no id.");

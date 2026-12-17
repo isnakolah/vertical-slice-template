@@ -12,18 +12,12 @@ internal static class EmailNotSentLogging
     {
         public void LogEmailNotSent(SendEmailErrors? error, string purpose, ApplicationUserId userId)
         {
-            if (error == null)
+            if (error is not { } failed)
                 return;
 
-            Error specific = error switch
-            {
-                EmailErrors.RecipientInvalid recipientInvalid => recipientInvalid,
-                EmailErrors.SubjectMissing subjectMissing => subjectMissing,
-                EmailErrors.NotConfigured notConfigured => notConfigured,
-                EmailErrors.SendFailed sendFailed => sendFailed,
-            };
+            Error specific = failed.Error;
 
-            Exception? cause = specific is EmailErrors.SendFailed failed ? failed.Cause : null;
+            Exception? cause = specific is EmailErrors.SendFailed sendFailed ? sendFailed.Cause : null;
 
             logger.LogError(cause, "{Purpose} for user {UserId} wasn't sent: {ErrorCode}", purpose, userId, specific.Code);
         }

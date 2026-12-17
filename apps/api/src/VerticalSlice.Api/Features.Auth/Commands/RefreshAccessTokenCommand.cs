@@ -41,6 +41,7 @@ public sealed class RefreshAccessTokenCommandHandler(
             token: request.RefreshTokenRequest.RefreshToken,
             cancellationToken: cancellationToken);
 
+        // A switch, not Replace: ending a reused session awaits, and a Replace answer can't.
         if (error != null)
             return error switch
             {
@@ -57,15 +58,14 @@ public sealed class RefreshAccessTokenCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
-        if (saveError != null)
-            return saveError switch
-            {
-                PersistenceErrors.Duplicate => new AuthErrors.SessionNotSaved(Cause: null),
+        if (saveError is { } failed)
+            return failed
+                .Replace((PersistenceErrors.Duplicate duplicate) => new AuthErrors.SessionNotSaved(Cause: null))
                 // The user, or the refresh token being rotated, was deleted since it was read.
-                PersistenceErrors.ReferenceMissing => new AuthErrors.RefreshTokenInvalid(),
-                PersistenceErrors.Changed => new AuthErrors.RefreshTokenInvalid(),
-                PersistenceErrors.SaveFailed saveFailed => new AuthErrors.SessionNotSaved(saveFailed.Cause),
-            };
+                .Replace((PersistenceErrors.ReferenceMissing referenceMissing) => new AuthErrors.RefreshTokenInvalid())
+                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.RefreshTokenInvalid())
+                .Replace((PersistenceErrors.SaveFailed saveFailed) => new AuthErrors.SessionNotSaved(saveFailed.Cause))
+                .PassOn<RefreshAccessTokenOutcome>();
 
         return LoginResponseDTO.For(rotated.User, accessToken, rotated.Replacement);
     }

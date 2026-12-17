@@ -107,14 +107,16 @@ The handler's own declaration can't use the alias, because the generator needs t
 - Naming an error the step can't return is **CS8121**.
 - ET0006 accepts a type check only when it covers every error `error` can hold. When the step gains an error, `error` becomes `Errors<...>?`, the check no longer covers it, and that line fails with **ET0006** until the handler decides what to do with the new one.
 
-A step with several errors can't be covered by one type. Check `!= null` and pass them on with a switch that names each one; it breaks with **CS8509**, naming the new case:
+A step with several errors can't be covered by one type. Pass them on with `PassOn`, with a `Replace` before it for each one that needs a different answer (see [Database errors](#database-errors) below); **ET0015** names any error the outcome doesn't list, including one the step gains later:
 
 ```csharp
 (User user, Errors<UserErrors.NameRequired, UserErrors.EmailInvalid>? error) = User.Create(...);
 
-if (error != null)
-    return error switch { UserErrors.NameRequired nameRequired => nameRequired, UserErrors.EmailInvalid emailInvalid => emailInvalid };
+if (error is { } failed)
+    return failed.PassOn<UserCreateOutcome>();
 ```
+
+Write a switch that names each error only when an answer has to await something, which a `Replace` lambda can't, as `RefreshAccessTokenCommand` does for a reused refresh token. A new error breaks it with **CS8509**, naming the new case.
 
 Only the first deconstruction in a method can be called `error` (C# won't declare a name twice), so name later ones after their step: `(IssuedAccessToken accessToken, AuthErrors.TokenSigningFailed? signError) = await tokenGeneratorService.GenerateUserTokenAsync(...);` (`LoginWithEmailCommand`). Naming the one error of a single-error outcome in a switch isn't an ET0001 catch-all either: the arm stops covering the input as soon as a second error is added.
 
@@ -139,28 +141,26 @@ Write explicit types everywhere, outcome deconstructions included (`.editorconfi
 | `PersistenceErrors.ReferenceMissing` | a foreign key refuses it: the row it refers to doesn't exist, or was deleted in between |
 | `PersistenceErrors.Changed` | a row it changes was changed or deleted since it was read. An `IVersioned` entity's `Version` is its concurrency token, so another request's update in between causes it too; on an entity without one only a deletion does, and handlers usually answer with their not-found error |
 
-A handler passes each one on, listing it in its outcome, or swaps in its feature's error where the client needs a specific code. When it passes every one on unchanged, `PassOn` says so in one line, and **ET0015** fails the build if the outcome doesn't list each error:
+A save's errors always end in `PassOn`. When the handler passes every one on unchanged, that's one line, and **ET0015** fails the build if the outcome doesn't list each error:
 
 ```csharp
 if (saveError is { } failed)
     return failed.PassOn<TodoCompleteOutcome>();
 ```
 
-`PassOn` works on any `Errors<...>`, not only a save's. When one error needs a different answer, write the switch that names each one instead; that's where the swap happens:
+Where the client needs a specific answer, put a `Replace` before `PassOn` for each error that gets one. Its lambda names the error by its parameter's type and returns the answer: one of the feature's errors, or the success value. The errors no `Replace` names are passed on unchanged:
 
 ```csharp
-SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
-
-if (saveError != null)
-    return saveError switch
-    {
-        // A lost race answers like the pre-check: 409, organization.details_taken, the field named
-        PersistenceErrors.Duplicate duplicate => new OrganizationErrors.DetailsTaken(duplicate.FieldErrors),
-        PersistenceErrors.ReferenceMissing referenceMissing => referenceMissing,
-        PersistenceErrors.Changed changed => changed,
-        PersistenceErrors.SaveFailed saveFailed => saveFailed,
-    };
+if (saveError is { } failed)
+    return failed
+        // A lost race answers like the pre-check: 409, organization.details_taken, the field named.
+        .Replace((PersistenceErrors.Duplicate duplicate) => new OrganizationErrors.DetailsTaken(duplicate.FieldErrors))
+        // Deleted by someone else in between: answer as if it were never there.
+        .Replace((PersistenceErrors.Changed changed) => new OrganizationErrors.NotFound(request.Id))
+        .PassOn<OrganizationUpdateOutcome>();
 ```
+
+ET0015 reads the whole expression: the outcome must list every error left and every answer, so keep the `Replace` calls and `PassOn` together. Code with no outcome to return, such as a startup task that only logs the failure, reads `failed.Error`, the error as the `Error` every one derives from. `Replace` and `PassOn` work on any `Errors<...>`, not only a save's.
 
 Anything else the database refuses, such as a lost connection or a value too long for its column, is `PersistenceErrors.SaveFailed`: a 500. SQLite doesn't check a column's length, so validate lengths on the request. The in-memory database used in development and tests enforces no unique indexes or foreign keys, so these only happen on a real database.
 
@@ -268,7 +268,7 @@ An endpoint filter that can answer instead of the handler returns the error's `T
 | Match a whole kind (`NotFoundError`) in a switch over an operation's errors | **ET0003** | that arm |
 | Declare an error outside a `static class XxxErrors` | **ET0004** (warning, so an error here) | the record |
 | `(T value, _) = ...`, or read `value` before checking the error | **ET0006** | the deconstruction |
-| `errors.PassOn<TOutcome>()` where `TOutcome` lists neither an error in `errors` nor its kind (also after adding an error to the step) | **ET0015**, naming the error | the call |
+| `errors.PassOn<TOutcome>()`, or `errors.Replace(...)...PassOn<TOutcome>()`, where `TOutcome` lists neither an error left in `errors` (or its kind) nor a `Replace` answer (also after adding an error to the step) | **ET0015**, naming the error | the call |
 | Derive an error kind outside this assembly | **CS9382** | the record |
 | Instantiate a kind (`new NotFoundError(...)`) | **CS0144** | the `new` |
 | Give a routed plain request no outcome handler, or two | **ELG006** | the request |
@@ -296,7 +296,7 @@ ET0005 belonged to an earlier attribute-based design and is retired; don't reuse
 | OpenAPI descriptions and per-status `code` enums | `OpenApi/ErrorResponsesOperationFilter.cs` |
 | `Outcome`/`Errors` unions (post-initialization output) | `packages/dotnet/VerticalSlice.Generator/OutcomeArities.cs` |
 | ET0001–ET0006, ET0015 | `packages/dotnet/VerticalSlice.Generator/ErrorHandlingAnalyzer.cs` |
-| `PassOn` (on every `Errors<...>`) | `packages/dotnet/VerticalSlice.Generator/OutcomeArities.cs` |
+| `PassOn`, `Replace` and `Error` (on every `Errors<...>`) | `packages/dotnet/VerticalSlice.Generator/OutcomeArities.cs`; `ErrorReplacements.cs` |
 | ET0007–ET0013 | `packages/dotnet/VerticalSlice.Generator/ErrorsAsValuesAnalyzer.cs` |
 | ET0014 | `packages/dotnet/VerticalSlice.Generator/AccessDeclarationAnalyzer.cs` |
 | `[ErrorAdapter]`, `[FailsWith]`, `OutcomeFailure` | `Errors/` |
