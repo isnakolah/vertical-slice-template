@@ -8,6 +8,7 @@ GET /api/v1/organizations/{id} GetOrganizationByIdQuery
 GET /api/v1/organizations/{organizationId}/members OrganizationMemberGetListQuery
 GET /api/v1/permissions/types PermissionTypesQuery
 GET /api/v1/permissions/{id} PermissionGetByIdQuery
+GET /api/v1/roles RoleGetListQuery
 GET /api/v1/roles/{id} RoleGetByIdQuery
 GET /api/v1/todos TodoGetListQuery
 GET /api/v1/todos/{id} TodoGetByIdQuery

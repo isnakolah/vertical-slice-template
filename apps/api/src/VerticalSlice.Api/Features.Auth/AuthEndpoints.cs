@@ -216,6 +216,22 @@ internal static class AuthEndpoints
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
                 .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
+            // GET api/v1/roles, from Routes.Roles.Collection
+            endpoints.MapGet("api/v1/roles", static async (
+                    [FromServices] IRequestPipeline<RoleGetListQuery, Outcome<Page<RoleViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] RoleGetListQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("RoleGetListQuery")
+                .WithSummary("List roles")
+                .WithDescription("Returns a page of the roles you can see (those of the organizations you're an active member of; every role, for a system admin) as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by active and by q, which matches the start of a role's name, ignoring case. sort is name or createdAt, with a leading '-' for descending (default name). limit is at least 1 (default 20); more than 100 is lowered to 100.")
+                .DescribesParameter("active", "true for active roles only, false for inactive ones only. Leave it out for both.")
+                .RequireAuthorization()
+                .AddEndpointFilter<UnknownQueryParametersFilter<RoleGetListQuery>>()
+                .AddEndpointFilter<ValidationFilter<RoleGetListQuery>>()
+                .Produces<Page<RoleViewModel>>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<Page<RoleViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid));
+
             // POST api/v1/roles, from Routes.Roles.Collection
             endpoints.MapPost("api/v1/roles", static async (
                     [FromServices] IRequestPipeline<RoleCreateCommand, Outcome<RoleViewModel, AuthErrors.OrganizationNotFound, AuthErrors.RoleNameTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
