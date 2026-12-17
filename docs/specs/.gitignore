@@ -1,0 +1,4 @@
+# Files TLC writes beside a spec when it finds a failing trace.
+*_TTrace_*.tla
+*_TTrace_*.bin
+states/
