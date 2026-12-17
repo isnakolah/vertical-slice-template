@@ -120,6 +120,12 @@ public sealed class RequestPromises<TRequest>
     public IReadOnlyList<Type> Refusals { get; private set; } = [];
 
     /// <summary>
+    /// Gets the error a <see cref="RequestEffect.Deletes"/> request gets about an entity already deleted, when it isn't
+    /// <see cref="NotFound"/>; <see langword="null"/> when it is.
+    /// </summary>
+    public Type? Gone { get; private set; }
+
+    /// <summary>
     /// Gets the decision or the factory: for <see cref="RequestEffect.Decides"/> and <see cref="RequestEffect.ReadsIf"/>,
     /// <c>Func&lt;TEntity, TRequest, RequestCaller, object?&gt;</c>; for <see cref="RequestEffect.Creates"/>,
     /// <c>Func&lt;TRequest, RequestCaller, TNew&gt;</c>, or with the subject first when there is one.
@@ -230,7 +236,9 @@ public sealed class RequestPromises<TRequest>
             RequestEffect.Lists => $"lists each {Noun(Result!)} seen by {Describe(SeenBy, "and")}",
             RequestEffect.Decides => $"answers as the {Noun(Subject!)} decides, and saves what it decided",
             RequestEffect.Creates => $"creates {WithArticle(Result!)}",
-            RequestEffect.Deletes => $"deletes the {Noun(Subject!)}",
+            RequestEffect.Deletes => Gone is null
+                ? $"deletes the {Noun(Subject!)}"
+                : $"deletes the {Noun(Subject!)}; once deleted, gets {OutcomeHttpExtensions.CodeOf(Gone)}",
             RequestEffect.Leaves => $"leaves exactly one {Noun(Result!)} {LeavesDescription}",
             RequestEffect.Answers => "succeeds for any input",
             RequestEffect.Refuses => $"refuses an unknown input with {string.Join(" or ", Refusals.Select(OutcomeHttpExtensions.CodeOf))}, changing nothing",
@@ -250,6 +258,8 @@ public sealed class RequestPromises<TRequest>
         Result = result;
         Rule = rule;
     }
+
+    internal void SetGone(Type gone) => Gone = gone;
 
     // From the nearest to the furthest: "that user, members of its organization and system admins".
     private static readonly (Audience Value, string Words)[] AudienceWords =
@@ -335,6 +345,18 @@ public sealed class SubjectPromises<TRequest, TEntity>(RequestPromises<TRequest>
 
     /// <summary>States that the request deletes the entity.</summary>
     public void Deletes() => promises.Set(RequestEffect.Deletes, result: null, rule: null);
+
+    /// <summary>States that the request deletes the entity, and the error it answers once the entity is deleted.</summary>
+    /// <typeparam name="TGone">The error, such as <c>OrganizationErrors.MemberNotFound</c>.</typeparam>
+    /// <remarks>
+    /// For a route that names the entity inside another one, such as a membership inside an organization: a caller who
+    /// can't see the outer one gets the subject's not-found error, but a second delete of the inner one gets this.
+    /// </remarks>
+    public void Deletes<TGone>() where TGone : Error
+    {
+        Deletes();
+        promises.SetGone(typeof(TGone));
+    }
 
     /// <summary>States that the request creates an entity that belongs to this one, as a factory makes it.</summary>
     /// <typeparam name="TNew">The entity created.</typeparam>

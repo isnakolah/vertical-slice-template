@@ -38,4 +38,18 @@ public static class OrganizationErrors
     {
         public override string Detail => FieldErrors.Summary("already in use, by this member or another user", "Change");
     }
+
+    /// <summary>The organization has no membership with the ID, or it was removed.</summary>
+    public sealed record MemberNotFound(OrganizationUserId MemberId, OrganizationId OrganizationId)
+        : NotFoundError(Prefix + "member_not_found", "Member not found in the organization")
+    {
+        public override string Detail => $"Organization '{OrganizationId}' has no member with id '{MemberId}'. It may have been removed already.";
+    }
+
+    /// <summary>The membership is the organization's only active admin, and removing it would leave nobody to manage it.</summary>
+    public sealed record LastAdmin(OrganizationId OrganizationId)
+        : ConflictError(Prefix + "last_admin", "The organization's last admin can't be removed")
+    {
+        public override string Detail => $"This member is the only active admin of organization '{OrganizationId}'. Make someone else an admin first.";
+    }
 }

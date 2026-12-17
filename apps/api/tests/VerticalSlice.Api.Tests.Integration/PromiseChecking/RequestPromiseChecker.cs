@@ -113,8 +113,8 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         PromiseWorld world = await PromiseWorld.CreateAsync(host);
         WorldPerson caller = world.Callers[callerIndex];
         object? subjectId = @case.Subject is null ? null : await ArrangeAsync(world, @case.Subject);
-        TRequest request = Build(world, subjectId, @case.Arguments);
         object? before = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
+        TRequest request = Build(world, subjectId, before, @case.Arguments);
 
         Expected expected = await PredictAsync(world, caller, before, request);
 
@@ -203,8 +203,8 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         PromiseWorld world = await PromiseWorld.CreateAsync(host);
         WorldPerson caller = world.Callers[callerIndex];
         object? subjectId = @case.Subject is null ? null : await ArrangeAsync(world, @case.Subject);
-        TRequest request = Build(world, subjectId, @case.Arguments);
         object? before = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
+        TRequest request = Build(world, subjectId, before, @case.Arguments);
         Expected expected = await PredictAsync(world, caller, before, request);
 
         string[] caseIds = [Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N")];
@@ -223,7 +223,8 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
             bool Acceptable((int Status, string? Code) answer) =>
                 answer.Status == Endpoint.Success
                 || (answer.Status == 409 && (answer.Code == Code(typeof(PersistenceErrors.Changed)) || answer.Code == Code(typeof(PersistenceErrors.Duplicate))))
-                || (expected.Deleted && answer.Code == Code(Declared.NotFound!));
+                || (expected.Deleted && answer.Code == Code(Declared.NotFound!))
+                || (expected.Deleted && Declared.Gone is { } gone && answer.Code == Code(gone));
 
             if (!answers.All(Acceptable) || !answers.Any(answer => answer.Status == Endpoint.Success))
             {
@@ -335,7 +336,9 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
     }
 
     // The request as the handler gets it: the route's IDs, the generated body, and every other member at its default.
-    private static TRequest Build(PromiseWorld world, object? subjectId, object?[] arguments)
+    // A route value that isn't the subject's ID but one of its own members, such as the OrganizationId of a membership
+    // the route names inside its organization, is taken from the subject.
+    private static TRequest Build(PromiseWorld world, object? subjectId, object? subject, object?[] arguments)
     {
         bool subjectUsed = false;
 
@@ -352,6 +355,10 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
                 subjectUsed = true;
                 return subjectId;
             }
+
+            if (subject?.GetType().GetProperty(parameter.Name!, BindingFlags.Instance | BindingFlags.Public | BindingFlags.IgnoreCase) is { } own
+                && own.PropertyType == parameter.ParameterType)
+                return own.GetValue(subject);
 
             if (parameter.ParameterType == typeof(FeatureId))
                 return world.Feature;

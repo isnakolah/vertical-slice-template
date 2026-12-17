@@ -89,6 +89,17 @@ internal static class OrganizationsEndpoints
                 .Produces<OrganizationMemberViewModel>(StatusCodes.Status201Created)
                 .ProducesErrors<Outcome<OrganizationMemberViewModel, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RoleNotFound, OrganizationErrors.MemberDetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
+            // DELETE api/v1/organizations/{organizationId}/members/{memberId}, from Routes.Organizations.Member
+            endpoints.MapDelete("api/v1/organizations/{organizationId}/members/{memberId}", static async (
+                    [FromServices] IRequestPipeline<OrganizationMemberDeleteCommand, Outcome<Done, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.MemberNotFound, OrganizationErrors.LastAdmin, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] OrganizationMemberDeleteCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static _ => TypedResults.NoContent()))
+                .WithName("OrganizationMemberDeleteCommand")
+                .WithSummary("Remove a member from an organization")
+                .WithDescription("Soft-deletes the membership memberId, the id the member list shows, and takes away the member's roles in the organization. They lose access to it at once, even with an access token issued before; their account and their other memberships stay. Needs an admin of the organization, or a system admin: another member gets a 403, and anyone else a 404, as for an organization that doesn't exist. A membership that's already removed is a 404: a client retrying after a timeout should treat that as gone. The organization's only active admin can't be removed: 409.")
+                .RequireAuthorization()
+                .ProducesErrors<Outcome<Done, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.MemberNotFound, OrganizationErrors.LastAdmin, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed));
+
             return app;
         }
     }

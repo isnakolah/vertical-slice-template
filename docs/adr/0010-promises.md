@@ -14,7 +14,7 @@ Agents that build on this template change many endpoints at once. They need one 
 
 - what the route is about, and who can see it (`About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)`); anyone else gets that error, as if it didn't exist;
 - who may send it (`Allows(...)`); anyone else who can see it gets 403;
-- what it does: `Reads`, `ReadsIf`, `Lists`, `Decides` (with the entity method that decides), `Creates` (with the factory that makes the new entity), `Deletes`, `Leaves` (exactly one row matching the request, in the state it says: an upsert such as a feature toggle), `Answers` (succeeds for any input), or `Refuses` (a guessed secret gets only one error).
+- what it does: `Reads`, `ReadsIf`, `Lists`, `Decides` (with the entity method that decides), `Creates` (with the factory that makes the new entity), `Deletes` (or `Deletes<TGone>()` when deleting it again gets an error other than the subject's not-found, as removing a membership gets `organization.member_not_found` while a stranger gets `organization.not_found`), `Leaves` (exactly one row matching the request, in the state it says: an upsert such as a feature toggle), `Answers` (succeeds for any input), or `Refuses` (a guessed secret gets only one error).
 
 A promise that needs a saved entity, such as the organization a new role goes into, reads it with `caller.Find<Organization>(id)`; outside the tests it throws.
 
@@ -25,7 +25,9 @@ public static void Promises(RequestPromises<TodoCompleteCommand> promises) => pr
     .Decides((todo, request, caller) => todo.Complete(caller.Now));
 ```
 
-Nothing calls `Promises` in production. `RequestPromisesTests` fails for a routed request that doesn't implement it.
+Nothing calls `Promises` in production. A routed request that doesn't implement it fails the build (`ELG028`), and `RequestPromisesTests` fails too.
+
+A route value that isn't the subject's ID, such as the `organizationId` of `/organizations/{organizationId}/members/{memberId}`, is taken from the subject's member of the same name.
 
 **Entities state their own promises.** An entity that implements `IHasPromises<T>` (in a `<Entity>.Promises.cs` partial beside it) says what is always true (`Always`), what stays true once it happens (`Once(...).ThenAlways(...)`), and what each method guarantees (`When` blocks using `Promise`, `Given`, `Snapshot` and `Unchanged` from `PromiseStatements`).
 

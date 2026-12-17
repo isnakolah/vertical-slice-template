@@ -51,6 +51,10 @@ internal static class ConsumerCompilation
     public static Task<ImmutableArray<Diagnostic>> AnalyzeFeatureKeys(string source) =>
         AnalyzeCompilation(Create(Usings + source, withApp: true), new FeatureKeyAnalyzer());
 
+    /// <summary>The <see cref="RequestRouteAnalyzer"/>'s diagnostics for the snippet, compiled against the app.</summary>
+    public static Task<ImmutableArray<Diagnostic>> AnalyzeRoutes(string source) =>
+        AnalyzeCompilation(Create(Usings + source, withApp: true), new RequestRouteAnalyzer());
+
     /// <summary>
     /// The findings as the text a snapshot test approves: one line per diagnostic, in source order, so a change to
     /// which rule fires, where, or what it tells the developer is a diff to review.

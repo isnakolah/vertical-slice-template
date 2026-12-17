@@ -31,6 +31,7 @@ internal static class Subjects
         : entity == typeof(Role) ? Roles
         : entity == typeof(Permission) ? Permissions
         : entity == typeof(Feature) ? Features
+        : entity == typeof(OrganizationUser) ? Memberships
         : throw new NotSupportedException(
             $"There's no generator of {entity.Name}s for request promises: add one to {nameof(Subjects)}.");
 
@@ -131,6 +132,51 @@ internal static class Subjects
 
             return feature.Id;
         }));
+
+    // Memberships of every kind a request can be about: a member, a pending one, an admin, in each organization. Each
+    // leaves an active admin behind, so removing it is allowed: removing an organization's last admin is a 409, which
+    // the example tests (OrganizationMemberDeleteCommandTests) check.
+    private static Gen<SubjectSpec> Memberships { get; } = Gen.Int[0, 4].Select(kind => kind switch
+    {
+        0 => new SubjectSpec("Bob's membership of Acme", (world, db) => MembershipOfAsync(db, world.Organizations[0].Id, world.People[1].Id)),
+        1 => new SubjectSpec("Pete's pending membership of Acme", (world, db) => MembershipOfAsync(db, world.Organizations[0].Id, world.People[2].Id)),
+        2 => new SubjectSpec("Ada's admin membership of Acme, with a second admin", async (world, db) =>
+        {
+            await AddMemberAsync(world, db, organization: 0, active: true, admin: true);
+            return await MembershipOfAsync(db, world.Organizations[0].Id, world.People[0].Id);
+        }),
+        3 => new SubjectSpec("a new member of Globex", (world, db) => AddMemberAsync(world, db, organization: 1, active: true, admin: false)),
+        _ => new SubjectSpec("a new pending member of Initech", (world, db) => AddMemberAsync(world, db, organization: 2, active: false, admin: false)),
+    });
+
+    private static async Task<object> MembershipOfAsync(ApplicationDbContext db, OrganizationId organization, ApplicationUserId user) =>
+        await db.Set<OrganizationUser>()
+            .IgnoreQueryFilters()
+            .Where(membership => membership.OrganizationId == organization && membership.UserId == user)
+            .Select(membership => membership.Id)
+            .SingleAsync();
+
+    private static async Task<object> AddMemberAsync(PromiseWorld world, ApplicationDbContext db, int organization, bool active, bool admin)
+    {
+        OrganizationId organizationId = world.Organizations[organization].Id;
+        Organization owner = await db.Set<Organization>().IgnoreQueryFilters().SingleAsync(existing => existing.Id == organizationId);
+        string tag = world.Unique();
+        ApplicationUser user = ApplicationUser.Create("New", "Member", $"{tag}@promises.example", PromiseWorld.UniquePhone(), passwordHash: "unused");
+        OrganizationUser membership = OrganizationUser.Create(user, owner, $"{tag}@{OrganizationNames[organization].ToLowerInvariant()}.example", PromiseWorld.UniquePhone());
+
+        if (active)
+        {
+            user.Activate();
+            membership.Activate();
+        }
+
+        membership.IsAdmin = admin;
+
+        db.Add(membership);
+        await db.SaveChangesAsync();
+
+        return membership.Id;
+    }
 
     /// <summary>Returns the organizations an entity belongs to, as audiences mean it.</summary>
     /// <param name="world">The world it's in.</param>

@@ -77,13 +77,18 @@ public sealed class ApplicationDbContext(
     /// <inheritdoc/>
     public void RemoveRange<T>(IEnumerable<T> entities) where T : IBaseEntity
     {
-        base.RemoveRange(entities);
+        // One at a time, as AddRange: T isn't a class, so base.RemoveRange(entities) would bind to its params object[]
+        // and take the whole collection for a single entity.
+        foreach (T entity in entities)
+        {
+            base.Remove(entity);
+        }
     }
 
     /// <inheritdoc/>
     public void RemoveRange<T>(params T[] entities) where T : IBaseEntity
     {
-        base.RemoveRange(entities);
+        RemoveRange((IEnumerable<T>)entities);
     }
 
     /// <inheritdoc/>

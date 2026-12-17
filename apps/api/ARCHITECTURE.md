@@ -260,6 +260,9 @@ Build diagnostics replace the old startup checks:
 - `ELG023` (error, from the endpoint writer): none of a feature's requests is in a `Features.<Feature>` folder, so its `<Feature>Endpoints.cs` has nowhere to go. Move them there; nothing is written until it's fixed.
 - `ELG024` (error, an analyzer): a `[FeatureFlag]` key isn't a `const` declared in `FeatureKeys` (or a class nested in it). Add the key to `Features.<Feature>/FeatureKeys.cs` and name that constant.
 - `ELG025` (error, from the endpoint writer): a routed request's OpenAPI text is missing or can't be published: no `<summary>` or `<remarks>`, a comment below the attributes or with an unescaped `<`, text in both the comment and the route attribute, a `<param>` that matches no parameter, or a link to something clients have no name for. The message says which. Nothing is written until it's fixed.
+- `ELG026` (error, an analyzer): a routed request's route and its `[FromRoute]` members disagree: a `{value}` in the route no member takes, or a `[FromRoute]` member the route has no value for. Usually the request names another endpoint's route constant, such as a `Location`.
+- `ELG027` (error, an analyzer): two requests answer the same method and route (route values count as the same whatever they're called), so a call would match both. Give one its own route.
+- `ELG028` (error, an analyzer): a routed request doesn't implement `IHasRequestPromises<TSelf>` (`docs/adr/0010-promises.md`). Only checked in an app that declares the interface in a namespace around its requests.
 
 `GeneratedRegistrationsTests` scans the assembly with reflection and fails if the generated code misses anything.
 

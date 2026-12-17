@@ -60,6 +60,7 @@
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\ErrorsAsValuesAnalyzer.cs" Link="Generator\ErrorsAsValuesAnalyzer.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\AccessDeclarationAnalyzer.cs" Link="Generator\AccessDeclarationAnalyzer.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\FeatureKeyAnalyzer.cs" Link="Generator\FeatureKeyAnalyzer.cs" />
+        <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\RequestRouteAnalyzer.cs" Link="Generator\RequestRouteAnalyzer.cs" />
     </ItemGroup>
 
     <ItemGroup>

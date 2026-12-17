@@ -339,7 +339,8 @@ namespace VerticalSlice.Generator
         /// <summary>The attribute that gives a request type its route, if it has one.</summary>
         public static AttributeData? FindRouteAttribute(INamedTypeSymbol type) => FindAttribute(type, RouteAttributes);
 
-        private static RouteFacts? ReadRoute(INamedTypeSymbol type)
+        /// <summary>The HTTP method and route template a request type's route attribute gives it, if it has one.</summary>
+        internal static RouteFacts? ReadRoute(INamedTypeSymbol type)
         {
             AttributeData? attribute = FindRouteAttribute(type);
 
