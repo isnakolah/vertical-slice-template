@@ -182,13 +182,23 @@ if (SystemAdminCommand.IsRequested(args))
     return;
 }
 
+// `dotnet run -- seed large`: fills the database with made-up organizations, people and todos, and exits.
+if (SeedCommand.IsRequested(args))
+{
+    Environment.ExitCode = await SeedCommand.RunAsync(args, builder.Configuration, app.Environment, app.Services);
+    return;
+}
+
 Console.WriteLine("[startup] Syncing feature registry");
 await app.UseFeatureManagementConfiguration();
 Console.WriteLine("[startup] Feature registry sync completed");
 
 // Only for the in-memory database, which the command above can't reach: it lives and dies with this process.
 if (useInMemoryDatabase)
+{
     await SystemAdminCommand.SeedForInMemoryDatabaseAsync(builder.Configuration, app.Services);
+    await SeedCommand.SeedForInMemoryDatabaseAsync(builder.Configuration, app.Services);
+}
 
 if (app.Environment.IsDevelopment())
 {

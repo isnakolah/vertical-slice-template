@@ -81,6 +81,7 @@ pkill -f "dotnet.*VerticalSlice.Api"
   - `Mappings/` - `GeneratedMappings.cs`, written by the endpoint writer
   - `Persistence/` - `ApplicationDbContext`, the EF adapters (`FirstOrErrorAsync`, `SaveChangesOrErrorAsync`), `PersistenceErrors`, query filters and migrations
   - `Pipeline/` - `PipelineConfiguration.cs` (which filters and steps run), the filters and steps themselves, request logging, and the written `EndpointMappings.cs`
+  - `Seeding/` - the `seed` command, which fills a database with made-up organizations, members and todos (see [ADR 0009](../../docs/adr/0009-seed-data.md)), and the to-do titles it uses
 
 ### Command/Query Pattern
 - A request is a plain record with a route attribute; its handler implements `IRequestHandler<TRequest, Outcome<TValue, ...errors>>`

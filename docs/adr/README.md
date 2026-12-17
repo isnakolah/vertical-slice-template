@@ -12,3 +12,4 @@ One file per decision that shapes the repo: what we chose, what we gave up, and 
 | [0006](0006-owned-generator.md) | The generator, endpoint writer and analyzers are owned code, kept because they make the error contract a compile-time check |
 | [0007](0007-transactional-outbox.md) | Domain events are written to an outbox table in the change's transaction and delivered at least once by a dispatcher on every server (proposed) |
 | [0008](0008-database-choice.md) | The template offers SQL Server, PostgreSQL and SQLite; a generated app has only the one chosen, with a single initial migration |
+| [0009](0009-seed-data.md) | Seed data is made by a `seed` command inside the API, deterministic, with real to-do titles from MS-LaTTE |

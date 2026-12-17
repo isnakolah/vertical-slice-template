@@ -136,6 +136,21 @@ dotnet VerticalSlice.Api.dll grant-system-admin person@example.com      # or: do
 
 With the in-memory database, set `DevDatabase__SystemAdmin__Email` and `DevDatabase__SystemAdmin__Password` instead, and the admin is created at startup.
 
+**Seed data.** To try or measure the API at a realistic size, fill the database with made-up organizations, members, roles and todos (titles are real to-do items, from Microsoft's MS-LaTTE dataset). The same size always makes the same data, and running it again adds nothing:
+
+```bash
+dotnet run --project apps/api/src/VerticalSlice.Api -- seed large   # small, medium, large (default) or huge
+```
+
+| Size | Organizations | People | Todos |
+|---|---|---|---|
+| `small` | 20 | about 1,000 | 10,000 |
+| `medium` | 100 | about 5,000 | 50,000 |
+| `large` | 500 | about 25,000 | 250,000 |
+| `huge` | 2,000 | about 100,000 | 1,000,000 |
+
+Sign in as `seed.owner@example.com` (admin of the largest organization) or `seed.member@example.com`, with `DevDatabase__Seed__Password`, or with the password the command prints when that isn't set. With the in-memory database, set `DevDatabase__Seed__Size` and it's seeded at startup; but measure on SQL Server or PostgreSQL, since in-memory queries scan every row. It refuses to run in Production. See [ADR 0009](docs/adr/0009-seed-data.md).
+
 ### Versioning
 
 `v1` only changes in ways existing clients don't notice. These are **additions**, and can ship at any time:

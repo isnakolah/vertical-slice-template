@@ -37,6 +37,8 @@
     <!--#endif-->
 
     <ItemGroup>
+        <!-- Names and companies for the seed command (Common/Seeding), from a fixed random seed. -->
+        <PackageReference Include="Bogus" />
         <PackageReference Include="Hashids.net" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
         <!-- Override the vulnerable transitive version from IdentityModel (GHSA-jhxf-6qff-p2jg). -->
@@ -58,6 +60,11 @@
       <Content Update="appsettings.Development.json">
         <DependentUpon>appsettings.json</DependentUpon>
       </Content>
+    </ItemGroup>
+
+    <!-- The to-do titles seeded todos take (from MS-LaTTE; see Common/Seeding/Data/README.md). -->
+    <ItemGroup>
+        <EmbeddedResource Include="Common/Seeding/Data/task-titles.txt" LogicalName="VerticalSlice.Api.Seeding.TaskTitles" />
     </ItemGroup>
 
     <ItemGroup>

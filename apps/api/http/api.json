@@ -45,6 +45,16 @@
       "refresh": { "file": "auth.http", "request": "refresh" },
       "token": "accessToken",
       "refreshToken": "refreshToken"
+    },
+    "Seed owner": {
+      "signIn": {
+        "file": "auth.http",
+        "request": "signIn",
+        "variables": { "email": "{{seedOwnerEmail}}", "password": "{{seedPassword}}" }
+      },
+      "refresh": { "file": "auth.http", "request": "refresh" },
+      "token": "accessToken",
+      "refreshToken": "refreshToken"
     }
   }
 }

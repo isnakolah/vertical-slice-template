@@ -29,4 +29,6 @@ The flows in `flows/` are sent by the IDE's Endpoints window. They sign in with 
 
 The "Delete your account" flow registers and deletes `flows.leaver@example.com` itself.
 
+To send requests against a large database, add `"seedPassword": "..."` to the private file, add `DevDatabase__Seed__Size=large` and `DevDatabase__Seed__Password=<seedPassword>` to the variables above, and send as the **Seed owner** profile: `seed.owner@example.com`, admin of the largest seeded organization. Lists are slow on the in-memory database at that size; see [ADR 0009](../../../docs/adr/0009-seed-data.md).
+
 Registering, signing in and adding members allow 20 requests in 10 seconds. Running many flows at once can answer 429; wait a moment and run them again.
