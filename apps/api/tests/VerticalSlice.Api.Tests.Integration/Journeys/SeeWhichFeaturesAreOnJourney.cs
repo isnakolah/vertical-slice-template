@@ -82,7 +82,7 @@ public class SeeWhichFeaturesAreOnJourney(
         (seeThatOneSFeaturesBody.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)).Should().BeTrue();
 
         // Step 7: See your features signed out
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage seeYourFeaturesSignedOutResponse = await Client.GetAsync(Routes.Features.CurrentUser);
         Client.DefaultRequestHeaders.Authorization = signedIn;

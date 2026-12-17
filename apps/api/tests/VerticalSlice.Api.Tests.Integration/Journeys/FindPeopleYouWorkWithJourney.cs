@@ -64,7 +64,7 @@ public class FindPeopleYouWorkWithJourney(
         askForAPageThatDoesnTExistBody.GetProperty("code").GetString().Should().Be("paging.invalid_cursor");
 
         // Step 7: Search signed out
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage searchSignedOutResponse = await Client.GetAsync(Routes.Users.Collection);
         Client.DefaultRequestHeaders.Authorization = signedIn;

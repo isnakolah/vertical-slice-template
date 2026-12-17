@@ -41,7 +41,7 @@ public class EditAndDeleteTodoJourney(
         JsonElement openItBody = await openItResponse.Content.ReadFromJsonAsync<JsonElement>();
         openItBody.GetProperty("id").ToString().Should().Be(todoId);
         openItBody.GetProperty("title").GetString().Should().Be("Draft the invitation");
-        ((openItResponse.Headers.TryGetValues("ETag", out var _) || openItResponse.Content.Headers.TryGetValues("ETag", out var _))).Should().BeTrue();
+        ((openItResponse.Headers.TryGetValues("ETag", out _) || openItResponse.Content.Headers.TryGetValues("ETag", out _))).Should().BeTrue();
         string firstVersion = openItResponse.Headers.GetValues("ETag").First();
 
         // Step 3: Rewrite it

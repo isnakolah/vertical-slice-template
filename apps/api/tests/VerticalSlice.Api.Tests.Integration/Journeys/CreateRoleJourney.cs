@@ -61,7 +61,7 @@ public class CreateRoleJourney(
         (createOneWithoutANameBody.GetProperty("errors").GetProperty("name").ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)).Should().BeTrue();
 
         // Step 5: Open it signed out
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage openItSignedOutResponse = await Client.GetAsync(Routes.Roles.Item.Replace("{id}", roleId));
         Client.DefaultRequestHeaders.Authorization = signedIn;

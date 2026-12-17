@@ -23,7 +23,7 @@ public class RecoverAccountJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Step 1: Sign up
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signUpRequest = new(HttpMethod.Post, Routes.Auth.Register);
         signUpRequest.Content = new StringContent($$$$"""
@@ -47,7 +47,7 @@ public class RecoverAccountJourney(
         string userId = signUpBody.Id;
 
         // Step 2: Ask for a password reset
-        var signedIn2 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn2 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage askForAPasswordResetRequest = new(HttpMethod.Post, Routes.Auth.ForgotPassword);
         askForAPasswordResetRequest.Content = new StringContent($$$$"""
@@ -60,7 +60,7 @@ public class RecoverAccountJourney(
         askForAPasswordResetResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         // Step 3: Ask for one without a real email
-        var signedIn3 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn3 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage askForOneWithoutARealEmailRequest = new(HttpMethod.Post, Routes.Auth.ForgotPassword);
         askForOneWithoutARealEmailRequest.Content = new StringContent("""
@@ -75,7 +75,7 @@ public class RecoverAccountJourney(
         askForOneWithoutARealEmailBody.GetProperty("code").GetString().Should().Be("request.invalid");
 
         // Step 4: Reset it with a made-up token
-        var signedIn4 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn4 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage resetItWithAMadeUpTokenRequest = new(HttpMethod.Post, Routes.Auth.ResetPassword);
         resetItWithAMadeUpTokenRequest.Content = new StringContent("""
@@ -91,7 +91,7 @@ public class RecoverAccountJourney(
         resetItWithAMadeUpTokenBody.GetProperty("code").GetString().Should().Be("auth.reset_token_invalid");
 
         // Step 5: Ask for the confirmation email again
-        var signedIn5 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn5 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage askForTheConfirmationEmailAgainRequest = new(HttpMethod.Post, Routes.Auth.ResendEmail);
         askForTheConfirmationEmailAgainRequest.Content = new StringContent($$$$"""
@@ -104,7 +104,7 @@ public class RecoverAccountJourney(
         askForTheConfirmationEmailAgainResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         // Step 6: Confirm the email with a made-up token
-        var signedIn6 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn6 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage confirmTheEmailWithAMadeUpTokenRequest = new(HttpMethod.Post, Routes.Auth.ConfirmEmail);
         confirmTheEmailWithAMadeUpTokenRequest.Content = new StringContent("""
@@ -127,7 +127,7 @@ public class RecoverAccountJourney(
         seeThatNothingWasConfirmedBody.EmailVerified.Should().BeFalse();
 
         // Step 8: Sign in with the old password
-        var signedIn7 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn7 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signInWithTheOldPasswordRequest = new(HttpMethod.Post, Routes.Auth.Login);
         signInWithTheOldPasswordRequest.Content = new StringContent($$$$"""

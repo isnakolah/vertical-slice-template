@@ -23,7 +23,7 @@ public class StaySignedInJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Step 1: Sign up
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signUpRequest = new(HttpMethod.Post, Routes.Auth.Register);
         signUpRequest.Content = new StringContent($$$$"""
@@ -54,7 +54,7 @@ public class StaySignedInJourney(
         findTheAccountAsAnAdminBody.Email.Should().Be(email);
 
         // Step 3: Sign in
-        var signedIn2 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn2 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signInRequest = new(HttpMethod.Post, Routes.Auth.Login);
         signInRequest.Content = new StringContent($$$$"""
@@ -72,7 +72,7 @@ public class StaySignedInJourney(
         string firstToken = signInBody.GetProperty("refreshToken").ToString();
 
         // Step 4: Renew the session
-        var signedIn3 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn3 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage renewTheSessionRequest = new(HttpMethod.Post, Routes.Auth.Refresh);
         renewTheSessionRequest.Content = new StringContent($$$$"""
@@ -91,7 +91,7 @@ public class StaySignedInJourney(
         string secondToken = renewTheSessionBody.RefreshToken;
 
         // Step 5: Use the first token again
-        var signedIn4 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn4 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage useTheFirstTokenAgainRequest = new(HttpMethod.Post, Routes.Auth.Refresh);
         useTheFirstTokenAgainRequest.Content = new StringContent($$$$"""
@@ -106,7 +106,7 @@ public class StaySignedInJourney(
         useTheFirstTokenAgainBody.GetProperty("code").GetString().Should().Be("auth.invalid_refresh_token");
 
         // Step 6: Find that the newest token ended too
-        var signedIn5 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn5 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage findThatTheNewestTokenEndedTooRequest = new(HttpMethod.Post, Routes.Auth.Refresh);
         findThatTheNewestTokenEndedTooRequest.Content = new StringContent($$$$"""

@@ -124,7 +124,7 @@ public class SetUpOrganizationJourney(
         (createOneWithoutANameBody.GetProperty("errors").GetProperty("name").ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)).Should().BeTrue();
 
         // Step 7: Open it signed out
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage openItSignedOutResponse = await Client.GetAsync(Routes.Organizations.Item.Replace("{id}", organizationId));
         Client.DefaultRequestHeaders.Authorization = signedIn;

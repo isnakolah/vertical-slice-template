@@ -23,7 +23,7 @@ public class SignUpAndSignInJourney(
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         // Step 1: Sign up
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signUpRequest = new(HttpMethod.Post, Routes.Auth.Register);
         signUpRequest.Content = new StringContent($$$$"""
@@ -57,7 +57,7 @@ public class SignUpAndSignInJourney(
         findTheAccountAsAnAdminBody.Role.Should().Be("SoloUser");
 
         // Step 3: Sign in
-        var signedIn2 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn2 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signInRequest = new(HttpMethod.Post, Routes.Auth.Login);
         signInRequest.Content = new StringContent($$$$"""
@@ -76,7 +76,7 @@ public class SignUpAndSignInJourney(
         signInBody.GetProperty("user").GetProperty("id").ToString().Should().Be(userId);
 
         // Step 4: Sign in with the wrong password
-        var signedIn3 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn3 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signInWithTheWrongPasswordRequest = new(HttpMethod.Post, Routes.Auth.Login);
         signInWithTheWrongPasswordRequest.Content = new StringContent($$$$"""
@@ -92,7 +92,7 @@ public class SignUpAndSignInJourney(
         signInWithTheWrongPasswordBody.GetProperty("code").GetString().Should().Be("auth.invalid_credentials");
 
         // Step 5: Sign up again with the same email
-        var signedIn4 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn4 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signUpAgainWithTheSameEmailRequest = new(HttpMethod.Post, Routes.Auth.Register);
         signUpAgainWithTheSameEmailRequest.Content = new StringContent($$$$"""
@@ -112,7 +112,7 @@ public class SignUpAndSignInJourney(
         (signUpAgainWithTheSameEmailBody.GetProperty("errors").GetProperty("email").ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)).Should().BeTrue();
 
         // Step 6: Sign up with a weak password
-        var signedIn5 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn5 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signUpWithAWeakPasswordRequest = new(HttpMethod.Post, Routes.Auth.Register);
         signUpWithAWeakPasswordRequest.Content = new StringContent($$$$"""
@@ -132,7 +132,7 @@ public class SignUpAndSignInJourney(
         (signUpWithAWeakPasswordBody.GetProperty("errors").GetProperty("password").ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)).Should().BeTrue();
 
         // Step 7: Sign in with a provider nobody set up
-        var signedIn6 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn6 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         using HttpRequestMessage signInWithAProviderNobodySetUpRequest = new(HttpMethod.Post, Routes.Auth.LoginWithProvider.Replace("{provider}", "Unknown"));
         signInWithAProviderNobodySetUpRequest.Content = new StringContent("""

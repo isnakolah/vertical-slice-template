@@ -37,7 +37,7 @@ public class SignOutJourney(
         signOutOnceMoreResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         // Step 4: Sign out without a sign-in
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage signOutWithoutASignInResponse = await Client.PostAsync(Routes.Auth.Logout, null);
         Client.DefaultRequestHeaders.Authorization = signedIn;
@@ -46,7 +46,7 @@ public class SignOutJourney(
         signOutWithoutASignInBody.GetProperty("code").GetString().Should().Be("request.unauthenticated");
 
         // Step 5: Ask who you are signed out
-        var signedIn2 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn2 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage askWhoYouAreSignedOutResponse = await Client.GetAsync(Routes.Users.Current);
         Client.DefaultRequestHeaders.Authorization = signedIn2;

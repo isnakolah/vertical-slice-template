@@ -14,7 +14,7 @@ public class CheckThatAPIIsUpJourney(
     public async Task CheckThatAPIIsUp_CompleteFlow_ShouldSucceed()
     {
         // Step 1: Ask whether it runs
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage askWhetherItRunsResponse = await Client.GetAsync("/health");
         Client.DefaultRequestHeaders.Authorization = signedIn;
@@ -23,7 +23,7 @@ public class CheckThatAPIIsUpJourney(
         askWhetherItRunsBody.GetProperty("status").GetString().Should().Be("Healthy");
 
         // Step 2: Ask whether it is ready
-        var signedIn2 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn2 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage askWhetherItIsReadyResponse = await Client.GetAsync("/health/ready");
         Client.DefaultRequestHeaders.Authorization = signedIn2;
@@ -32,7 +32,7 @@ public class CheckThatAPIIsUpJourney(
         askWhetherItIsReadyBody.GetProperty("status").GetString().Should().Be("Healthy");
 
         // Step 3: Ask for something that needs a sign-in
-        var signedIn3 = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn3 = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage askForSomethingThatNeedsASignInResponse = await Client.GetAsync(Routes.Users.Current);
         Client.DefaultRequestHeaders.Authorization = signedIn3;

@@ -67,7 +67,7 @@ public class TurnPermissionOffAndOnJourney(
         readItBackAsOnBody.GetProperty("active").GetBoolean().Should().Be(true);
 
         // Step 6: Turn it off signed out
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage turnItOffSignedOutResponse = await Client.PostAsync(Routes.Permissions.Deactivate.Replace("{id}", permissionId), null);
         Client.DefaultRequestHeaders.Authorization = signedIn;

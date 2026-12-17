@@ -63,7 +63,7 @@ public class TryAdminSWorkWithoutBeingOneJourney(
         seeYourOwnPermissionsBody.GetProperty("data").GetArrayLength().Should().Be(0);
 
         // Step 5: See them signed out
-        var signedIn = Client.DefaultRequestHeaders.Authorization;
+        System.Net.Http.Headers.AuthenticationHeaderValue? signedIn = Client.DefaultRequestHeaders.Authorization;
         Client.DefaultRequestHeaders.Authorization = null;
         HttpResponseMessage seeThemSignedOutResponse = await Client.GetAsync(Routes.Users.Permissions.Replace("{userId}", userId));
         Client.DefaultRequestHeaders.Authorization = signedIn;
