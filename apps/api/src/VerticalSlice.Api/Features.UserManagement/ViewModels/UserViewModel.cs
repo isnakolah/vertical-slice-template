@@ -26,17 +26,17 @@ public sealed partial record UserViewModel : IViewModel<ApplicationUser>, IVersi
 
     // The rest map by name. A user can hold several roles: these name the one assigned first, and are empty for a
     // user with none. Mapped in memory (From), the user's Roles and each one's Role must be loaded. See
-    // UserViewModel.Mapping.cs.
+    // UserViewModel.Mapping.cs. The role's ID is read as a number and encoded outside the subquery: SQL can't encode it.
     Mapping<ApplicationUser, UserViewModel> Mapping => from => new UserViewModel
     {
         Role = from.Roles
             .OrderBy(userRole => userRole.CreatedOn)
             .Select(userRole => userRole.Role.Name)
             .FirstOrDefault() ?? string.Empty,
-        RoleId = from.Roles
+        RoleId = StrongIds.Encode(from.Roles
             .OrderBy(userRole => userRole.CreatedOn)
-            .Select(userRole => (string?)userRole.RoleId)
-            .FirstOrDefault() ?? string.Empty,
+            .Select(userRole => (Entities.RoleId?)userRole.RoleId)
+            .FirstOrDefault()) ?? string.Empty,
         Active = from.IsActive,
         EmailVerified = from.IsEmailVerified,
         CreatedAt = from.CreatedOn,

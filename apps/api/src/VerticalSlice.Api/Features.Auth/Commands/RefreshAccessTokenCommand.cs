@@ -26,7 +26,12 @@ using RefreshAccessTokenOutcome = Outcome<
 [ActionCommand(Routes.Auth.Refresh)]
 public sealed record RefreshAccessTokenCommand(
         [FromBody] RefreshTokenRequestDTO RefreshTokenRequest
-    ) : INotReplayableRequest, IControlPlaneRequest;
+    ) : INotReplayableRequest, IControlPlaneRequest, IHasRequestPromises<RefreshAccessTokenCommand>
+{
+    public static void Promises(RequestPromises<RefreshAccessTokenCommand> promises) => promises
+        .Allows(Audience.Anyone)
+        .Refuses<AuthErrors.RefreshTokenInvalid>();
+}
 
 public sealed class RefreshAccessTokenCommandHandler(
         ITokenGeneratorService tokenGeneratorService,

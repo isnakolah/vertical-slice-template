@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Features.FeatureManagement.Entities;
 
 [StrongId] public readonly partial record struct FeatureId;
 
-public sealed class Feature : IAuditableEntity<FeatureId>, IVersioned, IFeatureConfiguration
+public sealed partial class Feature : IAuditableEntity<FeatureId>, IVersioned, IFeatureConfiguration
 {
     private Feature()
     {

@@ -22,7 +22,13 @@ using TodoReopenOutcome = Outcome<
 [ActionCommand(Routes.Todos.Reopen)]
 public sealed record TodoReopenCommand(
     [FromRoute] TodoId Id
-);
+) : IHasRequestPromises<TodoReopenCommand>
+{
+    public static void Promises(RequestPromises<TodoReopenCommand> promises) => promises
+        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
+        .Allows(Audience.ItsMembers)
+        .Decides((todo, request, caller) => todo.Reopen());
+}
 
 public sealed class TodoReopenCommandHandler(IApplicationDbContext dbContext) : IRequestHandler<TodoReopenCommand, TodoReopenOutcome>
 {

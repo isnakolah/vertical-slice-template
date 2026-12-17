@@ -15,10 +15,10 @@ partial record OrganizationViewModel
     public static readonly System.Linq.Expressions.Expression<Func<Organization, OrganizationViewModel>> Projection =
         from => new OrganizationViewModel
         {
-            Id = (string)from.Id,
-            CreatedById = from.CreatedById == null ? null : (string)from.CreatedById.GetValueOrDefault(),
+            Id = StrongIds.Encode(from.Id),
+            CreatedById = StrongIds.Encode(from.CreatedById),
             CreatedAt = from.CreatedOn,
-            LastUpdatedById = from.LastUpdatedById == null ? null : (string)from.LastUpdatedById.GetValueOrDefault(),
+            LastUpdatedById = StrongIds.Encode(from.LastUpdatedById),
             UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
             Name = from.Name,
             Slug = from.Slug,
@@ -29,7 +29,7 @@ partial record OrganizationViewModel
             ContactPhone = from.ContactPhone,
             Addresses = from.Addresses.Select(address => new AddressViewModel
             {
-                Id = (string)address.Id,
+                Id = StrongIds.Encode(address.Id),
                 Type = address.Type,
                 Primary = address.IsPrimary,
                 Street = address.Street,
@@ -45,10 +45,10 @@ partial record OrganizationViewModel
     /// <summary>Maps a <see cref="Organization"/> already in memory. Navigations it reads must be loaded.</summary>
     public static OrganizationViewModel From(Organization from) => new()
     {
-        Id = (string)from.Id,
-        CreatedById = from.CreatedById == null ? null : (string)from.CreatedById.GetValueOrDefault(),
+        Id = StrongIds.Encode(from.Id),
+        CreatedById = StrongIds.Encode(from.CreatedById),
         CreatedAt = from.CreatedOn,
-        LastUpdatedById = from.LastUpdatedById == null ? null : (string)from.LastUpdatedById.GetValueOrDefault(),
+        LastUpdatedById = StrongIds.Encode(from.LastUpdatedById),
         UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
         Name = from.Name,
         Slug = from.Slug,

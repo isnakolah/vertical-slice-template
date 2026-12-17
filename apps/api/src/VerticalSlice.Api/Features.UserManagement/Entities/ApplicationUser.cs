@@ -5,7 +5,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Entities;
 [StrongId]
 public readonly partial record struct ApplicationUserId;
 
-public sealed class ApplicationUser : IAuditableEntity<ApplicationUserId>, IVersioned, IHasDomainEvent
+public sealed partial class ApplicationUser : IAuditableEntity<ApplicationUserId>, IVersioned, IHasDomainEvent
 {
     private ApplicationUser()
     {

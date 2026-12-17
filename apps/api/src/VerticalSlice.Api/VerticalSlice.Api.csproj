@@ -71,6 +71,8 @@
         <Using Include="VerticalSlice.Api" />
         <Using Include="Microsoft.AspNetCore.Http.HttpResults" />
         <Using Include="Microsoft.AspNetCore.Authorization" />
+        <!-- Promise, Given, Snapshot and Unchanged, for the entities' Promises methods. -->
+        <Using Include="VerticalSlice.Kernel.PromiseStatements" Static="true" />
     </ItemGroup>
 
     <!-- Implementations shown nested under the interface or event they belong to. -->

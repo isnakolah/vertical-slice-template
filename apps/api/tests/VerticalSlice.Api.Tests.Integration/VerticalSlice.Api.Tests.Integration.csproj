@@ -24,6 +24,7 @@
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
+        <PackageReference Include="CsCheck" />
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
         <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -77,6 +78,8 @@
     <ItemGroup>
         <!-- The frozen operation IDs OpenApiContractTests reads. -->
         <Content Include="Features/Contract/operations.txt" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The promises PromisesContractTests reads. Like operations.txt, it only grows. -->
+        <Content Include="Features/Contract/promises.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

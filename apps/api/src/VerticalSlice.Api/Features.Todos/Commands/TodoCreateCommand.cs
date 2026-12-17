@@ -21,7 +21,13 @@ using TodoCreateOutcome = Outcome<
 [Authorize]
 [FeatureFlag(FeatureKeys.Todos.Create, FeatureKind.Operational)]
 [CreateCommand(Routes.Todos.Collection, location: Routes.Todos.Item)]
-public sealed record TodoCreateCommand([FromBody] TodoCreateDTO Todo);
+public sealed record TodoCreateCommand([FromBody] TodoCreateDTO Todo) : IHasRequestPromises<TodoCreateCommand>
+{
+    // In the organization the caller's access token is for.
+    public static void Promises(RequestPromises<TodoCreateCommand> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Creates((request, caller) => Entities.Todo.Create(caller.OrganizationId, request.Todo.Title, request.Todo.Notes));
+}
 
 public sealed class TodoCreateCommandHandler(
         IApplicationDbContext dbContext,

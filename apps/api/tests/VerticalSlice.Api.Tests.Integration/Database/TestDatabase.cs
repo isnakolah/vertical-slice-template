@@ -18,6 +18,9 @@ namespace VerticalSlice.Api.Tests.Integration.Database;
 /// tests cover what only a real database shows.
 /// </summary>
 public sealed class DatabaseFactAttribute : FactAttribute;
+
+/// <summary>A <c>[Theory]</c> against a real database, run as <see cref="DatabaseFactAttribute"/> is.</summary>
+public sealed class DatabaseTheoryAttribute : TheoryAttribute;
 #else
 /// <summary>
 /// A <c>[Fact]</c> that runs only when <c>DATABASE_TESTS_CONNECTION</c> holds a connection string to a server the tests
@@ -37,6 +40,16 @@ public sealed class DatabaseFactAttribute : FactAttribute;
 public sealed class DatabaseFactAttribute : FactAttribute
 {
     public DatabaseFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(TestDatabase.ConnectionVariable)))
+            Skip = $"Set {TestDatabase.ConnectionVariable} to run the tests against a real database.";
+    }
+}
+
+/// <summary>A <c>[Theory]</c> against a real database, run or skipped as <see cref="DatabaseFactAttribute"/> is.</summary>
+public sealed class DatabaseTheoryAttribute : TheoryAttribute
+{
+    public DatabaseTheoryAttribute()
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(TestDatabase.ConnectionVariable)))
             Skip = $"Set {TestDatabase.ConnectionVariable} to run the tests against a real database.";
@@ -98,19 +111,26 @@ public sealed class TestDatabase : IAsyncLifetime
     /// </summary>
     public ApplicationDbContext NewContext() =>
         new(
-            new DbContextOptionsBuilder<ApplicationDbContext>()
-#if (UseSqlServer)
-                .UseSqlServer(ConnectionString)
-#elif (UsePostgres)
-                .UseNpgsql(ConnectionString)
-#elif (UseSqlite)
-                .UseSqlite(ConnectionString)
-#endif
-                .UseExceptionProcessor()
-                .Options,
+            UseIn(new DbContextOptionsBuilder<ApplicationDbContext>()).Options,
             new FixedClock(),
             new NoEvents(),
             TestUser.Nobody);
+
+    /// <summary>
+    /// Points options at this database, on the app's provider and with <c>UseExceptionProcessor</c>, as the app sets
+    /// them: for a host of the API that runs on it.
+    /// </summary>
+    public TBuilder UseIn<TBuilder>(TBuilder options) where TBuilder : DbContextOptionsBuilder
+    {
+#if (UseSqlServer)
+        options.UseSqlServer(ConnectionString).UseExceptionProcessor();
+#elif (UsePostgres)
+        options.UseNpgsql(ConnectionString).UseExceptionProcessor();
+#elif (UseSqlite)
+        options.UseSqlite(ConnectionString).UseExceptionProcessor();
+#endif
+        return options;
+    }
 
     private sealed class FixedClock : IDateTimeService
     {

@@ -33,8 +33,13 @@ using LoginWithProviderOutcome = Outcome<
 public sealed record LoginWithProviderCommand(
         [FromRoute] OAuthProvider Provider,
         [FromBody] LoginWithProviderRequestDTO Request
-    ) : IValidatable, INotReplayableRequest, IControlPlaneRequest
+    ) : IValidatable, INotReplayableRequest, IControlPlaneRequest, IHasRequestPromises<LoginWithProviderCommand>
 {
+    // Not supported when the provider isn't configured; otherwise the provider refuses the code, or can't be reached.
+    public static void Promises(RequestPromises<LoginWithProviderCommand> promises) => promises
+        .Allows(Audience.Anyone)
+        .Refuses<AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>();
+
     // A route binds any number into an enum, so /login/99 reaches here.
     public void Validate(Rules rules) => rules.For(Provider, label: "OAuth provider").IsInEnum();
 }

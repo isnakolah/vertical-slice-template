@@ -32,8 +32,12 @@ public sealed record TodoGetListQuery(
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,
         [FromQuery] string? Sort = null
-    ) : IPagedRequest<TodoGetListQuery, Todo>
+    ) : IPagedRequest<TodoGetListQuery, Todo>, IHasRequestPromises<TodoGetListQuery>
 {
+    public static void Promises(RequestPromises<TodoGetListQuery> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Lists<Todo>(seenBy: Audience.ItsMembers);
+
     public static SortKeys<Todo> Sorts { get; } = SortKeys.From(TodoViewModel.Projection)
         .AddDefaultDescending(todo => todo.CreatedAt)
         .Add(todo => todo.Title);

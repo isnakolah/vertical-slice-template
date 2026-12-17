@@ -20,7 +20,7 @@ public sealed partial record FeatureViewModel : IViewModel<FeatureOverride>
     // FeatureId, Scope and UserId map by name. See FeatureViewModel.Mapping.cs.
     Mapping<FeatureOverride, FeatureViewModel> Mapping => from => new()
     {
-        FeatureOverrideId = from.Id,
+        FeatureOverrideId = StrongIds.Encode(from.Id),
         Group = from.Feature.Group,
         Name = from.Feature.Name,
         Description = from.Feature.Description,

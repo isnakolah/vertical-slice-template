@@ -14,7 +14,12 @@ using GetCurrentOrganizationFeaturesOutcome = Outcome<
 /// </remarks>
 [Authorize]
 [Query(Routes.Features.CurrentOrganization)]
-public sealed record GetCurrentOrganizationFeaturesQuery : IControlPlaneRequest;
+public sealed record GetCurrentOrganizationFeaturesQuery : IControlPlaneRequest, IHasRequestPromises<GetCurrentOrganizationFeaturesQuery>
+{
+    public static void Promises(RequestPromises<GetCurrentOrganizationFeaturesQuery> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Answers();
+}
 
 public sealed class GetCurrentOrganizationFeaturesQueryHandler(
         ICurrentUserService currentUserService,

@@ -2,7 +2,7 @@ namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
 [StrongId] public readonly partial record struct PermissionId;
 
-public sealed class Permission : IAuditableEntity<PermissionId>, IVersioned
+public sealed partial class Permission : IAuditableEntity<PermissionId>, IVersioned
 {
     private Permission()
     {

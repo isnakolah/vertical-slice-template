@@ -1,6 +1,8 @@
+using System.Text.Json;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
+using VerticalSlice.Api.Features.UserManagement.ViewModels;
 using Microsoft.EntityFrameworkCore;
 // The app's global alias for what SaveChangesOrErrorAsync returns; global aliases don't cross assemblies.
 using SaveErrors = VerticalSlice.Kernel.Errors<
@@ -112,5 +114,26 @@ public sealed class DatabasePersistenceTests(TestDatabase database) : IClassFixt
         await using ApplicationDbContext forTheUser = database.NewContext();
         forTheUser.Add(FeatureOverride.Create(feature.Id, FeatureScope.User, userId: user.Id, isEnabled: false));
         (await forTheUser.SaveChangesOrErrorAsync(CancellationToken.None))!.Value.Value.Should().BeOfType<PersistenceErrors.Duplicate>();
+    }
+
+    [DatabaseFact(DisplayName = "Database: a time comes back as the UTC it was saved as, so JSON writes it with its Z")]
+    public async Task Times_ComeBackAsUtc()
+    {
+        ApplicationUser user = NewUser(UniqueEmail("time"));
+
+        await using (ApplicationDbContext setup = database.NewContext())
+        {
+            setup.Add(user);
+            (await setup.SaveChangesOrErrorAsync(CancellationToken.None)).Should().BeNull();
+        }
+
+        await using ApplicationDbContext context = database.NewContext();
+        ApplicationUser read = await context.Set<ApplicationUser>().SingleAsync(existing => existing.Id == user.Id);
+        UserViewModel projected = await context.Set<ApplicationUser>().Where(existing => existing.Id == user.Id).ProjectToUserViewModel().SingleAsync();
+
+        read.CreatedOn.Should().Be(user.CreatedOn).And.BeIn(DateTimeKind.Utc);
+        projected.CreatedAt.Should().BeIn(DateTimeKind.Utc, "the projection reads the column too");
+        projected.UpdatedAt.Should().BeIn(DateTimeKind.Utc, "COALESCE(LastUpdatedOn, CreatedOn) is still a time column");
+        JsonSerializer.Serialize(projected.CreatedAt).Should().EndWith("Z\"");
     }
 }

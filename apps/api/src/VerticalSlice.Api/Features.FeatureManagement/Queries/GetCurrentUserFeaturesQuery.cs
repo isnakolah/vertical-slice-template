@@ -11,7 +11,12 @@ using GetCurrentUserFeaturesOutcome = Outcome<
 /// <remarks>Returns enabled, in-date feature overrides for the logged-in user, grouped by feature name.</remarks>
 [Authorize]
 [Query(Routes.Features.CurrentUser)]
-public sealed record GetCurrentUserFeaturesQuery : IControlPlaneRequest;
+public sealed record GetCurrentUserFeaturesQuery : IControlPlaneRequest, IHasRequestPromises<GetCurrentUserFeaturesQuery>
+{
+    public static void Promises(RequestPromises<GetCurrentUserFeaturesQuery> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Answers();
+}
 
 public sealed class GetCurrentUserFeaturesQueryHandler(
         ICurrentUserService currentUserService,

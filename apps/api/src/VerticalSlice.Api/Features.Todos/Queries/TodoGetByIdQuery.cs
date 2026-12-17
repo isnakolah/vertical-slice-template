@@ -18,7 +18,13 @@ using TodoGetByIdOutcome = Outcome<
 [Query(Routes.Todos.Item)]
 public sealed record TodoGetByIdQuery(
         [FromRoute] TodoId Id
-    );
+    ) : IHasRequestPromises<TodoGetByIdQuery>
+{
+    public static void Promises(RequestPromises<TodoGetByIdQuery> promises) => promises
+        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
+        .Allows(Audience.ItsMembers)
+        .Reads();
+}
 
 public sealed class TodoGetByIdQueryHandler(
         IApplicationDbContext dbContext

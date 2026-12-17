@@ -17,7 +17,12 @@ using LogoutCurrentUserOutcome = Outcome<
 [Authorize]
 [PasswordRateLimited]
 [ActionCommand(Routes.Auth.Logout)]
-public sealed record LogoutCurrentUserCommand : IControlPlaneRequest;
+public sealed record LogoutCurrentUserCommand : IControlPlaneRequest, IHasRequestPromises<LogoutCurrentUserCommand>
+{
+    public static void Promises(RequestPromises<LogoutCurrentUserCommand> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Answers();
+}
 
 public sealed class LogoutCommandHandler(
         IApplicationDbContext dbContext,

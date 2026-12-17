@@ -5,7 +5,7 @@ namespace VerticalSlice.Api.Features.Organizations.Entities;
 
 [StrongId] public readonly partial record struct OrganizationId;
 
-public sealed class Organization : IAuditableEntity<OrganizationId>, IVersioned, IHasDomainEvent
+public sealed partial class Organization : IAuditableEntity<OrganizationId>, IVersioned, IHasDomainEvent
 {
     private Organization()
     {

@@ -14,7 +14,7 @@ partial record TodoViewModel
     public static readonly System.Linq.Expressions.Expression<Func<Todo, TodoViewModel>> Projection =
         from => new TodoViewModel
         {
-            Id = (string)from.Id,
+            Id = StrongIds.Encode(from.Id),
             Title = from.Title,
             Notes = from.Notes,
             Completed = from.IsCompleted,
@@ -27,7 +27,7 @@ partial record TodoViewModel
     /// <summary>Maps a <see cref="Todo"/> already in memory. Navigations it reads must be loaded.</summary>
     public static TodoViewModel From(Todo from) => new()
     {
-        Id = (string)from.Id,
+        Id = StrongIds.Encode(from.Id),
         Title = from.Title,
         Notes = from.Notes,
         Completed = from.IsCompleted,

@@ -14,15 +14,15 @@ partial record OrderDTO
     public static readonly System.Linq.Expressions.Expression<Func<Order, OrderDTO>> Projection =
         from => new OrderDTO
         {
-            Id = (string)from.Id,
-            ParentId = from.ParentId == null ? null : (string)from.ParentId.GetValueOrDefault(),
+            Id = StrongIds.Encode(from.Id),
+            ParentId = StrongIds.Encode(from.ParentId),
         };
 
     /// <summary>Maps a <see cref="Order"/> already in memory. Navigations it reads must be loaded.</summary>
     public static OrderDTO From(Order from) => new()
     {
-        Id = (string)from.Id,
-        ParentId = from.ParentId == null ? null : (string)from.ParentId.GetValueOrDefault(),
+        Id = StrongIds.Encode(from.Id),
+        ParentId = StrongIds.Encode(from.ParentId),
     };
 }
 

@@ -32,8 +32,12 @@ public sealed record UserGetListQuery(
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,
         [FromQuery] string? Sort = null
-    ) : IPagedRequest<UserGetListQuery, ApplicationUser>
+    ) : IPagedRequest<UserGetListQuery, ApplicationUser>, IHasRequestPromises<UserGetListQuery>
 {
+    public static void Promises(RequestPromises<UserGetListQuery> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Lists<ApplicationUser>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins);
+
     public static SortKeys<ApplicationUser> Sorts { get; } = SortKeys.From(UserViewModel.Projection)
         .AddDefaultDescending(user => user.CreatedAt)
         .Add(user => user.FirstName)

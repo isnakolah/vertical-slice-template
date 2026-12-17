@@ -441,6 +441,16 @@ internal sealed class MappingsEmitter
             return $"{expression}.Select({item} => {value}).{terminal}()";
         }
 
+        // Not (string)id: EF turns that into a SQL CAST, which sends clients the raw row number. It can't translate
+        // StrongIds.Encode, so it reads the number and encodes it in C#. Null stays null.
+        if (to.SpecialType == SpecialType.System_String
+            && (IsStrongId(from) || IsNullableValue(from) && IsStrongId(((INamedTypeSymbol)from).TypeArguments[0])))
+        {
+            return IsNullableValue(from) && !allowsNull
+                ? Fail("ELG012", $"{viewModel.Entity.Name}'s value may be null ({((INamedTypeSymbol)from).TypeArguments[0].Name}?), but the member isn't nullable. Make the member nullable, or add a rule to Mapping.")
+                : $"StrongIds.Encode({expression})";
+        }
+
         Conversion conversion = _compilation.ClassifyConversion(from, to);
 
         if (conversion is { Exists: true, IsImplicit: true })
@@ -453,9 +463,12 @@ internal sealed class MappingsEmitter
         if (from.TypeKind == TypeKind.Enum && to.SpecialType == SpecialType.System_String)
             return $"{expression}.ToString()";
 
-        // Its implicit string operator comes from the strong ID generator, which this compilation doesn't run.
-        if (IsStrongId(from) && to.SpecialType == SpecialType.System_String)
+        // Likewise a refined type's conversion to its value comes from the refined types generator.
+        if (HasAttribute(from, "Text") && to.SpecialType == SpecialType.System_String)
             return $"(string){expression}";
+
+        if (HasAttribute(from, "Number") && to.SpecialType == SpecialType.System_Int64)
+            return $"(long){expression}";
 
         if (IsNullableValue(from))
         {
@@ -597,10 +610,16 @@ internal sealed class MappingsEmitter
             or "System.Collections.Generic.IReadOnlyList<T>" or "System.Collections.Generic.IReadOnlyCollection<T>"
             or "System.Collections.Generic.ICollection<T>" or "System.Collections.Generic.IList<T>";
 
-    // The attribute is generated too, so it's matched by name: it doesn't resolve here.
+    // An entity's own ID type, whose members the strong ID generator adds, so it's matched by its attribute's name;
+    // or the kernel's Id, which implements IStronglyTypedId itself.
     private static bool IsStrongId(ITypeSymbol type) =>
+        HasAttribute(type, "StrongId")
+        || type.TypeKind == TypeKind.Struct && type.AllInterfaces.Any(i => i.Name == "IStronglyTypedId");
+
+    // A struct marked with the kernel attribute of that name, written with or without its Attribute suffix.
+    private static bool HasAttribute(ITypeSymbol type, string name) =>
         type.TypeKind == TypeKind.Struct
-        && type.GetAttributes().Any(a => a.AttributeClass?.Name is "StrongId" or "StrongIdAttribute");
+        && type.GetAttributes().Any(a => a.AttributeClass?.Name == name || a.AttributeClass?.Name == name + "Attribute");
 
     private static bool IsNullableValue(ITypeSymbol type) =>
         type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;

@@ -18,7 +18,13 @@ using RoleGetByIdOutcome = Outcome<
 [Query(Routes.Roles.Item)]
 public sealed record RoleGetByIdQuery(
         [FromRoute] RoleId Id
-    );
+    ) : IHasRequestPromises<RoleGetByIdQuery>
+{
+    public static void Promises(RequestPromises<RoleGetByIdQuery> promises) => promises
+        .About<Role, AuthErrors.NoSuchRole>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.ItsMembers | Audience.SystemAdmins)
+        .Reads();
+}
 
 public sealed class RoleGetByIdQueryHandler(
         IApplicationDbContext dbContext,

@@ -11,6 +11,7 @@ using PermissionUpdateOutcome = Outcome<
     RequestErrors.PreconditionFailed,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
@@ -25,7 +26,14 @@ public sealed record PermissionUpdateCommand(
         [FromRoute] PermissionId Id,
         [FromBody] PermissionUpdateRequestDTO PermissionUpdateRequestDTO,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    ) : ISystemAdminRequest;
+    ) : ISystemAdminRequest, IHasRequestPromises<PermissionUpdateCommand>
+{
+    // The permission type toggles aren't stored yet.
+    public static void Promises(RequestPromises<PermissionUpdateCommand> promises) => promises
+        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
+        .Allows(Audience.SystemAdmins)
+        .Decides((permission, request, caller) => permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description));
+}
 
 public sealed class PermissionUpdateCommandHandler(
         IApplicationDbContext dbContext
@@ -54,11 +62,10 @@ public sealed class PermissionUpdateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
+        // Changed by another request since the read is passed on as a 409, which says to read it again: a 404
+        // would say it's gone.
         if (saveError is { } failed)
-            return failed
-                // Changed or deleted by another request since the read.
-                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.PermissionNotFound(request.Id))
-                .PassOn<PermissionUpdateOutcome>();
+            return failed.PassOn<PermissionUpdateOutcome>();
 
         return permission.ToPermissionViewModel();
     }

@@ -141,7 +141,7 @@ internal static class UserManagementEndpoints
 
             // POST api/v1/users/{id}/activate, from Routes.Users.Activate
             endpoints.MapPost("api/v1/users/{id}/activate", static async (
-                    [FromServices] IRequestPipeline<UserActivateCommand, Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<UserActivateCommand, Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] UserActivateCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("UserActivateCommand")
@@ -151,7 +151,7 @@ internal static class UserManagementEndpoints
                 .AddEndpointFilter<ValidationFilter<UserActivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<UserActivateCommand>>()
                 .Produces<UserViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+                .ProducesErrors<Outcome<UserViewModel, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // GET api/v1/users/{userId}/permissions, from Routes.Users.Permissions
             endpoints.MapGet("api/v1/users/{userId}/permissions", static async (

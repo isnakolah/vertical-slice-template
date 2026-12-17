@@ -22,7 +22,13 @@ using TodoCompleteOutcome = Outcome<
 [ActionCommand(Routes.Todos.Complete)]
 public sealed record TodoCompleteCommand(
         [FromRoute] TodoId Id
-    );
+    ) : IHasRequestPromises<TodoCompleteCommand>
+{
+    public static void Promises(RequestPromises<TodoCompleteCommand> promises) => promises
+        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
+        .Allows(Audience.ItsMembers)
+        .Decides((todo, request, caller) => todo.Complete(caller.Now));
+}
 
 public sealed class TodoCompleteCommandHandler(
         IApplicationDbContext dbContext,

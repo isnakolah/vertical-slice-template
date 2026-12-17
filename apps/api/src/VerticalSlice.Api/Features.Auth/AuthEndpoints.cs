@@ -160,7 +160,7 @@ internal static class AuthEndpoints
 
             // PUT api/v1/permissions/{id}, from Routes.Permissions.Item
             endpoints.MapPut("api/v1/permissions/{id}", static async (
-                    [FromServices] IRequestPipeline<PermissionUpdateCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<PermissionUpdateCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] PermissionUpdateCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("PermissionUpdateCommand")
@@ -170,11 +170,11 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<SystemAdminFilter<PermissionUpdateCommand>>()
                 .AddEndpointFilter<ValidationFilter<PermissionUpdateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden));
 
             // PATCH api/v1/permissions/{id}, from Routes.Permissions.Item
             endpoints.MapPatch("api/v1/permissions/{id}", static async (
-                    [FromServices] IRequestPipeline<PermissionPatchCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [FromServices] IRequestPipeline<PermissionPatchCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
                     [AsParameters] PermissionPatchCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("PermissionPatchCommand")
@@ -186,11 +186,11 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<ValidationFilter<PermissionPatchCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionPatchCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // POST api/v1/permissions/{id}/activate, from Routes.Permissions.Activate
             endpoints.MapPost("api/v1/permissions/{id}/activate", static async (
-                    [FromServices] IRequestPipeline<PermissionActivateCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>> pipeline,
+                    [FromServices] IRequestPipeline<PermissionActivateCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
                     [AsParameters] PermissionActivateCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("PermissionActivateCommand")
@@ -200,11 +200,11 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<SystemAdminFilter<PermissionActivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionActivateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // POST api/v1/permissions/{id}/deactivate, from Routes.Permissions.Deactivate
             endpoints.MapPost("api/v1/permissions/{id}/deactivate", static async (
-                    [FromServices] IRequestPipeline<PermissionDeactivateCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>> pipeline,
+                    [FromServices] IRequestPipeline<PermissionDeactivateCommand, Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
                     [AsParameters] PermissionDeactivateCommand request) =>
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("PermissionDeactivateCommand")
@@ -214,7 +214,7 @@ internal static class AuthEndpoints
                 .AddEndpointFilter<SystemAdminFilter<PermissionDeactivateCommand>>()
                 .AddEndpointFilter<IdempotencyFilter<PermissionDeactivateCommand>>()
                 .Produces<PermissionViewModel>(StatusCodes.Status200OK)
-                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+                .ProducesErrors<Outcome<PermissionViewModel, AuthErrors.PermissionNotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
             // GET api/v1/roles, from Routes.Roles.Collection
             endpoints.MapGet("api/v1/roles", static async (

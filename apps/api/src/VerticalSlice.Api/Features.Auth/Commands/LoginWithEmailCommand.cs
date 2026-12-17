@@ -29,7 +29,12 @@ using LoginWithEmailOutcome = Outcome<
 [ActionCommand(Routes.Auth.Login)]
 public sealed record LoginWithEmailCommand(
         [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDTO
-    ) : INotReplayableRequest, IControlPlaneRequest;
+    ) : INotReplayableRequest, IControlPlaneRequest, IHasRequestPromises<LoginWithEmailCommand>
+{
+    public static void Promises(RequestPromises<LoginWithEmailCommand> promises) => promises
+        .Allows(Audience.Anyone)
+        .Refuses<AuthErrors.InvalidCredentials>();
+}
 
 public sealed class LoginWithEmailCommandHandler(
         ITokenGeneratorService tokenGeneratorService,

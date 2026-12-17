@@ -5286,7 +5286,7 @@
             }
           },
           "409": {
-            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing",
+            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -5332,7 +5332,8 @@
                     "code": {
                       "enum": [
                         "persistence.duplicate",
-                        "persistence.reference_missing"
+                        "persistence.reference_missing",
+                        "persistence.changed"
                       ],
                       "type": "string",
                       "description": "Which error this is; stable, for clients to branch on."
@@ -5378,6 +5379,17 @@
                       "status": 409,
                       "detail": "Something the request refers to doesn't exist or was just deleted. Check the ids in it, then resend the request.",
                       "code": "persistence.reference_missing",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.changed": {
+                    "summary": "The data was changed by someone else",
+                    "value": {
+                      "type": "/problems/persistence.changed",
+                      "title": "The data was changed by someone else",
+                      "status": 409,
+                      "detail": "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.",
+                      "code": "persistence.changed",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   }
@@ -6041,7 +6053,7 @@
             }
           },
           "409": {
-            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, IdempotencyErrors.InProgress",
+            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, IdempotencyErrors.InProgress",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -6088,6 +6100,7 @@
                       "enum": [
                         "persistence.duplicate",
                         "persistence.reference_missing",
+                        "persistence.changed",
                         "idempotency.in_progress"
                       ],
                       "type": "string",
@@ -6134,6 +6147,17 @@
                       "status": 409,
                       "detail": "Something the request refers to doesn't exist or was just deleted. Check the ids in it, then resend the request.",
                       "code": "persistence.reference_missing",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.changed": {
+                    "summary": "The data was changed by someone else",
+                    "value": {
+                      "type": "/problems/persistence.changed",
+                      "title": "The data was changed by someone else",
+                      "status": 409,
+                      "detail": "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.",
+                      "code": "persistence.changed",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   },
@@ -6924,7 +6948,7 @@
             }
           },
           "409": {
-            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, IdempotencyErrors.InProgress",
+            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, IdempotencyErrors.InProgress",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -6971,6 +6995,7 @@
                       "enum": [
                         "persistence.duplicate",
                         "persistence.reference_missing",
+                        "persistence.changed",
                         "idempotency.in_progress"
                       ],
                       "type": "string",
@@ -7017,6 +7042,17 @@
                       "status": 409,
                       "detail": "Something the request refers to doesn't exist or was just deleted. Check the ids in it, then resend the request.",
                       "code": "persistence.reference_missing",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.changed": {
+                    "summary": "The data was changed by someone else",
+                    "value": {
+                      "type": "/problems/persistence.changed",
+                      "title": "The data was changed by someone else",
+                      "status": 409,
+                      "detail": "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.",
+                      "code": "persistence.changed",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   },
@@ -7661,7 +7697,7 @@
             }
           },
           "409": {
-            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, IdempotencyErrors.InProgress",
+            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, IdempotencyErrors.InProgress",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -7708,6 +7744,7 @@
                       "enum": [
                         "persistence.duplicate",
                         "persistence.reference_missing",
+                        "persistence.changed",
                         "idempotency.in_progress"
                       ],
                       "type": "string",
@@ -7754,6 +7791,17 @@
                       "status": 409,
                       "detail": "Something the request refers to doesn't exist or was just deleted. Check the ids in it, then resend the request.",
                       "code": "persistence.reference_missing",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.changed": {
+                    "summary": "The data was changed by someone else",
+                    "value": {
+                      "type": "/problems/persistence.changed",
+                      "title": "The data was changed by someone else",
+                      "status": 409,
+                      "detail": "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.",
+                      "code": "persistence.changed",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   },
@@ -8050,16 +8098,16 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "The field to sort by: createdAt or name, with a leading '-' for descending. -createdAt when left out.",
+            "description": "The field to sort by: name or createdAt, with a leading '-' for descending. name when left out.",
             "schema": {
               "enum": [
-                "createdAt",
-                "-createdAt",
                 "name",
-                "-name"
+                "-name",
+                "createdAt",
+                "-createdAt"
               ],
               "type": "string",
-              "default": "-createdAt"
+              "default": "name"
             }
           }
         ],
@@ -25794,7 +25842,7 @@
             }
           },
           "409": {
-            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, IdempotencyErrors.InProgress",
+            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, IdempotencyErrors.InProgress",
             "headers": {
               "Request-Id": {
                 "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
@@ -25841,6 +25889,7 @@
                       "enum": [
                         "persistence.duplicate",
                         "persistence.reference_missing",
+                        "persistence.changed",
                         "idempotency.in_progress"
                       ],
                       "type": "string",
@@ -25887,6 +25936,17 @@
                       "status": 409,
                       "detail": "Something the request refers to doesn't exist or was just deleted. Check the ids in it, then resend the request.",
                       "code": "persistence.reference_missing",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.changed": {
+                    "summary": "The data was changed by someone else",
+                    "value": {
+                      "type": "/problems/persistence.changed",
+                      "title": "The data was changed by someone else",
+                      "status": 409,
+                      "detail": "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.",
+                      "code": "persistence.changed",
                       "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
                     }
                   },

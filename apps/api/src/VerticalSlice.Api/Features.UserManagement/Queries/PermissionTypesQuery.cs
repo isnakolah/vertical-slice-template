@@ -10,7 +10,12 @@ using PermissionTypesOutcome = Outcome<
 /// <remarks>Returns every permission type name, as { <see cref="Page{T}.Data"/> }. The list isn't paged.</remarks>
 [Authorize]
 [Query(Routes.Permissions.Types)]
-public sealed record PermissionTypesQuery;
+public sealed record PermissionTypesQuery : IHasRequestPromises<PermissionTypesQuery>
+{
+    public static void Promises(RequestPromises<PermissionTypesQuery> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Answers();
+}
 
 // Reading an enum's names can't fail, but an Outcome needs at least one error: ServerErrors.Unexpected is the one
 // every endpoint can already answer with, so listing it changes nothing on the wire or in the OpenAPI document.

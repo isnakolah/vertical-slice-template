@@ -23,7 +23,12 @@ using PasswordResetOutcome = Outcome<
 [ActionCommand(Routes.Auth.ResetPassword)]
 public sealed record PasswordResetCommand(
         [FromBody] PasswordResetRequestDTO PasswordResetRequest
-    ) : INotReplayableRequest;
+    ) : INotReplayableRequest, IHasRequestPromises<PasswordResetCommand>
+{
+    public static void Promises(RequestPromises<PasswordResetCommand> promises) => promises
+        .Allows(Audience.Anyone)
+        .Refuses<AuthErrors.ResetTokenInvalid>();
+}
 
 public sealed class PasswordResetCommandHandler(
         IEmailTokenService emailTokenService,

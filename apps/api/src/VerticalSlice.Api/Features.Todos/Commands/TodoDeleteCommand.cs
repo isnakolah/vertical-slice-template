@@ -22,7 +22,13 @@ using TodoDeleteOutcome = Outcome<
 public sealed record TodoDeleteCommand(
         [FromRoute] TodoId Id,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    );
+    ) : IHasRequestPromises<TodoDeleteCommand>
+{
+    public static void Promises(RequestPromises<TodoDeleteCommand> promises) => promises
+        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
+        .Allows(Audience.ItsMembers)
+        .Deletes();
+}
 
 public sealed class TodoDeleteCommandHandler(
         IApplicationDbContext dbContext

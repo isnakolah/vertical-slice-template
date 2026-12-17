@@ -28,7 +28,13 @@ using FeatureKillSwitchOutcome = Outcome<
 public sealed record FeatureKillSwitchCommand(
         [FromRoute] FeatureId FeatureId,
         [FromBody] FeatureKillSwitchDTO State
-    ) : ISystemAdminRequest, IControlPlaneRequest;
+    ) : ISystemAdminRequest, IControlPlaneRequest, IHasRequestPromises<FeatureKillSwitchCommand>
+{
+    public static void Promises(RequestPromises<FeatureKillSwitchCommand> promises) => promises
+        .About<Feature, FeatureErrors.NotFound>(seenBy: Audience.SignedIn)
+        .Allows(Audience.SystemAdmins)
+        .Decides((feature, request, caller) => feature.SetKillSwitch(request.State.Active!.Value));
+}
 
 public sealed class FeatureKillSwitchCommandHandler(
         IApplicationDbContext dbContext,

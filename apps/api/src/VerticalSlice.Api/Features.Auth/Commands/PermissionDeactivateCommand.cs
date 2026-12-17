@@ -9,6 +9,7 @@ using PermissionDeactivateOutcome = Outcome<
     AuthErrors.PermissionNotFound,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed>;
 
 /// <summary>Deactivate a permission</summary>
@@ -20,7 +21,13 @@ using PermissionDeactivateOutcome = Outcome<
 [ActionCommand(Routes.Permissions.Deactivate)]
 public sealed record PermissionDeactivateCommand(
         [FromRoute] PermissionId Id
-    ) : ISystemAdminRequest;
+    ) : ISystemAdminRequest, IHasRequestPromises<PermissionDeactivateCommand>
+{
+    public static void Promises(RequestPromises<PermissionDeactivateCommand> promises) => promises
+        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
+        .Allows(Audience.SystemAdmins)
+        .Decides((permission, request, caller) => permission.Deactivate());
+}
 
 public sealed class PermissionDeactivateCommandHandler(
         IApplicationDbContext dbContext
@@ -47,11 +54,10 @@ public sealed class PermissionDeactivateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
+        // Changed by another request since the read is passed on as a 409, which says to read it again: a 404
+        // would say it's gone.
         if (saveError is { } failed)
-            return failed
-                // Changed or deleted by another request since the read.
-                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.PermissionNotFound(request.Id))
-                .PassOn<PermissionDeactivateOutcome>();
+            return failed.PassOn<PermissionDeactivateOutcome>();
 
         return permission.ToPermissionViewModel();
     }

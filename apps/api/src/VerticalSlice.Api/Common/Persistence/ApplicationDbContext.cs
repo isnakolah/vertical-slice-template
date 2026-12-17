@@ -223,6 +223,9 @@ public sealed class ApplicationDbContext(
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Conventions.Add(_ => new StrongIdConvention());
+        RefinedTypeStorage.Configure(configurationBuilder);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
 #if (UsePostgres)
 
         // Times are stored as UTC without an offset, as SQL Server's datetime2 stores them. Npgsql's default,
@@ -417,5 +420,67 @@ file sealed class NullableStrongIdValueConverter<TStrongId> : ValueConverter<TSt
         v => v.HasValue ? StrongIdFactory<TStrongId>.Create(v.Value) : null)
     { }
 }
+
+#endregion
+
+#region RefinedTypeConversion
+
+// Stores every [Text] and [Number] type as its value, and a [Text] type in a column of its maximum length. The
+// configuration covers nullable properties of the type too.
+file static class RefinedTypeStorage
+{
+    public static void Configure(ModelConfigurationBuilder configurationBuilder)
+    {
+        foreach (Type type in typeof(ApplicationDbContext).Assembly.GetTypes())
+        {
+            if (!type.IsValueType)
+                continue;
+
+            if (Implements(type, typeof(IRefinedText<>)))
+            {
+                PropertiesConfigurationBuilder properties = configurationBuilder
+                    .Properties(type)
+                    .HaveConversion(typeof(RefinedTextConverter<>).MakeGenericType(type));
+
+                if (type.GetCustomAttribute<TextAttribute>() is { MaxLength: < int.MaxValue } text)
+                    properties.HaveMaxLength(text.MaxLength);
+            }
+            else if (Implements(type, typeof(IRefinedNumber<>)))
+            {
+                configurationBuilder
+                    .Properties(type)
+                    .HaveConversion(typeof(RefinedNumberConverter<>).MakeGenericType(type));
+            }
+        }
+    }
+
+    private static bool Implements(Type type, Type openInterface) =>
+        type.GetInterfaces().Any(implemented =>
+            implemented.IsGenericType
+            && implemented.GetGenericTypeDefinition() == openInterface
+            && implemented.GetGenericArguments()[0] == type);
+
+    // A stored value always met the type's rules when it was saved, so one that doesn't is a corrupt row, not a request
+    // error: it fails loudly rather than reading as the type's default.
+    public static TText ReadText<TText>(string stored) where TText : struct, IRefinedText<TText> =>
+        TText.TryFrom(stored, out TText value)
+            ? value
+            : throw new InvalidOperationException($"A stored {typeof(TText).Name} breaks the type's rules: \"{stored}\".");
+
+    public static TNumber ReadNumber<TNumber>(long stored) where TNumber : struct, IRefinedNumber<TNumber> =>
+        TNumber.TryFrom(stored, out TNumber value)
+            ? value
+            : throw new InvalidOperationException($"A stored {typeof(TNumber).Name} is out of the type's range: {stored}.");
+}
+
+file sealed class RefinedTextConverter<TText>() : ValueConverter<TText, string>(
+    value => value.Value,
+    stored => RefinedTypeStorage.ReadText<TText>(stored))
+    where TText : struct, IRefinedText<TText>;
+
+file sealed class RefinedNumberConverter<TNumber>() : ValueConverter<TNumber, long>(
+    value => value.Value,
+    stored => RefinedTypeStorage.ReadNumber<TNumber>(stored))
+    where TNumber : struct, IRefinedNumber<TNumber>;
 
 #endregion

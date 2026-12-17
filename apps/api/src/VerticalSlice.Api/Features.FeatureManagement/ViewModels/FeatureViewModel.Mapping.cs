@@ -14,25 +14,25 @@ partial record FeatureViewModel
     public static readonly System.Linq.Expressions.Expression<Func<FeatureOverride, FeatureViewModel>> Projection =
         from => new FeatureViewModel
         {
-            FeatureId = (string)from.FeatureId,
-            FeatureOverrideId = from.Id,
+            FeatureId = StrongIds.Encode(from.FeatureId),
+            FeatureOverrideId = StrongIds.Encode(from.Id),
             Group = from.Feature.Group,
             Name = from.Feature.Name,
             Description = from.Feature.Description,
             Scope = from.Scope.ToString(),
-            UserId = from.UserId == null ? null : (string)from.UserId.GetValueOrDefault(),
+            UserId = StrongIds.Encode(from.UserId),
         };
 
     /// <summary>Maps a <see cref="FeatureOverride"/> already in memory. Navigations it reads must be loaded.</summary>
     public static FeatureViewModel From(FeatureOverride from) => new()
     {
-        FeatureId = (string)from.FeatureId,
-        FeatureOverrideId = from.Id,
+        FeatureId = StrongIds.Encode(from.FeatureId),
+        FeatureOverrideId = StrongIds.Encode(from.Id),
         Group = from.Feature.Group,
         Name = from.Feature.Name,
         Description = from.Feature.Description,
         Scope = from.Scope.ToString(),
-        UserId = from.UserId == null ? null : (string)from.UserId.GetValueOrDefault(),
+        UserId = StrongIds.Encode(from.UserId),
     };
 }
 

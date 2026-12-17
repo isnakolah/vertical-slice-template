@@ -10,7 +10,7 @@ namespace VerticalSlice.Api.Features.Todos.Entities;
 /// A todo belongs to an organization, which shows the tenancy pattern every slice should follow: implementing
 /// <see cref="IOrganizationOwned"/> scopes it to the signed-in user's organizations on every query.
 /// </summary>
-public sealed class Todo : IAuditableEntity<TodoId>, IVersioned, IOrganizationOwned
+public sealed partial class Todo : IAuditableEntity<TodoId>, IVersioned, IOrganizationOwned
 {
     private Todo()
     {

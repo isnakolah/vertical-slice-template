@@ -25,7 +25,12 @@ using PermissionCreateOutcome = Outcome<
 [CreateCommand(Routes.Permissions.Collection, location: Routes.Permissions.Item)]
 public sealed record PermissionCreateCommand(
         [FromBody] PermissionCreateRequestDTO NewPermission
-    ) : ISystemAdminRequest;
+    ) : ISystemAdminRequest, IHasRequestPromises<PermissionCreateCommand>
+{
+    public static void Promises(RequestPromises<PermissionCreateCommand> promises) => promises
+        .Allows(Audience.SystemAdmins)
+        .Creates((request, caller) => Permission.Create(request.NewPermission.Name, request.NewPermission.Description));
+}
 
 public sealed class PermissionCreateCommandHandler(
         IApplicationDbContext dbContext

@@ -14,9 +14,9 @@ partial record OrganizationMemberViewModel
     public static readonly System.Linq.Expressions.Expression<Func<OrganizationUser, OrganizationMemberViewModel>> Projection =
         from => new OrganizationMemberViewModel
         {
-            Id = (string)from.Id,
-            OrganizationId = (string)from.OrganizationId,
-            UserId = (string)from.UserId,
+            Id = StrongIds.Encode(from.Id),
+            OrganizationId = StrongIds.Encode(from.OrganizationId),
+            UserId = StrongIds.Encode(from.UserId),
             FirstName = from.User.FirstName,
             LastName = from.User.LastName,
             OrganizationEmail = from.OrganizationEmail,
@@ -28,9 +28,9 @@ partial record OrganizationMemberViewModel
     /// <summary>Maps a <see cref="OrganizationUser"/> already in memory. Navigations it reads must be loaded.</summary>
     public static OrganizationMemberViewModel From(OrganizationUser from) => new()
     {
-        Id = (string)from.Id,
-        OrganizationId = (string)from.OrganizationId,
-        UserId = (string)from.UserId,
+        Id = StrongIds.Encode(from.Id),
+        OrganizationId = StrongIds.Encode(from.OrganizationId),
+        UserId = StrongIds.Encode(from.UserId),
         FirstName = from.User.FirstName,
         LastName = from.User.LastName,
         OrganizationEmail = from.OrganizationEmail,

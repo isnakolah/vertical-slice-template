@@ -27,7 +27,16 @@ using RoleCreateOutcome = Outcome<
 [CreateCommand(Routes.Roles.Collection, location: Routes.Roles.Item)]
 public sealed record RoleCreateCommand(
         [FromBody] RoleCreateDTO RoleCreateDTO
-    ) : ISystemAdminRequest;
+    ) : ISystemAdminRequest, IHasRequestPromises<RoleCreateCommand>
+{
+    // In the organization the body names, or else the one the caller's access token is for.
+    public static void Promises(RequestPromises<RoleCreateCommand> promises) => promises
+        .Allows(Audience.SystemAdmins)
+        .Creates((request, caller) => Role.Create(
+            request.RoleCreateDTO.Name,
+            request.RoleCreateDTO.Description,
+            caller.Find<Organization>(request.RoleCreateDTO.OrganizationId ?? caller.OrganizationId)));
+}
 
 public sealed class RoleCreateCommandHandler(
         IApplicationDbContext dbContext,

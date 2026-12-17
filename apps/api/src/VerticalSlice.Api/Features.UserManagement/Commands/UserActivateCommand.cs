@@ -13,6 +13,7 @@ using UserActivateOutcome = Outcome<
     RequestErrors.Forbidden,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
@@ -27,8 +28,14 @@ using UserActivateOutcome = Outcome<
 [ActionCommand(Routes.Users.Activate)]
 public sealed record UserActivateCommand(
         [FromRoute] ApplicationUserId Id
-    ) : IValidatable
+    ) : IValidatable, IHasRequestPromises<UserActivateCommand>
 {
+    // Their pending memberships of the organizations the caller manages are activated too.
+    public static void Promises(RequestPromises<UserActivateCommand> promises) => promises
+        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
+        .Decides((user, request, caller) => user.Activate());
+
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }
 
@@ -76,11 +83,10 @@ public sealed class UserActivateCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
+        // Changed by another request since the read is passed on as a 409, which says to read it again: a 404
+        // would say it's gone.
         if (saveError is { } failed)
-            return failed
-                // Changed or deleted by another request since the read.
-                .Replace((PersistenceErrors.Changed changed) => new UserErrors.NotFound(request.Id))
-                .PassOn<UserActivateOutcome>();
+            return failed.PassOn<UserActivateOutcome>();
 
         return user.ToUserViewModel();
     }

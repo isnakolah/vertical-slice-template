@@ -14,7 +14,13 @@ using PermissionGetByIdOutcome = Outcome<
 [Query(Routes.Permissions.Item)]
 public sealed record PermissionGetByIdQuery(
         [FromRoute] PermissionId Id
-    );
+    ) : IHasRequestPromises<PermissionGetByIdQuery>
+{
+    public static void Promises(RequestPromises<PermissionGetByIdQuery> promises) => promises
+        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
+        .Allows(Audience.SignedIn)
+        .Reads();
+}
 
 public sealed class PermissionGetByIdQueryHandler(
         IApplicationDbContext dbContext

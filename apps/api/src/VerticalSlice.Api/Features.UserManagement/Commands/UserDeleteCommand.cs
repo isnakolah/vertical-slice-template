@@ -24,7 +24,14 @@ using UserDeleteOutcome = Outcome<
 public sealed record UserDeleteCommand(
         [FromRoute] ApplicationUserId Id,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    );
+    ) : IHasRequestPromises<UserDeleteCommand>
+{
+    // An account is its owner's to close: not even a system admin may delete someone else's.
+    public static void Promises(RequestPromises<UserDeleteCommand> promises) => promises
+        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.Itself)
+        .Deletes();
+}
 
 public sealed class UserDeleteCommandHandler(
         IApplicationDbContext dbContext,

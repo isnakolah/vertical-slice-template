@@ -31,8 +31,17 @@ public sealed record UserPatchCommand(
         [FromRoute] ApplicationUserId Id,
         [FromBody] UserPatchRequestDTO UserPatchRequest,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    ) : IValidatable
+    ) : IValidatable, IHasRequestPromises<UserPatchCommand>
 {
+    public static void Promises(RequestPromises<UserPatchCommand> promises) => promises
+        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.Itself)
+        .Decides((user, request, caller) => user.Update(
+            firstName: request.UserPatchRequest.FirstName.Or(user.FirstName).Trim(),
+            lastName: request.UserPatchRequest.LastName.Or(user.LastName).Trim(),
+            email: ApplicationUser.NormalizeEmail(request.UserPatchRequest.Email.Or(user.Email)),
+            phoneNumber: request.UserPatchRequest.PhoneNumber.Or(user.PhoneNumber).Trim()));
+
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }
 

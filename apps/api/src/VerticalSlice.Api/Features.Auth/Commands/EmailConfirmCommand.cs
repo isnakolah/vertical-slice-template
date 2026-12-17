@@ -23,7 +23,12 @@ using EmailConfirmOutcome = Outcome<
 [ActionCommand(Routes.Auth.ConfirmEmail)]
 public sealed record EmailConfirmCommand(
         [FromBody] EmailTokenRequestDTO EmailTokenRequest
-    ) : INotReplayableRequest;
+    ) : INotReplayableRequest, IHasRequestPromises<EmailConfirmCommand>
+{
+    public static void Promises(RequestPromises<EmailConfirmCommand> promises) => promises
+        .Allows(Audience.Anyone)
+        .Refuses<AuthErrors.EmailTokenInvalid>();
+}
 
 public sealed class EmailConfirmCommandHandler(
         IEmailTokenService emailTokenService,

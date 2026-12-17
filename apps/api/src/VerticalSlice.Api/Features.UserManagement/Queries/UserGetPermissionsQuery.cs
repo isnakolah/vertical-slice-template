@@ -20,7 +20,14 @@ using UserGetPermissionsOutcome = Outcome<
 [Query(Routes.Users.Permissions)]
 public sealed record UserGetPermissionsQuery(
         [FromRoute] ApplicationUserId UserId
-    ) : ISelfOrAdminRequest;
+    ) : ISelfOrAdminRequest, IHasRequestPromises<UserGetPermissionsQuery>
+{
+    // An inactive user has no permissions to show, so is answered as one that doesn't exist.
+    public static void Promises(RequestPromises<UserGetPermissionsQuery> promises) => promises
+        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.Itself | Audience.ItsAdmins | Audience.SystemAdmins)
+        .ReadsIf((user, request, caller) => user.IsActive ? null : new UserErrors.NotFound(user.Id));
+}
 
 public sealed class UserGetPermissionQueryHandler(
         IApplicationDbContext dbContext

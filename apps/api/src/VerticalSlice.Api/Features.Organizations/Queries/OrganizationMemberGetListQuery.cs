@@ -23,7 +23,7 @@ using OrganizationMemberGetListOutcome = Outcome<
 /// <paramref name="Limit"/> is at least 1 (default <see cref="Paging.DefaultLimit"/>); more than
 /// <see cref="Paging.MaxLimit"/> is lowered to <see cref="Paging.MaxLimit"/>. Needs an active member of the organization,
 /// or a system admin. Another organization is a <see cref="OrganizationErrors.NotFound">404</see>, the same as one that
-/// doesn't exist.
+/// doesn't exist. 
 /// </remarks>
 /// <param name="Status"><see cref="OrganizationUserStatus"/>. Leave it out for all of them.</param>
 [Authorize]
@@ -35,8 +35,13 @@ public sealed record OrganizationMemberGetListQuery(
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,
         [FromQuery] string? Sort = null
-    ) : IPagedRequest<OrganizationMemberGetListQuery, OrganizationUser>
+    ) : IPagedRequest<OrganizationMemberGetListQuery, OrganizationUser>, IHasRequestPromises<OrganizationMemberGetListQuery>
 {
+    public static void Promises(RequestPromises<OrganizationMemberGetListQuery> promises) => promises
+        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.ItsMembers | Audience.SystemAdmins)
+        .Reads();
+
     public static SortKeys<OrganizationUser> Sorts { get; } = SortKeys
         .From(OrganizationMemberViewModel.Projection)
         .AddDefault(member => member.CreatedAt)

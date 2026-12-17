@@ -31,8 +31,18 @@ public sealed record SoloUserUpdateCommand(
         [FromRoute] ApplicationUserId Id,
         [FromBody] UserUpdateRequestDTO UserUpdateRequest,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    ) : IValidatable
+    ) : IValidatable, IHasRequestPromises<SoloUserUpdateCommand>
 {
+    // A profile, its email above all, is its owner's alone: not even a system admin may change someone else's.
+    public static void Promises(RequestPromises<SoloUserUpdateCommand> promises) => promises
+        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.Itself)
+        .Decides((user, request, caller) => user.Update(
+            firstName: request.UserUpdateRequest.FirstName.Trim(),
+            lastName: request.UserUpdateRequest.LastName.Trim(),
+            email: ApplicationUser.NormalizeEmail(request.UserUpdateRequest.Email),
+            phoneNumber: request.UserUpdateRequest.PhoneNumber.Trim()));
+
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }
 

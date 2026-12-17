@@ -14,7 +14,7 @@ partial record UserViewModel
     public static readonly System.Linq.Expressions.Expression<Func<ApplicationUser, UserViewModel>> Projection =
         from => new UserViewModel
         {
-            Id = (string)from.Id,
+            Id = StrongIds.Encode(from.Id),
             FirstName = from.FirstName,
             LastName = from.LastName,
             Email = from.Email,
@@ -25,10 +25,10 @@ partial record UserViewModel
                 .OrderBy(userRole => userRole.CreatedOn)
                 .Select(userRole => userRole.Role.Name)
                 .FirstOrDefault() ?? string.Empty,
-            RoleId = from.Roles
+            RoleId = StrongIds.Encode(from.Roles
                 .OrderBy(userRole => userRole.CreatedOn)
-                .Select(userRole => (string?)userRole.RoleId)
-                .FirstOrDefault() ?? string.Empty,
+                .Select(userRole => (Entities.RoleId?)userRole.RoleId)
+                .FirstOrDefault()) ?? string.Empty,
             CreatedAt = from.CreatedOn,
             UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
             Version = from.Version,
@@ -37,7 +37,7 @@ partial record UserViewModel
     /// <summary>Maps a <see cref="ApplicationUser"/> already in memory. Navigations it reads must be loaded.</summary>
     public static UserViewModel From(ApplicationUser from) => new()
     {
-        Id = (string)from.Id,
+        Id = StrongIds.Encode(from.Id),
         FirstName = from.FirstName,
         LastName = from.LastName,
         Email = from.Email,
@@ -48,10 +48,10 @@ partial record UserViewModel
             .OrderBy(userRole => userRole.CreatedOn)
             .Select(userRole => userRole.Role.Name)
             .FirstOrDefault() ?? string.Empty,
-        RoleId = from.Roles
+        RoleId = StrongIds.Encode(from.Roles
             .OrderBy(userRole => userRole.CreatedOn)
-            .Select(userRole => (string?)userRole.RoleId)
-            .FirstOrDefault() ?? string.Empty,
+            .Select(userRole => (Entities.RoleId?)userRole.RoleId)
+            .FirstOrDefault()) ?? string.Empty,
         CreatedAt = from.CreatedOn,
         UpdatedAt = from.LastUpdatedOn ?? from.CreatedOn,
         Version = from.Version,

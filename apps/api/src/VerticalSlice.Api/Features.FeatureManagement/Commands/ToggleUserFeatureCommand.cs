@@ -34,7 +34,19 @@ public sealed record ToggleUserFeatureCommand(
         [FromRoute] FeatureId FeatureId,
         [FromRoute] ApplicationUserId UserId,
         [FromBody] FeatureStateDTO State
-    ) : IControlPlaneRequest;
+    ) : IControlPlaneRequest, IHasRequestPromises<ToggleUserFeatureCommand>
+{
+    // Not by the user themself: they could switch on what their organization has off.
+    public static void Promises(RequestPromises<ToggleUserFeatureCommand> promises) => promises
+        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
+        .Leaves<FeatureOverride>(
+            "of the feature for the user, set to the state sent",
+            which: (row, request) => row.FeatureId == request.FeatureId
+                                     && row.Scope == FeatureScope.User
+                                     && row.UserId == request.UserId,
+            holds: (row, request) => row.IsEnabled == request.State.Enabled);
+}
 
 public sealed class ToggleUserFeatureCommandHandler(
         IApplicationDbContext dbContext,

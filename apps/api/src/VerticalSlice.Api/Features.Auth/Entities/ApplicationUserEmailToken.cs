@@ -13,7 +13,7 @@ public enum EmailTokenPurpose
 /// A single-use token sent in an email link: to confirm the address, or to reset the password. Only a hash of the
 /// token is stored; the raw value exists only in the email.
 /// </summary>
-public sealed class ApplicationUserEmailToken : IAuditableEntity<ApplicationUserEmailTokenId>
+public sealed partial class ApplicationUserEmailToken : IAuditableEntity<ApplicationUserEmailTokenId>
 {
     private ApplicationUserEmailToken()
     {

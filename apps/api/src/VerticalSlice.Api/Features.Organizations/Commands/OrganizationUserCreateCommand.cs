@@ -35,7 +35,19 @@ using OrganizationUserCreateOutcome = Outcome<
 public sealed record OrganizationUserCreateCommand(
         [FromRoute] OrganizationId OrganizationId,
         [FromBody] OrganizationUserCreateDTO NewOrganizationUser
-    );
+    ) : IHasRequestPromises<OrganizationUserCreateCommand>
+{
+    // A new user, inactive and with a pending membership until UserActivateCommand.
+    public static void Promises(RequestPromises<OrganizationUserCreateCommand> promises) => promises
+        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
+        .Creates((organization, request, caller) => ApplicationUser.Create(
+            firstName: request.NewOrganizationUser.NewUser.FirstName.Trim(),
+            lastName: request.NewOrganizationUser.NewUser.LastName.Trim(),
+            email: request.NewOrganizationUser.NewUser.Email.Value.Trim(),
+            phoneNumber: request.NewOrganizationUser.NewUser.PhoneNumber.Value.Trim(),
+            passwordHash: ""));
+}
 
 public sealed class OrganizationUserCreateCommandHandler(
         IPasswordHasherService passwordHasher,

@@ -24,7 +24,13 @@ using GetUserFeaturesOutcome = Outcome<
 [Query(Routes.Features.User)]
 public sealed record GetUserFeaturesQuery(
         [FromRoute] ApplicationUserId UserId
-    ) : ISelfOrAdminRequest, IControlPlaneRequest;
+    ) : ISelfOrAdminRequest, IControlPlaneRequest, IHasRequestPromises<GetUserFeaturesQuery>
+{
+    public static void Promises(RequestPromises<GetUserFeaturesQuery> promises) => promises
+        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.Itself | Audience.ItsAdmins | Audience.SystemAdmins)
+        .Reads();
+}
 
 public sealed class GetUserFeaturesQueryHandler(
         IDateTimeService dateTimeService,

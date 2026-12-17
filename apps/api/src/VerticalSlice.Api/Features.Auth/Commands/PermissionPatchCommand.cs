@@ -11,6 +11,7 @@ using PermissionPatchOutcome = Outcome<
     RequestErrors.PreconditionFailed,
     PersistenceErrors.Duplicate,
     PersistenceErrors.ReferenceMissing,
+    PersistenceErrors.Changed,
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
@@ -26,7 +27,14 @@ public sealed record PermissionPatchCommand(
         [FromRoute] PermissionId Id,
         [FromBody] PermissionPatchRequestDTO PermissionPatchRequestDTO,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    ) : ISystemAdminRequest;
+    ) : ISystemAdminRequest, IHasRequestPromises<PermissionPatchCommand>
+{
+    public static void Promises(RequestPromises<PermissionPatchCommand> promises) => promises
+        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
+        .Allows(Audience.SystemAdmins)
+        .Decides((permission, request, caller) =>
+            permission.UpdateDescription(request.PermissionPatchRequestDTO.Description.Or(permission.Description)));
+}
 
 public sealed class PermissionPatchCommandHandler(
         IApplicationDbContext dbContext
@@ -55,11 +63,10 @@ public sealed class PermissionPatchCommandHandler(
 
         SaveErrors? saveError = await dbContext.SaveChangesOrErrorAsync(cancellationToken);
 
+        // Changed by another request since the read is passed on as a 409, which says to read it again: a 404
+        // would say it's gone.
         if (saveError is { } failed)
-            return failed
-                // Changed or deleted by another request since the read.
-                .Replace((PersistenceErrors.Changed changed) => new AuthErrors.PermissionNotFound(request.Id))
-                .PassOn<PermissionPatchOutcome>();
+            return failed.PassOn<PermissionPatchOutcome>();
 
         return permission.ToPermissionViewModel();
     }

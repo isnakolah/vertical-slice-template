@@ -74,7 +74,8 @@ public class MappingsEmitterTests
             public sealed partial record OrderDTO : IViewModel<Order> { public string Id { get; init; } = ""; public string? ParentId { get; init; } }
             """);
 
-        source.Should().Contain("ParentId = from.ParentId == null ? null : (string)from.ParentId.GetValueOrDefault(),", "EF reads .Value as a non-nullable column, which throws on NULL");
+        source.Should().Contain("Id = StrongIds.Encode(from.Id),", "a cast to string becomes a SQL CAST, which sends the raw row number")
+            .And.Contain("ParentId = StrongIds.Encode(from.ParentId),", "null stays null, and SQL reads the number for C# to encode");
 
         return Verify(source);
     }

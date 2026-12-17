@@ -17,7 +17,13 @@ using EmailConfirmResendOutcome = Outcome<Done, RequestErrors.Invalid>;
 [ActionCommand(Routes.Auth.ResendEmail)]
 public sealed record EmailConfirmResendCommand(
         [FromBody] EmailAddressRequestDTO EmailAddressRequest
-    ) : INotReplayableRequest;
+    ) : INotReplayableRequest, IHasRequestPromises<EmailConfirmResendCommand>
+{
+    // The same answer whether or not anyone has the address, so it can't be used to find out who has an account.
+    public static void Promises(RequestPromises<EmailConfirmResendCommand> promises) => promises
+        .Allows(Audience.Anyone)
+        .Answers();
+}
 
 public sealed class EmailConfirmResendCommandHandler(
         IEventPublisher eventPublisher

@@ -27,7 +27,21 @@ using OrganizationCreateOutcome = Outcome<
 [CreateCommand(Routes.Organizations.Collection, location: Routes.Organizations.Item)]
 public sealed record OrganizationCreateCommand(
         [FromBody] OrganizationCreateRequestDTO NewOrganizationRequestDTO
-    );
+    ) : IHasRequestPromises<OrganizationCreateCommand>
+{
+    // With the caller as its admin.
+    public static void Promises(RequestPromises<OrganizationCreateCommand> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Creates((request, caller) => Organization.Create(
+            name: request.NewOrganizationRequestDTO.Name,
+            slug: request.NewOrganizationRequestDTO.Slug,
+            description: request.NewOrganizationRequestDTO.Description,
+            status: request.NewOrganizationRequestDTO.Status,
+            websiteUrl: request.NewOrganizationRequestDTO.WebsiteUrl,
+            contactEmail: request.NewOrganizationRequestDTO.ContactEmail,
+            contactPhone: request.NewOrganizationRequestDTO.ContactPhone,
+            logoUrl: request.NewOrganizationRequestDTO.LogoUrl));
+}
 
 public sealed class OrganizationCreateCommandHandler(
         IApplicationDbContext dbContext,

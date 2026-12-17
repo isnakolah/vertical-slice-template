@@ -11,7 +11,12 @@ using UserGetCurrentOutcome = Outcome<
 /// <remarks>Retrieves the profile of the currently authenticated user based on their authentication token.</remarks>
 [Authorize]
 [Query(Routes.Users.Current)]
-public sealed record UserGetCurrentQuery;
+public sealed record UserGetCurrentQuery : IHasRequestPromises<UserGetCurrentQuery>
+{
+    public static void Promises(RequestPromises<UserGetCurrentQuery> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Answers();
+}
 
 public sealed class UserGetCurrentQueryHandler(
         ICurrentUserService currentUser,

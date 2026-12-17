@@ -19,8 +19,13 @@ using GetOrganizationByIdOutcome = Outcome<
 [Query(Routes.Organizations.Item)]
 public sealed record GetOrganizationByIdQuery(
         [FromRoute] OrganizationId Id
-    ) : IValidatable
+    ) : IValidatable, IHasRequestPromises<GetOrganizationByIdQuery>
 {
+    public static void Promises(RequestPromises<GetOrganizationByIdQuery> promises) => promises
+        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.ItsMembers | Audience.SystemAdmins)
+        .Reads();
+
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }
 

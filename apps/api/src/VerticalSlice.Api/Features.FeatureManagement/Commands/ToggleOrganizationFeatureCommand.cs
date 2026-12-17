@@ -35,7 +35,18 @@ public sealed record ToggleOrganizationFeatureCommand(
         [FromRoute] FeatureId FeatureId,
         [FromRoute] OrganizationId OrganizationId,
         [FromBody] FeatureStateDTO State
-    ) : IControlPlaneRequest;
+    ) : IControlPlaneRequest, IHasRequestPromises<ToggleOrganizationFeatureCommand>
+{
+    public static void Promises(RequestPromises<ToggleOrganizationFeatureCommand> promises) => promises
+        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
+        .Leaves<FeatureOverride>(
+            "of the feature for the organization, set to the state sent",
+            which: (row, request) => row.FeatureId == request.FeatureId
+                                     && row.Scope == FeatureScope.Organization
+                                     && row.OrganizationId == request.OrganizationId,
+            holds: (row, request) => row.IsEnabled == request.State.Enabled);
+}
 
 public sealed class ToggleOrganizationFeatureCommandHandler(
         IApplicationDbContext dbContext,

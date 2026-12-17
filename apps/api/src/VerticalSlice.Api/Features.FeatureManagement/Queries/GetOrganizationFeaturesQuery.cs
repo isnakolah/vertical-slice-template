@@ -22,7 +22,13 @@ using GetOrganizationFeaturesOutcome = Outcome<
 [Query(Routes.Features.Organization)]
 public sealed record GetOrganizationFeaturesQuery(
         [FromRoute] OrganizationId OrganizationId
-    ) : IControlPlaneRequest;
+    ) : IControlPlaneRequest, IHasRequestPromises<GetOrganizationFeaturesQuery>
+{
+    public static void Promises(RequestPromises<GetOrganizationFeaturesQuery> promises) => promises
+        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
+        .Allows(Audience.ItsMembers | Audience.SystemAdmins)
+        .Reads();
+}
 
 public sealed class GetOrganizationFeaturesQueryHandler(
         IApplicationDbContext dbContext,

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.Auth.ViewModels;
+using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Auth.Queries;
@@ -31,28 +32,41 @@ public sealed record RoleGetListQuery(
         [FromQuery] string? Cursor = null,
         [FromQuery] int? Limit = null,
         [FromQuery] string? Sort = null
-    ) : IPagedRequest<RoleGetListQuery, Role>
+    ) : IPagedRequest<RoleGetListQuery, Role>, IHasRequestPromises<RoleGetListQuery>
 {
+    public static void Promises(RequestPromises<RoleGetListQuery> promises) => promises
+        .Allows(Audience.SignedIn)
+        .Lists<Role>(seenBy: Audience.ItsMembers | Audience.SystemAdmins);
+
     public static SortKeys<Role> Sorts { get; } = SortKeys.From(RoleViewModel.Projection)
-        .AddDefaultDescending(todo => todo.CreatedAt)
-        .Add(roleVm => roleVm.Name);
+        .AddDefault(role => role.Name)
+        .Add(role => role.CreatedAt);
 
     public void Validate(Rules rules) => Paging.Validate(rules, this);
 }
 
 public sealed class RoleGetListQueryHandler(
         IApplicationDbContext dbContext,
+        ICurrentUserAccess access,
         ICursorCodec cursors
     ) : IRequestHandler<RoleGetListQuery, RoleGetListOutcome>
 {
     public async Task<RoleGetListOutcome> HandleAsync(RoleGetListQuery request, CancellationToken cancellationToken)
     {
+        IQueryable<Organization> organizations = await access.VisibleOrganizationsAsync(cancellationToken);
+
         IQueryable<Role> query = dbContext
             .GetQueryable<Role>()
+            // Only the roles of organizations the caller can see, as RoleGetByIdQuery reads them.
+            .Where(role => organizations.Any(organization => organization.Id == role.OrganizationId))
             .ConditionalWhere(
                 condition: request.Active.HasValue,
                 predicate: role => role.IsActive == request.Active
-            );
+            )
+            // The start of the name, ignoring case: ToLower on both sides, as the providers compare text differently.
+            .ConditionalWhere(
+                condition: !string.IsNullOrWhiteSpace(request.Q),
+                predicate: role => role.Name.ToLower().StartsWith(request.Q!.Trim().ToLower()));
 
         (PageQuery<Role> page, PagingErrors.InvalidCursor? error) = await query
             .PageAsync(

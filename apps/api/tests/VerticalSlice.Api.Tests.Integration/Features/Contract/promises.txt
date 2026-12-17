@@ -1,0 +1,162 @@
+ApplicationUser | a detail left blank stays as it was
+ApplicationUser | a new user is inactive until they're activated
+ApplicationUser | a new user isn't a system admin
+ApplicationUser | a new user's email isn't verified yet
+ApplicationUser | a provider's user is active, with the email the provider verified
+ApplicationUser | an activated user is active
+ApplicationUser | changing details changes neither whether they're active nor whether they're a system admin
+ApplicationUser | its normalized email is its email, trimmed and in lower case
+ApplicationUserEmailToken | a used token can't be redeemed, at any time
+ApplicationUserEmailToken | once it is used, it can never be redeemed again, and when it was used never changes
+ApplicationUserEmailToken | only a token that could be redeemed is used now
+ApplicationUserRefreshToken | a revoked token is revoked
+ApplicationUserRefreshToken | once it is revoked, it stays revoked
+ApplicationUserRefreshToken | replacing a token leaves whether it's revoked as it was
+EmailConfirmCommand | refuses an unknown input with auth.email_token_invalid, changing nothing
+EmailConfirmCommand | sent by anyone
+EmailConfirmResendCommand | sent by anyone
+EmailConfirmResendCommand | succeeds for any input
+Feature | a reinstated feature isn't deprecated, and comes back on or off and killed or not as it was
+Feature | switching a feature on or off leaves its kill switch alone
+Feature | the kill switch changes neither whether the feature is on nor whether it's deprecated
+Feature | the kill switch is as it was last set
+FeatureKillSwitchCommand | about a feature, seen by anyone signed in; anyone else gets feature.not_found
+FeatureKillSwitchCommand | answers as the feature decides, and saves what it decided
+FeatureKillSwitchCommand | sent by system admins
+FeatureOverride | an override forces the state it was last set to
+FeatureOverride | setting an override changes neither its scope nor whom it's for
+GetCurrentOrganizationFeaturesQuery | sent by anyone signed in
+GetCurrentOrganizationFeaturesQuery | succeeds for any input
+GetCurrentUserFeaturesQuery | sent by anyone signed in
+GetCurrentUserFeaturesQuery | succeeds for any input
+GetOrganizationByIdQuery | about an organization, seen by members of its organization and system admins; anyone else gets organization.not_found
+GetOrganizationByIdQuery | reads the organization and changes nothing
+GetOrganizationByIdQuery | sent by members of its organization or system admins
+GetOrganizationFeaturesQuery | about an organization, seen by members of its organization and system admins; anyone else gets organization.not_found
+GetOrganizationFeaturesQuery | reads the organization and changes nothing
+GetOrganizationFeaturesQuery | sent by members of its organization or system admins
+GetUserFeaturesQuery | about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+GetUserFeaturesQuery | reads the user and changes nothing
+GetUserFeaturesQuery | sent by that user, admins of its organization or system admins
+LoginWithEmailCommand | refuses an unknown input with auth.invalid_credentials, changing nothing
+LoginWithEmailCommand | sent by anyone
+LoginWithProviderCommand | refuses an unknown input with auth.provider_not_supported or auth.provider_rejected or auth.provider_unavailable, changing nothing
+LoginWithProviderCommand | sent by anyone
+LogoutCurrentUserCommand | sent by anyone signed in
+LogoutCurrentUserCommand | succeeds for any input
+Organization | a detail left blank stays as it was
+Organization | a new organization is active unless it's created otherwise
+Organization | its contact email, if it has one, is in lower case
+Organization | its name isn't blank, and has no space around it
+Organization | its slug is in lower case, with no space around it
+Organization | whoever is made an admin is an active admin of it
+OrganizationCreateCommand | creates an organization
+OrganizationCreateCommand | sent by anyone signed in
+OrganizationMemberGetListQuery | about an organization, seen by members of its organization and system admins; anyone else gets organization.not_found
+OrganizationMemberGetListQuery | reads the organization and changes nothing
+OrganizationMemberGetListQuery | sent by members of its organization or system admins
+OrganizationUser | a new member is pending, and not an admin
+OrganizationUser | an activated membership is active, and an admin only if it was one
+OrganizationUserCreateCommand | about an organization, seen by members of its organization and system admins; anyone else gets organization.not_found
+OrganizationUserCreateCommand | creates a user
+OrganizationUserCreateCommand | sent by admins of its organization or system admins
+PasswordForgotCommand | sent by anyone
+PasswordForgotCommand | succeeds for any input
+PasswordResetCommand | refuses an unknown input with auth.reset_token_invalid, changing nothing
+PasswordResetCommand | sent by anyone
+Permission | a new permission is active
+Permission | a permission is active exactly when it was last activated
+Permission | changing its description changes neither its name nor whether it's active
+Permission | its new description has no space around it
+PermissionActivateCommand | about a permission, seen by anyone signed in; anyone else gets auth.permission_not_found
+PermissionActivateCommand | answers as the permission decides, and saves what it decided
+PermissionActivateCommand | sent by system admins
+PermissionCreateCommand | creates a permission
+PermissionCreateCommand | sent by system admins
+PermissionDeactivateCommand | about a permission, seen by anyone signed in; anyone else gets auth.permission_not_found
+PermissionDeactivateCommand | answers as the permission decides, and saves what it decided
+PermissionDeactivateCommand | sent by system admins
+PermissionGetByIdQuery | about a permission, seen by anyone signed in; anyone else gets auth.permission_not_found
+PermissionGetByIdQuery | reads the permission and changes nothing
+PermissionGetByIdQuery | sent by anyone signed in
+PermissionPatchCommand | about a permission, seen by anyone signed in; anyone else gets auth.permission_not_found
+PermissionPatchCommand | answers as the permission decides, and saves what it decided
+PermissionPatchCommand | sent by system admins
+PermissionTypesQuery | sent by anyone signed in
+PermissionTypesQuery | succeeds for any input
+PermissionUpdateCommand | about a permission, seen by anyone signed in; anyone else gets auth.permission_not_found
+PermissionUpdateCommand | answers as the permission decides, and saves what it decided
+PermissionUpdateCommand | sent by system admins
+RefreshAccessTokenCommand | refuses an unknown input with auth.invalid_refresh_token, changing nothing
+RefreshAccessTokenCommand | sent by anyone
+Role | a deactivated role is inactive
+Role | a new role is active, in the organization it was created for
+Role | an activated role is active
+RoleCreateCommand | creates a role
+RoleCreateCommand | sent by system admins
+RoleGetByIdQuery | about a role, seen by members of its organization and system admins; anyone else gets auth.no_such_role
+RoleGetByIdQuery | reads the role and changes nothing
+RoleGetByIdQuery | sent by members of its organization or system admins
+RoleGetListQuery | lists each role seen by members of its organization and system admins
+RoleGetListQuery | sent by anyone signed in
+SoloUserCreateCommand | creates a user
+SoloUserCreateCommand | sent by anyone
+SoloUserUpdateCommand | about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+SoloUserUpdateCommand | answers as the user decides, and saves what it decided
+SoloUserUpdateCommand | sent by that user
+Todo | a new todo belongs to the organization it was created in
+Todo | a new todo is open
+Todo | a reopened todo is open
+Todo | completing a todo again keeps the first completion time
+Todo | completing a todo changes only whether, and when, it's completed
+Todo | editing a todo leaves whether, and when, it was completed
+Todo | it has a completion time exactly when it's completed
+Todo | its notes are text with no space around it, or none
+Todo | its title has no space around it
+TodoCompleteCommand | about a todo, seen by members of its organization; anyone else gets todo.not_found
+TodoCompleteCommand | answers as the todo decides, and saves what it decided
+TodoCompleteCommand | sent by members of its organization
+TodoCreateCommand | creates a todo
+TodoCreateCommand | sent by anyone signed in
+TodoDeleteCommand | about a todo, seen by members of its organization; anyone else gets todo.not_found
+TodoDeleteCommand | deletes the todo
+TodoDeleteCommand | sent by members of its organization
+TodoGetByIdQuery | about a todo, seen by members of its organization; anyone else gets todo.not_found
+TodoGetByIdQuery | reads the todo and changes nothing
+TodoGetByIdQuery | sent by members of its organization
+TodoGetListQuery | lists each todo seen by members of its organization
+TodoGetListQuery | sent by anyone signed in
+TodoPatchCommand | about a todo, seen by members of its organization; anyone else gets todo.not_found
+TodoPatchCommand | answers as the todo decides, and saves what it decided
+TodoPatchCommand | sent by members of its organization
+TodoReopenCommand | about a todo, seen by members of its organization; anyone else gets todo.not_found
+TodoReopenCommand | answers as the todo decides, and saves what it decided
+TodoReopenCommand | sent by members of its organization
+TodoUpdateCommand | about a todo, seen by members of its organization; anyone else gets todo.not_found
+TodoUpdateCommand | answers as the todo decides, and saves what it decided
+TodoUpdateCommand | sent by members of its organization
+ToggleOrganizationFeatureCommand | about an organization, seen by members of its organization and system admins; anyone else gets organization.not_found
+ToggleOrganizationFeatureCommand | leaves exactly one feature override of the feature for the organization, set to the state sent
+ToggleOrganizationFeatureCommand | sent by admins of its organization or system admins
+ToggleUserFeatureCommand | about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+ToggleUserFeatureCommand | leaves exactly one feature override of the feature for the user, set to the state sent
+ToggleUserFeatureCommand | sent by admins of its organization or system admins
+UserActivateCommand | about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+UserActivateCommand | answers as the user decides, and saves what it decided
+UserActivateCommand | sent by admins of its organization or system admins
+UserDeleteCommand | about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+UserDeleteCommand | deletes the user
+UserDeleteCommand | sent by that user
+UserGetByIdQuery | about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+UserGetByIdQuery | reads the user and changes nothing
+UserGetByIdQuery | sent by that user, members of its organization or system admins
+UserGetCurrentQuery | sent by anyone signed in
+UserGetCurrentQuery | succeeds for any input
+UserGetListQuery | lists each user seen by that user, members of its organization and system admins
+UserGetListQuery | sent by anyone signed in
+UserGetPermissionsQuery | about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+UserGetPermissionsQuery | reads the user if the user allows it, and changes nothing
+UserGetPermissionsQuery | sent by that user, admins of its organization or system admins
+UserPatchCommand | about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+UserPatchCommand | answers as the user decides, and saves what it decided
+UserPatchCommand | sent by that user

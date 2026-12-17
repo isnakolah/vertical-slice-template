@@ -27,8 +27,13 @@ public sealed record TodoUpdateCommand(
         [FromRoute] TodoId Id,
         [FromBody] TodoCreateDTO Todo,
         [FromHeader(Name = "If-Match")] string? IfMatch = null
-    ) : IValidatable
+    ) : IValidatable, IHasRequestPromises<TodoUpdateCommand>
 {
+    public static void Promises(RequestPromises<TodoUpdateCommand> promises) => promises
+        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
+        .Allows(Audience.ItsMembers)
+        .Decides((todo, request, caller) => todo.Update(request.Todo.Title, request.Todo.Notes));
+
     // The body's rules come from TodoCreateDTO.
     public void Validate(Rules rules)
     {

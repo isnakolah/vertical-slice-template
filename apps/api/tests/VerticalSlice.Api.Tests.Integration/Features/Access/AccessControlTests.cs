@@ -94,7 +94,9 @@ public class AccessControlTests(
         (await ListedAsync(admin)).Should().BeEquivalentTo([admin.UserId, member.UserId]);
         (await ListedAsync(member)).Should().BeEquivalentTo([admin.UserId, member.UserId]);
         (await ListedAsync(stranger)).Should().BeEquivalentTo([stranger.UserId]);
-        (await ListedAsync(systemAdmin)).Should().Contain([admin.UserId, member.UserId, stranger.UserId, systemAdmin.UserId]);
+        // Each by email: tests running beside this one add people, so everyone needn't fit on one page.
+        foreach (TestAccount anyone in new[] { admin, member, stranger, systemAdmin })
+            (await ListedAsync(systemAdmin, $"q={Uri.EscapeDataString(anyone.Email)}")).Should().Contain(anyone.UserId);
 
         // Searching doesn't reach further than listing.
         JsonElement search = await stranger.Client.GetFromJsonAsync<JsonElement>($"{Routes.Users.Collection}?q={Uri.EscapeDataString(admin.Email)}");
@@ -316,9 +318,9 @@ public class AccessControlTests(
         return caller.Client.SendAsync(request);
     }
 
-    private static async Task<string[]> ListedAsync(TestAccount caller)
+    private static async Task<string[]> ListedAsync(TestAccount caller, string query = "limit=100&sort=-createdAt")
     {
-        JsonElement page = await caller.Client.GetFromJsonAsync<JsonElement>($"{Routes.Users.Collection}?limit=100&sort=-createdAt");
+        JsonElement page = await caller.Client.GetFromJsonAsync<JsonElement>($"{Routes.Users.Collection}?{query}");
 
         return page.GetProperty("data").EnumerateArray().Select(user => user.GetProperty("id").GetString()!).ToArray();
     }

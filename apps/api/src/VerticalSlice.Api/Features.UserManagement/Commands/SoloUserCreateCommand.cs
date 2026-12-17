@@ -27,7 +27,24 @@ using SoloUserCreateOutcome = Outcome<
 [CreateCommand(Routes.Auth.Register, location: Routes.Users.Item)]
 public sealed record SoloUserCreateCommand(
         [FromBody] UserCreateRequestDTO UserCreateRequestDTO
-    ) : INotReplayableRequest;
+    ) : INotReplayableRequest, IHasRequestPromises<SoloUserCreateCommand>
+{
+    // An active user, who is also the admin of an organization of their own (OrganizationCreateCommand's promises).
+    public static void Promises(RequestPromises<SoloUserCreateCommand> promises) => promises
+        .Allows(Audience.Anyone)
+        .Creates((request, caller) =>
+        {
+            ApplicationUser user = ApplicationUser.Create(
+                firstName: request.UserCreateRequestDTO.FirstName.Trim(),
+                lastName: request.UserCreateRequestDTO.LastName.Trim(),
+                email: request.UserCreateRequestDTO.Email.Value.Trim(),
+                phoneNumber: request.UserCreateRequestDTO.PhoneNumber.Value.Trim(),
+                passwordHash: "");
+
+            user.Activate();
+            return user;
+        });
+}
 
 public sealed class SoloUserCreateCommandHandler(
         IApplicationDbContext dbContext,

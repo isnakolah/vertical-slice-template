@@ -13,7 +13,7 @@ partial record AddressViewModel
     public static readonly System.Linq.Expressions.Expression<Func<Address, AddressViewModel>> Projection =
         from => new AddressViewModel
         {
-            Id = (string)from.Id,
+            Id = StrongIds.Encode(from.Id),
             Type = from.Type,
             Primary = from.IsPrimary,
             Street = from.Street,
@@ -26,7 +26,7 @@ partial record AddressViewModel
     /// <summary>Maps a <see cref="Address"/> already in memory. Navigations it reads must be loaded.</summary>
     public static AddressViewModel From(Address from) => new()
     {
-        Id = (string)from.Id,
+        Id = StrongIds.Encode(from.Id),
         Type = from.Type,
         Primary = from.IsPrimary,
         Street = from.Street,
