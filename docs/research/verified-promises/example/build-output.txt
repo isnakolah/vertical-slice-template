@@ -1,0 +1,80 @@
+════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 1. All well: dotnet build, then dotnet test
+════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+$ dotnet build
+  VerticalSlice.Api -> apps/api/src/VerticalSlice.Api/bin/Debug/net11.0/VerticalSlice.Api.dll
+  Wrote ExpenseClaimsEndpoints.cs, EndpointMappings.cs, ExpenseClaimViewModel.Mapping.cs
+  Added 7 operations to Features/Contract/operations.txt
+  Added 27 promises to Features/Contract/promises.txt
+Build succeeded. 0 Warning(s) 0 Error(s)
+
+$ dotnet test
+  Promises  ExpenseClaim   27 checked   10,000 inputs, and 2,000 sequences of up to 12 actions
+  Promises  Todo           12 checked   10,000 inputs, and 2,000 sequences of up to 12 actions
+  Passed!  - Failed: 0, Passed: 412, Skipped: 0
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 2. A promise breaks: someone lets Pay skip the approval check
+════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+    ExpenseClaim.cs
+-       if (Status != ClaimStatus.Approved)
++       if (Status is ClaimStatus.Draft)
+            return new ExpenseClaimErrors.StatusConflict(Id, Status, "paid");
+
+$ dotnet test
+  Failed VER0001  ExpenseClaim.Promises.cs(134,17)
+    "only an approved claim is paid" is broken by ExpenseClaim.Pay.
+
+    Smallest example (shrunk from 41 tries):
+      claim = new ExpenseClaim { Status = Submitted, Lines = [("a", 1)], TotalCents = 1, CreatedById = user 1 }
+      now   = 2000-01-01T00:00:00Z
+      claim.Pay(now) returned null and left Status = Paid, PaidOn = 2000-01-01T00:00:00Z
+
+    The same change also breaks:
+      "once it is rejected, it is never paid"        Create → Submit → Reject(admin: user 2) → Pay
+      "a decided claim says who decided and when"    Create → Submit → Pay
+
+    Replay: dotnet test --filter "Promises.ExpenseClaim" -- Promises.Seed=0x3F9A21C47B0E55D1
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 3. A sequence breaks: someone lets an approved claim be edited
+════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+    ExpenseClaim.cs
+-       if (Status != ClaimStatus.Draft)
++       if (Status is ClaimStatus.Submitted)
+            return new ExpenseClaimErrors.StatusConflict(Id, Status, "edited");
+
+$ dotnet test
+  Failed VER0002  ExpenseClaim.Promises.cs(40,13)
+    "once it is decided, its lines and total never change" is broken by a sequence.
+
+    Shortest sequence (shrunk from 12 actions):
+      1. ExpenseClaim.Create(organizationId: 1, title: "a", lines: [("a", 1)])   made by user 1
+      2. claim.Submit(now: 2000-01-01T00:00:00Z)
+      3. claim.Approve(admin: user 2, now: 2000-01-01T00:00:00Z)
+      4. claim.Replace(title: "a", lines: [("a", 2)])                             returned null
+    When decided, after 3:  Lines = [("a", 1)], TotalCents = 1
+    After 4:                Lines = [("a", 2)], TotalCents = 2
+
+    The same change also breaks:
+      "only a draft can be edited"                   claim = { Status = Approved, ... }, Replace returned null
+
+    Replay: dotnet test --filter "Promises.ExpenseClaim" -- Promises.Seed=0x81D03E6C2A9F7B44
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 4. The build refuses: someone adds ExpenseClaim.Withdraw with no promise, and deletes a promise
+════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+$ dotnet build
+  ExpenseClaim.cs(131,5): error VER0004: ExpenseClaim.Withdraw changes the claim, but no When block in
+    ExpenseClaim.Promises.cs calls it. Add one that states what it promises, or make it private.
+  promises.txt(16,1): error VER0005: "ExpenseClaim | nobody decides their own claim" is in promises.txt but
+    no longer in the code. Removing or rewording a promise is a breaking change: restore it, or have the change
+    approved and delete the line from promises.txt by hand in the same commit.
+Build FAILED. 0 Warning(s) 2 Error(s)

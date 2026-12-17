@@ -1,0 +1,27 @@
+ExpenseClaim | a claim in review is approved by that admin, now
+ExpenseClaim | a claim in review is rejected with the reason given
+ExpenseClaim | a decided claim can't be submitted
+ExpenseClaim | a decided claim says who decided and when
+ExpenseClaim | a draft goes to review, stamped now
+ExpenseClaim | a draft or rejected claim can't be approved
+ExpenseClaim | a draft takes the new title and lines
+ExpenseClaim | a draft, approved or paid claim can't be rejected
+ExpenseClaim | an approved claim is paid, now
+ExpenseClaim | approving again keeps the first decision
+ExpenseClaim | it has 1 to 50 lines
+ExpenseClaim | it keeps what was sent
+ExpenseClaim | it starts as a draft
+ExpenseClaim | its total is the sum of its lines
+ExpenseClaim | nobody approves their own claim
+ExpenseClaim | nobody decides their own claim
+ExpenseClaim | nobody rejects their own claim
+ExpenseClaim | once it is decided, it is never back in draft or review
+ExpenseClaim | once it is decided, its lines and total never change
+ExpenseClaim | once it is rejected, it is never paid
+ExpenseClaim | only a draft can be edited
+ExpenseClaim | only a paid claim has a payment time
+ExpenseClaim | only a rejected claim has a rejection reason
+ExpenseClaim | only an approved claim is paid
+ExpenseClaim | paying again changes nothing
+ExpenseClaim | rejecting again keeps the first decision
+ExpenseClaim | submitting again changes nothing
