@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -11,58 +12,54 @@ namespace VerticalSlice.Generator;
 [Generator(LanguageNames.CSharp)]
 public sealed class StrongIdsGenerator : IIncrementalGenerator
 {
+    /// <summary>The attribute that marks a strongly typed ID, declared in VerticalSlice.Kernel beside Id.</summary>
+    private const string StrongIdAttribute = "VerticalSlice.Kernel.StrongIdAttribute";
+
+    /// <summary>
+    /// What the generator needs of one [StrongId] type: plain values, so an edit elsewhere leaves the
+    /// pipeline's output equal and nothing after it runs again.
+    /// </summary>
+    private sealed record Target(string? Namespace, string Name, bool IsPartial, LocationFacts? Location);
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // [StrongId] itself is declared in VerticalSlice.Kernel (Primitives/StrongIdAttribute.cs), beside Id.
+        // Only declarations carrying [StrongId] are looked at, and the compiler finds them from its own
+        // attribute index; an edit to any other file reruns nothing here.
+        IncrementalValuesProvider<Target> targets = context.SyntaxProvider
+            .ForAttributeWithMetadataName(
+                StrongIdAttribute,
+                predicate: static (node, _) => node is StructDeclarationSyntax or RecordDeclarationSyntax,
+                transform: static (ctx, _) => ToTarget((INamedTypeSymbol)ctx.TargetSymbol))
+            .WithTrackingName("StrongIdTargets");
 
-        // Find struct declarations that have [StrongId]
-        IncrementalValuesProvider<INamedTypeSymbol> candidates = context.SyntaxProvider.CreateSyntaxProvider(
-            predicate: static (node, _) => (node is StructDeclarationSyntax s || node is RecordDeclarationSyntax r && r.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword)) && 
-                                          ((node as StructDeclarationSyntax)?.AttributeLists.Count > 0 || (node as RecordDeclarationSyntax)?.AttributeLists.Count > 0),
-            transform: static (ctx, _) => GetTarget(ctx))
-            .Where(static s => s is not null)
-            .Select((s, _) => s!);
+        IncrementalValueProvider<bool> hasIdType = context.CompilationProvider
+            .Select(static (compilation, _) => compilation.GetTypeByMetadataName(WellKnownNames.StrongId) is not null)
+            .WithTrackingName("StrongIdHasIdType");
 
-        IncrementalValueProvider<(Compilation Left, ImmutableArray<INamedTypeSymbol> Right)> combined = context.CompilationProvider.Combine(candidates.Collect());
-        context.RegisterSourceOutput(combined, static (spc, pair) =>
-        {
-            (Compilation? compilation, ImmutableArray<INamedTypeSymbol> structs) = (pair.Left, pair.Right!);
-            Generate(spc, compilation, structs!);
-        });
+        IncrementalValueProvider<EquatableArray<Target>> all = targets
+            .Collect()
+            .Select(static (found, _) => new EquatableArray<Target>(found
+                .GroupBy(target => (target.Namespace, target.Name))
+                .Select(group => group.First())
+                .OrderBy(target => target.Namespace + "." + target.Name, StringComparer.Ordinal)
+                .ToArray()))
+            .WithTrackingName("StrongIdAll");
+
+        context.RegisterSourceOutput(all.Combine(hasIdType), static (spc, input) => Generate(spc, input.Left, input.Right));
     }
 
-    private static INamedTypeSymbol? GetTarget(GeneratorSyntaxContext context)
-    {
-        SyntaxList<AttributeListSyntax> attributeLists = context.Node switch
-        {
-            StructDeclarationSyntax s => s.AttributeLists,
-            RecordDeclarationSyntax r => r.AttributeLists,
-            _ => default
-        };
-        
-        if (attributeLists == default) return null;
-        
-        foreach (AttributeListSyntax list in attributeLists)
-        foreach (AttributeSyntax attr in list.Attributes)
-        {
-                string name = attr.Name.ToString();
-            if (name.EndsWith("StrongId") || name.EndsWith("StrongIdAttribute"))
-            {
-                return context.Node switch
-                {
-                    StructDeclarationSyntax s => context.SemanticModel.GetDeclaredSymbol(s) as INamedTypeSymbol,
-                    RecordDeclarationSyntax r => context.SemanticModel.GetDeclaredSymbol(r) as INamedTypeSymbol,
-                    _ => null
-                };
-            }
-        }
-        return null;
-    }
+    private static Target ToTarget(INamedTypeSymbol type) => new(
+        type.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() : null,
+        type.Name,
+        IsPartial(type),
+        type.Locations.FirstOrDefault() is { } location ? LocationFacts.From(location) : null);
 
-    private static void Generate(SourceProductionContext spc, Compilation compilation, ImmutableArray<INamedTypeSymbol> types)
+    private static void Generate(SourceProductionContext spc, EquatableArray<Target> targets, bool hasIdType)
     {
-        INamedTypeSymbol? idType = compilation.GetTypeByMetadataName(WellKnownNames.StrongId);
-        if (idType is null)
+        if (targets.Count() == 0)
+            return;
+
+        if (!hasIdType)
         {
             spc.ReportDiagnostic(Diagnostic.Create(
                 new DiagnosticDescriptor("SGID000", "Missing ID type",
@@ -71,21 +68,19 @@ public sealed class StrongIdsGenerator : IIncrementalGenerator
             return;
         }
 
-        foreach (INamedTypeSymbol? t in types.Distinct(NamedTypeSymbolComparer.Instance))
+        foreach (Target t in targets)
         {
-            if (!IsPartial(t))
+            if (!t.IsPartial)
             {
                 spc.ReportDiagnostic(Diagnostic.Create(
                     new DiagnosticDescriptor("SGID001", "Type must be partial",
-                        $"StrongId target '{t.ToDisplayString()}' must be declared 'partial'.",
+                        $"StrongId target '{(t.Namespace is null ? t.Name : t.Namespace + "." + t.Name)}' must be declared 'partial'.",
                         "StrongIds", DiagnosticSeverity.Error, isEnabledByDefault: true),
-                    t.Locations.FirstOrDefault()));
+                    t.Location?.ToLocation()));
                 continue;
             }
 
-            string ns = t.ContainingNamespace is { IsGlobalNamespace: false }
-                ? $"namespace {t.ContainingNamespace.ToDisplayString()};"
-                : string.Empty;
+            string ns = t.Namespace is null ? string.Empty : $"namespace {t.Namespace};";
 
             string name = t.Name;
 
@@ -173,7 +168,7 @@ file sealed class {name}TypeConverter : TypeConverter
     }
 
     private static bool IsPartial(INamedTypeSymbol s) =>
-        s.DeclaringSyntaxReferences.Any(r => 
+        s.DeclaringSyntaxReferences.Any(r =>
         {
             SyntaxNode syntax = r.GetSyntax();
             return syntax switch
@@ -183,12 +178,6 @@ file sealed class {name}TypeConverter : TypeConverter
                 _ => false
             };
         });
-    private sealed class NamedTypeSymbolComparer : IEqualityComparer<INamedTypeSymbol>
-    {
-        public static readonly NamedTypeSymbolComparer Instance = new();
-        public bool Equals(INamedTypeSymbol? x, INamedTypeSymbol? y) => SymbolEqualityComparer.Default.Equals(x, y);
-        public int GetHashCode(INamedTypeSymbol obj) => SymbolEqualityComparer.Default.GetHashCode(obj);
-    }
 }
 
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
