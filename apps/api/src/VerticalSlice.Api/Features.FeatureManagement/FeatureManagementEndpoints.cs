@@ -130,6 +130,20 @@ internal static class FeatureManagementEndpoints
                 .Produces<FeatureOverrideState>(StatusCodes.Status200OK)
                 .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
 
+            // PUT api/v1/features/{featureId}/state, from Routes.Features.State
+            endpoints.MapPut("api/v1/features/{featureId}/state", static async (
+                    [FromServices] IRequestPipeline<ToggleFeatureCommand, Outcome<FeatureSettingsViewModel, FeatureErrors.NotFound, FeatureErrors.Deprecated, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] ToggleFeatureCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("ToggleFeatureCommand")
+                .WithSummary("Set a feature's global state")
+                .WithDescription("Turns the feature on or off with { \"enabled\": bool } for everyone without an override of their own: an organization's or a user's state still wins, and an active kill switch still keeps it off for everyone. Neither the kill switch nor any override changes. Returns the feature's settings, as GET /api/v1/features lists them. Only a system admin can use it; anyone else gets a 403. A deprecated feature is a 409, since no endpoint declares it. Setting the state it already has succeeds and saves nothing, so the call is safe to retry. The change applies on this server from the next request, and on every other at its next poll.")
+                .RequireAuthorization()
+                .AddEndpointFilter<SystemAdminFilter<ToggleFeatureCommand>>()
+                .AddEndpointFilter<ValidationFilter<ToggleFeatureCommand>>()
+                .Produces<FeatureSettingsViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<FeatureSettingsViewModel, FeatureErrors.NotFound, FeatureErrors.Deprecated, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden));
+
             // PUT api/v1/features/{featureId}/users/{userId}, from Routes.Features.UserState
             endpoints.MapPut("api/v1/features/{featureId}/users/{userId}", static async (
                     [FromServices] IRequestPipeline<ToggleUserFeatureCommand, Outcome<FeatureOverrideState, FeatureErrors.NotFound, UserErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,

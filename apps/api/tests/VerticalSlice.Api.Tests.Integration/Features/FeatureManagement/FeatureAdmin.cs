@@ -36,6 +36,23 @@ internal sealed record FeatureAdmin(ApplicationUserId UserId, OrganizationId Org
         return new FeatureAdmin(user.Id, membership.OrganizationId);
     }
 
+    /// <summary>Makes this admin a system admin too, as the <c>grant-system-admin</c> command does: there's no endpoint for it.</summary>
+    public async Task GrantSystemAdmin(IServiceProvider services)
+    {
+        string email;
+
+        using (IServiceScope scope = services.CreateScope())
+        {
+            email = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>()
+                .GetQueryable<ApplicationUser>()
+                .Where(user => user.Id == UserId)
+                .Select(user => user.Email)
+                .SingleAsync();
+        }
+
+        (await SystemAdminCommand.RunAsync(["grant-system-admin", email], services)).Should().Be(0);
+    }
+
     /// <summary>The ID of the feature with <paramref name="key"/>, the row the feature gate reads.</summary>
     public static async Task<FeatureId> FeatureIdOf(IServiceProvider services, string key)
     {
