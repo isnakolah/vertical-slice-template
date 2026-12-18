@@ -132,12 +132,17 @@ public sealed class EntityPromisesTests
 
     [Fact(DisplayName = "Entity promises: an override keeps its promises")]
     public void Override_keeps_its_promises() => Check(new PromiseChecker<FeatureOverride>()
-        .Start(Gen.Select(Gen.Bool, Gen.OneOf(Gen.Const<bool?>(true), Gen.Const<bool?>(false), Gen.Const<bool?>(() => null)), (forOrganization, enabled) =>
-            forOrganization
-                ? FeatureOverride.Create(new FeatureId(1), FeatureScope.Organization, organizationId: new OrganizationId(2), isEnabled: enabled)
-                : FeatureOverride.Create(new FeatureId(1), FeatureScope.User, userId: new ApplicationUserId(3), isEnabled: enabled)))
+        .Start(Gen.Select(Gen.Int[0, 2], Gen.OneOf(Gen.Const<bool?>(true), Gen.Const<bool?>(false), Gen.Const<bool?>(() => null)), (scope, enabled) => scope switch
+        {
+            0 => FeatureOverride.Create(new FeatureId(1), FeatureScope.System, isEnabled: enabled),
+            1 => FeatureOverride.ForOrganization(new OrganizationId(2), new FeatureId(1), enabled),
+            _ => FeatureOverride.ForUser(new ApplicationUserId(3), new FeatureId(1), enabled),
+        }))
         .Describe(featureOverride => $"for a {featureOverride.Scope}, {featureOverride.IsEnabled?.ToString() ?? "unset"}")
-        .Input(Gen.Bool));
+        .Input(Gen.Bool)
+        .Input(Gen.Int[1, 3].Select(user => new ApplicationUserId(user)))
+        .Input(Gen.Int[1, 3].Select(organization => new OrganizationId(organization)))
+        .Input(Gen.Int[1, 3].Select(feature => new FeatureId(feature))));
 
     [Fact(DisplayName = "Entity promises: a refresh token keeps its promises")]
     public void Refresh_token_keeps_its_promises() => Check(new PromiseChecker<ApplicationUserRefreshToken>()

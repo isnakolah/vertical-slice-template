@@ -42,12 +42,7 @@ public sealed record ToggleOrganizationFeatureCommand(
             .SeenBy(Audience.ItsMembers | Audience.SystemAdmins)
             .OthersGet<OrganizationErrors.NotFound>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
-        .Leaves<FeatureOverride>(
-            "of the feature for the organization, set to the state sent",
-            which: (row, request) => row.FeatureId == request.FeatureId
-                                     && row.Scope == FeatureScope.Organization
-                                     && row.OrganizationId == request.OrganizationId,
-            holds: (row, request) => row.IsEnabled == request.State.Enabled)
+        .Sets((organization, request) => FeatureOverride.ForOrganization(organization.Id, request.FeatureId, enabled: request.State.Enabled))
             .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");
 }
 
@@ -98,7 +93,7 @@ public sealed class ToggleOrganizationFeatureCommandHandler(
             .ToArrayAsync(cancellationToken);
 
         if (overrides.Length == 0)
-            dbContext.Add(FeatureOverride.Create(featureId: feature.Id, scope: FeatureScope.Organization, organizationId: request.OrganizationId, isEnabled: enabled));
+            dbContext.Add(FeatureOverride.ForOrganization(request.OrganizationId, feature.Id, enabled));
 
         foreach (FeatureOverride featureOverride in overrides.Where(featureOverride => featureOverride.IsEnabled != enabled))
             featureOverride.SetEnabled(enabled);

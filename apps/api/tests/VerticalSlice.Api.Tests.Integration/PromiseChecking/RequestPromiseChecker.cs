@@ -118,7 +118,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
     private static readonly Type? SubjectType = Declared.Subject ?? (Declared.Effect == RequestEffect.Lists ? Declared.Result : null);
 
     // What a race can break: a change saved from a stale read, or a row added twice.
-    private static readonly RequestEffect[] Raced = [RequestEffect.Decides, RequestEffect.Leaves, RequestEffect.Deletes];
+    private static readonly RequestEffect[] Raced = [RequestEffect.Decides, RequestEffect.Sets, RequestEffect.Deletes];
 
     // A statement that proves nothing until a generated case reaches it, and the key its case records.
     private static readonly (string Key, string Line)[] Required = RequiredOf();
@@ -188,6 +188,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         Expected expected = await PredictAsync(world, caller, asCaller, before, request);
         bool succeeds = expected.Kind == "succeeded";
         IReadOnlyList<RowsBefore> rowsBefore = succeeds ? await RowsBeforeAsync(before, request, asCaller) : [];
+        object? keptFrom = succeeds && expected.SetRow is { } toSet ? await RowWithKeyOfAsync(toSet) : null;
 
         string caseId = Guid.NewGuid().ToString("N");
         (HttpResponseMessage sent, string path, string? json) = await SendAsync(request, caller, caseId);
@@ -240,17 +241,17 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
                 $"{trace}{Environment.NewLine}    it {(listed ? "isn't" : "is")} in the list{Environment.NewLine}    got {await response.Content.ReadAsStringAsync()}");
         }
 
-        if (expected.Leaves && await LeftRowsAsync(request) is { } left)
+        if (expected.SetRow is { } promisedRow)
         {
-            if (left.Count != 1 || Invoke(Declared.Holds!, left[0], request) is not true)
-            {
-                string rows = left.Count == 0 ? "none" : string.Join("; ", left.Select(row => Shown(row)));
-                throw new PromiseBrokenException(
-                    $"{typeof(TRequest).Name} {EffectLine()}",
-                    $"{trace}{Environment.NewLine}    it left {left.Count}: {rows}");
-            }
+            (string? wrong, object? set) = await SetDifferenceAsync(promisedRow, keptFrom);
 
-            if (EntityPromiseCheck.Broken(left[0].GetType(), before: null, left[0]) is { } brokenRow)
+            if (wrong is not null)
+                throw new PromiseBrokenException($"{typeof(TRequest).Name} {EffectLine()}", $"{trace}{Environment.NewLine}    {wrong}");
+
+            if (keptFrom is not null)
+                _answers.TryAdd("kept", 0);
+
+            if (EntityPromiseCheck.Broken(set!.GetType(), keptFrom, set) is { } brokenRow)
                 throw new PromiseBrokenException(brokenRow, trace);
         }
 
@@ -473,6 +474,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         object? before = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
         TRequest request = Build(world, subjectId, before, @case.Arguments);
         Expected expected = await PredictAsync(world, caller, CallerFor(world, caller), before, request);
+        object? keptFrom = expected.SetRow is { } toSet ? await RowWithKeyOfAsync(toSet) : null;
 
         string[] caseIds = [Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N")];
         (HttpResponseMessage Response, string Path, string? Json)[] sent =
@@ -509,8 +511,8 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
             if (expected.Deleted && after?.GetType().GetProperty("IsDeleted")?.GetValue(after) is not true)
                 throw new PromiseBrokenException(because, $"{trace}{Environment.NewLine}    it isn't deleted");
 
-            if (expected.Leaves && await LeftRowsAsync(request) is { } left && (left.Count != 1 || Invoke(Declared.Holds!, left[0], request) is not true))
-                throw new PromiseBrokenException(because, $"{trace}{Environment.NewLine}    it left {left.Count}: {string.Join("; ", left.Select(Shown))}");
+            if (expected.SetRow is { } promisedRow && (await SetDifferenceAsync(promisedRow, keptFrom)).Wrong is { } wrong)
+                throw new PromiseBrokenException(because, $"{trace}{Environment.NewLine}    {wrong}");
         }
         finally
         {
@@ -562,8 +564,11 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
             case RequestEffect.Deletes:
                 return new Expected([new(Endpoint.Success, null)], "succeeded", "an allowed caller deletes it") { Deleted = true };
 
-            case RequestEffect.Leaves:
-                return new Expected([new(Endpoint.Success, null)], "succeeded", $"an allowed caller leaves one {Declared.Result!.Name} as sent") { Leaves = true };
+            case RequestEffect.Sets:
+                return new Expected([new(Endpoint.Success, null)], "succeeded", $"{typeof(TRequest).Name} {EffectLine()}")
+                {
+                    SetRow = Declared.SetRow!.Make(await LoadAsync(SubjectType!, IdOf(subject!)), request!),
+                };
 
             case RequestEffect.Lists:
                 return new Expected([new(Endpoint.Success, null)], "succeeded", "an allowed caller gets the list")
@@ -790,11 +795,43 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         return db.Set<TEntity>().IgnoreQueryFilters().Any((Expression<Func<TEntity, bool>>)condition);
     }
 
-    // The rows of the type a Leaves promise names that its condition picks out.
-    private async Task<IReadOnlyList<object>> LeftRowsAsync(TRequest request)
+    // The live rows with the key of the row a Sets promise makes: the database's unique index allows one at most.
+    private async Task<object[]> RowsWithKeyOfAsync(object promised)
     {
         IReadOnlyList<object> rows = await LoadAllAsync(Declared.Result!);
-        return [.. rows.Where(row => Invoke(Declared.Rule!, row, request) is true)];
+
+        return
+        [
+            .. rows.Where(row => row.GetType().GetProperty("IsDeleted")?.GetValue(row) is not true
+                                 && Declared.SetRow!.Key.All(field => Equals(field.Property.GetValue(row), field.Property.GetValue(promised)))),
+        ];
+    }
+
+    private async Task<object?> RowWithKeyOfAsync(object promised) => (await RowsWithKeyOfAsync(promised)).SingleOrDefault();
+
+    // Exactly one live row with the promised key, whose key and set fields are the promised row's, and whose other
+    // fields are what the row already there had, or else what the promised row has.
+    private async Task<(string? Wrong, object? Set)> SetDifferenceAsync(object promised, object? keptFrom)
+    {
+        object[] rows = await RowsWithKeyOfAsync(promised);
+
+        if (rows.Length != 1)
+            return ($"it left {rows.Length}: {(rows.Length == 0 ? "none" : string.Join("; ", rows.Select(Shown)))}", null);
+
+        foreach (PromisedField field in Declared.SetRow!.Fields)
+        {
+            bool kept = field.Kind == PromisedFieldKind.Kept && keptFrom is not null;
+            object? expected = field.Property.GetValue(kept ? keptFrom! : promised);
+            object? saved = field.Property.GetValue(rows[0]);
+
+            if (!Equals(expected, saved))
+            {
+                string what = kept ? "what it had before" : "what the promise set";
+                return ($"its {field.Property.Name} ({expected ?? "null"}, saved as {saved ?? "null"}) isn't {what}", rows[0]);
+            }
+        }
+
+        return (null, rows[0]);
     }
 
     private async Task<IReadOnlyList<object>> LoadAllAsync(Type entity)
@@ -930,6 +967,9 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
 
         if (Declared.NotEnoughFor != 0)
             required.Add(("not enough", LineStartingWith("being ")));
+
+        if (Declared.SetRow?.Fields.Any(field => field.Kind == PromisedFieldKind.Kept) is true)
+            required.Add(("kept", $"{Declared.SetRow.Describe().Last()} (for a row already there)"));
 
         for (int index = 0; index < Declared.RuleRefusals.Count; index++)
             required.Add(($"rule {index}", $"refuses with {Code(Declared.RuleRefusals[index].Error)} when {Declared.RuleRefusals[index].Text}"));
@@ -1072,7 +1112,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         public bool Deleted { get; init; }
         public bool? Listed { get; init; }
         public object? Created { get; init; }
-        public bool Leaves { get; init; }
+        public object? SetRow { get; init; }
         public string[] Reached { get; init; } = [];
 
         public static Expected Refused(string kind, Type error, string because) =>

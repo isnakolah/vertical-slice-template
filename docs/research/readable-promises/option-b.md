@@ -317,7 +317,7 @@ After step 7, ADR 0010 needs a short revision: the vocabulary, the five rules, a
 
 ## Open questions
 
-- **`Leaves` keeps its `description:` string.** It is the one piece of prose that isn't a `because:`. Should it go, and print `which` and `holds` as code like `AndLeaves`? The toggle lines would be long until the conditions are named (`FeatureOverride.For(…)`).
+- ~~**`Leaves` keeps its `description:` string.**~~ Answered by [sets.md](sets.md): `Sets` replaced `Leaves`, and prints the row its factory makes.
 - **Should `saved` replace `caller.Find`?** One place for reading data in promises would be clearer. `RoleCreateCommand` is the only request that uses `caller.Find`.
 - **Should named conditions be the norm?** Rule 3 says to name a condition when its line reads badly. A stricter version, where an analyzer allows only member access inside `when:`, `which:` and `holds:`, would make every line read as English, but would force a name for every one-off condition.
 - **Does `AlikeFor` need the email sent?** Today it compares the HTTP answer only. Whether a known address actually gets an email is a different promise, about effects outside the database.

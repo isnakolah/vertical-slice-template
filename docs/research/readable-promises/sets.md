@@ -1,10 +1,10 @@
 # `Sets`: show the row a toggle ends with
 
-**Status:** a design, not built or compiled. It replaces `Leaves`, and answers the first of the [open questions in option-b.md](option-b.md#open-questions): should `Leaves` lose its description string?
+**Status:** built. It replaced `Leaves`, and answers the first of the [open questions in option-b.md](option-b.md#open-questions): `Leaves` lost its description string, along with `which` and `holds`.
 
 ## How it reads
 
-[`ToggleUserFeatureCommand`](../../../apps/api/src/VerticalSlice.Api/Features.FeatureManagement/Commands/ToggleUserFeatureCommand.cs#L33) today:
+[`ToggleUserFeatureCommand`](../../../apps/api/src/VerticalSlice.Api/Features.FeatureManagement/Commands/ToggleUserFeatureCommand.cs#L39) before:
 
 ```csharp
 .Leaves<FeatureOverride>(
@@ -15,88 +15,68 @@
     holds: (row, request) => row.IsEnabled == request.State.Enabled)
 ```
 
-Proposed:
+Now:
 
 ```csharp
 .Sets((user, request) => FeatureOverride.ForUser(user.Id, request.FeatureId, enabled: request.State.Enabled))
 ```
 
-The snapshot line, today and proposed:
+The snapshot, before and now:
 
 ```diff
 - leaves exactly one feature override of the feature for the user, set to the state sent
-+ sets one feature override: ForUser(user.Id, request.FeatureId, enabled: request.State.Enabled)
++ sets exactly one feature override, for feature: request.FeatureId, scope: User, user: user.Id
++ sets the feature override to enabled: request.State.Enabled
++ sets the feature override, keeping its rollout percentage, starts on and ends on
 ```
 
-Today you read two conditions and work out the row. Here you read the row. It's how `Creates` already works: the promise makes the entity, and the tests compare it with what was saved.
+Before, you read two conditions and worked out the row. Now you read the row, field by field. The code reads left to right as "sets a feature override for the user, for the feature, enabled as sent", and no description string repeats it.
 
-## Both promises in full
+## How the lines are made
 
-```csharp
-public static void Promises(RequestPromises<ToggleUserFeatureCommand> it) => it
-    .IsAbout<ApplicationUser>()
-        .SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .OthersGet<UserErrors.NotFound>()
-    .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
-    .NotEnough(Audience.Itself, because: "they could switch on what their organization has off")
-    .Sets((user, request) => FeatureOverride.ForUser(user.Id, request.FeatureId, enabled: request.State.Enabled))
-        .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");
-```
+[`PromisedRow.Trace`](../../../apps/api/src/VerticalSlice.Api/Common/Promises/PromisedRow.cs#L82) runs the factory on made-up inputs, then again with one input changed at a time. A field that changes with exactly one input, and equals it, is printed as that input (`request.FeatureId`). A field that changes with none is a constant (`User`). The names of the inputs come from the factory's own parameters.
 
-[`ToggleOrganizationFeatureCommand`](../../../apps/api/src/VerticalSlice.Api/Features.FeatureManagement/Commands/ToggleOrganizationFeatureCommand.cs#L34):
+| Line | Fields |
+|---|---|
+| `for` | The fields of the entity's unique indexes ([`UniqueKeyOf`](../../../apps/api/src/VerticalSlice.Api/Common/Promises/PromisedRow.cs#L197), read from the migration snapshot of the database the app is built for). A key field the factory leaves empty, such as the organization of a user's override, isn't printed. |
+| `to` | Every other field the factory sets. |
+| `keeping` | Every field the factory leaves empty. |
 
-```csharp
-public static void Promises(RequestPromises<ToggleOrganizationFeatureCommand> it) => it
-    .IsAbout<Organization>()
-        .SeenBy(Audience.ItsMembers | Audience.SystemAdmins)
-        .OthersGet<OrganizationErrors.NotFound>()
-    .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
-    .Sets((organization, request) => FeatureOverride.ForOrganization(organization.Id, request.FeatureId, enabled: request.State.Enabled))
-        .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");
-```
+Field names are printed as words (`IsEnabled` is "enabled", `StartsOnUtc` is "starts on"). Values stay as code, so a reviewer sees exactly where each one comes from.
 
-## The handler gets shorter too
+Each part is its own line because a snapshot sorts its lines. They read in order anyway: "sets exactly", then "sets the … to", then "sets the …, keeping".
 
-[`FeatureOverride`](../../../apps/api/src/VerticalSlice.Api/Features.FeatureManagement/Entities/FeatureOverride.cs#L9) gets two factories, so nobody has to pair a scope with the right ID by hand:
+### What that buys
 
-```csharp
-/// <summary>Creates a user's own override of a feature.</summary>
-/// <param name="userId">The user the override is for.</param>
-/// <param name="featureId">The feature.</param>
-/// <param name="enabled"><see langword="true"/> to turn the feature on for them; otherwise, <see langword="false"/>.</param>
-public static FeatureOverride ForUser(ApplicationUserId userId, FeatureId featureId, bool? enabled) =>
-    Create(featureId, FeatureScope.User, userId: userId, isEnabled: enabled);
-```
-
-```csharp
-// Today, in the handler
-dbContext.Add(FeatureOverride.Create(featureId: feature.Id, scope: FeatureScope.User, userId: request.UserId, isEnabled: enabled));
-
-// Proposed
-dbContext.Add(FeatureOverride.ForUser(request.UserId, feature.Id, enabled));
-```
+- **A change to the factory's body shows in review.** If `ForUser` set the wrong scope, the `for` line would change, and a person approves it under [ADR 0010](../../adr/0010-promises.md).
+- **No prose to fall behind.** Nothing in the lines is written by hand.
 
 ## How the tests check it
 
-1. Make the row the promise shows.
-2. Find the saved rows with the same unique key. The entity's database configuration already declares it: feature, scope, organization and user.
-3. Expect exactly one that isn't deleted, and compare it with the promised row using the comparison `Creates` uses.
+[`SetDifferenceAsync`](../../../apps/api/tests/VerticalSlice.Api.Tests.Integration/PromiseChecking/RequestPromiseChecker.cs#L814):
 
-A failure can then name the field that's wrong:
+1. Make the row the promise shows, from the subject and the request.
+2. Find the live rows with the same key ([`RowsWithKeyOfAsync`](../../../apps/api/tests/VerticalSlice.Api.Tests.Integration/PromiseChecking/RequestPromiseChecker.cs#L799)), and expect exactly one.
+3. Its key and set fields must be the promised row's. Every kept field must be what the row already there had before the request, or empty when there was none.
+
+The check that sends a request twice at once does the same. A failure names the field:
 
 ```
-its IsEnabled (True, saved as False) isn't what the promise set
+its RolloutPercentage (30, saved as null) isn't what it had before
 ```
 
-This is stricter than today in one way and looser in none:
+## The factory is checked on its own
 
-- It compares every simple field, not only `IsEnabled`. An override saved with a rollout percentage nobody asked for would fail.
-- The handler still finds the existing row with its own query, so the promise and the handler check each other.
+The handler and the promise both make the row with [`FeatureOverride.ForUser`](../../../apps/api/src/VerticalSlice.Api/Features.FeatureManagement/Entities/FeatureOverride.cs#L74), so a bug in it would pass the request check. [`FeatureOverride.Promises`](../../../apps/api/src/VerticalSlice.Api/Features.FeatureManagement/Entities/FeatureOverride.Promises.cs#L10) closes that gap:
 
-## Limits
+- every override is for exactly whom its scope names: everyone, one organization or one user;
+- an override made with `ForUser` or `ForOrganization` is theirs, for that feature, set as asked.
 
-- **An override that already has a rollout percentage or dates.** The handler keeps them, but the promised row has none, so the check would fail. The tests don't generate such overrides and no endpoint sets those fields today. If one ever does, the promise must say what happens to them.
-- **The snapshot shows the factory's name, not its body.** `Creates` shows less: only "creates an organization".
+The lines also show the factory's result, so a change to it is reviewed.
+
+## Rows already there are tested
+
+The subjects the toggles are about may start with an override that's on or off, and sometimes rolled out to 30% for a week ([`ExistingOverride`](../../../apps/api/tests/VerticalSlice.Api.Tests.Integration/PromiseChecking/Subjects.cs#L57)). The `keeping` line fails when no generated case started with a row already there, so it can't pass without checking anything.
 
 ## Why the other statements stay as they are
 
@@ -104,15 +84,7 @@ This is stricter than today in one way and looser in none:
 
 - [`SoloUserCreateCommand`](../../../apps/api/src/VerticalSlice.Api/Features.UserManagement/Commands/SoloUserCreateCommand.cs#L28) makes its own organization, with a random slug. The promise can't show a membership of an organization it doesn't know.
 - [`UserActivateCommand`](../../../apps/api/src/VerticalSlice.Api/Features.UserManagement/Commands/UserActivateCommand.cs#L29) changes rows that already exist, and [`OrganizationMemberDeleteCommand`](../../../apps/api/src/VerticalSlice.Api/Features.Organizations/Commands/OrganizationMemberDeleteCommand.cs#L33) deletes them. Neither ends with a new row to show.
-- [`OrganizationCreateCommand`](../../../apps/api/src/VerticalSlice.Api/Features.Organizations/Commands/OrganizationCreateCommand.cs#L29) and [`OrganizationUserCreateCommand`](../../../apps/api/src/VerticalSlice.Api/Features.Organizations/Commands/OrganizationUserCreateCommand.cs#L35) could, but would need the whole user and organization to say "an admin" or "pending".
 
-`Leaves` itself goes away, because the two toggles are its only users. So there's no second way to say the same thing.
-
-## What it would take
-
-- **Builder:** `Sets` replaces [`Leaves`](../../../apps/api/src/VerticalSlice.Api/Common/Promises/RequestPromises.cs#L652), along with its description string and `holds`.
-- **Checker:** [`LeftRowsAsync`](../../../apps/api/tests/VerticalSlice.Api.Tests.Integration/PromiseChecking/RequestPromiseChecker.cs#L794) finds rows by unique key, and [`Difference`](../../../apps/api/tests/VerticalSlice.Api.Tests.Integration/PromiseChecking/RequestPromiseChecker.cs#L963) compares them. The check that sends a request twice at once changes the same way.
-- **Features:** two factories, two `Promises` methods and one line in each toggle handler.
-- **Snapshots:** one reworded line in each of two files, which a person approves under [ADR 0010](../../adr/0010-promises.md). The ADR's list of verbs changes `Leaves` to `Sets`.
+`Creates` still prints only "creates a todo". Printing its row the same way would be the next step, but its factories trim and hash what they're sent, read saved rows with `caller.Find`, and make random slugs, so most fields would print as "from …" rather than as one input.
 
 No endpoint is added or changed.

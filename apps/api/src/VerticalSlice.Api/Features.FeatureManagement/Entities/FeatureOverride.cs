@@ -67,6 +67,20 @@ public sealed partial class FeatureOverride : IAuditableEntity<FeatureOverrideId
         };
     }
 
+    /// <summary>Creates a user's own override of a feature.</summary>
+    /// <param name="userId">The user the override is for.</param>
+    /// <param name="featureId">The feature.</param>
+    /// <param name="enabled"><see langword="true"/> to turn the feature on for them; <see langword="false"/> to turn it off.</param>
+    public static FeatureOverride ForUser(ApplicationUserId userId, FeatureId featureId, bool? enabled) =>
+        Create(featureId, FeatureScope.User, userId: userId, isEnabled: enabled);
+
+    /// <summary>Creates an organization's override of a feature.</summary>
+    /// <param name="organizationId">The organization the override is for.</param>
+    /// <param name="featureId">The feature.</param>
+    /// <param name="enabled"><see langword="true"/> to turn the feature on for its members; <see langword="false"/> to turn it off.</param>
+    public static FeatureOverride ForOrganization(OrganizationId organizationId, FeatureId featureId, bool? enabled) =>
+        Create(featureId, FeatureScope.Organization, organizationId: organizationId, isEnabled: enabled);
+
     public void Enable() => IsEnabled = true;
     public void Disable() => IsEnabled = false;
 

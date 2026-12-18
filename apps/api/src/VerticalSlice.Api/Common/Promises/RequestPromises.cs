@@ -85,8 +85,8 @@ public enum RequestEffect
     /// <summary>Deletes the entity.</summary>
     Deletes,
 
-    /// <summary>Leaves exactly one row that a condition picks out, holding what the request sent.</summary>
-    Leaves,
+    /// <summary>Leaves exactly one row with the key of the row a factory makes, set as it's made, and keeps what the factory doesn't set.</summary>
+    Sets,
 
     /// <summary>Succeeds for any input it's sent.</summary>
     Answers,
@@ -184,7 +184,7 @@ public sealed class RequestPromises<TRequest>
 
     /// <summary>
     /// Gets the entity type a <see cref="RequestEffect.Lists"/>, <see cref="RequestEffect.Creates"/> or
-    /// <see cref="RequestEffect.Leaves"/> request lists, creates or leaves.
+    /// <see cref="RequestEffect.Sets"/> request lists, creates or sets.
     /// </summary>
     public Type? Result { get; private set; }
 
@@ -201,7 +201,7 @@ public sealed class RequestPromises<TRequest>
     /// Gets the decision, condition or factory: for <see cref="RequestEffect.Decides"/>,
     /// <c>Func&lt;TEntity, TRequest, RequestCaller, object?&gt;</c>; for <see cref="RequestEffect.ReadsIf"/>,
     /// <c>Func&lt;TEntity, bool&gt;</c>; for <see cref="RequestEffect.Creates"/>, <c>Func&lt;TRequest, RequestCaller, TNew&gt;</c>,
-    /// or with the subject first when there is one; for <see cref="RequestEffect.Leaves"/>, <c>Func&lt;TRow, TRequest, bool&gt;</c>.
+    /// or with the subject first when there is one; for <see cref="RequestEffect.Sets"/>, <c>Func&lt;TEntity, TRequest, TRow&gt;</c>.
     /// </summary>
     public Delegate? Rule { get; private set; }
 
@@ -211,14 +211,8 @@ public sealed class RequestPromises<TRequest>
     /// <summary>Gets the error a <see cref="RequestEffect.ReadsIf"/> request answers with when its condition doesn't hold.</summary>
     public Type? Otherwise { get; private set; }
 
-    /// <summary>
-    /// Gets what the row a <see cref="RequestEffect.Leaves"/> request leaves must hold:
-    /// <c>Func&lt;TEntity, TRequest, bool&gt;</c>, with <see cref="Rule"/> picking the row out.
-    /// </summary>
-    public Delegate? Holds { get; private set; }
-
-    /// <summary>Gets the words a <see cref="RequestEffect.Leaves"/> request's line uses for the row, such as <c>"of the feature for it, set as sent"</c>.</summary>
-    public string? LeavesDescription { get; private set; }
+    /// <summary>Gets the row a <see cref="RequestEffect.Sets"/> request sets, and what its factory says about each field.</summary>
+    public PromisedRow? SetRow { get; private set; }
 
     /// <summary>Gets the rules the request refuses with, checked once its caller may send it and before it does anything.</summary>
     public IReadOnlyList<PromisedRefusal> RuleRefusals => _ruleRefusals;
@@ -304,22 +298,6 @@ public sealed class RequestPromises<TRequest>
         return new ThenPromises<TRequest, TRequest>(this);
     }
 
-    /// <summary>States that the request leaves exactly one row a condition picks out, and what that row holds.</summary>
-    /// <typeparam name="TEntity">The entity the row is, such as <c>FeatureOverride</c>.</typeparam>
-    /// <param name="description">The row in words, as the request's promise snapshot shows it, such as <c>"of the feature for the organization, set as sent"</c>.</param>
-    /// <param name="which">Returns <see langword="true"/> for the rows the request is about, such as the overrides of one feature for one organization.</param>
-    /// <param name="holds">Returns <see langword="true"/> when the row holds what the request sent.</param>
-    /// <remarks>For a request that adds a row or updates the one there is, such as setting a feature's state for an organization.</remarks>
-    /// <returns>The statements that follow, such as what else it saves.</returns>
-    public ThenPromises<TRequest, TRequest> Leaves<TEntity>(string description, Func<TEntity, TRequest, bool> which, Func<TEntity, TRequest, bool> holds)
-        where TEntity : class
-    {
-        Set(RequestEffect.Leaves, typeof(TEntity), which);
-        Holds = holds;
-        LeavesDescription = description;
-        return new ThenPromises<TRequest, TRequest>(this);
-    }
-
     /// <summary>States that the request refuses, with an error, any input that matches nothing it knows, and changes nothing.</summary>
     /// <typeparam name="TError">The error, such as <c>AuthErrors.InvalidCredentials</c>.</typeparam>
     /// <remarks>For a request that takes a secret, such as a password or a token: a guess never gets more than this error.</remarks>
@@ -360,7 +338,7 @@ public sealed class RequestPromises<TRequest>
         foreach (PromisedRefusal refusal in _ruleRefusals)
             yield return $"refuses with {CodeOf(refusal.Error)} when {refusal.Text}";
 
-        yield return Effect switch
+        string? effect = Effect switch
         {
             RequestEffect.Reads => $"reads the {Noun(Subject!)} and changes nothing",
             RequestEffect.ReadsIf => $"reads the {Noun(Subject!)} only if {RuleText}, and changes nothing; otherwise gets {CodeOf(Otherwise)}",
@@ -370,11 +348,14 @@ public sealed class RequestPromises<TRequest>
             RequestEffect.Deletes => Gone is null
                 ? $"deletes the {Noun(Subject!)}"
                 : $"deletes the {Noun(Subject!)}; sent again, gets {CodeOf(Gone)}",
-            RequestEffect.Leaves => $"leaves exactly one {Noun(Result!)} {LeavesDescription}",
             RequestEffect.Answers => "succeeds for any input",
             RequestEffect.Refuses => $"refuses an unknown input with {string.Join(" or ", Refusals.Select(CodeOf))}, changing nothing",
+            RequestEffect.Sets => null,
             _ => "does nothing it promises",
         };
+
+        foreach (string line in effect is null ? SetRow!.Describe() : [effect])
+            yield return line;
 
         foreach (PromisedRows rows in _rows)
         {
@@ -418,6 +399,12 @@ public sealed class RequestPromises<TRequest>
         Result = result;
         Rule = rule;
         RuleText = ruleText;
+    }
+
+    internal void SetSets(PromisedRow row, Delegate factory)
+    {
+        Set(RequestEffect.Sets, row.Row, factory);
+        SetRow = row;
     }
 
     internal void SetNotFound(Type notFound) => NotFound = notFound;
@@ -643,16 +630,22 @@ public sealed class SubjectPromises<TRequest, TEntity>(RequestPromises<TRequest>
     /// <returns>The statements that follow.</returns>
     public ThenPromises<TRequest, TRequest> Answers() => promises.Answers();
 
-    /// <summary>States that the request leaves exactly one row a condition picks out, and what that row holds.</summary>
+    /// <summary>States that the request leaves exactly one row with the key of the row a factory makes, set as the factory sets it.</summary>
     /// <typeparam name="TRow">The entity the row is, such as <c>FeatureOverride</c>.</typeparam>
-    /// <param name="description">The row in words, as the request's promise snapshot shows it, such as <c>"of the feature for the organization, set as sent"</c>.</param>
-    /// <param name="which">Returns <see langword="true"/> for the rows the request is about.</param>
-    /// <param name="holds">Returns <see langword="true"/> when the row holds what the request sent.</param>
+    /// <param name="set">
+    /// Makes the row, given the entity and the request, such as
+    /// <c>(user, request) => FeatureOverride.ForUser(user.Id, request.FeatureId, enabled: request.State.Enabled)</c>.
+    /// </param>
+    /// <param name="setText">The code of <paramref name="set"/>, filled in by the compiler.</param>
     /// <returns>The statements that follow, such as what else it saves.</returns>
-    public ThenPromises<TRequest, TEntity> Leaves<TRow>(string description, Func<TRow, TRequest, bool> which, Func<TRow, TRequest, bool> holds)
+    /// <remarks>
+    /// For a request that adds a row or changes the one there is. Its lines show the row field by field: the key that
+    /// picks it out, what it's set to, and what a row already there keeps because the factory doesn't set it.
+    /// </remarks>
+    public ThenPromises<TRequest, TEntity> Sets<TRow>(Func<TEntity, TRequest, TRow> set, [CallerArgumentExpression(nameof(set))] string setText = "")
         where TRow : class
     {
-        promises.Leaves(description, which, holds);
+        promises.SetSets(PromisedRow.Trace(typeof(TEntity), typeof(TRequest), typeof(TRow), set, setText), set);
         return new ThenPromises<TRequest, TEntity>(promises);
     }
 }
