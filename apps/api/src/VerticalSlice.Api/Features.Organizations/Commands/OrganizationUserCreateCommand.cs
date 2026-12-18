@@ -37,16 +37,22 @@ public sealed record OrganizationUserCreateCommand(
         [FromBody] OrganizationUserCreateDTO NewOrganizationUser
     ) : IHasRequestPromises<OrganizationUserCreateCommand>
 {
-    // A new user, inactive and with a pending membership until UserActivateCommand.
-    public static void Promises(RequestPromises<OrganizationUserCreateCommand> promises) => promises
-        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
-        .Creates((organization, request, caller) => ApplicationUser.Create(
-            firstName: request.NewOrganizationUser.NewUser.FirstName.Trim(),
-            lastName: request.NewOrganizationUser.NewUser.LastName.Trim(),
-            email: request.NewOrganizationUser.NewUser.Email.Value.Trim(),
-            phoneNumber: request.NewOrganizationUser.NewUser.PhoneNumber.Value.Trim(),
-            passwordHash: ""));
+    public static void Promises(RequestPromises<OrganizationUserCreateCommand> it) => it
+        .IsAbout<Organization>()
+            .SeenBy(Audience.ItsMembers | Audience.SystemAdmins)
+            .OthersGet<OrganizationErrors.NotFound>()
+        .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
+        .Creates((organization, request, caller) =>
+                 ApplicationUser.Create(
+                    firstName: request.NewOrganizationUser.NewUser.FirstName.Trim(),
+                    lastName: request.NewOrganizationUser.NewUser.LastName.Trim(),
+                    email: request.NewOrganizationUser.NewUser.Email.Value.Trim(),
+                    phoneNumber: request.NewOrganizationUser.NewUser.PhoneNumber.Value.Trim(),
+                    passwordHash: "")
+                )
+            .AndLeaves<OrganizationUser>(
+                which: (membership, user, request, caller) => membership.UserId == user.Id && membership.OrganizationId == request.OrganizationId,
+                holds: membership => membership.Status == OrganizationUserStatus.Pending && !membership.IsAdmin);
 }
 
 public sealed class OrganizationUserCreateCommandHandler(

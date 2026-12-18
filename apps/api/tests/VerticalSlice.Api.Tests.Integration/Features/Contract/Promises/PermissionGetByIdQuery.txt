@@ -1,0 +1,3 @@
+about a permission, seen by anyone signed in; anyone else gets auth.permission_not_found
+reads the permission and changes nothing
+sent by anyone signed in

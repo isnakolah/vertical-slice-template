@@ -1,0 +1,2 @@
+refuses an unknown input with auth.provider_not_supported or auth.provider_rejected or auth.provider_unavailable, changing nothing
+sent by anyone

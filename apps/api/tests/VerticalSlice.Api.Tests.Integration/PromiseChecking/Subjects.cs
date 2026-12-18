@@ -133,12 +133,15 @@ internal static class Subjects
             return feature.Id;
         }));
 
-    // Memberships of every kind a request can be about: a member, a pending one, an admin, in each organization. Each
-    // leaves an active admin behind, so removing it is allowed: removing an organization's last admin is a 409, which
-    // the example tests (OrganizationMemberDeleteCommandTests) check.
-    private static Gen<SubjectSpec> Memberships { get; } = Gen.Int[0, 4].Select(kind => kind switch
+    // Memberships of every kind a request can be about: a member with a role, a pending one, an admin with a second
+    // admin beside them and an organization's only admin, in each organization.
+    private static Gen<SubjectSpec> Memberships { get; } = Gen.Int[0, 5].Select(kind => kind switch
     {
-        0 => new SubjectSpec("Bob's membership of Acme", (world, db) => MembershipOfAsync(db, world.Organizations[0].Id, world.People[1].Id)),
+        0 => new SubjectSpec("Bob's membership of Acme, with a role in Acme", async (world, db) =>
+        {
+            await GiveRoleAsync(world, db, organization: 0, world.People[1].Id);
+            return await MembershipOfAsync(db, world.Organizations[0].Id, world.People[1].Id);
+        }),
         1 => new SubjectSpec("Pete's pending membership of Acme", (world, db) => MembershipOfAsync(db, world.Organizations[0].Id, world.People[2].Id)),
         2 => new SubjectSpec("Ada's admin membership of Acme, with a second admin", async (world, db) =>
         {
@@ -146,8 +149,19 @@ internal static class Subjects
             return await MembershipOfAsync(db, world.Organizations[0].Id, world.People[0].Id);
         }),
         3 => new SubjectSpec("a new member of Globex", (world, db) => AddMemberAsync(world, db, organization: 1, active: true, admin: false)),
-        _ => new SubjectSpec("a new pending member of Initech", (world, db) => AddMemberAsync(world, db, organization: 2, active: false, admin: false)),
+        4 => new SubjectSpec("a new pending member of Initech", (world, db) => AddMemberAsync(world, db, organization: 2, active: false, admin: false)),
+        _ => new SubjectSpec("Ada's admin membership of Acme, its only admin", (world, db) => MembershipOfAsync(db, world.Organizations[0].Id, world.People[0].Id)),
     });
+
+    private static async Task GiveRoleAsync(PromiseWorld world, ApplicationDbContext db, int organization, ApplicationUserId userId)
+    {
+        OrganizationId organizationId = world.Organizations[organization].Id;
+        Organization owner = await db.Set<Organization>().IgnoreQueryFilters().SingleAsync(existing => existing.Id == organizationId);
+        ApplicationUser user = await db.Set<ApplicationUser>().IgnoreQueryFilters().SingleAsync(existing => existing.Id == userId);
+
+        db.Add(UserRole.Create(Role.Create($"Role {world.Unique()}", "A role for a promise", owner), user));
+        await db.SaveChangesAsync();
+    }
 
     private static async Task<object> MembershipOfAsync(ApplicationDbContext db, OrganizationId organization, ApplicationUserId user) =>
         await db.Set<OrganizationUser>()

@@ -72,7 +72,7 @@ internal static class AuthEndpoints
                     (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("LoginWithProviderCommand")
                 .WithSummary("Sign in with an external provider")
-                .WithDescription("Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns an access token, a refresh token and the user.")
+                .WithDescription("Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns an access token, a refresh token and the user. The answer is " + OutcomeHttpExtensions.CodeOf(typeof(AuthErrors.ProviderNotSupported)) + " when this API isn't configured for the provider, " + OutcomeHttpExtensions.CodeOf(typeof(AuthErrors.ProviderRejected)) + " when the provider refuses the code, and " + OutcomeHttpExtensions.CodeOf(typeof(AuthErrors.ProviderUnavailable)) + " when the provider can't be reached.")
                 .DescribesParameter("provider", "The provider to sign in with.")
                 .RequireRateLimiting(PasswordRateLimitedAttribute.PolicyName)
                 .AddEndpointFilter<ValidationFilter<LoginWithProviderCommand>>()

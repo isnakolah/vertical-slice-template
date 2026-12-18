@@ -1,0 +1,2 @@
+refuses an unknown input with auth.email_token_invalid, changing nothing
+sent by anyone, because the token says whose address it is, and the link may be opened on a device that isn't signed in

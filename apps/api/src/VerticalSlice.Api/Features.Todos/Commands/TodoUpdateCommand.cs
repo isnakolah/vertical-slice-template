@@ -29,9 +29,9 @@ public sealed record TodoUpdateCommand(
         [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : IValidatable, IHasRequestPromises<TodoUpdateCommand>
 {
-    public static void Promises(RequestPromises<TodoUpdateCommand> promises) => promises
-        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
-        .Allows(Audience.ItsMembers)
+    public static void Promises(RequestPromises<TodoUpdateCommand> it) => it
+        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsSentBy(Audience.ItsMembers)
         .Decides((todo, request, caller) => todo.Update(request.Todo.Title, request.Todo.Notes));
 
     // The body's rules come from TodoCreateDTO.

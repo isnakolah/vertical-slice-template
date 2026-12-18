@@ -263,6 +263,7 @@ Build diagnostics replace the old startup checks:
 - `ELG026` (error, an analyzer): a routed request's route and its `[FromRoute]` members disagree: a `{value}` in the route no member takes, or a `[FromRoute]` member the route has no value for. Usually the request names another endpoint's route constant, such as a `Location`.
 - `ELG027` (error, an analyzer): two requests answer the same method and route (route values count as the same whatever they're called), so a call would match both. Give one its own route.
 - `ELG028` (error, an analyzer): a routed request doesn't implement `IHasRequestPromises<TSelf>` (`docs/adr/0010-promises.md`). Only checked in an app that declares the interface in a namespace around its requests.
+- `ELG029` (error, an analyzer): there's a comment in, or directly above, a request's `Promises` method. No test checks a comment, so state it, or give the reason as `because:` (`docs/adr/0010-promises.md`).
 
 `GeneratedRegistrationsTests` scans the assembly with reflection and fails if the generated code misses anything.
 

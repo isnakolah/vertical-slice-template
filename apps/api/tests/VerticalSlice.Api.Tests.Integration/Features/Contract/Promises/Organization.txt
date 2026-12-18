@@ -1,0 +1,6 @@
+a detail left blank stays as it was
+a new organization is active unless it's created otherwise
+its contact email, if it has one, is in lower case
+its name isn't blank, and has no space around it
+its slug is in lower case, with no space around it
+whoever is made an admin is an active admin of it

@@ -1,0 +1,3 @@
+about a todo, seen by members of its organization; anyone else gets todo.not_found
+answers as todo.Update(request.Todo.Title.Or(todo.Title), request.Todo.Notes.Or(todo.Notes)) decides, and saves what it decided
+sent by members of its organization

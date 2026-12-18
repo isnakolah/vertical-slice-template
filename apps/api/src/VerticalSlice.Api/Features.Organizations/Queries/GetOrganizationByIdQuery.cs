@@ -21,9 +21,9 @@ public sealed record GetOrganizationByIdQuery(
         [FromRoute] OrganizationId Id
     ) : IValidatable, IHasRequestPromises<GetOrganizationByIdQuery>
 {
-    public static void Promises(RequestPromises<GetOrganizationByIdQuery> promises) => promises
-        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.ItsMembers | Audience.SystemAdmins)
+    public static void Promises(RequestPromises<GetOrganizationByIdQuery> it) => it
+        .IsAbout<Organization>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<OrganizationErrors.NotFound>()
+        .IsSentBy(Audience.ItsMembers | Audience.SystemAdmins)
         .Reads();
 
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();

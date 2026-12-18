@@ -30,11 +30,14 @@ public sealed record UserActivateCommand(
         [FromRoute] ApplicationUserId Id
     ) : IValidatable, IHasRequestPromises<UserActivateCommand>
 {
-    // Their pending memberships of the organizations the caller manages are activated too.
-    public static void Promises(RequestPromises<UserActivateCommand> promises) => promises
-        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
-        .Decides((user, request, caller) => user.Activate());
+    public static void Promises(RequestPromises<UserActivateCommand> it) => it
+        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
+        .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
+        .Decides((user, request, caller) => user.Activate())
+            .AndLeavesEvery<OrganizationUser>(
+                which: (membership, user, request, caller) =>
+                    membership.UserId == user.Id && membership.Status == OrganizationUserStatus.Pending && caller.Manages(membership.OrganizationId),
+                holds: membership => membership.Status == OrganizationUserStatus.Active);
 
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }

@@ -11,7 +11,6 @@ using RefreshAccessTokenOutcome = Outcome<
     AuthErrors.SessionNotSaved,
     RequestErrors.Invalid>;
 
-// Anonymous: the refresh token says whose session it is, and by the time it's needed the access token has expired.
 /// <summary>Refresh the access token</summary>
 /// <remarks>
 /// Redeems the refresh token from the last login or refresh for a new access token and a new refresh token. No access token
@@ -28,9 +27,9 @@ public sealed record RefreshAccessTokenCommand(
         [FromBody] RefreshTokenRequestDTO RefreshTokenRequest
     ) : INotReplayableRequest, IControlPlaneRequest, IHasRequestPromises<RefreshAccessTokenCommand>
 {
-    public static void Promises(RequestPromises<RefreshAccessTokenCommand> promises) => promises
-        .Allows(Audience.Anyone)
-        .Refuses<AuthErrors.RefreshTokenInvalid>();
+    public static void Promises(RequestPromises<RefreshAccessTokenCommand> it) => it
+        .IsSentBy(Audience.Anyone, because: "the refresh token says whose session it is, and by the time it's needed the access token has expired")
+        .RefusesUnknownInput<AuthErrors.RefreshTokenInvalid>();
 }
 
 public sealed class RefreshAccessTokenCommandHandler(

@@ -1,0 +1,4 @@
+about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+being a system admin isn't enough, because an account is its owner's to close
+deletes the user
+sent by that user

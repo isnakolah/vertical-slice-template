@@ -31,9 +31,9 @@ public sealed record LoginWithEmailCommand(
         [FromBody] LoginWithEmailPasswordRequestDTO LoginWithEmailPasswordRequestDTO
     ) : INotReplayableRequest, IControlPlaneRequest, IHasRequestPromises<LoginWithEmailCommand>
 {
-    public static void Promises(RequestPromises<LoginWithEmailCommand> promises) => promises
-        .Allows(Audience.Anyone)
-        .Refuses<AuthErrors.InvalidCredentials>();
+    public static void Promises(RequestPromises<LoginWithEmailCommand> it) => it
+        .IsSentBy(Audience.Anyone)
+        .RefusesUnknownInput<AuthErrors.InvalidCredentials>();
 }
 
 public sealed class LoginWithEmailCommandHandler(

@@ -24,9 +24,9 @@ public sealed record TodoCompleteCommand(
         [FromRoute] TodoId Id
     ) : IHasRequestPromises<TodoCompleteCommand>
 {
-    public static void Promises(RequestPromises<TodoCompleteCommand> promises) => promises
-        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
-        .Allows(Audience.ItsMembers)
+    public static void Promises(RequestPromises<TodoCompleteCommand> it) => it
+        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsSentBy(Audience.ItsMembers)
         .Decides((todo, request, caller) => todo.Complete(caller.Now));
 }
 

@@ -24,9 +24,9 @@ public sealed record TodoReopenCommand(
     [FromRoute] TodoId Id
 ) : IHasRequestPromises<TodoReopenCommand>
 {
-    public static void Promises(RequestPromises<TodoReopenCommand> promises) => promises
-        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
-        .Allows(Audience.ItsMembers)
+    public static void Promises(RequestPromises<TodoReopenCommand> it) => it
+        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsSentBy(Audience.ItsMembers)
         .Decides((todo, request, caller) => todo.Reopen());
 }
 

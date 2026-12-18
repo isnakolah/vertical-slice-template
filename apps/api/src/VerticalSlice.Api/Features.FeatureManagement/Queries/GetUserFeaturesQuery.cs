@@ -26,9 +26,9 @@ public sealed record GetUserFeaturesQuery(
         [FromRoute] ApplicationUserId UserId
     ) : ISelfOrAdminRequest, IControlPlaneRequest, IHasRequestPromises<GetUserFeaturesQuery>
 {
-    public static void Promises(RequestPromises<GetUserFeaturesQuery> promises) => promises
-        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.Itself | Audience.ItsAdmins | Audience.SystemAdmins)
+    public static void Promises(RequestPromises<GetUserFeaturesQuery> it) => it
+        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
+        .IsSentBy(Audience.Itself | Audience.ItsAdmins | Audience.SystemAdmins)
         .Reads();
 }
 

@@ -1,0 +1,3 @@
+a revoked token is revoked
+once it is revoked, it stays revoked
+replacing a token leaves whether it's revoked as it was

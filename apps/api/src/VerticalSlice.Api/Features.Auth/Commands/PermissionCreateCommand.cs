@@ -27,8 +27,8 @@ public sealed record PermissionCreateCommand(
         [FromBody] PermissionCreateRequestDTO NewPermission
     ) : ISystemAdminRequest, IHasRequestPromises<PermissionCreateCommand>
 {
-    public static void Promises(RequestPromises<PermissionCreateCommand> promises) => promises
-        .Allows(Audience.SystemAdmins)
+    public static void Promises(RequestPromises<PermissionCreateCommand> it) => it
+        .IsSentBy(Audience.SystemAdmins)
         .Creates((request, caller) => Permission.Create(request.NewPermission.Name, request.NewPermission.Description));
 }
 

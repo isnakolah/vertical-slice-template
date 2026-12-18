@@ -24,9 +24,9 @@ public sealed record TodoDeleteCommand(
         [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : IHasRequestPromises<TodoDeleteCommand>
 {
-    public static void Promises(RequestPromises<TodoDeleteCommand> promises) => promises
-        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
-        .Allows(Audience.ItsMembers)
+    public static void Promises(RequestPromises<TodoDeleteCommand> it) => it
+        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsSentBy(Audience.ItsMembers)
         .Deletes();
 }
 

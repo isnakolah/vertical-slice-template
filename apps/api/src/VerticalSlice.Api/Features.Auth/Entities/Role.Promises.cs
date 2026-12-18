@@ -3,7 +3,7 @@ using VerticalSlice.Api.Features.Organizations.Entities;
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
 // What a role promises. Checked by property-based tests (EntityPromisesTests) and after every request about one
-// (RequestPromisesTests); listed in promises.txt.
+// (RequestPromisesTests); listed in its promise snapshot.
 public sealed partial class Role : IHasPromises<Role>
 {
     public static void Promises(Promises<Role> promises)

@@ -1,7 +1,7 @@
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
 // What a user promises, whatever is done to them. Checked by property-based tests (EntityPromisesTests) and after every
-// request about one (RequestPromisesTests); listed in promises.txt.
+// request about one (RequestPromisesTests); listed in its promise snapshot.
 public sealed partial class ApplicationUser : IHasPromises<ApplicationUser>
 {
     public static void Promises(Promises<ApplicationUser> promises)

@@ -12,20 +12,45 @@ Agents that build on this template change many endpoints at once. They need one 
 
 **Every request states its promises.** Each request record implements `IHasRequestPromises<TSelf>` (`apps/api/src/VerticalSlice.Api/Common/Promises/RequestPromises.cs`). Its `Promises` method says:
 
-- what the route is about, and who can see it (`About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)`); anyone else gets that error, as if it didn't exist;
-- who may send it (`Allows(...)`); anyone else who can see it gets 403;
-- what it does: `Reads`, `ReadsIf`, `Lists`, `Decides` (with the entity method that decides), `Creates` (with the factory that makes the new entity), `Deletes` (or `Deletes<TGone>()` when deleting it again gets an error other than the subject's not-found, as removing a membership gets `organization.member_not_found` while a stranger gets `organization.not_found`), `Leaves` (exactly one row matching the request, in the state it says: an upsert such as a feature toggle), `Answers` (succeeds for any input), or `Refuses` (a guessed secret gets only one error).
+- what the route is about, and who can see it (`IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()`); anyone else gets that error, as if it didn't exist. `SeenAs<TOther>()` copies both from another request, such as the list the entity is shown in;
+- who may send it (`IsSentBy(...)`); anyone else who can see it gets 403. `NotEnough(audience, because:)` says who is shut out on purpose, and contradicts an `IsSentBy` that later lets them in;
+- what it does: `Reads`, `ReadsOnlyIf(...).OtherwiseGets<TError>()`, `Lists`, `Decides` (with the entity method that decides), `Creates` (with the factory that makes the new entity), `Deletes`, `Leaves` (exactly one row matching the request, in the state it says: an upsert such as a feature toggle), `Answers` (succeeds for any input), or `RefusesUnknownInput<TError>()` (a guessed secret gets only this error);
+- what else is true of it, after what it does:
+
+  | Statement | Says |
+  |---|---|
+  | `SentAgainGets<TError>()` | what deleting it again gets, when that isn't `OthersGet`'s error: removing a membership again gets `organization.member_not_found`, while a stranger gets `organization.not_found` |
+  | `Refuses<TError>(when:)` | a rule that refuses, given the entity and what's saved, such as the last-admin 409 |
+  | `AndLeaves<T>(which:, holds:)` | one more row it leaves, such as the creator's admin membership |
+  | `AndLeavesEvery<T>(which:, holds:)`, `AndDeletesEvery<T>(which:)` | what happens to every row that matched before the request |
+  | `AlsoChanges<T>(because:)` | an entity it also saves, and why |
+  | `AlikeFor(member)` | the answer is the same whether or not anyone has that value, so it can't reveal who has an account |
+  | `Ignores(member)` | the API accepts this member but doesn't use it yet; fails once it does |
+
+**They read as the lines they print, and need no comments.**
+
+1. Each method is named as its line reads: `IsSentBy` prints "sent by".
+2. Every statement is checked. The only prose is a `because:`, which is printed on its statement's line.
+3. A condition prints its own code, so the line can't disagree with it. When the line reads badly, name the condition on the entity, as `OrganizationUser.OtherActiveAdminsOf(membership)` does, and use it in the handler too.
+4. An entity can say what it's called: `[Noun("membership")]` on `OrganizationUser`.
 
 A promise that needs a saved entity, such as the organization a new role goes into, reads it with `caller.Find<Organization>(id)`; outside the tests it throws.
 
 ```csharp
-public static void Promises(RequestPromises<TodoCompleteCommand> promises) => promises
-    .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
-    .Allows(Audience.ItsMembers)
+public static void Promises(RequestPromises<TodoCompleteCommand> it) => it
+    .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+    .IsSentBy(Audience.ItsMembers)
     .Decides((todo, request, caller) => todo.Complete(caller.Now));
 ```
 
 Nothing calls `Promises` in production. A routed request that doesn't implement it fails the build (`ELG028`), and `RequestPromisesTests` fails too.
+
+**Four guards catch what a request leaves unsaid.**
+
+- A comment in or directly above `Promises` fails the build (`ELG029`): nothing checks a comment, and one had already become partly wrong.
+- A request that succeeds may save only what its statements name. The failure prints the statements to choose from.
+- Every error a handler can return is named by a statement, returned by the entity method it `Decides` with, or one any request can return (`PromisesAccountForErrorsTests`). The errors no generated case reaches yet are listed there, with why, and in [promises-unstated-errors](../issues/promises-unstated-errors.md).
+- These statements fail when no generated case reached them, so they can't pass by checking nothing: the effect, `NotEnough`, `Refuses`, `AndLeavesEvery`, `AndDeletesEvery`, `AlsoChanges`, `AlikeFor` and `Ignores`.
 
 A route value that isn't the subject's ID, such as the `organizationId` of `/organizations/{organizationId}/members/{memberId}`, is taken from the subject's member of the same name.
 
@@ -39,19 +64,22 @@ A route value that isn't the subject's ID, such as the `organizationId` of `/org
 - `RequestPromisesDatabaseTests` runs the same checks on the app's real database (`[Trait("Category", "Database")]`, so wherever the other database tests run), and sends each request that decides, deletes or leaves a row a second time, twice at once. Each of the pair must succeed or get a 409 (`persistence.changed` or `persistence.duplicate`; a delete may also get its 404), at least one must succeed, and the state afterwards must still be what the promise says. `PROMISE_DATABASE_ITERATIONS` sets its cases (3 by default).
 - `ProjectionSqlTests` reads the SQL every view model's projection sends, offline with `ToQueryString`, and fails when an ID is cast to text in SQL: clients would get the row number instead of the encoded ID. CI's build-and-test job runs it once per database.
 
-**`promises.txt` is the reviewable record.** `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/promises.txt` lists each promise as `Type | promise`, sorted. `PromisesContractTests` and `EntityPromisesTests` fail when a declared promise isn't listed, or a listed one is no longer made. As with `operations.txt`, a removed or changed line means someone changed who may do what, and a reviewer should see it.
+**Each type's snapshot is the reviewable record.** `apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Contract/Promises/<Type>.txt` lists each promise a request or entity makes, one a line, sorted. Outside CI, `PromisesContractTests` and `EntityPromisesTests` add a promise its snapshot doesn't list yet, so nobody pastes lines by hand; on CI (`CI=true`) a missing line fails. The tests never remove or change a line: one that's no longer made fails, and so does a snapshot whose type makes no promises any more. As with `operations.txt`, a removed or changed line means someone changed who may do what, and a reviewer should see it. One file per type keeps parallel changes from conflicting. (Until [promises-snapshots](../issues/promises-snapshots.md), all of them were in one `promises.txt`.)
 
 **Refined types** (`[Text]`, `[WholeNumber]` in `VerticalSlice.Kernel/Primitives/RefinedTypes.cs`) let a DTO member carry its rules in its type. The generator writes the wrapper, and the OpenAPI document shows the rules. No feature uses them yet.
 
 ## Consequences
 
-- Adding or changing a request means adding its promises and the lines they produce. The failing test prints the lines to add.
+- Adding or changing a request means adding its promises. Running the tests adds the lines they produce to its snapshot.
 - A new body type needs a generator in `PromiseChecking/RequestInputs.cs`, and a new entity a request is about needs one in `PromiseChecking/Subjects.cs`. The checker says which one is missing.
 - The request checks take about two minutes at 12 iterations. Each request gets its own host: one host shared by all of them grew past 7 GB and stalled.
 - What it doesn't check:
   - `Answers` only checks that the request succeeds (the sign-in and token requests).
   - `Creates` and `Decides` compare value-type and text properties, not collections or related entities.
   - Races are only two identical requests at once, not two different ones.
+  - `AlikeFor` compares the answers, not how long they take.
+  - A request may save any row of a type its statements name; the check is by type, not by row.
+- Replacing the comments with statements also found, and fixed, a fault: a system admin got a 404 when removing a member of an organization they don't belong to.
 - Writing the promises down found that `Permission.Create` keeps the description as sent, but `UpdateDescription` trims it. It's left as it is.
 - Running them on a real database found, and this change fixed, three faults the in-memory tests couldn't show:
   - Every projection cast IDs to text in SQL, so lists sent raw row numbers (`"8"`) on all three databases. The mapping writer now emits `StrongIds.Encode(id)`, which EF leaves to C#.

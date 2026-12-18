@@ -3,7 +3,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.Entities;
 
-// What a membership promises. Checked by property-based tests (EntityPromisesTests); listed in promises.txt.
+// What a membership promises. Checked by property-based tests (EntityPromisesTests); listed in its promise snapshot.
 public sealed partial class OrganizationUser : IHasPromises<OrganizationUser>
 {
     public static void Promises(Promises<OrganizationUser> promises)

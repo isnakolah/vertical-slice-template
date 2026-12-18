@@ -1,7 +1,7 @@
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
 // What a permission promises. Checked by property-based tests (EntityPromisesTests) and after every request about one
-// (RequestPromisesTests); listed in promises.txt.
+// (RequestPromisesTests); listed in its promise snapshot.
 public sealed partial class Permission : IHasPromises<Permission>
 {
     public static void Promises(Promises<Permission> promises)

@@ -1,0 +1,3 @@
+about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+reads the user and changes nothing
+sent by that user, members of its organization or system admins

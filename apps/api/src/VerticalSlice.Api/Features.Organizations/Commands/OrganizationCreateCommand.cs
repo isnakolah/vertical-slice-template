@@ -1,5 +1,6 @@
 using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Organizations.Entities;
+using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.Organizations.Queries;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -29,9 +30,8 @@ public sealed record OrganizationCreateCommand(
         [FromBody] OrganizationCreateRequestDTO NewOrganizationRequestDTO
     ) : IHasRequestPromises<OrganizationCreateCommand>
 {
-    // With the caller as its admin.
-    public static void Promises(RequestPromises<OrganizationCreateCommand> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<OrganizationCreateCommand> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Creates((request, caller) => Organization.Create(
             name: request.NewOrganizationRequestDTO.Name,
             slug: request.NewOrganizationRequestDTO.Slug,
@@ -40,7 +40,10 @@ public sealed record OrganizationCreateCommand(
             websiteUrl: request.NewOrganizationRequestDTO.WebsiteUrl,
             contactEmail: request.NewOrganizationRequestDTO.ContactEmail,
             contactPhone: request.NewOrganizationRequestDTO.ContactPhone,
-            logoUrl: request.NewOrganizationRequestDTO.LogoUrl));
+            logoUrl: request.NewOrganizationRequestDTO.LogoUrl))
+            .AndLeaves<OrganizationUser>(
+                which: (membership, organization, request, caller) => membership.OrganizationId == organization.Id && membership.UserId == caller.Id,
+                holds: membership => membership.IsAdmin && membership.Status == OrganizationUserStatus.Active);
 }
 
 public sealed class OrganizationCreateCommandHandler(

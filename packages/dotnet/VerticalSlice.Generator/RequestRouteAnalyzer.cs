@@ -46,7 +46,7 @@ public sealed class RequestRouteAnalyzer : DiagnosticAnalyzer
     public static readonly DiagnosticDescriptor PromisesMissing = new(
         id: "ELG028",
         title: "Routed request doesn't state its promises",
-        messageFormat: "'{0}' has a route but doesn't implement IHasRequestPromises<{0}>. Say who can see what it's about, who may send it and what it does in a static Promises method, then add the lines the promise tests print to promises.txt (docs/adr/0010-promises.md).",
+        messageFormat: "'{0}' has a route but doesn't implement IHasRequestPromises<{0}>. Say who can see what it's about, who may send it and what it does in a static Promises method, then run the promise tests, which add its lines to its snapshot in Features/Contract/Promises (docs/adr/0010-promises.md).",
         category: "VerticalSlice.Registrations",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);

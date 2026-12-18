@@ -10,7 +10,6 @@ using EmailConfirmOutcome = Outcome<
     PersistenceErrors.SaveFailed,
     RequestErrors.Invalid>;
 
-// Anonymous: the token says whose address it is, and the link may be opened on a device that isn't signed in.
 /// <summary>Confirm an email address</summary>
 /// <remarks>
 /// Redeems the token from a confirmation email and marks the account's address as confirmed: 204, also when it already
@@ -25,9 +24,9 @@ public sealed record EmailConfirmCommand(
         [FromBody] EmailTokenRequestDTO EmailTokenRequest
     ) : INotReplayableRequest, IHasRequestPromises<EmailConfirmCommand>
 {
-    public static void Promises(RequestPromises<EmailConfirmCommand> promises) => promises
-        .Allows(Audience.Anyone)
-        .Refuses<AuthErrors.EmailTokenInvalid>();
+    public static void Promises(RequestPromises<EmailConfirmCommand> it) => it
+        .IsSentBy(Audience.Anyone, because: "the token says whose address it is, and the link may be opened on a device that isn't signed in")
+        .RefusesUnknownInput<AuthErrors.EmailTokenInvalid>();
 }
 
 public sealed class EmailConfirmCommandHandler(

@@ -23,9 +23,9 @@ public sealed record PermissionActivateCommand(
         [FromRoute] PermissionId Id
     ) : ISystemAdminRequest, IHasRequestPromises<PermissionActivateCommand>
 {
-    public static void Promises(RequestPromises<PermissionActivateCommand> promises) => promises
-        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
-        .Allows(Audience.SystemAdmins)
+    public static void Promises(RequestPromises<PermissionActivateCommand> it) => it
+        .IsAbout<Permission>().SeenBy(Audience.SignedIn).OthersGet<AuthErrors.PermissionNotFound>()
+        .IsSentBy(Audience.SystemAdmins)
         .Decides((permission, request, caller) => permission.Activate());
 }
 

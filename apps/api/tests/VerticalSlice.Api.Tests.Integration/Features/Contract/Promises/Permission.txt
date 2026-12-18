@@ -1,0 +1,4 @@
+a new permission is active
+a permission is active exactly when it was last activated
+changing its description changes neither its name nor whether it's active
+its new description has no space around it

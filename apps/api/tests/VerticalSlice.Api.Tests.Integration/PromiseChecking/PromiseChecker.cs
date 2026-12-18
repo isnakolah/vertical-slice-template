@@ -229,7 +229,7 @@ public sealed class PromiseChecker<T> where T : class, IHasPromises<T>
 }
 
 /// <summary>Which of a type's promises the checker declared and saw kept.</summary>
-/// <param name="TypeName">The type, as <c>promises.txt</c> names it.</param>
+/// <param name="TypeName">The type, as its promise snapshot is named.</param>
 /// <param name="Declared">The <c>Always</c> and <c>Once</c> promises, which exist without running anything.</param>
 /// <param name="Kept">Every promise kept at least once, including those stated inside <c>When</c> blocks.</param>
 public sealed record PromiseReport(string TypeName, IReadOnlyList<string> Declared, IReadOnlySet<string> Kept);

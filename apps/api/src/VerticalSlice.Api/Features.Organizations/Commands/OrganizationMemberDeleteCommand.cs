@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.Organizations.Enums;
+using VerticalSlice.Api.Features.Organizations.Queries;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.Organizations.Commands;
@@ -34,12 +35,16 @@ public sealed record OrganizationMemberDeleteCommand(
         [FromRoute] OrganizationUserId MemberId
     ) : IHasRequestPromises<OrganizationMemberDeleteCommand>
 {
-    // The membership is the subject; its organization's members see it, as they see the member list. The last-admin
-    // rule (a 409) isn't stated here: the generated memberships leave an admin behind, and the example tests cover it.
-    public static void Promises(RequestPromises<OrganizationMemberDeleteCommand> promises) => promises
-        .About<OrganizationUser, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
-        .Deletes<OrganizationErrors.MemberNotFound>();
+    public static void Promises(RequestPromises<OrganizationMemberDeleteCommand> it) => it
+        .IsAbout<OrganizationUser>().SeenAs<OrganizationMemberGetListQuery>()
+        .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
+        .Deletes()
+            .SentAgainGets<OrganizationErrors.MemberNotFound>()
+            .Refuses<OrganizationErrors.LastAdmin>(when: (membership, saved) =>
+                membership.IsAdmin && saved.None(OrganizationUser.OtherActiveAdminsOf(membership)))
+            .AndDeletesEvery<UserRole>(which: (role, membership, request, caller) =>
+                role.ApplicationUserId == membership.UserId && role.Role.OrganizationId == membership.OrganizationId)
+            .AlsoChanges<Organization>(because: "removing an admin moves its version on, so two admins removing each other at once can't both succeed");
 }
 
 public sealed class OrganizationMemberDeleteCommandHandler(
@@ -66,10 +71,12 @@ public sealed class OrganizationMemberDeleteCommandHandler(
         if (forbidden is RequestErrors.Forbidden)
             return forbidden;
 
+        // By the organization's ID, not its navigation: joining the organization brings back the tenant filter, which
+        // would hide another organization's members from a system admin.
         (OrganizationUser membership, OrganizationErrors.MemberNotFound? memberNotFound) = await dbContext
             .GetQueryable<OrganizationUser>()
             .FirstOrErrorAsync(
-                predicate: orgMember => orgMember.Id == request.MemberId && orgMember.Organization == organization,
+                predicate: orgMember => orgMember.Id == request.MemberId && orgMember.OrganizationId == request.OrganizationId,
                 onMissing: () => new OrganizationErrors.MemberNotFound(request.MemberId, request.OrganizationId),
                 cancellationToken: cancellationToken);
 
@@ -80,12 +87,7 @@ public sealed class OrganizationMemberDeleteCommandHandler(
         {
             bool anotherAdminRemains = await dbContext
                 .GetQueryable<OrganizationUser>()
-                .AnyAsync(
-                    other => other.OrganizationId == request.OrganizationId
-                             && other.Id != membership.Id
-                             && other.IsAdmin
-                             && other.Status == OrganizationUserStatus.Active,
-                    cancellationToken);
+                .AnyAsync(OrganizationUser.OtherActiveAdminsOf(membership), cancellationToken);
 
             if (!anotherAdminRemains)
                 return new OrganizationErrors.LastAdmin(request.OrganizationId);

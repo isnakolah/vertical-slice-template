@@ -22,7 +22,7 @@ public class RequestRouteAnalyzerTests
         $$"""
         : IHasRequestPromises<{{request}}>
         {
-            public static void Promises(RequestPromises<{{request}}> promises) => promises.Allows(Audience.SignedIn).Answers();
+            public static void Promises(RequestPromises<{{request}}> it) => it.IsSentBy(Audience.SignedIn).Answers();
         }
         """;
 

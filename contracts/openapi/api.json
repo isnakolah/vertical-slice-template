@@ -1253,7 +1253,7 @@
           "Auth"
         ],
         "summary": "Sign in with an external provider",
-        "description": "Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns an access token, a refresh token and the user.",
+        "description": "Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns an access token, a refresh token and the user. The answer is auth.provider_not_supported when this API isn't configured for the provider, auth.provider_rejected when the provider refuses the code, and auth.provider_unavailable when the provider can't be reached.",
         "operationId": "LoginWithProviderCommand",
         "parameters": [
           {

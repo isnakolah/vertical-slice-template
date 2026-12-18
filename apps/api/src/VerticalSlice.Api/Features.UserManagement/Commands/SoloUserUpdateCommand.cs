@@ -33,10 +33,10 @@ public sealed record SoloUserUpdateCommand(
         [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : IValidatable, IHasRequestPromises<SoloUserUpdateCommand>
 {
-    // A profile, its email above all, is its owner's alone: not even a system admin may change someone else's.
-    public static void Promises(RequestPromises<SoloUserUpdateCommand> promises) => promises
-        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.Itself)
+    public static void Promises(RequestPromises<SoloUserUpdateCommand> it) => it
+        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
+        .IsSentBy(Audience.Itself)
+        .NotEnough(Audience.SystemAdmins, because: "a profile, its email above all, is its owner's alone")
         .Decides((user, request, caller) => user.Update(
             firstName: request.UserUpdateRequest.FirstName.Trim(),
             lastName: request.UserUpdateRequest.LastName.Trim(),

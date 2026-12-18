@@ -1,6 +1,6 @@
 namespace VerticalSlice.Api.Features.FeatureManagement.Entities;
 
-// What an override promises. Checked by property-based tests (EntityPromisesTests); listed in promises.txt.
+// What an override promises. Checked by property-based tests (EntityPromisesTests); listed in its promise snapshot.
 public sealed partial class FeatureOverride : IHasPromises<FeatureOverride>
 {
     public static void Promises(Promises<FeatureOverride> promises)

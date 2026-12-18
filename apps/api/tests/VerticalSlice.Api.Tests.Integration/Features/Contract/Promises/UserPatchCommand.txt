@@ -1,0 +1,4 @@
+about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
+answers as user.Update(firstName: request.UserPatchRequest.FirstName.Or(user.FirstName).Trim(), lastName: request.UserPatchRequest.LastName.Or(user.LastName).Trim(), email: ApplicationUser.NormalizeEmail(request.UserPatchRequest.Email.Or(user.Email)), phoneNumber: request.UserPatchRequest.PhoneNumber.Or(user.PhoneNumber).Trim()) decides, and saves what it decided
+being a system admin isn't enough, because a profile, its email above all, is its owner's alone
+sent by that user

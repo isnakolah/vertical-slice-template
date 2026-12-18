@@ -4,7 +4,7 @@ using VerticalSlice.Api.Features.UserManagement.Entities;
 namespace VerticalSlice.Api.Features.Organizations.Entities;
 
 // What an organization promises, whatever is done to it. Checked by property-based tests (EntityPromisesTests) and
-// after every request about one (RequestPromisesTests); listed in promises.txt.
+// after every request about one (RequestPromisesTests); listed in its promise snapshot.
 public sealed partial class Organization : IHasPromises<Organization>
 {
     public static void Promises(Promises<Organization> promises)

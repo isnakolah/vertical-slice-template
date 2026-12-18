@@ -3,7 +3,7 @@ using VerticalSlice.Api.Features.Organizations.Entities;
 namespace VerticalSlice.Api.Features.Todos.Entities;
 
 // What a todo promises, whatever is done to it. Checked by property-based tests (EntityPromisesTests) and after every
-// request about one (RequestPromisesTests); listed in promises.txt.
+// request about one (RequestPromisesTests); listed in its promise snapshot.
 public sealed partial class Todo : IHasPromises<Todo>
 {
     public static void Promises(Promises<Todo> promises)

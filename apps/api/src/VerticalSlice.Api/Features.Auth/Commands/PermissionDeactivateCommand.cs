@@ -23,9 +23,9 @@ public sealed record PermissionDeactivateCommand(
         [FromRoute] PermissionId Id
     ) : ISystemAdminRequest, IHasRequestPromises<PermissionDeactivateCommand>
 {
-    public static void Promises(RequestPromises<PermissionDeactivateCommand> promises) => promises
-        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
-        .Allows(Audience.SystemAdmins)
+    public static void Promises(RequestPromises<PermissionDeactivateCommand> it) => it
+        .IsAbout<Permission>().SeenBy(Audience.SignedIn).OthersGet<AuthErrors.PermissionNotFound>()
+        .IsSentBy(Audience.SystemAdmins)
         .Decides((permission, request, caller) => permission.Deactivate());
 }
 

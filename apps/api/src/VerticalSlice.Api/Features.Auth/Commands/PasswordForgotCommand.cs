@@ -20,10 +20,10 @@ public sealed record PasswordForgotCommand(
         [FromBody] EmailAddressRequestDTO EmailAddressRequest
     ) : INotReplayableRequest, IHasRequestPromises<PasswordForgotCommand>
 {
-    // The same answer whether or not anyone has the address, so it can't be used to find out who has an account.
-    public static void Promises(RequestPromises<PasswordForgotCommand> promises) => promises
-        .Allows(Audience.Anyone)
-        .Answers();
+    public static void Promises(RequestPromises<PasswordForgotCommand> it) => it
+        .IsSentBy(Audience.Anyone)
+        .Answers()
+            .AlikeFor(request => request.EmailAddressRequest.Email);
 }
 
 public sealed class PasswordForgotCommandHandler(

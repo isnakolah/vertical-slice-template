@@ -34,8 +34,8 @@ public sealed record TodoGetListQuery(
         [FromQuery] string? Sort = null
     ) : IPagedRequest<TodoGetListQuery, Todo>, IHasRequestPromises<TodoGetListQuery>
 {
-    public static void Promises(RequestPromises<TodoGetListQuery> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<TodoGetListQuery> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Lists<Todo>(seenBy: Audience.ItsMembers);
 
     public static SortKeys<Todo> Sorts { get; } = SortKeys.From(TodoViewModel.Projection)

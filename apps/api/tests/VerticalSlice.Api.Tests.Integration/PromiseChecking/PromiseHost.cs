@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using VerticalSlice.Api.Tests.Integration.Database;
 
@@ -101,13 +102,39 @@ internal sealed class WriteRecorder(IHttpContextAccessor http, WriteLog log) : S
 
     private void Record(DbContext? context)
     {
-        if (context is null || http.HttpContext?.Request.Headers[PromiseHost.CaseHeader].ToString() is not { Length: > 0 } caseId)
+        if (context is null || http.HttpContext is not { } request || request.Request.Headers[PromiseHost.CaseHeader].ToString() is not { Length: > 0 } caseId)
+            return;
+
+        // Only the request's own saves: an event handler it raised runs later, in a scope of its own, and what it saves
+        // is that handler's to promise, not the request's.
+        if (!ReferenceEquals(context, OwnContext(request)))
             return;
 
         foreach (EntityEntry entry in context.ChangeTracker.Entries())
         {
             if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-                log.Add(caseId, $"{entry.State} {entry.Metadata.ClrType.Name}");
+                log.Add(caseId, $"{entry.State} {Owner(entry.Metadata).ClrType.Name}");
         }
+    }
+
+    private static object? OwnContext(HttpContext request)
+    {
+        try
+        {
+            return request.RequestServices.GetService(typeof(ApplicationDbContext));
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    // An owned entity, such as an organization's address, is saved as part of the entity that owns it.
+    private static IReadOnlyEntityType Owner(IReadOnlyEntityType type)
+    {
+        while (type.FindOwnership() is { } ownership)
+            type = ownership.PrincipalEntityType;
+
+        return type;
     }
 }

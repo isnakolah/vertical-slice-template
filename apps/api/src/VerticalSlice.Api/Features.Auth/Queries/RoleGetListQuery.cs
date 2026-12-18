@@ -34,8 +34,8 @@ public sealed record RoleGetListQuery(
         [FromQuery] string? Sort = null
     ) : IPagedRequest<RoleGetListQuery, Role>, IHasRequestPromises<RoleGetListQuery>
 {
-    public static void Promises(RequestPromises<RoleGetListQuery> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<RoleGetListQuery> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Lists<Role>(seenBy: Audience.ItsMembers | Audience.SystemAdmins);
 
     public static SortKeys<Role> Sorts { get; } = SortKeys.From(RoleViewModel.Projection)

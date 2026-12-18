@@ -37,9 +37,9 @@ public sealed record OrganizationMemberGetListQuery(
         [FromQuery] string? Sort = null
     ) : IPagedRequest<OrganizationMemberGetListQuery, OrganizationUser>, IHasRequestPromises<OrganizationMemberGetListQuery>
 {
-    public static void Promises(RequestPromises<OrganizationMemberGetListQuery> promises) => promises
-        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.ItsMembers | Audience.SystemAdmins)
+    public static void Promises(RequestPromises<OrganizationMemberGetListQuery> it) => it
+        .IsAbout<Organization>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<OrganizationErrors.NotFound>()
+        .IsSentBy(Audience.ItsMembers | Audience.SystemAdmins)
         .Reads();
 
     public static SortKeys<OrganizationUser> Sorts { get; } = SortKeys

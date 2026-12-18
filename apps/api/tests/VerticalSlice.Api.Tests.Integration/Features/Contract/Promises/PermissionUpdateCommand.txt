@@ -1,0 +1,4 @@
+about a permission, seen by anyone signed in; anyone else gets auth.permission_not_found
+answers as permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description) decides, and saves what it decided
+ignores request.PermissionUpdateRequestDTO.PermissionTypeToggles
+sent by system admins

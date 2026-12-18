@@ -1,0 +1,9 @@
+a new todo belongs to the organization it was created in
+a new todo is open
+a reopened todo is open
+completing a todo again keeps the first completion time
+completing a todo changes only whether, and when, it's completed
+editing a todo leaves whether, and when, it was completed
+it has a completion time exactly when it's completed
+its notes are text with no space around it, or none
+its title has no space around it

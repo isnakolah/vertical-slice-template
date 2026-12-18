@@ -10,8 +10,9 @@ namespace VerticalSlice.Api.Tests.Integration.Features.Contract;
 
 /// <summary>
 /// Checks every entity's own promises (<see cref="IHasPromises{T}"/>) by property-based testing, and that
-/// <c>promises.txt</c> lists exactly the promises each one keeps. An entity that makes promises needs a test here;
-/// <see cref="Every_entity_with_promises_is_checked"/> fails until it has one.
+/// each one's snapshot (<c>Features/Contract/Promises/&lt;Entity&gt;.txt</c>) lists exactly the promises it keeps. Outside
+/// CI a new promise is added to its snapshot here (see <see cref="PromiseSnapshots"/>). An entity that makes promises
+/// needs a test here; <see cref="Every_entity_with_promises_is_checked"/> fails until it has one.
 /// </summary>
 public sealed class EntityPromisesTests
 {
@@ -40,7 +41,8 @@ public sealed class EntityPromisesTests
     private static readonly Gen<Organization> Organizations = Gen.Select(RequestInputs.Text(1, 8), Gen.Char["aBz-"].Array[1, 8], Gen.Bool,
         (name, slug, withEmail) => Organization.Create(name, $" {new string(slug)} ", contactEmail: withEmail ? " Contact@Example.COM " : null));
 
-    private static readonly Type[] Checked =
+    /// <summary>Gets each entity that makes promises, all of them checked here.</summary>
+    internal static Type[] Checked { get; } =
     [
         typeof(Todo), typeof(ApplicationUser), typeof(Organization), typeof(OrganizationUser), typeof(Role), typeof(Permission),
         typeof(Feature), typeof(FeatureOverride), typeof(ApplicationUserRefreshToken), typeof(ApplicationUserEmailToken),
@@ -150,8 +152,8 @@ public sealed class EntityPromisesTests
         .Describe(token => $"{token.Purpose}, expiring {token.ExpiresAt:yyyy-MM-dd HH:mm}")
         .Input(Times));
 
-    // Every promise must hold, have been kept at least once (a promise never reached proves nothing), and be listed in
-    // promises.txt, which lists nothing the type no longer keeps.
+    // Every promise must hold, have been kept at least once (a promise never reached proves nothing), and be in the
+    // type's snapshot, which lists nothing the type no longer keeps.
     private static void Check<T>(PromiseChecker<T> checker) where T : class, IHasPromises<T>
     {
         PromiseReport report = checker.Run(iterations: 500);
@@ -160,8 +162,12 @@ public sealed class EntityPromisesTests
         foreach (string declared in report.Declared)
             report.Kept.Should().Contain(declared, $"each of {report.TypeName}'s promises must be reached by a generated case");
 
-        PromisesFile.For(report.TypeName).Should().BeEquivalentTo(kept,
-            $"promises.txt lists each promise {report.TypeName} keeps; add these lines, sorted:{Environment.NewLine}"
-            + string.Join(Environment.NewLine, kept.Select(promise => $"{report.TypeName} | {promise}")));
+        PromiseSnapshots.Record(report.TypeName, kept).Should().BeEmpty(
+            $"{report.TypeName}'s snapshot in Features/Contract/Promises lists each promise it keeps. Run the tests outside " +
+            "CI to add the missing lines, and commit them");
+
+        PromiseSnapshots.For(report.TypeName).Except(kept).Should().BeEmpty(
+            $"{report.TypeName} no longer keeps these promises. Removing a line changes what it promises, which needs a " +
+            "person's approval; once given, remove it from the snapshot");
     }
 }

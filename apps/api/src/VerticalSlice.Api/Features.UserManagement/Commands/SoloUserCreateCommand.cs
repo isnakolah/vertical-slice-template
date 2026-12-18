@@ -29,9 +29,8 @@ public sealed record SoloUserCreateCommand(
         [FromBody] UserCreateRequestDTO UserCreateRequestDTO
     ) : INotReplayableRequest, IHasRequestPromises<SoloUserCreateCommand>
 {
-    // An active user, who is also the admin of an organization of their own (OrganizationCreateCommand's promises).
-    public static void Promises(RequestPromises<SoloUserCreateCommand> promises) => promises
-        .Allows(Audience.Anyone)
+    public static void Promises(RequestPromises<SoloUserCreateCommand> it) => it
+        .IsSentBy(Audience.Anyone)
         .Creates((request, caller) =>
         {
             ApplicationUser user = ApplicationUser.Create(
@@ -43,7 +42,15 @@ public sealed record SoloUserCreateCommand(
 
             user.Activate();
             return user;
-        });
+        })
+            .AndLeaves<OrganizationUser>(
+                which: (membership, user, request, caller) => membership.UserId == user.Id,
+                holds: membership => membership.IsAdmin && membership.Status == OrganizationUserStatus.Active)
+            .AndLeaves<UserRole>(
+                which: (role, user, request, caller) => role.ApplicationUserId == user.Id,
+                holds: role => role.Role.Name == "SoloUser")
+            .AlsoChanges<Organization>(because: "the user is the admin of an organization of their own")
+            .AlsoChanges<Role>(because: "the user's SoloUser role belongs to their own organization");
 }
 
 public sealed class SoloUserCreateCommandHandler(

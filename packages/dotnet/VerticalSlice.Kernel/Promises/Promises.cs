@@ -4,7 +4,7 @@ namespace VerticalSlice.Kernel;
 /// <typeparam name="T">The type the promises are about.</typeparam>
 /// <remarks>
 /// Each promise has a name, written as a sentence ("its total is the sum of its lines"), that a failure quotes and that
-/// <c>promises.txt</c> lists. Inside a <c>When</c> block, state each promise with <see cref="PromiseStatements.Promise"/>.
+/// the type's promise snapshot lists. Inside a <c>When</c> block, state each promise with <see cref="PromiseStatements.Promise"/>.
 /// </remarks>
 public sealed class Promises<T> where T : class
 {

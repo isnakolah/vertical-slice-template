@@ -23,9 +23,8 @@ using TodoCreateOutcome = Outcome<
 [CreateCommand(Routes.Todos.Collection, location: Routes.Todos.Item)]
 public sealed record TodoCreateCommand([FromBody] TodoCreateDTO Todo) : IHasRequestPromises<TodoCreateCommand>
 {
-    // In the organization the caller's access token is for.
-    public static void Promises(RequestPromises<TodoCreateCommand> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<TodoCreateCommand> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Creates((request, caller) => Entities.Todo.Create(caller.OrganizationId, request.Todo.Title, request.Todo.Notes));
 }
 

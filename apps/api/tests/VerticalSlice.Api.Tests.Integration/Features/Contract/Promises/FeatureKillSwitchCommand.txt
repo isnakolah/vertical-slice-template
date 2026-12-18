@@ -1,0 +1,4 @@
+about a feature, seen by anyone signed in; anyone else gets feature.not_found
+also saves a feature configuration version, because every server reloads its features once it moves on
+answers as feature.SetKillSwitch(request.State.Active!.Value) decides, and saves what it decided
+sent by system admins

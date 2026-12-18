@@ -37,15 +37,16 @@ public sealed record ToggleOrganizationFeatureCommand(
         [FromBody] FeatureStateDTO State
     ) : IControlPlaneRequest, IHasRequestPromises<ToggleOrganizationFeatureCommand>
 {
-    public static void Promises(RequestPromises<ToggleOrganizationFeatureCommand> promises) => promises
-        .About<Organization, OrganizationErrors.NotFound>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
+    public static void Promises(RequestPromises<ToggleOrganizationFeatureCommand> it) => it
+        .IsAbout<Organization>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<OrganizationErrors.NotFound>()
+        .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
         .Leaves<FeatureOverride>(
             "of the feature for the organization, set to the state sent",
             which: (row, request) => row.FeatureId == request.FeatureId
                                      && row.Scope == FeatureScope.Organization
                                      && row.OrganizationId == request.OrganizationId,
-            holds: (row, request) => row.IsEnabled == request.State.Enabled);
+            holds: (row, request) => row.IsEnabled == request.State.Enabled)
+            .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");
 }
 
 public sealed class ToggleOrganizationFeatureCommandHandler(

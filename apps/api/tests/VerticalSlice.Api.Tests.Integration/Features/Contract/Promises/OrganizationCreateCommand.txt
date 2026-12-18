@@ -1,0 +1,3 @@
+and leaves one membership where membership.OrganizationId == organization.Id && membership.UserId == caller.Id, with membership.IsAdmin && membership.Status == OrganizationUserStatus.Active
+creates an organization
+sent by anyone signed in

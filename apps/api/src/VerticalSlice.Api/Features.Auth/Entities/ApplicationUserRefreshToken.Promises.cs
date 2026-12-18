@@ -1,6 +1,6 @@
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
 
-// What a refresh token promises. Checked by property-based tests (EntityPromisesTests); listed in promises.txt.
+// What a refresh token promises. Checked by property-based tests (EntityPromisesTests); listed in its promise snapshot.
 public sealed partial class ApplicationUserRefreshToken : IHasPromises<ApplicationUserRefreshToken>
 {
     public static void Promises(Promises<ApplicationUserRefreshToken> promises)

@@ -1,0 +1,2 @@
+refuses an unknown input with auth.invalid_credentials, changing nothing
+sent by anyone

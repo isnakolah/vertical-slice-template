@@ -29,9 +29,8 @@ public sealed record RoleCreateCommand(
         [FromBody] RoleCreateDTO RoleCreateDTO
     ) : ISystemAdminRequest, IHasRequestPromises<RoleCreateCommand>
 {
-    // In the organization the body names, or else the one the caller's access token is for.
-    public static void Promises(RequestPromises<RoleCreateCommand> promises) => promises
-        .Allows(Audience.SystemAdmins)
+    public static void Promises(RequestPromises<RoleCreateCommand> it) => it
+        .IsSentBy(Audience.SystemAdmins)
         .Creates((request, caller) => Role.Create(
             request.RoleCreateDTO.Name,
             request.RoleCreateDTO.Description,

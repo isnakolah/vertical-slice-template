@@ -1,0 +1,8 @@
+a detail left blank stays as it was
+a new user is inactive until they're activated
+a new user isn't a system admin
+a new user's email isn't verified yet
+a provider's user is active, with the email the provider verified
+an activated user is active
+changing details changes neither whether they're active nor whether they're a system admin
+its normalized email is its email, trimmed and in lower case

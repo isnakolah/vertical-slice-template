@@ -1,0 +1,2 @@
+sent by anyone signed in
+succeeds for any input

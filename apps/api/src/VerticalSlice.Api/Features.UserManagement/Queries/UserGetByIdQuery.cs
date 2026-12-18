@@ -20,9 +20,9 @@ public sealed record UserGetByIdQuery(
         [FromRoute] ApplicationUserId Id
     ) : IHasRequestPromises<UserGetByIdQuery>
 {
-    public static void Promises(RequestPromises<UserGetByIdQuery> promises) => promises
-        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+    public static void Promises(RequestPromises<UserGetByIdQuery> it) => it
+        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
+        .IsSentBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
         .Reads();
 }
 

@@ -20,9 +20,9 @@ public sealed record TodoGetByIdQuery(
         [FromRoute] TodoId Id
     ) : IHasRequestPromises<TodoGetByIdQuery>
 {
-    public static void Promises(RequestPromises<TodoGetByIdQuery> promises) => promises
-        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
-        .Allows(Audience.ItsMembers)
+    public static void Promises(RequestPromises<TodoGetByIdQuery> it) => it
+        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsSentBy(Audience.ItsMembers)
         .Reads();
 }
 

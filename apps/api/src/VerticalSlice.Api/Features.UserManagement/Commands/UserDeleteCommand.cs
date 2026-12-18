@@ -26,10 +26,10 @@ public sealed record UserDeleteCommand(
         [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : IHasRequestPromises<UserDeleteCommand>
 {
-    // An account is its owner's to close: not even a system admin may delete someone else's.
-    public static void Promises(RequestPromises<UserDeleteCommand> promises) => promises
-        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.Itself)
+    public static void Promises(RequestPromises<UserDeleteCommand> it) => it
+        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
+        .IsSentBy(Audience.Itself)
+        .NotEnough(Audience.SystemAdmins, because: "an account is its owner's to close")
         .Deletes();
 }
 

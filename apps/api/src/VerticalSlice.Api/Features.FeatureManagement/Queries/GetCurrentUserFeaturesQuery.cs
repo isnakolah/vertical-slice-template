@@ -13,8 +13,8 @@ using GetCurrentUserFeaturesOutcome = Outcome<
 [Query(Routes.Features.CurrentUser)]
 public sealed record GetCurrentUserFeaturesQuery : IControlPlaneRequest, IHasRequestPromises<GetCurrentUserFeaturesQuery>
 {
-    public static void Promises(RequestPromises<GetCurrentUserFeaturesQuery> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<GetCurrentUserFeaturesQuery> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Answers();
 }
 

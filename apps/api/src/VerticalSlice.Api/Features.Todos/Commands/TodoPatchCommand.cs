@@ -30,9 +30,9 @@ public sealed record TodoPatchCommand(
         [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : IValidatable, IHasRequestPromises<TodoPatchCommand>
 {
-    public static void Promises(RequestPromises<TodoPatchCommand> promises) => promises
-        .About<Todo, TodoErrors.NotFound>(seenBy: Audience.ItsMembers)
-        .Allows(Audience.ItsMembers)
+    public static void Promises(RequestPromises<TodoPatchCommand> it) => it
+        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsSentBy(Audience.ItsMembers)
         .Decides((todo, request, caller) => todo.Update(request.Todo.Title.Or(todo.Title), request.Todo.Notes.Or(todo.Notes)));
 
     // The body's rules come from TodoPatchDTO.

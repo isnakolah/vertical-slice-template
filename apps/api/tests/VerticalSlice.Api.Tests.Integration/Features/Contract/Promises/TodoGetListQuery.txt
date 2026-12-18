@@ -1,0 +1,2 @@
+lists each todo seen by members of its organization
+sent by anyone signed in

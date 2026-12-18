@@ -35,9 +35,8 @@ public sealed class RequestPromisesTests
         using PromiseHost host = new();
         RequestPromiseReport report = await RequestPromiseChecker.RunAsync(type, host, Iterations);
 
-        report.Answers.Should().Contain(
-            RequestPromiseChecker.Describe(type).Last().StartsWith("refuses", StringComparison.Ordinal) ? "refused" : "succeeded",
-            "a promise no generated case reaches proves nothing: the generators in PromiseChecking/ need to make the inputs it covers");
+        report.Unreached.Should().BeEmpty(
+            "a statement no generated case reaches proves nothing: the generators in PromiseChecking/ need to make the inputs it covers");
     }
 
     private static bool IsRequestPromises(Type contract) =>

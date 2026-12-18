@@ -61,6 +61,7 @@
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\AccessDeclarationAnalyzer.cs" Link="Generator\AccessDeclarationAnalyzer.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\FeatureKeyAnalyzer.cs" Link="Generator\FeatureKeyAnalyzer.cs" />
         <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\RequestRouteAnalyzer.cs" Link="Generator\RequestRouteAnalyzer.cs" />
+        <Compile Include="$(RepoRoot)packages\dotnet\VerticalSlice.Generator\PromiseCommentAnalyzer.cs" Link="Generator\PromiseCommentAnalyzer.cs" />
     </ItemGroup>
 
     <ItemGroup>
@@ -79,8 +80,8 @@
     <ItemGroup>
         <!-- The frozen operation IDs OpenApiContractTests reads. -->
         <Content Include="Features/Contract/operations.txt" CopyToOutputDirectory="PreserveNewest" />
-        <!-- The promises PromisesContractTests reads. Like operations.txt, it only grows. -->
-        <Content Include="Features/Contract/promises.txt" CopyToOutputDirectory="PreserveNewest" />
+        <!-- Each type's promise snapshot, which PromisesContractTests and EntityPromisesTests read. -->
+        <Content Include="Features/Contract/Promises/*.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

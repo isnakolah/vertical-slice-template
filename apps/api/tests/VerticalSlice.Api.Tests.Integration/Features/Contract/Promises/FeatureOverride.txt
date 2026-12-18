@@ -1,0 +1,2 @@
+an override forces the state it was last set to
+setting an override changes neither its scope nor whom it's for

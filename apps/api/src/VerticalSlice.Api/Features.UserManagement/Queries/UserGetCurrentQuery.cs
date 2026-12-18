@@ -13,8 +13,8 @@ using UserGetCurrentOutcome = Outcome<
 [Query(Routes.Users.Current)]
 public sealed record UserGetCurrentQuery : IHasRequestPromises<UserGetCurrentQuery>
 {
-    public static void Promises(RequestPromises<UserGetCurrentQuery> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<UserGetCurrentQuery> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Answers();
 }
 

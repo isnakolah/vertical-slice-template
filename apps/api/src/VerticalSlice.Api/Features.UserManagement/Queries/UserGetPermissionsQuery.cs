@@ -22,11 +22,10 @@ public sealed record UserGetPermissionsQuery(
         [FromRoute] ApplicationUserId UserId
     ) : ISelfOrAdminRequest, IHasRequestPromises<UserGetPermissionsQuery>
 {
-    // An inactive user has no permissions to show, so is answered as one that doesn't exist.
-    public static void Promises(RequestPromises<UserGetPermissionsQuery> promises) => promises
-        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.Itself | Audience.ItsAdmins | Audience.SystemAdmins)
-        .ReadsIf((user, request, caller) => user.IsActive ? null : new UserErrors.NotFound(user.Id));
+    public static void Promises(RequestPromises<UserGetPermissionsQuery> it) => it
+        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
+        .IsSentBy(Audience.Itself | Audience.ItsAdmins | Audience.SystemAdmins)
+        .ReadsOnlyIf(user => user.IsActive).OtherwiseGets<UserErrors.NotFound>();
 }
 
 public sealed class UserGetPermissionQueryHandler(

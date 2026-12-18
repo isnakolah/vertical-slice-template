@@ -1,0 +1,6 @@
+also saves a role, because the user's SoloUser role belongs to their own organization
+also saves an organization, because the user is the admin of an organization of their own
+and leaves one membership where membership.UserId == user.Id, with membership.IsAdmin && membership.Status == OrganizationUserStatus.Active
+and leaves one user role where role.ApplicationUserId == user.Id, with role.Role.Name == "SoloUser"
+creates a user
+sent by anyone

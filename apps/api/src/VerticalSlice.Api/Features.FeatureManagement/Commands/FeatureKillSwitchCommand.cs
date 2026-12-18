@@ -30,10 +30,11 @@ public sealed record FeatureKillSwitchCommand(
         [FromBody] FeatureKillSwitchDTO State
     ) : ISystemAdminRequest, IControlPlaneRequest, IHasRequestPromises<FeatureKillSwitchCommand>
 {
-    public static void Promises(RequestPromises<FeatureKillSwitchCommand> promises) => promises
-        .About<Feature, FeatureErrors.NotFound>(seenBy: Audience.SignedIn)
-        .Allows(Audience.SystemAdmins)
-        .Decides((feature, request, caller) => feature.SetKillSwitch(request.State.Active!.Value));
+    public static void Promises(RequestPromises<FeatureKillSwitchCommand> it) => it
+        .IsAbout<Feature>().SeenBy(Audience.SignedIn).OthersGet<FeatureErrors.NotFound>()
+        .IsSentBy(Audience.SystemAdmins)
+        .Decides((feature, request, caller) => feature.SetKillSwitch(request.State.Active!.Value))
+            .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");
 }
 
 public sealed class FeatureKillSwitchCommandHandler(

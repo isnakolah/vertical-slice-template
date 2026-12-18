@@ -28,11 +28,11 @@ public sealed record PermissionUpdateCommand(
         [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : ISystemAdminRequest, IHasRequestPromises<PermissionUpdateCommand>
 {
-    // The permission type toggles aren't stored yet.
-    public static void Promises(RequestPromises<PermissionUpdateCommand> promises) => promises
-        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
-        .Allows(Audience.SystemAdmins)
-        .Decides((permission, request, caller) => permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description));
+    public static void Promises(RequestPromises<PermissionUpdateCommand> it) => it
+        .IsAbout<Permission>().SeenBy(Audience.SignedIn).OthersGet<AuthErrors.PermissionNotFound>()
+        .IsSentBy(Audience.SystemAdmins)
+        .Decides((permission, request, caller) => permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description))
+            .Ignores(request => request.PermissionUpdateRequestDTO.PermissionTypeToggles);
 }
 
 public sealed class PermissionUpdateCommandHandler(

@@ -25,9 +25,9 @@ public sealed record PasswordResetCommand(
         [FromBody] PasswordResetRequestDTO PasswordResetRequest
     ) : INotReplayableRequest, IHasRequestPromises<PasswordResetCommand>
 {
-    public static void Promises(RequestPromises<PasswordResetCommand> promises) => promises
-        .Allows(Audience.Anyone)
-        .Refuses<AuthErrors.ResetTokenInvalid>();
+    public static void Promises(RequestPromises<PasswordResetCommand> it) => it
+        .IsSentBy(Audience.Anyone)
+        .RefusesUnknownInput<AuthErrors.ResetTokenInvalid>();
 }
 
 public sealed class PasswordResetCommandHandler(

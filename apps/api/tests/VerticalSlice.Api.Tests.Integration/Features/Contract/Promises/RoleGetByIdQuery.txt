@@ -1,0 +1,3 @@
+about a role, seen by members of its organization and system admins; anyone else gets auth.no_such_role
+reads the role and changes nothing
+sent by members of its organization or system admins

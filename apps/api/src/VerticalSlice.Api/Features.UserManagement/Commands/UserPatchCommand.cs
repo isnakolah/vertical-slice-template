@@ -33,9 +33,10 @@ public sealed record UserPatchCommand(
         [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : IValidatable, IHasRequestPromises<UserPatchCommand>
 {
-    public static void Promises(RequestPromises<UserPatchCommand> promises) => promises
-        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.Itself)
+    public static void Promises(RequestPromises<UserPatchCommand> it) => it
+        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
+        .IsSentBy(Audience.Itself)
+        .NotEnough(Audience.SystemAdmins, because: "a profile, its email above all, is its owner's alone")
         .Decides((user, request, caller) => user.Update(
             firstName: request.UserPatchRequest.FirstName.Or(user.FirstName).Trim(),
             lastName: request.UserPatchRequest.LastName.Or(user.LastName).Trim(),

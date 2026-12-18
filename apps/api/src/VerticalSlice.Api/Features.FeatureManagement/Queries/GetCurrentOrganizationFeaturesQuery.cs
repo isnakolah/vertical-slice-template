@@ -16,8 +16,8 @@ using GetCurrentOrganizationFeaturesOutcome = Outcome<
 [Query(Routes.Features.CurrentOrganization)]
 public sealed record GetCurrentOrganizationFeaturesQuery : IControlPlaneRequest, IHasRequestPromises<GetCurrentOrganizationFeaturesQuery>
 {
-    public static void Promises(RequestPromises<GetCurrentOrganizationFeaturesQuery> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<GetCurrentOrganizationFeaturesQuery> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Answers();
 }
 

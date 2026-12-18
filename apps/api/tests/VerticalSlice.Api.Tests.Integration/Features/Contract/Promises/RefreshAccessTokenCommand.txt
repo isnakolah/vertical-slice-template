@@ -1,0 +1,2 @@
+refuses an unknown input with auth.invalid_refresh_token, changing nothing
+sent by anyone, because the refresh token says whose session it is, and by the time it's needed the access token has expired

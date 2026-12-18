@@ -24,7 +24,9 @@ using LoginWithProviderOutcome = Outcome<
 /// <summary>Sign in with an external provider</summary>
 /// <remarks>
 /// Exchanges the provider's authorization code for the user's profile, creates the account on a first sign-in, and returns
-/// an access token, a refresh token and the user.
+/// an access token, a refresh token and the user. The answer is <see cref="AuthErrors.ProviderNotSupported"/> when this API
+/// isn't configured for the provider, <see cref="AuthErrors.ProviderRejected"/> when the provider refuses the code, and
+/// <see cref="AuthErrors.ProviderUnavailable"/> when the provider can't be reached.
 /// </remarks>
 /// <param name="Provider">The provider to sign in with.</param>
 [AllowAnonymous]
@@ -35,10 +37,9 @@ public sealed record LoginWithProviderCommand(
         [FromBody] LoginWithProviderRequestDTO Request
     ) : IValidatable, INotReplayableRequest, IControlPlaneRequest, IHasRequestPromises<LoginWithProviderCommand>
 {
-    // Not supported when the provider isn't configured; otherwise the provider refuses the code, or can't be reached.
-    public static void Promises(RequestPromises<LoginWithProviderCommand> promises) => promises
-        .Allows(Audience.Anyone)
-        .Refuses<AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>();
+    public static void Promises(RequestPromises<LoginWithProviderCommand> it) => it
+        .IsSentBy(Audience.Anyone)
+        .RefusesUnknownInput<AuthErrors.ProviderNotSupported, AuthErrors.ProviderRejected, AuthErrors.ProviderUnavailable>();
 
     // A route binds any number into an enum, so /login/99 reaches here.
     public void Validate(Rules rules) => rules.For(Provider, label: "OAuth provider").IsInEnum();

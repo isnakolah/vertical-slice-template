@@ -12,8 +12,8 @@ using PermissionTypesOutcome = Outcome<
 [Query(Routes.Permissions.Types)]
 public sealed record PermissionTypesQuery : IHasRequestPromises<PermissionTypesQuery>
 {
-    public static void Promises(RequestPromises<PermissionTypesQuery> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<PermissionTypesQuery> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Answers();
 }
 

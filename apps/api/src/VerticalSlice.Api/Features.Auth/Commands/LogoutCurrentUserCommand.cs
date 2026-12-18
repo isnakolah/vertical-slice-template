@@ -19,8 +19,8 @@ using LogoutCurrentUserOutcome = Outcome<
 [ActionCommand(Routes.Auth.Logout)]
 public sealed record LogoutCurrentUserCommand : IControlPlaneRequest, IHasRequestPromises<LogoutCurrentUserCommand>
 {
-    public static void Promises(RequestPromises<LogoutCurrentUserCommand> promises) => promises
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<LogoutCurrentUserCommand> it) => it
+        .IsSentBy(Audience.SignedIn)
         .Answers();
 }
 

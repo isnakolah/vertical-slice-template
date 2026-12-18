@@ -36,16 +36,19 @@ public sealed record ToggleUserFeatureCommand(
         [FromBody] FeatureStateDTO State
     ) : IControlPlaneRequest, IHasRequestPromises<ToggleUserFeatureCommand>
 {
-    // Not by the user themself: they could switch on what their organization has off.
-    public static void Promises(RequestPromises<ToggleUserFeatureCommand> promises) => promises
-        .About<ApplicationUser, UserErrors.NotFound>(seenBy: Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.ItsAdmins | Audience.SystemAdmins)
+    public static void Promises(RequestPromises<ToggleUserFeatureCommand> it) => it
+        .IsAbout<ApplicationUser>()
+            .SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+            .OthersGet<UserErrors.NotFound>()
+        .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
+        .NotEnough(Audience.Itself, because: "they could switch on what their organization has off")
         .Leaves<FeatureOverride>(
             "of the feature for the user, set to the state sent",
             which: (row, request) => row.FeatureId == request.FeatureId
                                      && row.Scope == FeatureScope.User
                                      && row.UserId == request.UserId,
-            holds: (row, request) => row.IsEnabled == request.State.Enabled);
+            holds: (row, request) => row.IsEnabled == request.State.Enabled)
+            .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");
 }
 
 public sealed class ToggleUserFeatureCommandHandler(

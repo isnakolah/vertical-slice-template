@@ -16,9 +16,9 @@ public sealed record PermissionGetByIdQuery(
         [FromRoute] PermissionId Id
     ) : IHasRequestPromises<PermissionGetByIdQuery>
 {
-    public static void Promises(RequestPromises<PermissionGetByIdQuery> promises) => promises
-        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
-        .Allows(Audience.SignedIn)
+    public static void Promises(RequestPromises<PermissionGetByIdQuery> it) => it
+        .IsAbout<Permission>().SeenBy(Audience.SignedIn).OthersGet<AuthErrors.PermissionNotFound>()
+        .IsSentBy(Audience.SignedIn)
         .Reads();
 }
 

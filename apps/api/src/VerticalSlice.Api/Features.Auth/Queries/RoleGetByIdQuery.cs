@@ -20,9 +20,9 @@ public sealed record RoleGetByIdQuery(
         [FromRoute] RoleId Id
     ) : IHasRequestPromises<RoleGetByIdQuery>
 {
-    public static void Promises(RequestPromises<RoleGetByIdQuery> promises) => promises
-        .About<Role, AuthErrors.NoSuchRole>(seenBy: Audience.ItsMembers | Audience.SystemAdmins)
-        .Allows(Audience.ItsMembers | Audience.SystemAdmins)
+    public static void Promises(RequestPromises<RoleGetByIdQuery> it) => it
+        .IsAbout<Role>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<AuthErrors.NoSuchRole>()
+        .IsSentBy(Audience.ItsMembers | Audience.SystemAdmins)
         .Reads();
 }
 

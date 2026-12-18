@@ -1,0 +1,3 @@
+a used token can't be redeemed, at any time
+once it is used, it can never be redeemed again, and when it was used never changes
+only a token that could be redeemed is used now

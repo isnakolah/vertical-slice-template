@@ -1,0 +1,3 @@
+a deactivated role is inactive
+a new role is active, in the organization it was created for
+an activated role is active

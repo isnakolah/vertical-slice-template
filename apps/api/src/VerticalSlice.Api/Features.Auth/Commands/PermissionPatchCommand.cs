@@ -29,9 +29,9 @@ public sealed record PermissionPatchCommand(
         [FromHeader(Name = "If-Match")] string? IfMatch = null
     ) : ISystemAdminRequest, IHasRequestPromises<PermissionPatchCommand>
 {
-    public static void Promises(RequestPromises<PermissionPatchCommand> promises) => promises
-        .About<Permission, AuthErrors.PermissionNotFound>(seenBy: Audience.SignedIn)
-        .Allows(Audience.SystemAdmins)
+    public static void Promises(RequestPromises<PermissionPatchCommand> it) => it
+        .IsAbout<Permission>().SeenBy(Audience.SignedIn).OthersGet<AuthErrors.PermissionNotFound>()
+        .IsSentBy(Audience.SystemAdmins)
         .Decides((permission, request, caller) =>
             permission.UpdateDescription(request.PermissionPatchRequestDTO.Description.Or(permission.Description)));
 }

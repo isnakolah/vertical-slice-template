@@ -1,0 +1,3 @@
+about a permission, seen by anyone signed in; anyone else gets auth.permission_not_found
+answers as permission.Deactivate() decides, and saves what it decided
+sent by system admins

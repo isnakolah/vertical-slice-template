@@ -1,0 +1,2 @@
+a new member is pending, and not an admin
+an activated membership is active, and an admin only if it was one

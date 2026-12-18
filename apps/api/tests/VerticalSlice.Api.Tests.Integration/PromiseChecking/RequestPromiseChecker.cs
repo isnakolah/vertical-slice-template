@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using CsCheck;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Options;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.Organizations.Entities;
@@ -19,8 +20,9 @@ namespace VerticalSlice.Api.Tests.Integration.PromiseChecking;
 /// <summary>What a request promise run reached: each kind of answer it predicted and saw, such as <c>"403"</c>.</summary>
 /// <param name="Request">The request's name.</param>
 /// <param name="Cases">How many requests were sent.</param>
-/// <param name="Answers">Each kind of answer seen: <c>"401"</c>, <c>"404"</c>, <c>"403"</c>, <c>"refused"</c> or <c>"succeeded"</c>.</param>
-public sealed record RequestPromiseReport(string Request, int Cases, IReadOnlySet<string> Answers);
+/// <param name="Answers">Each kind of answer seen: <c>"401"</c>, <c>"404"</c>, <c>"403"</c>, <c>"refused"</c>, <c>"succeeded"</c> and so on.</param>
+/// <param name="Unreached">Each statement no generated case reached, as its line reads, so it proved nothing.</param>
+public sealed record RequestPromiseReport(string Request, int Cases, IReadOnlySet<string> Answers, IReadOnlyList<string> Unreached);
 
 /// <summary>Runs <see cref="RequestPromiseChecker{TRequest}"/> for a request type known only at run time.</summary>
 internal static class RequestPromiseChecker
@@ -41,10 +43,49 @@ internal static class RequestPromiseChecker
     /// <param name="request">The request type.</param>
     public static IEnumerable<string> Describe(Type request)
     {
+        object promises = Declared(request);
+        return (IEnumerable<string>)promises.GetType().GetMethod(nameof(RequestPromises<>.Describe))!.Invoke(promises, null)!;
+    }
+
+    /// <summary>
+    /// Returns the errors a request's statements account for: those they name, and those its <c>Decides</c> method
+    /// returns, read from that method's return type.
+    /// </summary>
+    /// <param name="request">The request type.</param>
+    public static IReadOnlySet<Type> StatedErrors(Type request)
+    {
+        object promises = Declared(request);
+        T Get<T>(string name) => (T)promises.GetType().GetProperty(name)!.GetValue(promises)!;
+
+        HashSet<Type> stated = [.. new[] { Get<Type?>("NotFound"), Get<Type?>("Gone"), Get<Type?>("Otherwise") }.OfType<Type>()];
+        stated.UnionWith(Get<IReadOnlyList<Type>>("Refusals"));
+        stated.UnionWith(Get<IReadOnlyList<PromisedRefusal>>("RuleRefusals").Select(refusal => refusal.Error));
+
+        if (Get<RequestEffect>("Effect") == RequestEffect.Decides
+            && Get<Type?>("Subject") is { } subject
+            && Regex.Match(Get<string?>("RuleText") ?? "", @"^\w+\.(\w+)\(") is { Success: true } call)
+        {
+            stated.UnionWith(subject.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .Where(method => method.Name == call.Groups[1].Value)
+                .SelectMany(method => ErrorsIn(method.ReturnType)));
+        }
+
+        return stated;
+    }
+
+    // The error types a return type names: an error itself, or the type arguments of a union such as Errors<A, B>.
+    private static IEnumerable<Type> ErrorsIn(Type type) =>
+        typeof(Error).IsAssignableFrom(type) ? [type]
+        : type.IsGenericType ? type.GetGenericArguments().SelectMany(ErrorsIn)
+        : [];
+
+    /// <summary>Returns the request's statements as their builder, a <see cref="RequestPromises{TRequest}"/>, holds them.</summary>
+    /// <param name="request">The request type.</param>
+    public static object Declared(Type request)
+    {
         object promises = Activator.CreateInstance(typeof(RequestPromises<>).MakeGenericType(request))!;
         request.GetMethod("Promises", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, [promises]);
-
-        return (IEnumerable<string>)promises.GetType().GetMethod(nameof(RequestPromises<>.Describe))!.Invoke(promises, null)!;
+        return promises;
     }
 }
 
@@ -56,9 +97,11 @@ internal static class RequestPromiseChecker
 /// <item>401 for someone not signed in, unless anyone may send it;</item>
 /// <item>the request's 404 for a caller who can't see the entity, the same as for an ID that doesn't exist;</item>
 /// <item>403 for one who can see it but may not send it;</item>
+/// <item>a rule's error, when one of its <c>Refuses(when:)</c> rules holds;</item>
 /// <item>otherwise what the promise says: the entity's own decision run on a copy, the entity it creates, and so on.</item>
 /// </list>
-/// A refused request must save nothing, and the entity must still keep its own promises (<see cref="IHasPromises{T}"/>).
+/// A refused request must save nothing, and one that succeeds may save only what its statements name. The entity must
+/// still keep its own promises (<see cref="IHasPromises{T}"/>), and so must any other row a statement names.
 /// With races on, each case that succeeds is also sent twice at once, in a fresh world: each answer must be the success
 /// or a 409, at least one must succeed, and what's saved must still be what the promise says, once.
 /// The route, the method and the success status come from the request's attributes and handler: nothing about the
@@ -77,6 +120,9 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
     // What a race can break: a change saved from a stale read, or a row added twice.
     private static readonly RequestEffect[] Raced = [RequestEffect.Decides, RequestEffect.Leaves, RequestEffect.Deletes];
 
+    // A statement that proves nothing until a generated case reaches it, and the key its case records.
+    private static readonly (string Key, string Line)[] Required = RequiredOf();
+
     // The API's own options, except that a null is sent rather than left out: a required member may be null, not missing.
     private readonly JsonSerializerOptions _json = new(host.Services.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions)
     {
@@ -85,21 +131,43 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
     private readonly ConcurrentDictionary<string, byte> _answers = new();
     private int _cases;
 
-    /// <summary>Runs generated cases, each sent by every caller, and returns what the run reached.</summary>
-    /// <param name="iterations">How many generated subjects and bodies.</param>
+    /// <summary>
+    /// Runs generated cases, each sent by every caller, and returns what the run reached. While a statement is still
+    /// unreached it runs more, up to five times as many, so a rare case isn't missed by chance.
+    /// </summary>
+    /// <param name="iterations">How many generated subjects and bodies a round.</param>
     /// <exception cref="CsCheckException">A promise was broken; the message shows the smallest case found.</exception>
     public async Task<RequestPromiseReport> RunAsync(long iterations)
     {
-        if (Declared.Effect == RequestEffect.None || (Declared.AllowedFor == 0))
-            throw new InvalidOperationException($"{typeof(TRequest).Name}.Promises must say who it allows and what it does.");
+        Validate();
 
         Gen<SubjectSpec?> subjects = SubjectType is null ? Gen.Const<SubjectSpec?>(() => null) : Subjects.For(SubjectType).Select(subject => (SubjectSpec?)subject);
         Gen<Case> cases = Gen.Select(subjects, Arguments(), (subject, arguments) => new Case(subject, arguments));
 
-        // One at a time: each case's requests are real, and a failure is easier to read without others in flight.
-        await cases.SampleAsync(CheckAsync, iter: iterations, threads: 1, print: @case => @case.ToString());
+        for (int round = 0; round < 5 && (round == 0 || Unreached().Count > 0); round++)
+        {
+            // One at a time: each case's requests are real, and a failure is easier to read without others in flight.
+            await cases.SampleAsync(CheckAsync, iter: iterations, threads: 1, print: @case => @case.ToString());
+        }
 
-        return new RequestPromiseReport(typeof(TRequest).Name, _cases, _answers.Keys.ToHashSet());
+        return new RequestPromiseReport(typeof(TRequest).Name, _cases, _answers.Keys.ToHashSet(), Unreached());
+    }
+
+    private IReadOnlyList<string> Unreached() =>
+        [.. Required.Where(required => !_answers.ContainsKey(required.Key)).Select(required => required.Line)];
+
+    private static void Validate()
+    {
+        string name = typeof(TRequest).Name;
+
+        if (Declared.Effect == RequestEffect.None || Declared.AllowedFor == 0)
+            throw new InvalidOperationException($"{name}.Promises must say who sends it (IsSentBy) and what it does.");
+
+        if (Declared.Subject is not null && Declared.NotFound is null)
+            throw new InvalidOperationException($"{name}.Promises must say what others get: add .OthersGet<TheNotFoundError>() after SeenBy.");
+
+        if (Declared.Effect == RequestEffect.ReadsIf && Declared.Otherwise is null)
+            throw new InvalidOperationException($"{name}.Promises must say what it answers otherwise: add .OtherwiseGets<TheError>() after ReadsOnlyIf.");
     }
 
     private async Task CheckAsync(Case @case)
@@ -115,8 +183,11 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         object? subjectId = @case.Subject is null ? null : await ArrangeAsync(world, @case.Subject);
         object? before = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
         TRequest request = Build(world, subjectId, before, @case.Arguments);
+        RequestCaller asCaller = CallerFor(world, caller);
 
-        Expected expected = await PredictAsync(world, caller, before, request);
+        Expected expected = await PredictAsync(world, caller, asCaller, before, request);
+        bool succeeds = expected.Kind == "succeeded";
+        IReadOnlyList<RowsBefore> rowsBefore = succeeds ? await RowsBeforeAsync(before, request, asCaller) : [];
 
         string caseId = Guid.NewGuid().ToString("N");
         (HttpResponseMessage sent, string path, string? json) = await SendAsync(request, caller, caseId);
@@ -138,10 +209,14 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
             throw new PromiseBrokenException(expected.Because, $"{trace}{Environment.NewLine}    expected {wanted}{detail}");
         }
 
-        _answers.TryAdd(expected.Kind, 0);
+        foreach (string reached in expected.Reached.Prepend(expected.Kind))
+            _answers.TryAdd(reached, 0);
 
         if (expected.ChangesNothing && writes.Count > 0)
             throw new PromiseBrokenException($"{expected.Because}, and changes nothing", $"{trace}{Environment.NewLine}    but it saved: {string.Join(", ", writes)}");
+
+        if (succeeds)
+            CheckSavesOnlyWhatItNames(writes, trace);
 
         object? after = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
 
@@ -151,17 +226,17 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         if (expected.State is { } decided && Difference(decided, after!, Comparison.Saved) is { } differs)
         {
             throw new PromiseBrokenException(
-                $"{typeof(TRequest).Name} saves what the {SubjectType!.Name} decided",
-                $"{trace}{Environment.NewLine}    its {differs} isn't what the {SubjectType.Name} decided");
+                $"{typeof(TRequest).Name} {EffectLine()}",
+                $"{trace}{Environment.NewLine}    its {differs} isn't what the {SubjectType!.Name} decided");
         }
 
         if (expected.Deleted && after?.GetType().GetProperty("IsDeleted")?.GetValue(after) is not true)
-            throw new PromiseBrokenException($"{typeof(TRequest).Name} deletes the {SubjectType!.Name}", $"{trace}{Environment.NewLine}    it isn't deleted");
+            throw new PromiseBrokenException($"{typeof(TRequest).Name} {EffectLine()}", $"{trace}{Environment.NewLine}    it isn't deleted");
 
         if (expected.Listed is { } listed && await ListsAsync(response, subjectId!, caller, path) != listed)
         {
             throw new PromiseBrokenException(
-                $"{typeof(TRequest).Name} {Declared.Describe().Last()}",
+                $"{typeof(TRequest).Name} {EffectLine()}",
                 $"{trace}{Environment.NewLine}    it {(listed ? "isn't" : "is")} in the list{Environment.NewLine}    got {await response.Content.ReadAsStringAsync()}");
         }
 
@@ -171,7 +246,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
             {
                 string rows = left.Count == 0 ? "none" : string.Join("; ", left.Select(row => Shown(row)));
                 throw new PromiseBrokenException(
-                    $"{typeof(TRequest).Name} {Declared.Describe().Last()}",
+                    $"{typeof(TRequest).Name} {EffectLine()}",
                     $"{trace}{Environment.NewLine}    it left {left.Count}: {rows}");
             }
 
@@ -179,22 +254,214 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
                 throw new PromiseBrokenException(brokenRow, trace);
         }
 
+        // What the other statements are about: what it created, or else the entity the route names, or else the request.
+        object? it = Declared.Subject is null ? request : after;
+
         if (expected.Created is { } created)
         {
             object saved = await CreatedAsync(response, created.GetType(), trace);
 
             if (Difference(created, saved, Comparison.Created) is { } wrong)
-                throw new PromiseBrokenException($"{typeof(TRequest).Name} creates a {created.GetType().Name}", $"{trace}{Environment.NewLine}    its {wrong} isn't what the promise made");
+                throw new PromiseBrokenException($"{typeof(TRequest).Name} {EffectLine()}", $"{trace}{Environment.NewLine}    its {wrong} isn't what the promise made");
 
             if (EntityPromiseCheck.Broken(saved.GetType(), before: null, saved) is { } brokenByCreation)
                 throw new PromiseBrokenException(brokenByCreation, trace);
+
+            it = saved;
+        }
+
+        if (succeeds)
+        {
+            await CheckOtherRowsAsync(rowsBefore, it, request, asCaller, trace);
+
+            if (Declared.Alike is { } alike && callerIndex == 0)
+                await CheckAlikeAsync(world, alike, request, caller, trace);
+
+            foreach (PromisedMember ignored in Declared.Ignored)
+                await CheckIgnoredAsync(@case, callerIndex, ignored, response, code, trace);
         }
 
         if (after is not null && EntityPromiseCheck.Broken(SubjectType!, before, after) is { } broken)
             throw new PromiseBrokenException(broken, trace);
 
-        if (races && expected.Kind == "succeeded" && Raced.Contains(Declared.Effect))
+        if (races && succeeds && Raced.Contains(Declared.Effect))
             await RaceAsync(@case, callerIndex);
+    }
+
+    // A request that succeeds may save only what a statement names: its subject, what it creates or leaves, the other
+    // rows it states, and what it says it also saves.
+    private void CheckSavesOnlyWhatItNames(IReadOnlyList<string> writes, string trace)
+    {
+        HashSet<string> named = [.. NamedTypes().Select(type => type.Name)];
+        string[] unnamed = [.. writes.Where(write => !named.Contains(write[(write.IndexOf(' ') + 1)..])).Distinct()];
+
+        foreach (PromisedChange change in Declared.AlsoChanged)
+        {
+            if (writes.Any(write => write.EndsWith($" {change.Entity.Name}", StringComparison.Ordinal)))
+                _answers.TryAdd($"changed {change.Entity.Name}", 0);
+        }
+
+        if (unnamed.Length == 0)
+            return;
+
+        string types = string.Join(", ", unnamed.Select(write => write[(write.IndexOf(' ') + 1)..]).Distinct());
+        string suggestion = string.Join(Environment.NewLine, unnamed.Select(write => write[(write.IndexOf(' ') + 1)..]).Distinct().Select(type =>
+            $"      .AndLeaves<{type}>(which: ..., holds: ...), .AndDeletesEvery<{type}>(which: ...) or .AlsoChanges<{type}>(because: \"...\")"));
+
+        throw new PromiseBrokenException(
+            $"{typeof(TRequest).Name} saves only what its statements name",
+            $"{trace}{Environment.NewLine}    it also saved: {string.Join(", ", unnamed)}{Environment.NewLine}" +
+            $"    state what it does with each {types}, after its effect, with one of:{Environment.NewLine}{suggestion}");
+    }
+
+    private static IEnumerable<Type> NamedTypes()
+    {
+        if (Declared.Subject is { } subject && Declared.Effect is RequestEffect.Decides or RequestEffect.Deletes)
+            yield return subject;
+
+        if (Declared.Result is { } result)
+            yield return result;
+
+        foreach (PromisedRows rows in Declared.OtherRows)
+            yield return rows.Row;
+
+        foreach (PromisedChange change in Declared.AlsoChanged)
+            yield return change.Entity;
+    }
+
+    private sealed record RowsBefore(int Index, PromisedRows Rows, IReadOnlyList<object> Matching);
+
+    // The rows an Every or DeletesEvery statement picks out, as they are before the request.
+    private async Task<IReadOnlyList<RowsBefore>> RowsBeforeAsync(object? subject, TRequest request, RequestCaller caller)
+    {
+        List<RowsBefore> found = [];
+
+        for (int index = 0; index < Declared.OtherRows.Count; index++)
+        {
+            PromisedRows rows = Declared.OtherRows[index];
+
+            if (rows.Kind == PromisedRowsKind.One)
+                continue;
+
+            object it = Declared.Subject is null ? request! : subject!;
+            IReadOnlyList<object> all = await LoadAllAsync(rows.Row);
+            found.Add(new RowsBefore(index, rows, [.. all.Where(row => Invoke(rows.Which, row, it, request, caller) is true)]));
+        }
+
+        return found;
+    }
+
+    private async Task CheckOtherRowsAsync(IReadOnlyList<RowsBefore> rowsBefore, object? it, TRequest request, RequestCaller caller, string trace)
+    {
+        foreach (PromisedRows rows in Declared.OtherRows.Where(rows => rows.Kind == PromisedRowsKind.One))
+        {
+            IReadOnlyList<object> all = await LoadAllAsync(rows.Row);
+            object[] matching = [.. all.Where(row => Invoke(rows.Which, row, it, request, caller) is true)];
+
+            if (matching.Length != 1 || Invoke(rows.Holds!, matching[0]) is not true)
+            {
+                string shown = matching.Length == 0 ? "none" : string.Join("; ", matching.Select(Shown));
+                throw new PromiseBrokenException(
+                    $"{typeof(TRequest).Name} {LineOf(rows)}",
+                    $"{trace}{Environment.NewLine}    it left {matching.Length}: {shown}");
+            }
+
+            if (EntityPromiseCheck.Broken(rows.Row, before: null, matching[0]) is { } broken)
+                throw new PromiseBrokenException(broken, trace);
+        }
+
+        foreach (RowsBefore before in rowsBefore)
+        {
+            if (before.Matching.Count == 0)
+                continue;
+
+            _answers.TryAdd($"rows {before.Index}", 0);
+
+            foreach (object row in before.Matching)
+            {
+                object? now = await FindAsync(before.Rows.Row, IdOf(row));
+                bool deleted = now is null || now.GetType().GetProperty("IsDeleted")?.GetValue(now) is true;
+
+                bool kept = before.Rows.Kind == PromisedRowsKind.DeletesEvery
+                    ? deleted
+                    : !deleted && Invoke(before.Rows.Holds!, now!) is true;
+
+                if (!kept)
+                {
+                    throw new PromiseBrokenException(
+                        $"{typeof(TRequest).Name} {LineOf(before.Rows)}",
+                        $"{trace}{Environment.NewLine}    before: {Shown(row)}{Environment.NewLine}    after:  {(now is null ? "gone" : Shown(now))}");
+                }
+
+                if (!deleted && EntityPromiseCheck.Broken(before.Rows.Row, row, now!) is { } broken)
+                    throw new PromiseBrokenException(broken, trace);
+            }
+        }
+    }
+
+    // The same request, with the member set to an address someone in the world has, and then to one nobody has.
+    private async Task CheckAlikeAsync(PromiseWorld world, PromisedMember alike, TRequest request, WorldPerson caller, string trace)
+    {
+        string[] addresses = [world.People[0].Email, $"{world.Unique()}@nobody.example"];
+        List<(int Status, string? Type, string Body)> answers = [];
+
+        foreach (string address in addresses)
+        {
+            SetMember(request!, alike.Member, ConvertTo(MemberType(alike.Member), address));
+            string caseId = Guid.NewGuid().ToString("N");
+            (HttpResponseMessage sent, _, _) = await SendAsync(request, caller, caseId);
+            using HttpResponseMessage response = sent;
+            answers.Add(((int)response.StatusCode, response.Content.Headers.ContentType?.MediaType, await response.Content.ReadAsStringAsync()));
+            host.Writes.Take(caseId);
+        }
+
+        if (answers[0] != answers[1])
+        {
+            throw new PromiseBrokenException(
+                $"{typeof(TRequest).Name} answers alike whatever {alike.Text} is, known or not",
+                $"{trace}{Environment.NewLine}    known ({addresses[0]}):   {Show(answers[0])}{Environment.NewLine}    unknown ({addresses[1]}): {Show(answers[1])}");
+        }
+
+        _answers.TryAdd("alike", 0);
+
+        static string Show((int Status, string? Type, string Body) answer) => $"{answer.Status} {answer.Type} {answer.Body}";
+    }
+
+    // The same case in a fresh world, with the member set to something else: the same answer, and the same decision saved.
+    private async Task CheckIgnoredAsync(Case @case, int callerIndex, PromisedMember ignored, HttpResponseMessage first, string? firstCode, string trace)
+    {
+        PromiseWorld world = await PromiseWorld.CreateAsync(host);
+        WorldPerson caller = world.Callers[callerIndex];
+        object? subjectId = @case.Subject is null ? null : await ArrangeAsync(world, @case.Subject);
+        object? before = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
+        TRequest changed = Build(world, subjectId, before, @case.Arguments);
+
+        object? value = Compile(ignored.Member).DynamicInvoke(changed);
+        object? other = value is null ? NonNull(MemberType(ignored.Member)) : null;
+        SetMember(changed!, ignored.Member, other);
+
+        // The decision doesn't read the member, so it's what the request would have saved with any value of it.
+        object predicted = await LoadAsync(SubjectType!, subjectId!);
+        Invoke(Declared.Rule!, predicted, changed, CallerFor(world, caller));
+
+        string caseId = Guid.NewGuid().ToString("N");
+        (HttpResponseMessage sent, _, string? json) = await SendAsync(changed, caller, caseId);
+        using HttpResponseMessage response = sent;
+        string? code = await ProblemCodeAsync(response);
+        host.Writes.Take(caseId);
+
+        string because = $"{typeof(TRequest).Name} ignores {ignored.Text}";
+        string detail = $"{trace}{Environment.NewLine} 2. the same, with {ignored.Text} {(other is null ? "null" : "set")}: sent {json}  ->  {(int)response.StatusCode} {code}";
+
+        if (response.StatusCode != first.StatusCode || code != firstCode)
+            throw new PromiseBrokenException(because, $"{detail}{Environment.NewLine}    expected {(int)first.StatusCode} {firstCode}".TrimEnd());
+
+        object after = await LoadAsync(SubjectType!, subjectId!);
+
+        if (Difference(predicted, after, Comparison.Saved) is { } differs)
+            throw new PromiseBrokenException(because, $"{detail}{Environment.NewLine}    its {differs} isn't what it would have been");
+
+        _answers.TryAdd("ignored", 0);
     }
 
     // The same request, sent twice at once by the same caller about the same entity, in a fresh world.
@@ -205,7 +472,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         object? subjectId = @case.Subject is null ? null : await ArrangeAsync(world, @case.Subject);
         object? before = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
         TRequest request = Build(world, subjectId, before, @case.Arguments);
-        Expected expected = await PredictAsync(world, caller, before, request);
+        Expected expected = await PredictAsync(world, caller, CallerFor(world, caller), before, request);
 
         string[] caseIds = [Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N")];
         (HttpResponseMessage Response, string Path, string? Json)[] sent =
@@ -255,12 +522,11 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         }
     }
 
-    // In the order the pipeline and handlers check: signed in, can see it, may send it, then what the promise says.
-    private async Task<Expected> PredictAsync(PromiseWorld world, WorldPerson caller, object? subject, TRequest request)
+    // In the order the pipeline and handlers check: signed in, can see it, may send it, its rules, then what it does.
+    private async Task<Expected> PredictAsync(PromiseWorld world, WorldPerson caller, RequestCaller asCaller, object? subject, TRequest request)
     {
         OrganizationId[] organizations = subject is null ? [] : Subjects.OrganizationsOf(world, subject);
         ApplicationUserId? user = subject is ApplicationUser person ? person.Id : (ApplicationUserId?)null;
-        RequestCaller asCaller = new(caller.Id, caller.Organization, DateTime.UtcNow) { Lookup = Find };
 
         if (!Declared.AllowedFor.HasFlag(Audience.Anyone) && caller.Token is null)
             return Expected.Refused("401", typeof(RequestErrors.Unauthenticated), "only someone signed in may send it");
@@ -269,7 +535,21 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
             return Expected.Refused("404", Declared.NotFound!, $"a caller who can't see the {Declared.Subject.Name} gets {Code(Declared.NotFound!)}, as if it didn't exist");
 
         if (!world.Includes(Declared.AllowedFor, caller, organizations, user))
-            return Expected.Refused("403", typeof(RequestErrors.Forbidden), $"only {Declared.Describe().First(line => line.StartsWith("sent by"))["sent by ".Length..]} may send it");
+        {
+            Expected forbidden = Expected.Refused("403", typeof(RequestErrors.Forbidden), $"only {LineStartingWith("sent by")["sent by ".Length..]} may send it");
+
+            return Declared.NotEnoughFor != 0 && world.Includes(Declared.NotEnoughFor, caller, organizations, user)
+                ? forbidden with { Because = $"{typeof(TRequest).Name} {LineStartingWith("being ")}", Reached = ["not enough"] }
+                : forbidden;
+        }
+
+        for (int index = 0; index < Declared.RuleRefusals.Count; index++)
+        {
+            PromisedRefusal refusal = Declared.RuleRefusals[index];
+
+            if (Invoke(refusal.When, subject, new SavedData(Any)) is true)
+                return Expected.Refused($"rule {index}", refusal.Error, $"{typeof(TRequest).Name} refuses with {Code(refusal.Error)} when {refusal.Text}");
+        }
 
         switch (Declared.Effect)
         {
@@ -299,20 +579,23 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
                     $"it refuses an input it doesn't know with {string.Join(" or ", Declared.Refusals.Select(Code))}")
                 { ChangesNothing = true };
 
-            case RequestEffect.Decides:
             case RequestEffect.ReadsIf:
             {
                 object copy = await LoadAsync(SubjectType!, IdOf(subject!));
+
+                return Invoke(Declared.Rule!, copy) is true
+                    ? new Expected([new(Endpoint.Success, null)], "succeeded", $"{typeof(TRequest).Name} {EffectLine()}") { ChangesNothing = true }
+                    : Expected.Refused("refused", Declared.Otherwise!, $"{typeof(TRequest).Name} {EffectLine()}");
+            }
+
+            case RequestEffect.Decides:
+            {
+                object copy = await LoadAsync(SubjectType!, IdOf(subject!));
                 Error? error = ErrorOf(Invoke(Declared.Rule!, copy, request, asCaller));
-                bool reads = Declared.Effect == RequestEffect.ReadsIf;
 
                 return error is null
-                    ? new Expected([new(Endpoint.Success, null)], "succeeded", $"an allowed request answers as the {SubjectType!.Name} decides")
-                    {
-                        State = reads ? null : copy,
-                        ChangesNothing = reads,
-                    }
-                    : new Expected([new(error.ToStatusCode(), error.Code)], "refused", $"an allowed request answers as the {SubjectType!.Name} decides: {error.Code}") { ChangesNothing = true };
+                    ? new Expected([new(Endpoint.Success, null)], "succeeded", $"{typeof(TRequest).Name} {EffectLine()}") { State = copy }
+                    : new Expected([new(error.ToStatusCode(), error.Code)], "refused", $"{typeof(TRequest).Name} {EffectLine()}: {error.Code}") { ChangesNothing = true };
             }
 
             case RequestEffect.Creates:
@@ -321,13 +604,26 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
                     ? Invoke(Declared.Rule!, request, asCaller)!
                     : Invoke(Declared.Rule!, await LoadAsync(SubjectType!, IdOf(subject)), request, asCaller)!;
 
-                return new Expected([new(Endpoint.Success, null)], "succeeded", $"an allowed caller creates a {made.GetType().Name}") { Created = made };
+                return new Expected([new(Endpoint.Success, null)], "succeeded", $"{typeof(TRequest).Name} {EffectLine()}") { Created = made };
             }
 
             default:
                 throw new NotSupportedException($"RequestEffect.{Declared.Effect} isn't checked yet.");
         }
     }
+
+    // Who the caller is, as a promise's rule sees them: what they can look up, and which organizations they manage.
+    private RequestCaller CallerFor(PromiseWorld world, WorldPerson caller) =>
+        new(caller.Id, caller.Organization, DateTime.UtcNow)
+        {
+            Lookup = Find,
+            Managed = organization => caller.Token is not null
+                                      && (caller.IsSystemAdmin
+                                          || world.Memberships.Any(membership => membership.User == caller.Id
+                                                                                 && membership.IsActive
+                                                                                 && membership.IsAdmin
+                                                                                 && membership.Organization == organization)),
+        };
 
     private async Task<object> ArrangeAsync(PromiseWorld world, SubjectSpec subject)
     {
@@ -459,7 +755,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
     private async Task<object> CreatedAsync(HttpResponseMessage response, Type entity, string trace)
     {
         string location = response.Headers.Location?.ToString()
-            ?? throw new PromiseBrokenException($"{typeof(TRequest).Name} creates a {entity.Name}", $"{trace}{Environment.NewLine}    with no Location");
+            ?? throw new PromiseBrokenException($"{typeof(TRequest).Name} {EffectLine()}", $"{trace}{Environment.NewLine}    with no Location");
 
         Type idType = entity.GetProperty("Id")!.PropertyType;
         object id = idType.GetMethod("Parse", [typeof(string), typeof(IFormatProvider)])!.Invoke(null, [location.TrimEnd('/').Split('/')[^1], null])!;
@@ -467,39 +763,56 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         return await LoadAsync(entity, id);
     }
 
-    private async Task<object> LoadAsync(Type entity, object id)
+    private async Task<object> LoadAsync(Type entity, object id) =>
+        await FindAsync(entity, id) ?? throw new InvalidOperationException($"There's no {entity.Name} {id}.");
+
+    private async Task<object?> FindAsync(Type entity, object id)
     {
-        MethodInfo load = GetType().GetMethod(nameof(LoadTypedAsync), BindingFlags.Instance | BindingFlags.NonPublic)!.MakeGenericMethod(entity);
-        return await (Task<object>)load.Invoke(this, [id])!;
+        MethodInfo load = GetType().GetMethod(nameof(FindTypedAsync), BindingFlags.Instance | BindingFlags.NonPublic)!.MakeGenericMethod(entity);
+        return await (Task<object?>)load.Invoke(this, [id])!;
     }
 
     // For caller.Find in a promise's factory, which runs synchronously.
     private object Find(Type entity, object id) => LoadAsync(entity, id).GetAwaiter().GetResult();
 
+    // For saved.Any in a promise's rule, which runs synchronously: every row, as no query filter hides it.
+    private bool Any(Type entity, LambdaExpression condition)
+    {
+        MethodInfo any = GetType().GetMethod(nameof(AnyTyped), BindingFlags.Instance | BindingFlags.NonPublic)!.MakeGenericMethod(entity);
+        return (bool)any.Invoke(this, [condition])!;
+    }
+
+    private bool AnyTyped<TEntity>(LambdaExpression condition) where TEntity : class
+    {
+        using IServiceScope scope = host.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        return db.Set<TEntity>().IgnoreQueryFilters().Any((Expression<Func<TEntity, bool>>)condition);
+    }
+
     // The rows of the type a Leaves promise names that its condition picks out.
     private async Task<IReadOnlyList<object>> LeftRowsAsync(TRequest request)
     {
-        MethodInfo load = GetType().GetMethod(nameof(LoadAllTypedAsync), BindingFlags.Instance | BindingFlags.NonPublic)!.MakeGenericMethod(Declared.Result!);
-        IReadOnlyList<object> rows = await (Task<IReadOnlyList<object>>)load.Invoke(this, null)!;
-
+        IReadOnlyList<object> rows = await LoadAllAsync(Declared.Result!);
         return [.. rows.Where(row => Invoke(Declared.Rule!, row, request) is true)];
     }
 
+    private async Task<IReadOnlyList<object>> LoadAllAsync(Type entity)
+    {
+        MethodInfo load = GetType().GetMethod(nameof(LoadAllTypedAsync), BindingFlags.Instance | BindingFlags.NonPublic)!.MakeGenericMethod(entity);
+        return await (Task<IReadOnlyList<object>>)load.Invoke(this, null)!;
+    }
+
+    // Every row, deleted or not, with the entities it refers to, so a condition can read them.
     private async Task<IReadOnlyList<object>> LoadAllTypedAsync<TEntity>() where TEntity : class
     {
         using IServiceScope scope = host.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        return [.. await db.Set<TEntity>().IgnoreQueryFilters().AsNoTracking().ToListAsync()];
+        return [.. await WithReferences(db, db.Set<TEntity>().IgnoreQueryFilters().AsNoTracking()).ToListAsync()];
     }
 
-    // A row's value-type and text members, for a failure.
-    private static string Shown(object row) => string.Join(", ", row.GetType().GetProperties()
-        .Where(property => property.PropertyType.IsValueType || property.PropertyType == typeof(string))
-        .Where(property => property.Name is not ("CreatedOn" or "CreatedById" or "LastUpdatedOn" or "LastUpdatedById" or "DeletedOn" or "DeletedById" or "Version"))
-        .Select(property => $"{property.Name} {property.GetValue(row) ?? "null"}"));
-
-    private async Task<object> LoadTypedAsync<TEntity>(object id) where TEntity : class
+    private async Task<object?> FindTypedAsync<TEntity>(object id) where TEntity : class
     {
         using IServiceScope scope = host.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -508,8 +821,22 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         Expression<Func<TEntity, bool>> hasId = Expression.Lambda<Func<TEntity, bool>>(
             Expression.Equal(Expression.Property(entity, "Id"), Expression.Constant(id, id.GetType())), entity);
 
-        return await db.Set<TEntity>().IgnoreQueryFilters().AsNoTracking().SingleAsync(hasId);
+        return await WithReferences(db, db.Set<TEntity>().IgnoreQueryFilters().AsNoTracking()).SingleOrDefaultAsync(hasId);
     }
+
+    private static IQueryable<TEntity> WithReferences<TEntity>(ApplicationDbContext db, IQueryable<TEntity> rows) where TEntity : class
+    {
+        foreach (INavigation navigation in db.Model.FindEntityType(typeof(TEntity))!.GetNavigations().Where(navigation => !navigation.IsCollection))
+            rows = rows.Include(navigation.Name);
+
+        return rows;
+    }
+
+    // A row's value-type and text members, for a failure.
+    private static string Shown(object row) => string.Join(", ", row.GetType().GetProperties()
+        .Where(property => property.PropertyType.IsValueType || property.PropertyType == typeof(string))
+        .Where(property => property.Name is not ("CreatedOn" or "CreatedById" or "LastUpdatedOn" or "LastUpdatedById" or "DeletedOn" or "DeletedById" or "Version"))
+        .Select(property => $"{property.Name} {property.GetValue(row) ?? "null"}"));
 
     private static object IdOf(object entity) => entity.GetType().GetProperty("Id")!.GetValue(entity)!;
 
@@ -524,6 +851,39 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
             throw error.InnerException;
         }
     }
+
+    private static Delegate Compile(LambdaExpression member) => member.Compile();
+
+    private static Type MemberType(LambdaExpression member) => member.Body is UnaryExpression { NodeType: ExpressionType.Convert } convert
+        ? convert.Operand.Type
+        : member.Body.Type;
+
+    // Sets the member a lambda such as request => request.Body.Email names, on the object the lambda's path leads to.
+    private static void SetMember(object request, LambdaExpression member, object? value)
+    {
+        Expression body = member.Body is UnaryExpression { NodeType: ExpressionType.Convert } convert ? convert.Operand : member.Body;
+
+        if (body is not MemberExpression { Member: PropertyInfo property } access)
+            throw new NotSupportedException($"{member} isn't a property of the request: name one, such as request => request.Body.Email.");
+
+        object owner = Expression.Lambda(access.Expression!, member.Parameters).Compile().DynamicInvoke(request)!;
+        property.SetValue(owner, value);
+    }
+
+    private static object? ConvertTo(Type type, string text)
+    {
+        if (type == typeof(string))
+            return text;
+
+        MethodInfo? fromText = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .FirstOrDefault(method => method.Name == "op_Implicit" && method.ReturnType == type && method.GetParameters() is [{ ParameterType: var from }] && from == typeof(string));
+
+        return fromText?.Invoke(null, [text]) ?? throw new NotSupportedException($"A {type.Name} can't be made from text, so AlikeFor can't set it.");
+    }
+
+    // A value that isn't null, for a member the case left null: an empty one of its type.
+    private static object NonNull(Type type) =>
+        type == typeof(string) ? "ignored" : Activator.CreateInstance(Nullable.GetUnderlyingType(type) ?? type)!;
 
     // What an entity method returned: nothing or itself when it succeeded, an error, or an Errors<...> union holding one.
     private static Error? ErrorOf(object? decided) => decided switch
@@ -544,6 +904,53 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
     }
 
     private static string Code(Type error) => OutcomeHttpExtensions.CodeOf(error);
+
+    private static string LineStartingWith(string start) => Declared.Describe().First(line => line.StartsWith(start, StringComparison.Ordinal));
+
+    private static string EffectLine()
+    {
+        string[] lines = [.. Declared.Describe()];
+        int rules = Declared.RuleRefusals.Count + (Declared.Subject is null ? 0 : 1) + 1 + (Declared.NotEnoughFor != 0 ? 1 : 0);
+        return lines[rules];
+    }
+
+    private static string LineOf(PromisedRows rows)
+    {
+        string[] lines = [.. Declared.Describe()];
+        int index = Array.IndexOf(Declared.OtherRows.ToArray(), rows);
+        return lines.Where(line => line.StartsWith("and ", StringComparison.Ordinal)).ElementAt(index);
+    }
+
+    private static (string Key, string Line)[] RequiredOf()
+    {
+        List<(string, string)> required =
+        [
+            Declared.Effect == RequestEffect.Refuses ? ("refused", EffectLine()) : ("succeeded", $"{EffectLine()} (for a caller who may send it)"),
+        ];
+
+        if (Declared.NotEnoughFor != 0)
+            required.Add(("not enough", LineStartingWith("being ")));
+
+        for (int index = 0; index < Declared.RuleRefusals.Count; index++)
+            required.Add(($"rule {index}", $"refuses with {Code(Declared.RuleRefusals[index].Error)} when {Declared.RuleRefusals[index].Text}"));
+
+        for (int index = 0; index < Declared.OtherRows.Count; index++)
+        {
+            if (Declared.OtherRows[index].Kind != PromisedRowsKind.One)
+                required.Add(($"rows {index}", LineOf(Declared.OtherRows[index])));
+        }
+
+        foreach (PromisedChange change in Declared.AlsoChanged)
+            required.Add(($"changed {change.Entity.Name}", $"also saves {change.Entity.Name}, because {change.Because}"));
+
+        if (Declared.Alike is not null)
+            required.Add(("alike", LineStartingWith("answers alike")));
+
+        if (Declared.Ignored.Count > 0)
+            required.Add(("ignored", LineStartingWith("ignores")));
+
+        return [.. required];
+    }
 
     /// <summary>
     /// Returns the first public property, of a value type or text, whose values differ; collections and other entities
@@ -666,6 +1073,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         public bool? Listed { get; init; }
         public object? Created { get; init; }
         public bool Leaves { get; init; }
+        public string[] Reached { get; init; } = [];
 
         public static Expected Refused(string kind, Type error, string because) =>
             new([new Answer(OutcomeHttpExtensions.StatusCodeOf(error), OutcomeHttpExtensions.CodeOf(error))], kind, because) { ChangesNothing = true };
@@ -681,7 +1089,10 @@ internal static class EntityPromiseCheck
     /// <param name="after">The value as saved.</param>
     public static string? Broken(Type type, object? before, object after)
     {
-        if (!typeof(IHasPromises<>).MakeGenericType(type).IsAssignableFrom(type))
+        bool makesPromises = type.GetInterfaces().Any(contract =>
+            contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IHasPromises<>) && contract.GetGenericArguments()[0] == type);
+
+        if (!makesPromises)
             return null;
 
         return (string?)typeof(EntityPromiseCheck)
