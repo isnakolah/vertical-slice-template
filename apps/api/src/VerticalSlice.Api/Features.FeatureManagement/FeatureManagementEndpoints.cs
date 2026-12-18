@@ -29,6 +29,23 @@ internal static class FeatureManagementEndpoints
                 .WithTags("FeatureManagement")
                 .AddEndpointFilter<ExceptionHandlingFilter>();
 
+            // GET api/v1/features, from Routes.Features.Collection
+            endpoints.MapGet("api/v1/features", static async (
+                    [FromServices] IRequestPipeline<FeatureGetListQuery, Outcome<Page<FeatureSettingsViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] FeatureGetListQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("FeatureGetListQuery")
+                .WithSummary("List features")
+                .WithDescription("Returns a page of every feature, deprecated ones included, with its global state, its kill switch and how many organizations and users override it, as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by deprecated and by q, which matches the start of a feature's name, ignoring case. sort is name, group or updatedAt, with a leading '-' for descending (default name). limit is at least 1 (default 20); more than 100 is lowered to 100. Only a system admin can use it; anyone else gets a 403.")
+                .DescribesParameter("deprecated", "true for deprecated features only, false for the others only. Leave it out for both.")
+                .RequireAuthorization()
+                .AddEndpointFilter<SystemAdminFilter<FeatureGetListQuery>>()
+                .AddEndpointFilter<UnknownQueryParametersFilter<FeatureGetListQuery>>()
+                .AddEndpointFilter<ValidationFilter<FeatureGetListQuery>>()
+                .Produces<Page<FeatureSettingsViewModel>>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<Page<FeatureSettingsViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(RequestErrors.Invalid));
+
             // GET api/v1/features/me, from Routes.Features.CurrentUser
             endpoints.MapGet("api/v1/features/me", static async (
                     [FromServices] IRequestPipeline<GetCurrentUserFeaturesQuery, Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, CurrentUserErrors.NotFound>> pipeline,

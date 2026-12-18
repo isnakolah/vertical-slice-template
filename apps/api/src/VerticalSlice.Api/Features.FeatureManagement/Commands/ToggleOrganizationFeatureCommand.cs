@@ -38,7 +38,9 @@ public sealed record ToggleOrganizationFeatureCommand(
     ) : IControlPlaneRequest, IHasRequestPromises<ToggleOrganizationFeatureCommand>
 {
     public static void Promises(RequestPromises<ToggleOrganizationFeatureCommand> it) => it
-        .IsAbout<Organization>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<OrganizationErrors.NotFound>()
+        .IsAbout<Organization>()
+            .SeenBy(Audience.ItsMembers | Audience.SystemAdmins)
+            .OthersGet<OrganizationErrors.NotFound>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
         .Leaves<FeatureOverride>(
             "of the feature for the organization, set to the state sent",

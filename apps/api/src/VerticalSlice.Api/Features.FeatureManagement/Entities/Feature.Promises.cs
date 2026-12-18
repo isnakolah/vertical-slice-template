@@ -19,12 +19,9 @@ public sealed partial class Feature : IHasPromises<Feature>
         promises.When("a feature is switched on or off", (Feature feature, bool enabled) =>
         {
             Feature before = Snapshot(feature);
+            feature.SetEnabled(enabled);
 
-            if (enabled)
-                feature.Enable();
-            else
-                feature.Disable();
-
+            Promise("a feature is as it was last switched", feature.IsEnabled == enabled);
             Promise("switching a feature on or off leaves its kill switch alone", feature.IsKillSwitch == before.IsKillSwitch);
         });
 

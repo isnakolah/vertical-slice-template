@@ -75,6 +75,9 @@ public sealed partial class Feature : IAuditableEntity<FeatureId>, IVersioned, I
     public void Enable() => IsEnabled = true;
     public void Disable() => IsEnabled = false;
 
+    /// <summary>Sets the state the feature has for everyone without an override of their own.</summary>
+    public void SetEnabled(bool enabled) => IsEnabled = enabled;
+
     /// <summary>Stops the feature for everyone, or lets its state and overrides decide again. Changes neither of them.</summary>
     public void SetKillSwitch(bool active) => IsKillSwitch = active;
 }

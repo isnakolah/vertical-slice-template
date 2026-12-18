@@ -1,3 +1,4 @@
+a feature is as it was last switched
 a reinstated feature isn't deprecated, and comes back on or off and killed or not as it was
 switching a feature on or off leaves its kill switch alone
 the kill switch changes neither whether the feature is on nor whether it's deprecated

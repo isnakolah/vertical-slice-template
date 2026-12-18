@@ -1,6 +1,7 @@
 DELETE /api/v1/organizations/{organizationId}/members/{memberId} OrganizationMemberDeleteCommand
 DELETE /api/v1/todos/{id} TodoDeleteCommand
 DELETE /api/v1/users/{id} UserDeleteCommand
+GET /api/v1/features FeatureGetListQuery
 GET /api/v1/features/me GetCurrentUserFeaturesQuery
 GET /api/v1/features/organizations/me GetCurrentOrganizationFeaturesQuery
 GET /api/v1/features/organizations/{organizationId} GetOrganizationFeaturesQuery

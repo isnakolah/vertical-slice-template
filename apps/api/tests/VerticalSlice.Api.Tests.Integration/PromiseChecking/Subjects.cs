@@ -121,11 +121,14 @@ internal static class Subjects
             return permission.Id;
         }));
 
-    private static Gen<SubjectSpec> Features { get; } = Gen.Select(Gen.Bool, Gen.Bool, (enabled, killed) => new SubjectSpec(
-        $"a feature that's {(enabled ? "on" : "off")}{(killed ? ", with its kill switch active" : "")}",
+    private static Gen<SubjectSpec> Features { get; } = Gen.Select(Gen.Bool, Gen.Bool, Gen.Bool, (enabled, killed, deprecated) => new SubjectSpec(
+        $"a {(deprecated ? "deprecated " : "")}feature that's {(enabled ? "on" : "off")}{(killed ? ", with its kill switch active" : "")}",
         async (world, db) =>
         {
             Feature feature = Feature.Create("Promises", world.Unique(), isEnabled: enabled, isKillSwitch: killed);
+
+            if (deprecated)
+                feature.MarkAsDeprecated();
 
             db.Add(feature);
             await db.SaveChangesAsync();
