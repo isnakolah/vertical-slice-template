@@ -1,4 +1,6 @@
 about an organization, seen by members of its organization and system admins; anyone else gets organization.not_found
 also saves a feature configuration version, because every server reloads its features once it moves on
-leaves exactly one feature override of the feature for the organization, set to the state sent
 sent by admins of its organization or system admins
+sets exactly one feature override, for feature: request.FeatureId, scope: Organization, organization: organization.Id
+sets the feature override to enabled: request.State.Enabled
+sets the feature override, keeping its rollout percentage, starts on and ends on

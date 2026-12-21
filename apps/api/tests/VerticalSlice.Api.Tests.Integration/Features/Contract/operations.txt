@@ -1,6 +1,7 @@
 DELETE /api/v1/organizations/{organizationId}/members/{memberId} OrganizationMemberDeleteCommand
 DELETE /api/v1/todos/{id} TodoDeleteCommand
 DELETE /api/v1/users/{id} UserDeleteCommand
+GET /api/v1/features FeatureGetListQuery
 GET /api/v1/features/me GetCurrentUserFeaturesQuery
 GET /api/v1/features/organizations/me GetCurrentOrganizationFeaturesQuery
 GET /api/v1/features/organizations/{organizationId} GetOrganizationFeaturesQuery
@@ -43,6 +44,7 @@ POST /api/v1/todos/{id}/reopen TodoReopenCommand
 POST /api/v1/users/{id}/activate UserActivateCommand
 PUT /api/v1/features/{featureId}/kill-switch FeatureKillSwitchCommand
 PUT /api/v1/features/{featureId}/organizations/{organizationId} ToggleOrganizationFeatureCommand
+PUT /api/v1/features/{featureId}/state ToggleFeatureCommand
 PUT /api/v1/features/{featureId}/users/{userId} ToggleUserFeatureCommand
 PUT /api/v1/permissions/{id} PermissionUpdateCommand
 PUT /api/v1/todos/{id} TodoUpdateCommand

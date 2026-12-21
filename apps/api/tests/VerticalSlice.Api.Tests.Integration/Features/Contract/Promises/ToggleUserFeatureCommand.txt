@@ -1,5 +1,7 @@
 about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
 also saves a feature configuration version, because every server reloads its features once it moves on
 being that user isn't enough, because they could switch on what their organization has off
-leaves exactly one feature override of the feature for the user, set to the state sent
 sent by admins of its organization or system admins
+sets exactly one feature override, for feature: request.FeatureId, scope: User, user: user.Id
+sets the feature override to enabled: request.State.Enabled
+sets the feature override, keeping its rollout percentage, starts on and ends on

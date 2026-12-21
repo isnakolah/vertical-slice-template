@@ -26,6 +26,15 @@ public static class FeatureErrors
         public override string Detail => $"No feature with id '{Id}' exists. GET /api/v1/features/me lists the features there are.";
     }
 
+    /// <summary>No endpoint declares the feature any more, so its state decides nothing until one declares it again.</summary>
+    /// <param name="Id">The feature's ID.</param>
+    /// <param name="Name">The feature's key, such as <c>todos.create</c>.</param>
+    public sealed record Deprecated(FeatureId Id, string Name)
+        : ConflictError(Prefix + "deprecated", "Feature deprecated")
+    {
+        public override string Detail => $"The feature '{Name}' is deprecated: no endpoint declares it, so its state would change nothing. It comes back with the state it has once an endpoint declares it again.";
+    }
+
     /// <summary>
     /// The flag configuration couldn't be read from the database. Handled where it's found: the server keeps deciding from
     /// the snapshot it has, and tries again at its next poll. Never sent to a client.

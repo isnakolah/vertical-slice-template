@@ -14,7 +14,7 @@ Agents that build on this template change many endpoints at once. They need one 
 
 - what the route is about, and who can see it (`IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()`); anyone else gets that error, as if it didn't exist. `SeenAs<TOther>()` copies both from another request, such as the list the entity is shown in;
 - who may send it (`IsSentBy(...)`); anyone else who can see it gets 403. `NotEnough(audience, because:)` says who is shut out on purpose, and contradicts an `IsSentBy` that later lets them in;
-- what it does: `Reads`, `ReadsOnlyIf(...).OtherwiseGets<TError>()`, `Lists`, `Decides` (with the entity method that decides), `Creates` (with the factory that makes the new entity), `Deletes`, `Leaves` (exactly one row matching the request, in the state it says: an upsert such as a feature toggle), `Answers` (succeeds for any input), or `RefusesUnknownInput<TError>()` (a guessed secret gets only this error);
+- what it does: `Reads`, `ReadsOnlyIf(...).OtherwiseGets<TError>()`, `Lists`, `Decides` (with the entity method that decides), `Creates` (with the factory that makes the new entity), `Deletes`, `Sets` (with the factory that makes the row: an upsert such as a feature toggle, see below), `Answers` (succeeds for any input), or `RefusesUnknownInput<TError>()` (a guessed secret gets only this error);
 - what else is true of it, after what it does:
 
   | Statement | Says |
@@ -33,6 +33,15 @@ Agents that build on this template change many endpoints at once. They need one 
 2. Every statement is checked. The only prose is a `because:`, which is printed on its statement's line.
 3. A condition prints its own code, so the line can't disagree with it. When the line reads badly, name the condition on the entity, as `OrganizationUser.OtherActiveAdminsOf(membership)` does, and use it in the handler too.
 4. An entity can say what it's called: `[Noun("membership")]` on `OrganizationUser`.
+5. `Sets` prints the row its factory makes, field by field, not the factory's name. The tests run the factory on made-up inputs, changing one at a time, to find which input each field comes from. The entity's unique index says which fields pick the row out. So a change to the factory's body changes the lines, and a person approves it:
+
+   ```
+   sets exactly one feature override, for feature: request.FeatureId, scope: User, user: user.Id
+   sets the feature override to enabled: request.State.Enabled
+   sets the feature override, keeping its rollout percentage, starts on and ends on
+   ```
+
+   The check finds the one live row with that key. Its key and set fields must be the factory's, and every field the factory leaves empty must be what a row already there had.
 
 A promise that needs a saved entity, such as the organization a new role goes into, reads it with `caller.Find<Organization>(id)`; outside the tests it throws.
 
@@ -50,7 +59,7 @@ Nothing calls `Promises` in production. A routed request that doesn't implement 
 - A comment in or directly above `Promises` fails the build (`ELG029`): nothing checks a comment, and one had already become partly wrong.
 - A request that succeeds may save only what its statements name. The failure prints the statements to choose from.
 - Every error a handler can return is named by a statement, returned by the entity method it `Decides` with, or one any request can return (`PromisesAccountForErrorsTests`). The errors no generated case reaches yet are listed there, with why, and in [promises-unstated-errors](../issues/promises-unstated-errors.md).
-- These statements fail when no generated case reached them, so they can't pass by checking nothing: the effect, `NotEnough`, `Refuses`, `AndLeavesEvery`, `AndDeletesEvery`, `AlsoChanges`, `AlikeFor` and `Ignores`.
+- These statements fail when no generated case reached them, so they can't pass by checking nothing: the effect, what `Sets` keeps (a case must start with the row already there), `NotEnough`, `Refuses`, `AndLeavesEvery`, `AndDeletesEvery`, `AlsoChanges`, `AlikeFor` and `Ignores`.
 
 A route value that isn't the subject's ID, such as the `organizationId` of `/organizations/{organizationId}/members/{memberId}`, is taken from the subject's member of the same name.
 

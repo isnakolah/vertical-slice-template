@@ -1,2 +1,5 @@
 an override forces the state it was last set to
+an override made for a user is theirs, for that feature, set as asked
+an override made for an organization is its own, for that feature, set as asked
+it's for exactly whom its scope names: everyone, one organization or one user
 setting an override changes neither its scope nor whom it's for

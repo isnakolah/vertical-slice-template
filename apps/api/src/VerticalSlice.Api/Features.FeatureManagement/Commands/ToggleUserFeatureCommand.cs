@@ -42,12 +42,7 @@ public sealed record ToggleUserFeatureCommand(
             .OthersGet<UserErrors.NotFound>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
         .NotEnough(Audience.Itself, because: "they could switch on what their organization has off")
-        .Leaves<FeatureOverride>(
-            "of the feature for the user, set to the state sent",
-            which: (row, request) => row.FeatureId == request.FeatureId
-                                     && row.Scope == FeatureScope.User
-                                     && row.UserId == request.UserId,
-            holds: (row, request) => row.IsEnabled == request.State.Enabled)
+        .Sets((user, request) => FeatureOverride.ForUser(user.Id, request.FeatureId, enabled: request.State.Enabled))
             .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");
 }
 
@@ -97,7 +92,7 @@ public sealed class ToggleUserFeatureCommandHandler(
             .ToArrayAsync(cancellationToken);
 
         if (overrides.Length == 0)
-            dbContext.Add(FeatureOverride.Create(featureId: feature.Id, scope: FeatureScope.User, userId: request.UserId, isEnabled: enabled));
+            dbContext.Add(FeatureOverride.ForUser(request.UserId, feature.Id, enabled));
 
         foreach (FeatureOverride featureOverride in overrides.Where(featureOverride => featureOverride.IsEnabled != enabled))
             featureOverride.SetEnabled(enabled);

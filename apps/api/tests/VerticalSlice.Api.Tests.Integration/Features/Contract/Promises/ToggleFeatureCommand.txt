@@ -1,0 +1,5 @@
+about a feature, seen by anyone signed in; anyone else gets feature.not_found
+also saves a feature configuration version, because every server reloads its features once it moves on
+answers as feature.SetEnabled(request.State.Enabled!.Value) decides, and saves what it decided
+refuses with feature.deprecated when feature.IsDeprecated
+sent by system admins

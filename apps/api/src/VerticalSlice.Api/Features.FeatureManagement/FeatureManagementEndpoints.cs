@@ -29,6 +29,23 @@ internal static class FeatureManagementEndpoints
                 .WithTags("FeatureManagement")
                 .AddEndpointFilter<ExceptionHandlingFilter>();
 
+            // GET api/v1/features, from Routes.Features.Collection
+            endpoints.MapGet("api/v1/features", static async (
+                    [FromServices] IRequestPipeline<FeatureGetListQuery, Outcome<Page<FeatureSettingsViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] FeatureGetListQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("FeatureGetListQuery")
+                .WithSummary("List features")
+                .WithDescription("Returns a page of every feature, deprecated ones included, with its global state, its kill switch and how many organizations and users override it, as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by deprecated and by q, which matches the start of a feature's name, ignoring case. sort is name, group or updatedAt, with a leading '-' for descending (default name). limit is at least 1 (default 20); more than 100 is lowered to 100. Only a system admin can use it; anyone else gets a 403.")
+                .DescribesParameter("deprecated", "true for deprecated features only, false for the others only. Leave it out for both.")
+                .RequireAuthorization()
+                .AddEndpointFilter<SystemAdminFilter<FeatureGetListQuery>>()
+                .AddEndpointFilter<UnknownQueryParametersFilter<FeatureGetListQuery>>()
+                .AddEndpointFilter<ValidationFilter<FeatureGetListQuery>>()
+                .Produces<Page<FeatureSettingsViewModel>>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<Page<FeatureSettingsViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(RequestErrors.Invalid));
+
             // GET api/v1/features/me, from Routes.Features.CurrentUser
             endpoints.MapGet("api/v1/features/me", static async (
                     [FromServices] IRequestPipeline<GetCurrentUserFeaturesQuery, Outcome<IDictionary<string, IEnumerable<FeatureViewModel>>, CurrentUserErrors.NotFound>> pipeline,
@@ -112,6 +129,20 @@ internal static class FeatureManagementEndpoints
                 .AddEndpointFilter<ValidationFilter<ToggleOrganizationFeatureCommand>>()
                 .Produces<FeatureOverrideState>(StatusCodes.Status200OK)
                 .ProducesErrors<Outcome<FeatureOverrideState, FeatureErrors.NotFound, OrganizationErrors.NotFound, RequestErrors.Forbidden, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType));
+
+            // PUT api/v1/features/{featureId}/state, from Routes.Features.State
+            endpoints.MapPut("api/v1/features/{featureId}/state", static async (
+                    [FromServices] IRequestPipeline<ToggleFeatureCommand, Outcome<FeatureSettingsViewModel, FeatureErrors.NotFound, FeatureErrors.Deprecated, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] ToggleFeatureCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("ToggleFeatureCommand")
+                .WithSummary("Set a feature's global state")
+                .WithDescription("Turns the feature on or off with { \"enabled\": bool } for everyone without an override of their own: an organization's or a user's state still wins, and an active kill switch still keeps it off for everyone. Neither the kill switch nor any override changes. Returns the feature's settings, as GET /api/v1/features lists them. Only a system admin can use it; anyone else gets a 403. A deprecated feature is a 409, since no endpoint declares it. Setting the state it already has succeeds and saves nothing, so the call is safe to retry. The change applies on this server from the next request, and on every other at its next poll.")
+                .RequireAuthorization()
+                .AddEndpointFilter<SystemAdminFilter<ToggleFeatureCommand>>()
+                .AddEndpointFilter<ValidationFilter<ToggleFeatureCommand>>()
+                .Produces<FeatureSettingsViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<FeatureSettingsViewModel, FeatureErrors.NotFound, FeatureErrors.Deprecated, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(RequestErrors.Forbidden));
 
             // PUT api/v1/features/{featureId}/users/{userId}, from Routes.Features.UserState
             endpoints.MapPut("api/v1/features/{featureId}/users/{userId}", static async (

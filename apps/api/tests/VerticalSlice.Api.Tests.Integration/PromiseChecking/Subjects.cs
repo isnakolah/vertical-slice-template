@@ -52,11 +52,22 @@ internal static class Subjects
                 return todo.Id;
             }));
 
-    // Whether the world's feature already has an override for the subject: none, on or off. A toggle then adds one or
-    // changes the one there is.
-    private static readonly Gen<bool?> ExistingOverride = Gen.OneOf(Gen.Const<bool?>(() => null), Gen.Const<bool?>(true), Gen.Const<bool?>(false));
+    // Whether the world's feature already has an override for the subject: none, on or off, and whether it's rolled out
+    // to some of them between two dates. A toggle then adds one or changes the one there is, keeping the rollout.
+    private static readonly Gen<(bool Enabled, bool RolledOut)?> ExistingOverride = Gen.OneOf(
+        Gen.Const<(bool, bool)?>(() => null),
+        Gen.Select(Gen.Bool, Gen.Bool, (enabled, rolledOut) => ((bool, bool)?)(enabled, rolledOut)));
 
-    private static string Overridden(bool? state) => state is null ? "" : $", with the feature overridden {(state.Value ? "on" : "off")}";
+    private static string Overridden((bool Enabled, bool RolledOut)? state) => state is not { } existing
+        ? ""
+        : $", with the feature overridden {(existing.Enabled ? "on" : "off")}{(existing.RolledOut ? ", rolled out to 30% for a week" : "")}";
+
+    private static FeatureOverride Override(FeatureId feature, FeatureScope scope, (bool Enabled, bool RolledOut) state, OrganizationId? organization = null, ApplicationUserId? user = null) =>
+        FeatureOverride.Create(
+            feature, scope, organizationId: organization, userId: user, isEnabled: state.Enabled,
+            rolloutPercentage: state.RolledOut ? 30 : null,
+            startsOnUtc: state.RolledOut ? new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) : null,
+            endsOnUtc: state.RolledOut ? new DateTime(2026, 1, 8, 0, 0, 0, DateTimeKind.Utc) : null);
 
     // The world's own people: each request about a user is about Ada, Bob, Pete, Olga or Sam.
     private static Gen<SubjectSpec> Users { get; } = Gen.Select(Gen.Int[0, 4], ExistingOverride, (person, state) => new SubjectSpec(
@@ -65,9 +76,9 @@ internal static class Subjects
         {
             ApplicationUserId user = world.People[person].Id;
 
-            if (state is { } enabled)
+            if (state is { } existing)
             {
-                db.Add(FeatureOverride.Create(world.Feature, FeatureScope.User, userId: user, isEnabled: enabled));
+                db.Add(Override(world.Feature, FeatureScope.User, existing, user: user));
                 await db.SaveChangesAsync();
             }
 
@@ -80,9 +91,9 @@ internal static class Subjects
         {
             OrganizationId id = world.Organizations[organization].Id;
 
-            if (state is { } enabled)
+            if (state is { } existing)
             {
-                db.Add(FeatureOverride.Create(world.Feature, FeatureScope.Organization, organizationId: id, isEnabled: enabled));
+                db.Add(Override(world.Feature, FeatureScope.Organization, existing, organization: id));
                 await db.SaveChangesAsync();
             }
 
@@ -121,11 +132,14 @@ internal static class Subjects
             return permission.Id;
         }));
 
-    private static Gen<SubjectSpec> Features { get; } = Gen.Select(Gen.Bool, Gen.Bool, (enabled, killed) => new SubjectSpec(
-        $"a feature that's {(enabled ? "on" : "off")}{(killed ? ", with its kill switch active" : "")}",
+    private static Gen<SubjectSpec> Features { get; } = Gen.Select(Gen.Bool, Gen.Bool, Gen.Bool, (enabled, killed, deprecated) => new SubjectSpec(
+        $"a {(deprecated ? "deprecated " : "")}feature that's {(enabled ? "on" : "off")}{(killed ? ", with its kill switch active" : "")}",
         async (world, db) =>
         {
             Feature feature = Feature.Create("Promises", world.Unique(), isEnabled: enabled, isKillSwitch: killed);
+
+            if (deprecated)
+                feature.MarkAsDeprecated();
 
             db.Add(feature);
             await db.SaveChangesAsync();
