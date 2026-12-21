@@ -48,7 +48,7 @@ internal static class UserProfileChange
             return new UserErrors.DetailsTaken(clashes.Errors);
 
         bool unchanged = Same(user.FirstName, firstName) && Same(user.LastName, lastName)
-            && Same(user.Email, email) && Same(user.PhoneNumber, phoneNumber);
+            && user.NormalizedEmail == email && Same(user.PhoneNumber, phoneNumber);
 
         if (unchanged)
             return user.ToUserViewModel();
@@ -69,5 +69,5 @@ internal static class UserProfileChange
     }
 
     private static bool Same(string current, string requested) =>
-        string.Equals(current.Trim(), requested, StringComparison.InvariantCultureIgnoreCase);
+        string.Equals(current.Trim(), requested, StringComparison.Ordinal);
 }
