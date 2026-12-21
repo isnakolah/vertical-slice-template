@@ -25,7 +25,9 @@ public sealed record TodoCompleteCommand(
     ) : IHasRequestPromises<TodoCompleteCommand>
 {
     public static void Promises(RequestPromises<TodoCompleteCommand> it) => it
-        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsAbout<Todo>()
+            .SeenBy(Audience.ItsMembers)
+            .OthersGet<TodoErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers)
         .Decides((todo, request, caller) => todo.Complete(caller.Now));
 }
@@ -35,8 +37,7 @@ public sealed class TodoCompleteCommandHandler(
         IDateTimeService dateTime
     ) : IRequestHandler<TodoCompleteCommand, TodoCompleteOutcome>
 {
-    public async Task<TodoCompleteOutcome> HandleAsync(
-        TodoCompleteCommand request, CancellationToken cancellationToken)
+    public async Task<TodoCompleteOutcome> HandleAsync(TodoCompleteCommand request, CancellationToken cancellationToken)
     {
         (Todo todo, TodoErrors.NotFound? error) = await dbContext
             .GetQueryable<Todo>()
