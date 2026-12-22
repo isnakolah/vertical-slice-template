@@ -48,4 +48,5 @@ PUT /api/v1/features/{featureId}/state ToggleFeatureCommand
 PUT /api/v1/features/{featureId}/users/{userId} ToggleUserFeatureCommand
 PUT /api/v1/permissions/{id} PermissionUpdateCommand
 PUT /api/v1/todos/{id} TodoUpdateCommand
+PUT /api/v1/todos/{id}/due-date TodoSetDueDateCommand
 PUT /api/v1/users/{id} SoloUserUpdateCommand

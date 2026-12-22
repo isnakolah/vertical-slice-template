@@ -75,7 +75,8 @@ public sealed class EntityPromisesTests
         .Input(Gen.Int[1, 3].Select(organization => new OrganizationId(organization)))
         // Titles and notes alike: string? and string are one type at run time, and blank notes are no notes.
         .Input(AnyText)
-        .Input(Times));
+        .Input(Times)
+        .Input(RequestInputs.OptionalDate));
 
     [Fact(DisplayName = "Entity promises: a user keeps their promises")]
     public void User_keeps_their_promises() => Check(new PromiseChecker<ApplicationUser>()

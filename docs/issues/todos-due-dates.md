@@ -75,8 +75,8 @@ All errors are `application/problem+json` in the standard shape.
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `request.malformed` | The `id` can't be read as a todo ID, or `dueDate` isn't a real date in `YYYY-MM-DD` form. |
-| 400 | `request.invalid` | `dueDate` is left out. |
+| 400 | `request.malformed` | The `id` can't be read as a todo ID, or `dueDate` is left out or isn't a real date in `YYYY-MM-DD` form. |
+| 400 | `request.invalid` | The `id` is empty, as on `PUT /api/v1/todos/{id}`. |
 | 401 | `request.unauthenticated` | No or invalid bearer token. |
 | 403 | `feature.disabled` | The endpoint's feature flag is off for the caller. |
 | 404 | `todo.not_found` | Unknown, deleted, or another organization's todo. |
@@ -130,7 +130,7 @@ Fixture: a signed-in user with their own organization, an open todo they created
 | D4 | D1, then set `2026-12-24` again | 200, body and `ETag` unchanged |
 | D5 | Set `null` on a todo with no due date | 200, body and `ETag` unchanged |
 | D6 | Set `2020-01-01` | 200, `dueDate: "2020-01-01"` |
-| D7 | D1, then send `{}` | 400 `request.invalid`; the date is still `2026-12-24` |
+| D7 | D1, then send `{}` | 400 `request.malformed`; the date is still `2026-12-24` |
 | D8 | Set `2026-02-30`, `24/12/2026` or `2026-12-24T10:00:00Z` | 400 `request.malformed` for each |
 | D9 | D1, then complete and reopen the todo | `dueDate` is `2026-12-24` after each |
 | D10 | D1, then `PUT` a new title and `PATCH` the notes | `dueDate` is `2026-12-24` after each |
@@ -149,4 +149,4 @@ Fixture: a signed-in user with their own organization, an open todo they created
 | L8 | Another organization has an overdue todo; `overdue=true` | It isn't listed |
 | C1 | OpenAPI document | Has the operation, `dueDate` as a `date`, the `overdue` parameter and the error codes above |
 
-No executable tests exist for these cases yet.
+Executable tests: [`TodoDueDateTests`](../../apps/api/tests/VerticalSlice.Api.Tests.Integration/Features/Todos/TodoDueDateTests.cs#L21). Each test's display name starts with its case IDs.

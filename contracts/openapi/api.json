@@ -17421,6 +17421,744 @@
         ]
       }
     },
+    "/api/v1/todos/{id}/due-date": {
+      "put": {
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Set or clear a todo's due date",
+        "description": "Sets the day a todo in one of the current user's organizations is due and returns the todo. \"dueDate\": null clears it. Past dates are accepted. Setting the date it already has succeeds and changes nothing. Send its ETag in If-Match to update only the version you read.",
+        "operationId": "TodoSetDueDateCommand",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The todo's ID, as the API sent it.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TodoId"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Optional. The ETag of the version you read: the request is refused with 412 if the resource has changed since.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoDueDateDTO"
+              },
+              "example": {
+                "dueDate": "2026-12-24"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "The resource's version, a strong ETag such as \"3\". Send it in If-Match to update only this version, or in If-None-Match to read it only if it changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoViewModel"
+                },
+                "example": {
+                  "id": "ndOMmvVmA2z",
+                  "title": "Write the API contract",
+                  "notes": "One page, with examples.",
+                  "completed": true,
+                  "completedAt": "2026-12-01T11:30:00Z",
+                  "dueDate": "2026-12-24",
+                  "createdAt": "2026-12-01T09:30:00Z",
+                  "updatedAt": "2026-12-01T11:30:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RequestErrors.Invalid, RequestErrors.Malformed",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        400
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.invalid",
+                        "request.malformed"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Each field at fault, by its JSON name, with what's wrong with it."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.invalid": {
+                    "summary": "The request is invalid",
+                    "value": {
+                      "type": "/problems/request.invalid",
+                      "title": "The request is invalid",
+                      "status": 400,
+                      "detail": "1 field is invalid. Correct it and resend the request.",
+                      "errors": {
+                        "name": [
+                          "Name is the field at fault, and this says what's wrong with it."
+                        ]
+                      },
+                      "code": "request.invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "request.malformed": {
+                    "summary": "The request couldn't be read",
+                    "value": {
+                      "type": "/problems/request.malformed",
+                      "title": "The request couldn't be read",
+                      "status": 400,
+                      "detail": "'id' isn't in the expected format. Check it against the API's OpenAPI document.",
+                      "errors": {
+                        "id": [
+                          "'id' isn't in the expected format. Check it against the API's OpenAPI document."
+                        ]
+                      },
+                      "code": "request.malformed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RequestErrors.Unauthenticated",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        401
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.unauthenticated"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.unauthenticated": {
+                    "summary": "Authentication required",
+                    "value": {
+                      "type": "/problems/request.unauthenticated",
+                      "title": "Authentication required",
+                      "status": 401,
+                      "detail": "The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.",
+                      "code": "request.unauthenticated",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FeatureErrors.Disabled",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        403
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "feature.disabled"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "feature.disabled": {
+                    "summary": "Feature not enabled",
+                    "value": {
+                      "type": "/problems/feature.disabled",
+                      "title": "Feature not enabled",
+                      "status": 403,
+                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
+                      "code": "feature.disabled",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TodoErrors.NotFound",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        404
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "todo.not_found"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "todo.not_found": {
+                    "summary": "Todo not found",
+                    "value": {
+                      "type": "/problems/todo.not_found",
+                      "title": "Todo not found",
+                      "status": 404,
+                      "detail": "No todo with id 'ndOMmvVmA2z' exists in your organization.",
+                      "code": "todo.not_found",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        409
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "persistence.duplicate",
+                        "persistence.reference_missing",
+                        "persistence.changed"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Each field at fault, by its JSON name, with what's wrong with it."
+                    }
+                  }
+                },
+                "examples": {
+                  "persistence.duplicate": {
+                    "summary": "A value is already in use",
+                    "value": {
+                      "type": "/problems/persistence.duplicate",
+                      "title": "A value is already in use",
+                      "status": 409,
+                      "detail": "1 field is already in use. Change it and resend the request.",
+                      "errors": {
+                        "name": [
+                          "Name is already in use."
+                        ]
+                      },
+                      "code": "persistence.duplicate",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.reference_missing": {
+                    "summary": "The request refers to something that doesn't exist",
+                    "value": {
+                      "type": "/problems/persistence.reference_missing",
+                      "title": "The request refers to something that doesn't exist",
+                      "status": 409,
+                      "detail": "Something the request refers to doesn't exist or was just deleted. Check the ids in it, then resend the request.",
+                      "code": "persistence.reference_missing",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.changed": {
+                    "summary": "The data was changed by someone else",
+                    "value": {
+                      "type": "/problems/persistence.changed",
+                      "title": "The data was changed by someone else",
+                      "status": 409,
+                      "detail": "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.",
+                      "code": "persistence.changed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "RequestErrors.PreconditionFailed",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        412
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.precondition_failed"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.precondition_failed": {
+                    "summary": "The resource has changed",
+                    "value": {
+                      "type": "/problems/request.precondition_failed",
+                      "title": "The resource has changed",
+                      "status": 412,
+                      "detail": "The resource has a newer version than the one in If-Match. Read it again, reapply your change, and resend with its current ETag.",
+                      "code": "request.precondition_failed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "RequestErrors.UnsupportedMediaType",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        415
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.unsupported_media_type"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.unsupported_media_type": {
+                    "summary": "Unsupported content type",
+                    "value": {
+                      "type": "/problems/request.unsupported_media_type",
+                      "title": "Unsupported content type",
+                      "status": 415,
+                      "detail": "This endpoint reads application/json. Send the body in that format, with Content-Type: application/json.",
+                      "code": "request.unsupported_media_type",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "PersistenceErrors.SaveFailed, ServerErrors.Unexpected",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        500
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "server.error"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "server.error": {
+                    "summary": "Something went wrong on the server",
+                    "value": {
+                      "type": "/problems/server.error",
+                      "title": "Something went wrong on the server",
+                      "status": 500,
+                      "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
+                      "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/todos/{id}/reopen": {
       "post": {
         "tags": [
@@ -17482,6 +18220,7 @@
                   "notes": "One page, with examples.",
                   "completed": true,
                   "completedAt": "2026-12-01T11:30:00Z",
+                  "dueDate": "2026-12-24",
                   "createdAt": "2026-12-01T09:30:00Z",
                   "updatedAt": "2026-12-01T11:30:00Z"
                 }
@@ -18175,13 +18914,21 @@
           "Todos"
         ],
         "summary": "List todos",
-        "description": "Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by completed and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is at least 1 (default 20); more than 100 is lowered to 100.",
+        "description": "Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by completed, by overdue and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is at least 1 (default 20); more than 100 is lowered to 100.",
         "operationId": "TodoGetListQuery",
         "parameters": [
           {
             "name": "completed",
             "in": "query",
             "description": "true for completed todos only, false for open ones only. Leave it out for both.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "description": "true for overdue todos only: open, with a dueDate before today in UTC. false for all the others. Leave it out for both.",
             "schema": {
               "type": "boolean"
             }
@@ -18251,6 +18998,7 @@
                       "notes": "One page, with examples.",
                       "completed": true,
                       "completedAt": "2026-12-01T11:30:00Z",
+                      "dueDate": "2026-12-24",
                       "createdAt": "2026-12-01T09:30:00Z",
                       "updatedAt": "2026-12-01T11:30:00Z"
                     }
@@ -18679,6 +19427,7 @@
                   "notes": "One page, with examples.",
                   "completed": true,
                   "completedAt": "2026-12-01T11:30:00Z",
+                  "dueDate": "2026-12-24",
                   "createdAt": "2026-12-01T09:30:00Z",
                   "updatedAt": "2026-12-01T11:30:00Z"
                 }
@@ -19438,6 +20187,7 @@
                   "notes": "One page, with examples.",
                   "completed": true,
                   "completedAt": "2026-12-01T11:30:00Z",
+                  "dueDate": "2026-12-24",
                   "createdAt": "2026-12-01T09:30:00Z",
                   "updatedAt": "2026-12-01T11:30:00Z"
                 }
@@ -19927,6 +20677,7 @@
                   "notes": "One page, with examples.",
                   "completed": true,
                   "completedAt": "2026-12-01T11:30:00Z",
+                  "dueDate": "2026-12-24",
                   "createdAt": "2026-12-01T09:30:00Z",
                   "updatedAt": "2026-12-01T11:30:00Z"
                 }
@@ -20677,6 +21428,7 @@
                   "notes": "One page, with examples.",
                   "completed": true,
                   "completedAt": "2026-12-01T11:30:00Z",
+                  "dueDate": "2026-12-24",
                   "createdAt": "2026-12-01T09:30:00Z",
                   "updatedAt": "2026-12-01T11:30:00Z"
                 }
@@ -22186,6 +22938,7 @@
                   "notes": "One page, with examples.",
                   "completed": true,
                   "completedAt": "2026-12-01T11:30:00Z",
+                  "dueDate": "2026-12-24",
                   "createdAt": "2026-12-01T09:30:00Z",
                   "updatedAt": "2026-12-01T11:30:00Z"
                 }
@@ -29515,6 +30268,20 @@
         },
         "additionalProperties": false
       },
+      "TodoDueDateDTO": {
+        "required": [
+          "dueDate"
+        ],
+        "type": "object",
+        "properties": {
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "TodoId": {
         "type": "string",
         "description": "An opaque ID. Send it back exactly as you got it."
@@ -29557,6 +30324,10 @@
           "completedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
           },
           "createdAt": {
             "type": "string",

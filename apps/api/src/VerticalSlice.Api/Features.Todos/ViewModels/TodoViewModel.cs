@@ -14,6 +14,8 @@ public sealed partial record TodoViewModel : IViewModel<Todo>, IVersioned
     public bool Completed { get; init; }
     [Example("2026-12-01T11:30:00Z")]
     public DateTime? CompletedAt { get; init; }
+    [Example("2026-12-24")]
+    public DateOnly? DueDate { get; init; }
     public DateTime CreatedAt { get; init; }
     /// <summary>When it last changed: when it was created, until its first change.</summary>
     public DateTime UpdatedAt { get; init; }

@@ -26,6 +26,7 @@ Each request shows one part of the HTTP contract. Copy the one that fits:
 | `TodoPatchCommand` | `[PatchCommand]` | JSON Merge Patch (RFC 7396), sent as `application/merge-patch+json` and nothing else: a member left out keeps its value, `null` clears it (`Optional<T>`) |
 | `TodoDeleteCommand` | `[DeleteCommand]` | Returns `Done`: `204` with no body |
 | `TodoCompleteCommand` | `[ActionCommand]` | A state change as `POST .../complete`, returning the todo. It's idempotent: completing a completed todo returns it unchanged |
+| `TodoSetDueDateCommand` | `[UpdateCommand]` (PUT) | Sets one member as a sub-resource, `PUT .../due-date`. The body's member is `required` and nullable: `null` clears it, leaving it out is a 400 |
 
 The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag keys come from it (`Features.Todos.TodoCreate`, ...).
 

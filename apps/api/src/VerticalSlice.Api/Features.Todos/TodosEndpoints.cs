@@ -28,6 +28,20 @@ internal static class TodosEndpoints
                 .WithTags("Todos")
                 .AddEndpointFilter<ExceptionHandlingFilter>();
 
+            // PUT /api/v1/todos/{id}/due-date, from Routes.Todos.DueDate
+            endpoints.MapPut("/api/v1/todos/{id}/due-date", static async (
+                    [FromServices] IRequestPipeline<TodoSetDueDateCommand, Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] TodoSetDueDateCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("TodoSetDueDateCommand")
+                .WithSummary("Set or clear a todo's due date")
+                .WithDescription("Sets the day a todo in one of the current user's organizations is due and returns the todo. \"dueDate\": null clears it. Past dates are accepted. Setting the date it already has succeeds and changes nothing. Send its ETag in If-Match to update only the version you read.")
+                .RequireAuthorization()
+                .AddEndpointFilter<ValidationFilter<TodoSetDueDateCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<TodoSetDueDateCommand>>()
+                .Produces<TodoViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, RequestErrors.PreconditionFailed, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled));
+
             // POST /api/v1/todos/{id}/reopen, from Routes.Todos.Reopen
             endpoints.MapPost("/api/v1/todos/{id}/reopen", static async (
                     [FromServices] IRequestPipeline<TodoReopenCommand, Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
@@ -50,8 +64,9 @@ internal static class TodosEndpoints
                     (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
                 .WithName("TodoGetListQuery")
                 .WithSummary("List todos")
-                .WithDescription("Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by completed and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is at least 1 (default 20); more than 100 is lowered to 100.")
+                .WithDescription("Returns a page of todos in the current user's organization as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by completed, by overdue and by q, which matches the start of the title. sort is createdAt or title, with a leading '-' for descending (default -createdAt). limit is at least 1 (default 20); more than 100 is lowered to 100.")
                 .DescribesParameter("completed", "true for completed todos only, false for open ones only. Leave it out for both.")
+                .DescribesParameter("overdue", "true for overdue todos only: open, with a dueDate before today in UTC. false for all the others. Leave it out for both.")
                 .RequireAuthorization()
                 .AddEndpointFilter<UnknownQueryParametersFilter<TodoGetListQuery>>()
                 .AddEndpointFilter<ValidationFilter<TodoGetListQuery>>()

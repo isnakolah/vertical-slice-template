@@ -39,6 +39,10 @@ internal static class RequestInputs
                 Notes = notesSent switch { 0 => default, 1 => new Optional<string?>(null), _ => notes },
             })),
 
+        [typeof(TodoDueDateDTO)] = OptionalDate.Select(dueDate => Body(
+            $"due {dueDate?.ToString("yyyy-MM-dd") ?? "null"}",
+            _ => new TodoDueDateDTO { DueDate = dueDate })),
+
         [typeof(UserPatchRequestDTO)] = Gen.Select(Gen.Int[0, 15], Text(1, 20), Text(1, 20), (sent, first, last) => Body(
             $"fields sent: {sent:b4} (phone, email, last, first)",
             world => new UserPatchRequestDTO
@@ -164,6 +168,10 @@ internal static class RequestInputs
     /// <param name="maxLength">The most characters, inclusive.</param>
     public static Gen<string?> OptionalText(int maxLength) =>
         Gen.Frequency((1, Gen.Const<string?>(() => null)), (1, Gen.Const<string?>("  ")), (3, Text(1, maxLength).Select(text => (string?)text)));
+
+    /// <summary>Gets a generator of optional dates: <see langword="null"/>, or a day in 2026.</summary>
+    public static Gen<DateOnly?> OptionalDate =>
+        Gen.Int[-1, 364].Select(day => day < 0 || day % 4 == 0 ? (DateOnly?)null : new DateOnly(2026, 1, 1).AddDays(day));
 
     /// <summary>Returns a generator of bodies of a type.</summary>
     /// <param name="dto">The body's type, such as <c>typeof(TodoCreateDTO)</c>.</param>

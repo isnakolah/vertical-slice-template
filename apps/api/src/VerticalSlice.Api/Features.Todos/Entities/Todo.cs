@@ -37,6 +37,7 @@ public sealed partial class Todo : IAuditableEntity<TodoId>, IVersioned, IOrgani
     public string? Notes { get; private set; }
     public bool IsCompleted { get; private set; }
     public DateTime? CompletedOn { get; private set; }
+    public DateOnly? DueDate { get; private set; }
 
     public static Todo Create(OrganizationId organizationId, string title, string? notes)
     {
@@ -53,6 +54,12 @@ public sealed partial class Todo : IAuditableEntity<TodoId>, IVersioned, IOrgani
         Title = title.Trim();
         Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
     }
+
+    /// <summary>
+    /// Sets the day the todo is due, or clears it with <see langword="null"/>. Setting the day it already has changes
+    /// nothing, so a save afterwards writes nothing.
+    /// </summary>
+    public void SetDueDate(DateOnly? dueDate) => DueDate = dueDate;
 
     /// <summary>
     /// Marks the todo completed. Completing it again changes nothing, so <see cref="CompletedOn"/> stays the first

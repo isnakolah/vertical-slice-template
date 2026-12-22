@@ -17,6 +17,7 @@ public sealed partial class Todo : IHasPromises<Todo>
             Todo todo = Create(organization, title, notes);
 
             Promise("a new todo is open", !todo.IsCompleted);
+            Promise("a new todo has no due date", todo.DueDate is null);
             Promise("a new todo belongs to the organization it was created in", todo.OrganizationId == organization);
         });
 
@@ -27,14 +28,16 @@ public sealed partial class Todo : IHasPromises<Todo>
 
             Promise("completing a todo again keeps the first completion time", before.IsCompleted ? todo.CompletedOn == before.CompletedOn : todo.CompletedOn == time);
             Promise("completing a todo changes only whether, and when, it's completed",
-                todo.Title == before.Title && todo.Notes == before.Notes && todo.OrganizationId == before.OrganizationId);
+                todo.Title == before.Title && todo.Notes == before.Notes && todo.DueDate == before.DueDate && todo.OrganizationId == before.OrganizationId);
         });
 
         promises.When("a todo is reopened", (Todo todo) =>
         {
+            Todo before = Snapshot(todo);
             todo.Reopen();
 
             Promise("a reopened todo is open", !todo.IsCompleted);
+            Promise("reopening a todo leaves its due date", todo.DueDate == before.DueDate);
         });
 
         promises.When("a todo is edited", (Todo todo, string title, string? notes) =>
@@ -43,6 +46,18 @@ public sealed partial class Todo : IHasPromises<Todo>
             todo.Update(title, notes);
 
             Promise("editing a todo leaves whether, and when, it was completed", todo.IsCompleted == before.IsCompleted && todo.CompletedOn == before.CompletedOn);
+            Promise("editing a todo leaves its due date", todo.DueDate == before.DueDate);
+        });
+
+        promises.When("a todo's due date is set", (Todo todo, DateOnly? dueDate) =>
+        {
+            Todo before = Snapshot(todo);
+            todo.SetDueDate(dueDate);
+
+            Promise("a todo is due on the date it was given, or never", todo.DueDate == dueDate);
+            Promise("setting a todo's due date changes nothing else",
+                todo.Title == before.Title && todo.Notes == before.Notes && todo.OrganizationId == before.OrganizationId
+                && todo.IsCompleted == before.IsCompleted && todo.CompletedOn == before.CompletedOn);
         });
     }
 }

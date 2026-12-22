@@ -36,12 +36,13 @@ internal static class Subjects
             $"There's no generator of {entity.Name}s for request promises: add one to {nameof(Subjects)}.");
 
     private static Gen<SubjectSpec> Todos { get; } = Gen.Select(
-        Gen.Int[0, 2], Gen.Bool, RequestInputs.Text(1, 20), RequestInputs.OptionalText(30),
-        (organization, completed, title, notes) => new SubjectSpec(
-            $"a{(completed ? " completed" : "n open")} todo in {OrganizationNames[organization]}",
+        Gen.Int[0, 2], Gen.Bool, RequestInputs.Text(1, 20), RequestInputs.OptionalText(30), RequestInputs.OptionalDate,
+        (organization, completed, title, notes, dueDate) => new SubjectSpec(
+            $"a{(completed ? " completed" : "n open")} todo in {OrganizationNames[organization]}{(dueDate is { } due ? $", due {due:yyyy-MM-dd}" : "")}",
             async (world, db) =>
             {
                 Todo todo = Todo.Create(world.Organizations[organization].Id, title, notes);
+                todo.SetDueDate(dueDate);
 
                 if (completed)
                     todo.Complete(DateTime.UtcNow.AddMinutes(-5));
