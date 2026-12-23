@@ -15,19 +15,6 @@ To settle when refining:
 - Roles belong to an organization: reject a role of another organization, and leave the user's roles in other organizations alone.
 - How soon the change takes effect for a signed-in user, given that access is read from the database.
 
-## Organizations: Suspend and Reactivate an Organization
-
-**New endpoints:** `POST /api/v1/organizations/{id}/suspend` and `POST /api/v1/organizations/{id}/activate`.
-
-An organization has a status (`Active`, `Inactive`, `Suspended`), but it can only be set when the organization is created. A system admin can't suspend an organization, for example one that stopped paying or broke the terms.
-
-To settle when refining:
-
-- Who may call: system admins only, or the organization's admins too?
-- What suspension blocks: sign-in, reads, writes, or only some operations? Which status and error code a member of a suspended organization gets.
-- Whether `Inactive` gets an endpoint too, and how it differs from `Suspended`.
-- Repeating a call: does suspending a suspended organization succeed or fail?
-
 ## Organizations: List My Organizations
 
 **New endpoint:** `GET /api/v1/organizations`.

@@ -57,6 +57,34 @@ internal static class OrganizationsEndpoints
                 .Produces<OrganizationViewModel>(StatusCodes.Status200OK)
                 .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid));
 
+            // POST api/v1/organizations/{id}/activate, from Routes.Organizations.Activate
+            endpoints.MapPost("api/v1/organizations/{id}/activate", static async (
+                    [FromServices] IRequestPipeline<OrganizationActivateCommand, Outcome<OrganizationViewModel, OrganizationErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] OrganizationActivateCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("OrganizationActivateCommand")
+                .WithSummary("Activate an organization")
+                .WithDescription("Makes the organization active, whatever its status, and returns it. A suspended organization's members get back, from the next request, everything they had: its members, roles and data were never changed by the suspension. An organization that's already active is returned unchanged, so the call is safe to retry. Only a system admin can; anyone else gets a 403.")
+                .RequireAuthorization()
+                .AddEndpointFilter<SystemAdminFilter<OrganizationActivateCommand>>()
+                .AddEndpointFilter<IdempotencyFilter<OrganizationActivateCommand>>()
+                .Produces<OrganizationViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+
+            // POST api/v1/organizations/{id}/suspend, from Routes.Organizations.Suspend
+            endpoints.MapPost("api/v1/organizations/{id}/suspend", static async (
+                    [FromServices] IRequestPipeline<OrganizationSuspendCommand, Outcome<OrganizationViewModel, OrganizationErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] OrganizationSuspendCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("OrganizationSuspendCommand")
+                .WithSummary("Suspend an organization")
+                .WithDescription("Suspends the organization and returns it. From the next request its members are treated as if they weren't members: the organization, its members and its data answer them with a 404. They keep their account and their other organizations, and nothing of the organization is deleted, so POST /api/v1/organizations/{id}/activate gives it all back. A system admin still sees it. An organization that's already suspended is returned unchanged, so the call is safe to retry. Only a system admin can; anyone else gets a 403.")
+                .RequireAuthorization()
+                .AddEndpointFilter<SystemAdminFilter<OrganizationSuspendCommand>>()
+                .AddEndpointFilter<IdempotencyFilter<OrganizationSuspendCommand>>()
+                .Produces<OrganizationViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<OrganizationViewModel, OrganizationErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Forbidden), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+
             // GET api/v1/organizations/{organizationId}/members, from Routes.Organizations.Members
             endpoints.MapGet("api/v1/organizations/{organizationId}/members", static async (
                     [FromServices] IRequestPipeline<OrganizationMemberGetListQuery, Outcome<Page<OrganizationMemberViewModel>, OrganizationErrors.NotFound, PagingErrors.InvalidCursor, RequestErrors.Invalid>> pipeline,

@@ -37,9 +37,7 @@ public sealed record ToggleUserFeatureCommand(
     ) : IControlPlaneRequest, IHasRequestPromises<ToggleUserFeatureCommand>
 {
     public static void Promises(RequestPromises<ToggleUserFeatureCommand> it) => it
-        .IsAbout<ApplicationUser>()
-            .SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
-            .OthersGet<UserErrors.NotFound>()
+        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
         .NotEnough(Audience.Itself, because: "they could switch on what their organization has off")
         .Sets((user, request) => FeatureOverride.ForUser(user.Id, request.FeatureId, enabled: request.State.Enabled))

@@ -33,6 +33,8 @@ POST /api/v1/auth/password/reset PasswordResetCommand
 POST /api/v1/auth/refresh RefreshAccessTokenCommand
 POST /api/v1/auth/register SoloUserCreateCommand
 POST /api/v1/organizations OrganizationCreateCommand
+POST /api/v1/organizations/{id}/activate OrganizationActivateCommand
+POST /api/v1/organizations/{id}/suspend OrganizationSuspendCommand
 POST /api/v1/organizations/{organizationId}/members OrganizationUserCreateCommand
 POST /api/v1/permissions PermissionCreateCommand
 POST /api/v1/permissions/{id}/activate PermissionActivateCommand

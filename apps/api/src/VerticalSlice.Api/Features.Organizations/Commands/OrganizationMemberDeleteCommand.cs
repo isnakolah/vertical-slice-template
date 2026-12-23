@@ -36,8 +36,7 @@ public sealed record OrganizationMemberDeleteCommand(
     ) : IHasRequestPromises<OrganizationMemberDeleteCommand>
 {
     public static void Promises(RequestPromises<OrganizationMemberDeleteCommand> it) => it
-        .IsAbout<OrganizationUser>()
-            .SeenAs<OrganizationMemberGetListQuery>()
+        .IsAbout<OrganizationUser>().SeenAs<OrganizationMemberGetListQuery>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
         .Deletes()
             .SentAgainGets<OrganizationErrors.MemberNotFound>()
