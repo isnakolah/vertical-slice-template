@@ -31,14 +31,28 @@ public sealed class CurrentUserAccess(
             .Where(user => user.Id == callerId && user.IsSystemAdmin && user.IsActive && !user.IsDeleted);
     }
 
+    // A suspended organization's memberships count for nothing, so its members are treated as strangers to it.
     private IQueryable<OrganizationUser> CallersMemberships()
     {
         ApplicationUserId callerId = currentUser.UserId;
+        IQueryable<OrganizationId> suspended = SuspendedOrganizationIds();
 
         return dbContext
             .GetQueryable<OrganizationUser>()
-            .Where(member => member.UserId == callerId && member.Status == OrganizationUserStatus.Active && !member.IsDeleted);
+            .Where(member => member.UserId == callerId
+                             && member.Status == OrganizationUserStatus.Active
+                             && !member.IsDeleted
+                             && !suspended.Contains(member.OrganizationId));
     }
+
+    // By ID, not through member.Organization: the navigation would bring the organization's own tenant filter, a
+    // membership subquery, into every membership check.
+    private IQueryable<OrganizationId> SuspendedOrganizationIds() =>
+        dbContext
+            .GetQueryable<Organization>()
+            .IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(organization => organization.Status == OrganizationStatus.Suspended)
+            .Select(organization => organization.Id);
 
     private IQueryable<OrganizationId> CallersOrganizationIds() =>
         CallersMemberships().Select(member => member.OrganizationId);

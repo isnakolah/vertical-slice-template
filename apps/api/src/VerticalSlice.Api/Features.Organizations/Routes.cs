@@ -6,6 +6,8 @@ public partial class Routes
     {
         public const string Collection   = "api/v1/organizations";
         public const string Item         = "api/v1/organizations/{id}";
+        public const string Suspend      = "api/v1/organizations/{id}/suspend";
+        public const string Activate     = "api/v1/organizations/{id}/activate";
         public const string Members      = "api/v1/organizations/{organizationId}/members";
         public const string Member       = "api/v1/organizations/{organizationId}/members/{memberId}";
 

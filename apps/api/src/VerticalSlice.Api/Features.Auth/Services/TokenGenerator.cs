@@ -39,7 +39,7 @@ public sealed class TokenGenerator(
     }
 
     /// <summary>
-    /// The organization the user is an active member of, or <see langword="default"/> for one who belongs to none yet:
+    /// An organization the user is an active member of that isn't suspended, or <see langword="default"/> for one who belongs to none yet:
     /// a first provider sign-in, or a user about to create their organization, still gets a token, as before.
     /// </summary>
     private async Task<OrganizationId> ActiveOrganizationOfAsync(ApplicationUser user, CancellationToken cancellationToken)
@@ -49,8 +49,9 @@ public sealed class TokenGenerator(
         (OrganizationId organizationId, AuthErrors.NoActiveOrganization? membershipError) = await dbContext
             .GetQueryable<Organization>()
             .IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(organization => organization.OrganizationUsers
-                .Any(orgUser => orgUser.UserId == user.Id && orgUser.Status == OrganizationUserStatus.Active))
+            .Where(organization => organization.Status != OrganizationStatus.Suspended
+                                   && organization.OrganizationUsers
+                                       .Any(orgUser => orgUser.UserId == user.Id && orgUser.Status == OrganizationUserStatus.Active))
             .Select(organization => organization.Id)
             .FirstOrErrorAsync(
                 onMissing: () => new AuthErrors.NoActiveOrganization(user.Id),

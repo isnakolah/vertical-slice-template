@@ -38,9 +38,7 @@ public sealed record ToggleOrganizationFeatureCommand(
     ) : IControlPlaneRequest, IHasRequestPromises<ToggleOrganizationFeatureCommand>
 {
     public static void Promises(RequestPromises<ToggleOrganizationFeatureCommand> it) => it
-        .IsAbout<Organization>()
-            .SeenBy(Audience.ItsMembers | Audience.SystemAdmins)
-            .OthersGet<OrganizationErrors.NotFound>()
+        .IsAbout<Organization>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<OrganizationErrors.NotFound>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
         .Sets((organization, request) => FeatureOverride.ForOrganization(organization.Id, request.FeatureId, enabled: request.State.Enabled))
             .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");

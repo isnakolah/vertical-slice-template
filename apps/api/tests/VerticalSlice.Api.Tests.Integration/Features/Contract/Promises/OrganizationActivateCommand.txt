@@ -1,0 +1,3 @@
+about an organization, seen by anyone signed in; anyone else gets organization.not_found
+answers as organization.Activate() decides, and saves what it decided
+sent by system admins

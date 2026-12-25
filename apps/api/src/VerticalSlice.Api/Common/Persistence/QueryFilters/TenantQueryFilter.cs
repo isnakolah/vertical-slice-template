@@ -7,9 +7,9 @@ using Microsoft.EntityFrameworkCore.Metadata;
 namespace VerticalSlice.Api;
 
 /// <summary>
-/// <see cref="QueryFilters.Tenant"/>: a user sees only the organizations they're an active member of, and only
-/// the rows of those organizations. It covers <see cref="Organization"/> and every <see cref="IOrganizationOwned"/>
-/// entity, such as todos.
+/// <see cref="QueryFilters.Tenant"/>: a user sees only the organizations they're an active member of, unless one is
+/// suspended, and only the rows of those organizations. It covers <see cref="Organization"/> and every
+/// <see cref="IOrganizationOwned"/> entity, such as todos.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -39,7 +39,8 @@ internal static class TenantQueryFilter
             // Membership rows are checked as deleted explicitly, not left to their soft-delete filter: a query that
             // turns soft delete off, such as PageAsync looking up its cursor, mustn't count a deleted membership.
             modelBuilder.Entity<Organization>().HasQueryFilter(QueryFilters.Tenant, organization =>
-                context.Set<OrganizationUser>().Any(member =>
+                organization.Status != OrganizationStatus.Suspended
+                && context.Set<OrganizationUser>().Any(member =>
                     member.OrganizationId == organization.Id
                     && member.UserId == context.TenantUserId
                     && member.Status == OrganizationUserStatus.Active
@@ -60,6 +61,9 @@ internal static class TenantQueryFilter
                 member.OrganizationId == EF.Property<OrganizationId>(row, nameof(IOrganizationOwned.OrganizationId))
                 && member.UserId == context.TenantUserId
                 && member.Status == OrganizationUserStatus.Active
-                && !member.IsDeleted));
+                && !member.IsDeleted
+                // By ID, not through member.Organization, whose tenant filter would come along with it.
+                && !context.Set<Organization>().IgnoreQueryFilters(new[] { QueryFilters.Tenant }).Any(organization =>
+                    organization.Id == member.OrganizationId && organization.Status == OrganizationStatus.Suspended)));
     }
 }
