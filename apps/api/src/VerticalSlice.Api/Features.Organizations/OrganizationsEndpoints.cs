@@ -28,6 +28,23 @@ internal static class OrganizationsEndpoints
                 .WithTags("Organizations")
                 .AddEndpointFilter<ExceptionHandlingFilter>();
 
+            // GET api/v1/organizations, from Routes.Organizations.Collection
+            endpoints.MapGet("api/v1/organizations", static async (
+                    [FromServices] IRequestPipeline<OrganizationGetListQuery, Outcome<Page<OrganizationViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] OrganizationGetListQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("OrganizationGetListQuery")
+                .WithSummary("List organizations")
+                .WithDescription("Returns a page of the organizations you can see (those you're an active member of, unless suspended; every one, for a system admin) as { data, nextCursor }. Pass nextCursor back as cursor for the next page; it's left out on the last page. Filter by status and by q, which matches the start of the name, ignoring case. sort is name or createdAt, with a leading '-' for descending (default name). limit is at least 1 (default 20); more than 100 is lowered to 100.")
+                .DescribesParameter("status", "Active, Inactive or Suspended. Leave it out for all of them.")
+                .RequireAuthorization()
+                .AddEndpointFilter<UnknownQueryParametersFilter<OrganizationGetListQuery>>()
+                .AddEndpointFilter<ValidationFilter<OrganizationGetListQuery>>()
+                .AddEndpointFilter<FeatureGateFilter<OrganizationGetListQuery>>()
+                .Produces<Page<OrganizationViewModel>>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<Page<OrganizationViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+
             // POST api/v1/organizations, from Routes.Organizations.Collection
             endpoints.MapPost("api/v1/organizations", static async (
                     [FromServices] IRequestPipeline<OrganizationCreateCommand, Outcome<OrganizationViewModel, OrganizationErrors.DetailsTaken, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, CurrentUserErrors.NotFound, RequestErrors.Invalid>> pipeline,

@@ -7,5 +7,6 @@ public static partial class FeatureKeys
     public static class Organizations
     {
         public const string GetMemberList = "Features.Organizations.OrganizationMemberGetList";
+        public const string GetList       = "Features.Organizations.OrganizationGetList";
     }
 }
