@@ -15,5 +15,6 @@ public static partial class FeatureKeys
         public const string Reopen   = "Features.Todos.TodoReopen";
         public const string Delete   = "Features.Todos.TodoDelete";
         public const string SetDueDate = "Features.Todos.TodoSetDueDate";
+        public const string Snooze   = "Features.Todos.TodoSnooze";
     }
 }

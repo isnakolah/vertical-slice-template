@@ -3,6 +3,7 @@ a new todo has no due date
 a new todo is open
 a reopened todo is open
 a todo is due on the date it was given, or never
+an open todo is due after today once it's snoozed
 completing a todo again keeps the first completion time
 completing a todo changes only whether, and when, it's completed
 editing a todo leaves its due date
@@ -12,3 +13,6 @@ its notes are text with no space around it, or none
 its title has no space around it
 reopening a todo leaves its due date
 setting a todo's due date changes nothing else
+snoozing a completed todo leaves its due date
+snoozing a todo changes nothing but its due date
+snoozing a todo that's already due after today leaves its due date

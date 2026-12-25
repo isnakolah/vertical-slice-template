@@ -27,6 +27,7 @@ Each request shows one part of the HTTP contract. Copy the one that fits:
 | `TodoDeleteCommand` | `[DeleteCommand]` | Returns `Done`: `204` with no body |
 | `TodoCompleteCommand` | `[ActionCommand]` | A state change as `POST .../complete`, returning the todo. It's idempotent: completing a completed todo returns it unchanged |
 | `TodoSetDueDateCommand` | `[UpdateCommand]` (PUT) | Sets one member as a sub-resource, `PUT .../due-date`. The body's member is `required` and nullable: `null` clears it, leaving it out is a 400 |
+| `TodoSnoozeCommand` | `[ActionCommand]` | A state change that depends on today's date: the handler reads the clock and the entity decides |
 
 The namespace must be `VerticalSlice.Api.Features.<Feature>.*`: feature flag keys come from it (`Features.Todos.TodoCreate`, ...).
 

@@ -62,6 +62,18 @@ public sealed partial class Todo : IAuditableEntity<TodoId>, IVersioned, IOrgani
     public void SetDueDate(DateOnly? dueDate) => DueDate = dueDate;
 
     /// <summary>
+    /// Makes an open todo due the day after <paramref name="today"/> if it's overdue, due today or has no due date.
+    /// Changes nothing if the todo is completed or already due later than <paramref name="today"/>.
+    /// </summary>
+    public void Snooze(DateOnly today)
+    {
+        if (IsCompleted || DueDate > today)
+            return;
+
+        DueDate = today.AddDays(1);
+    }
+
+    /// <summary>
     /// Marks the todo completed. Completing it again changes nothing, so <see cref="CompletedOn"/> stays the first
     /// completion time and a save afterwards writes nothing: the complete endpoint is safe to retry.
     /// </summary>

@@ -59,5 +59,19 @@ public sealed partial class Todo : IHasPromises<Todo>
                 todo.Title == before.Title && todo.Notes == before.Notes && todo.OrganizationId == before.OrganizationId
                 && todo.IsCompleted == before.IsCompleted && todo.CompletedOn == before.CompletedOn);
         });
+
+        promises.When("a todo is snoozed", (Todo todo, DateTime time) =>
+        {
+            DateOnly today = DateOnly.FromDateTime(time);
+            Todo before = Snapshot(todo);
+            todo.Snooze(today);
+
+            Promise("snoozing a completed todo leaves its due date", !before.IsCompleted || todo.DueDate == before.DueDate);
+            Promise("an open todo is due after today once it's snoozed", before.IsCompleted || todo.DueDate > today);
+            Promise("snoozing a todo that's already due after today leaves its due date", !(before.DueDate > today) || todo.DueDate == before.DueDate);
+            Promise("snoozing a todo changes nothing but its due date",
+                todo.Title == before.Title && todo.Notes == before.Notes && todo.OrganizationId == before.OrganizationId
+                && todo.IsCompleted == before.IsCompleted && todo.CompletedOn == before.CompletedOn);
+        });
     }
 }

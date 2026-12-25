@@ -1,0 +1,111 @@
+# @flow Snooze an overdue todo
+# @as Member
+
+### Write the todo
+# @name writeTheTodo
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "notes": "The big pot too.",
+  "title": "Wash the dishes {{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("title contains Wash the dishes", function () {
+  client.assert(String(response.body.title).indexOf("Wash the dishes") >= 0);
+});
+client.test("notes is The big pot too.", function () {
+  client.assert(response.body.notes === "The big pot too.");
+});
+client.test("dueDate is not set", function () {
+  client.assert(response.body.dueDate == null);
+});
+client.global.set("todoId", response.body.id);
+client.global.set("todoTitle", response.body.title);
+%}
+
+### Make it overdue
+# @name makeItOverdue
+PUT {{host}}/api/v1/todos/{{todoId}}/due-date
+Content-Type: application/json
+
+{
+  "dueDate": "2020-01-01"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("dueDate is 2020-01-01", function () {
+  client.assert(response.body.dueDate === "2020-01-01");
+});
+%}
+
+### Snooze it
+# @name snoozeIt
+POST {{host}}/api/v1/todos/{{todoId}}/snooze
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("dueDate is set", function () {
+  client.assert(response.body.dueDate != null);
+});
+client.test("dueDate is not 2020-01-01", function () {
+  client.assert(response.body.dueDate !== "2020-01-01");
+});
+client.test("completed is false", function () {
+  client.assert(response.body.completed === false);
+});
+client.global.set("snoozedTo", response.body.dueDate);
+%}
+
+### Snooze it once more
+# @name snoozeItOnceMore
+POST {{host}}/api/v1/todos/{{todoId}}/snooze
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("dueDate is {{snoozedTo}}", function () {
+  client.assert(String(response.body.dueDate) === String(client.global.get("snoozedTo")));
+});
+%}
+
+### Read it back
+# @name readItBack
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("title is {{todoTitle}}", function () {
+  client.assert(String(response.body.title) === String(client.global.get("todoTitle")));
+});
+client.test("notes is The big pot too.", function () {
+  client.assert(response.body.notes === "The big pot too.");
+});
+client.test("dueDate is {{snoozedTo}}", function () {
+  client.assert(String(response.body.dueDate) === String(client.global.get("snoozedTo")));
+});
+client.test("completed is false", function () {
+  client.assert(response.body.completed === false);
+});
+%}

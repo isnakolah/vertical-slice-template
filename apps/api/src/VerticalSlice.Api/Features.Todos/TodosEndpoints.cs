@@ -56,6 +56,20 @@ internal static class TodosEndpoints
                 .Produces<TodoViewModel>(StatusCodes.Status200OK)
                 .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
 
+            // POST /api/v1/todos/{id}/snooze, from Routes.Todos.Snooze
+            endpoints.MapPost("/api/v1/todos/{id}/snooze", static async (
+                    [FromServices] IRequestPipeline<TodoSnoozeCommand, Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>> pipeline,
+                    [AsParameters] TodoSnoozeCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("TodoSnoozeCommand")
+                .WithSummary("Snooze a todo")
+                .WithDescription("Puts an open todo in one of the current user's organizations off until tomorrow in UTC and returns it, whether it's overdue, due today or has no dueDate. Snoozing a completed todo, or one that's already due after today, succeeds and changes nothing.")
+                .RequireAuthorization()
+                .AddEndpointFilter<FeatureGateFilter<TodoSnoozeCommand>>()
+                .AddEndpointFilter<IdempotencyFilter<TodoSnoozeCommand>>()
+                .Produces<TodoViewModel>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<TodoViewModel, TodoErrors.NotFound, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+
             // GET api/v1/todos, from Routes.Todos.Collection
             endpoints.MapGet("api/v1/todos", static async (
                     [FromServices] IRequestPipeline<TodoGetListQuery, Outcome<Page<TodoViewModel>, PagingErrors.InvalidCursor, RequestErrors.Invalid>> pipeline,
