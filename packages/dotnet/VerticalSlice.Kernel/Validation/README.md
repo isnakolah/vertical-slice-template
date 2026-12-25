@@ -174,6 +174,7 @@ value ("greater than 0").
 | `Required()` | `T?` structs and objects | is required |
 | `NotEmpty()` | strongly typed IDs, `Guid` | must not be empty |
 | `IsInEnum()` | enums | must be one of the allowed values (JSON and routes accept any number) |
+| `OneOf<TEnum>()` | text | must be one of Active, Inactive, Suspended (the enum's names, case-sensitive; null passes) |
 
 **Collections** (`ComparisonRules.cs`): `NotEmpty()`, `MinCount(n)`, `MaxCount(n)`. For rules on each item, use
 `rules.ForEach`.

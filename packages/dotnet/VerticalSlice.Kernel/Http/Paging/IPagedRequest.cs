@@ -34,7 +34,7 @@ public interface IPagedRequest
 /// </remarks>
 /// <example>
 /// <code>
-/// public void Validate(Rules rules) => Paging.Validate(rules, this);
+/// public void Validate(Rules rules) => rules.Paging(this);
 /// </code>
 /// </example>
 public interface IPagedRequest<TSelf, TRow> : IPagedRequest, IValidatable
@@ -56,17 +56,6 @@ public static class Paging
     /// <summary>Returns the page size to use, between 1 and <see cref="MaxLimit"/>.</summary>
     /// <param name="limit">The limit asked for, or null for <see cref="DefaultLimit"/>.</param>
     public static int LimitOf(int? limit) => Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
-
-    /// <summary>Adds the rules for a list request's limit and sort. Call it from the request's <c>Validate</c>.</summary>
-    /// <param name="rules">The rules to add to.</param>
-    /// <param name="request">The list request, usually <c>this</c>.</param>
-    public static void Validate<TSelf, TRow>(Rules rules, IPagedRequest<TSelf, TRow> request)
-        where TSelf : IPagedRequest<TSelf, TRow>
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        Validate(rules, request.Limit, request.Sort, TSelf.Sorts.Fields);
-    }
 
     /// <summary>
     /// The rules for a list request's paging members: a limit of at least 1, and a sort that's one of
@@ -137,6 +126,23 @@ public static class Paging
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString() ?? "∅",
     };
+}
+
+/// <summary>The paging rules, written as <c>rules.Paging(this)</c>.</summary>
+public static class PagingRules
+{
+    /// <summary>Adds the rules for a list request's limit and sort. Call it from the request's <c>Validate</c>.</summary>
+    /// <param name="rules">The rules to add to.</param>
+    /// <param name="request">The list request, usually <c>this</c>.</param>
+    public static void Paging<TSelf, TRow>(this Rules rules, IPagedRequest<TSelf, TRow> request)
+        where TSelf : IPagedRequest<TSelf, TRow>
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(request);
+
+        // Qualified, because Paging alone is this method.
+        VerticalSlice.Kernel.Paging.Validate(rules, request.Limit, request.Sort, TSelf.Sorts.Fields);
+    }
 }
 
 /// <summary>The order a list is read in: a field and a direction, from <c>sort=-createdAt</c>.</summary>

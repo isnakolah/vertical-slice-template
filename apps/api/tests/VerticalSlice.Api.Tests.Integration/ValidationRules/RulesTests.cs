@@ -105,6 +105,32 @@ public class RulesTests
         errors.ShouldHaveNoErrorFor("tags[0]");
     }
 
+    [Theory(DisplayName = "Validation: OneOf takes an enum's names, and null")]
+    [InlineData(null)]
+    [InlineData("Monday")]
+    public void OneOf_TakesNames(string? day)
+    {
+        Rules rules = new Rules();
+
+        rules.For(day).OneOf<DayOfWeek>();
+
+        rules.Errors.ShouldBeValid();
+    }
+
+    [Theory(DisplayName = "Validation: OneOf refuses anything else, and lists the names")]
+    [InlineData("")]
+    [InlineData("1")]
+    [InlineData("monday")]
+    [InlineData("Someday")]
+    public void OneOf_RefusesOtherText(string? day)
+    {
+        Rules rules = new Rules();
+
+        rules.For(day).OneOf<DayOfWeek>();
+
+        rules.Errors.ShouldHaveError("day", "Day must be one of Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday.");
+    }
+
     [Fact(DisplayName = "Validation: a nested object's fields are keyed under it")]
     public void NestedObject_KeyedUnderIt()
     {

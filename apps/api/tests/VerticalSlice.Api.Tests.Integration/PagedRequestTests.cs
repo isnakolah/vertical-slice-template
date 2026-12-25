@@ -57,9 +57,9 @@ public class PagedRequestTests(
 
         foreach (Type request in ListRequests)
         {
-            // The compiler asks for a Validate, but can't tell whether it calls Paging.Validate.
+            // The compiler asks for a Validate, but can't tell whether it calls rules.Paging.
             CheckWith(request, limit: 0, sort: "-notASort").ByField.Keys.Should()
-                .Contain(["limit", "sort"], because: $"{request.Name}.Validate must call Paging.Validate(rules, this)");
+                .Contain(["limit", "sort"], because: $"{request.Name}.Validate must call rules.Paging(this)");
         }
     }
 

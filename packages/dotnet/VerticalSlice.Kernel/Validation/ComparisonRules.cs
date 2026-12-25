@@ -190,6 +190,26 @@ public static class PresenceRules
         public Field<TEnum?> IsInEnum(string? message = null) =>
             field.Check(field.Value is not { } value || Enum.IsDefined(value), "must be one of the allowed values", message);
     }
+
+    extension(Field<string?> field)
+    {
+        /// <summary>Requires text to be the name of one of an enum's values, when there's text.</summary>
+        /// <typeparam name="TEnum">The enum whose names are allowed.</typeparam>
+        /// <param name="message">The full message to use instead of the default.</param>
+        /// <remarks>Case-sensitive. A number fails, though <c>Enum.TryParse</c> would take it.</remarks>
+        /// <example>
+        /// <code>
+        /// rules.For(Status).OneOf&lt;OrganizationStatus&gt;();
+        ///
+        /// // "status": ["Status must be one of Active, Inactive, Suspended."]
+        /// </code>
+        /// </example>
+        public Field<string?> OneOf<TEnum>(string? message = null)
+            where TEnum : struct, Enum =>
+            field.HasFailed || field.Value is null || Enum.GetNames<TEnum>().Contains(field.Value)
+                ? field
+                : field.Fail($"must be one of {string.Join(", ", Enum.GetNames<TEnum>())}", message);
+    }
 }
 
 /// <summary>Rules for a collection as a whole. For rules on each item, use <c>rules.ForEach</c>.</summary>

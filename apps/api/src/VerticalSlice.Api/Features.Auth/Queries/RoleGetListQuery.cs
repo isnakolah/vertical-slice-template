@@ -42,7 +42,7 @@ public sealed record RoleGetListQuery(
         .AddDefault(role => role.Name)
         .Add(role => role.CreatedAt);
 
-    public void Validate(Rules rules) => Paging.Validate(rules, this);
+    public void Validate(Rules rules) => rules.Paging(this);
 }
 
 public sealed class RoleGetListQueryHandler(

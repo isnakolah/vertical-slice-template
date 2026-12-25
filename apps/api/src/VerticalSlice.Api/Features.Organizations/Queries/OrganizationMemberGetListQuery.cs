@@ -38,7 +38,9 @@ public sealed record OrganizationMemberGetListQuery(
     ) : IPagedRequest<OrganizationMemberGetListQuery, OrganizationUser>, IHasRequestPromises<OrganizationMemberGetListQuery>
 {
     public static void Promises(RequestPromises<OrganizationMemberGetListQuery> it) => it
-        .IsAbout<Organization>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<OrganizationErrors.NotFound>()
+        .IsAbout<Organization>()
+            .SeenBy(Audience.ItsMembers | Audience.SystemAdmins)
+            .OthersGet<OrganizationErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers | Audience.SystemAdmins)
         .Reads();
 
@@ -49,12 +51,8 @@ public sealed record OrganizationMemberGetListQuery(
 
     public void Validate(Rules rules)
     {
-        Paging.Validate(rules, this);
-
-        // By name only: Enum.TryParse would also take a number.
-        rules.For(Status).Must(
-            condition: Status is null || Enum.GetNames<OrganizationUserStatus>().Contains(Status),
-            message: "must be Pending, Active, Inactive or Suspended");
+        rules.Paging(this);
+        rules.For(Status).OneOf<OrganizationUserStatus>();
     }
 }
 

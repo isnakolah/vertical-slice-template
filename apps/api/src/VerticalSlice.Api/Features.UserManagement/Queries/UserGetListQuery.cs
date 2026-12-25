@@ -44,7 +44,7 @@ public sealed record UserGetListQuery(
         .Add(user => user.LastName)
         .Add(user => user.Email);
 
-    public void Validate(Rules rules) => Paging.Validate(rules, this);
+    public void Validate(Rules rules) => rules.Paging(this);
 }
 
 public sealed class UserGetListQueryHandler(

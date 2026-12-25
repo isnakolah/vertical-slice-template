@@ -47,13 +47,13 @@ public sealed record TodoGetListQuery(
         .AddDefaultDescending(todo => todo.CreatedAt)
         .Add(todo => todo.Title);
 
-    public void Validate(Rules rules) => Paging.Validate(rules, this);
+    public void Validate(Rules rules) => rules.Paging(this);
 }
 
 public sealed class TodoGetListQueryHandler(
         IApplicationDbContext dbContext,
-        ICursorCodec cursors,
-        IDateTimeService dateTime
+        IDateTimeService dateTime,
+        ICursorCodec cursors
     ) : IRequestHandler<TodoGetListQuery, TodoGetListOutcome>
 {
     public async Task<TodoGetListOutcome> HandleAsync(TodoGetListQuery request, CancellationToken cancellationToken)

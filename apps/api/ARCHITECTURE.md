@@ -167,7 +167,7 @@ public sealed record TodoGetListQuery(
         .AddDefaultDescending(todo => todo.CreatedAt)
         .Add(todo => todo.Title);
 
-    public void Validate(Rules rules) => Paging.Validate(rules, this);
+    public void Validate(Rules rules) => rules.Paging(this);
 }
 
 // In the handler:
@@ -195,7 +195,7 @@ return page.ToPage(todos, todo => todo.Id);
 
 Offer only sorts the database can do cheaply: a computed member such as `UpdatedAt`, or one read through a subquery such as a user's `Role`, can't use a plain index.
 
-`Validate` is required: a list request without one doesn't compile. `Paging.Validate(rules, this)` makes a `limit` below 1, or a `sort` that isn't in `Sorts`, a 400 before the handler runs. Rules for the request's own filters go after it, as in `OrganizationMemberGetListQuery`. A test checks that every list makes the call.
+`Validate` is required: a list request without one doesn't compile. `rules.Paging(this)` makes a `limit` below 1, or a `sort` that isn't in `Sorts`, a 400 before the handler runs. Rules for the request's own filters go after it, as in `OrganizationMemberGetListQuery`. A test checks that every list makes the call.
 
 The rest follows from `Sorts`:
 

@@ -44,7 +44,7 @@ public sealed record FeatureGetListQuery(
         .Add(feature => feature.Group)
         .Add(feature => feature.UpdatedAt);
 
-    public void Validate(Rules rules) => Paging.Validate(rules, this);
+    public void Validate(Rules rules) => rules.Paging(this);
 }
 
 public sealed class FeatureGetListQueryHandler(
