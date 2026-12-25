@@ -31,7 +31,9 @@ public sealed record TodoSetDueDateCommand(
     ) : IValidatable, IHasRequestPromises<TodoSetDueDateCommand>
 {
     public static void Promises(RequestPromises<TodoSetDueDateCommand> it) => it
-        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsAbout<Todo>()
+            .SeenBy(Audience.ItsMembers)
+            .OthersGet<TodoErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers)
         .Decides((todo, request, caller) => todo.SetDueDate(request.Todo.DueDate));
 

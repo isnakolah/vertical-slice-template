@@ -1,0 +1,138 @@
+# @flow Give a todo a due date
+# @as Member
+
+### Write the todo
+# @name writeTheTodo
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{
+  "title": "Pay the rent"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("title is Pay the rent", function () {
+  client.assert(response.body.title === "Pay the rent");
+});
+client.test("dueDate is not set", function () {
+  client.assert(response.body.dueDate == null);
+});
+client.global.set("firstEtag", response.headers.valueOf("ETag"));
+client.global.set("todoId", response.body.id);
+%}
+
+### Make it due in the past
+# @name makeItDueInThePast
+PUT {{host}}/api/v1/todos/{{todoId}}/due-date
+Content-Type: application/json
+
+{
+  "dueDate": "2020-01-01"
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("dueDate is 2020-01-01", function () {
+  client.assert(response.body.dueDate === "2020-01-01");
+});
+%}
+
+### Find it among the overdue ones
+# @name findItAmongTheOverdueOnes
+GET {{host}}/api/v1/todos?overdue=true
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("one of data has id {{todoId}}", function () {
+  client.assert(Object.values(response.body.data).flat().map((x) => x.id).map(String).includes(String(client.global.get("todoId"))));
+});
+%}
+
+### Move it from the old version
+# @name moveItFromTheOldVersion
+PUT {{host}}/api/v1/todos/{{todoId}}/due-date
+Content-Type: application/json
+If-Match: {{firstEtag}}
+
+{
+  "dueDate": "2099-12-31"
+}
+
+> {%
+client.test("Status is 412", function () {
+  client.assert(response.status === 412);
+});
+client.test("code is request.precondition_failed", function () {
+  client.assert(response.body.code === "request.precondition_failed");
+});
+%}
+
+### Send no date
+# @name sendNoDate
+PUT {{host}}/api/v1/todos/{{todoId}}/due-date
+Content-Type: application/json
+
+{}
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.malformed", function () {
+  client.assert(response.body.code === "request.malformed");
+});
+%}
+
+### Read it back with its date
+# @name readItBackWithItsDate
+GET {{host}}/api/v1/todos/{{todoId}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("dueDate is 2020-01-01", function () {
+  client.assert(response.body.dueDate === "2020-01-01");
+});
+%}
+
+### Clear the date
+# @name clearTheDate
+PUT {{host}}/api/v1/todos/{{todoId}}/due-date
+Content-Type: application/json
+
+{
+  "dueDate": null
+}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("id is {{todoId}}", function () {
+  client.assert(String(response.body.id) === String(client.global.get("todoId")));
+});
+client.test("dueDate is not set", function () {
+  client.assert(response.body.dueDate == null);
+});
+%}
+
+### See that it's no longer overdue
+# @name seeThatItSNoLongerOverdue
+GET {{host}}/api/v1/todos?overdue=true
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("none of data has id {{todoId}}", function () {
+  client.assert(!Object.values(response.body.data).flat().map((x) => x.id).map(String).includes(String(client.global.get("todoId"))));
+});
+%}

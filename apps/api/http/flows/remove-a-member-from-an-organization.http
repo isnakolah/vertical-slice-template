@@ -1,0 +1,155 @@
+# @flow Remove a member from an organization
+# @as Member
+
+### Create the organization
+# @name createTheOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+
+{
+  "addresses": [
+    {
+      "city": "Springfield",
+      "country": "US",
+      "postalCode": "62701",
+      "primary": true,
+      "state": "IL",
+      "street": "1 Main Street",
+      "type": "Office"
+    }
+  ],
+  "name": "Leavers Ltd",
+  "slug": "leavers-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Leavers Ltd", function () {
+  client.assert(response.body.name === "Leavers Ltd");
+});
+client.test("slug contains leavers-", function () {
+  client.assert(String(response.body.slug).indexOf("leavers-") >= 0);
+});
+client.global.set("organizationId", response.body.id);
+client.global.set("slug", response.body.slug);
+%}
+
+### Add the member
+# @name addTheMember
+POST {{host}}/api/v1/organizations/{{organizationId}}/members
+Content-Type: application/json
+
+{
+  "newUser": {
+    "email": "grace@{{slug}}.example",
+    "firstName": "Grace",
+    "lastName": "Leaver",
+    "password": "Correct-Horse-7",
+    "phoneNumber": "+3{{$timestamp}}{{$randomInt}}"
+  },
+  "organizationEmail": "grace@{{slug}}.example",
+  "organizationPhone": "+2{{$timestamp}}{{$randomInt}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("firstName is Grace", function () {
+  client.assert(response.body.firstName === "Grace");
+});
+client.test("lastName is Leaver", function () {
+  client.assert(response.body.lastName === "Leaver");
+});
+client.test("organizationId is {{organizationId}}", function () {
+  client.assert(String(response.body.organizationId) === String(client.global.get("organizationId")));
+});
+client.test("organizationEmail contains grace@leavers-", function () {
+  client.assert(String(response.body.organizationEmail).indexOf("grace@leavers-") >= 0);
+});
+client.test("organizationPhone contains +2", function () {
+  client.assert(String(response.body.organizationPhone).indexOf("+2") >= 0);
+});
+client.test("body.status is Pending", function () {
+  client.assert(response.body.status === "Pending");
+});
+client.global.set("leaverId", response.body.userId);
+client.global.set("memberId", response.body.id);
+%}
+
+### Remove them
+# @name removeThem
+DELETE {{host}}/api/v1/organizations/{{organizationId}}/members/{{memberId}}
+
+> {%
+client.test("Status is 204", function () {
+  client.assert(response.status === 204);
+});
+%}
+
+### See that they're gone
+# @name seeThatTheyReGone
+GET {{host}}/api/v1/organizations/{{organizationId}}/members
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 1", function () {
+  client.assert(response.body.data.length === 1);
+});
+client.test("none of data has userId {{leaverId}}", function () {
+  client.assert(!Object.values(response.body.data).flat().map((x) => x.userId).map(String).includes(String(client.global.get("leaverId"))));
+});
+client.test("none of data has id {{memberId}}", function () {
+  client.assert(!Object.values(response.body.data).flat().map((x) => x.id).map(String).includes(String(client.global.get("memberId"))));
+});
+client.global.set("adminMemberId", response.body.data[0].id);
+%}
+
+### Remove them again
+# @name removeThemAgain
+DELETE {{host}}/api/v1/organizations/{{organizationId}}/members/{{memberId}}
+
+> {%
+client.test("Status is 404", function () {
+  client.assert(response.status === 404);
+});
+client.test("code is organization.member_not_found", function () {
+  client.assert(response.body.code === "organization.member_not_found");
+});
+%}
+
+### Remove yourself, the last admin
+# @name removeYourselfTheLastAdmin
+DELETE {{host}}/api/v1/organizations/{{organizationId}}/members/{{adminMemberId}}
+
+> {%
+client.test("Status is 409", function () {
+  client.assert(response.status === 409);
+});
+client.test("code is organization.last_admin", function () {
+  client.assert(response.body.code === "organization.last_admin");
+});
+%}
+
+### See that you're still a member
+# @name seeThatYouReStillAMember
+GET {{host}}/api/v1/organizations/{{organizationId}}/members
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 1", function () {
+  client.assert(response.body.data.length === 1);
+});
+client.test("one of data has id {{adminMemberId}}", function () {
+  client.assert(Object.values(response.body.data).flat().map((x) => x.id).map(String).includes(String(client.global.get("adminMemberId"))));
+});
+client.test("data[0].status is Active", function () {
+  client.assert(response.body.data[0].status === "Active");
+});
+%}

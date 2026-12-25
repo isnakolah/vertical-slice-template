@@ -1,0 +1,124 @@
+# @flow Browse the roles
+# @as System admin
+
+### Create a role
+# @name createARole
+POST {{host}}/api/v1/roles
+Content-Type: application/json
+
+{
+  "description": "Keeps the records.",
+  "name": "Archivist-{{$uuid}}"
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name contains Archivist-", function () {
+  client.assert(String(response.body.name).indexOf("Archivist-") >= 0);
+});
+client.test("description is Keeps the records.", function () {
+  client.assert(response.body.description === "Keeps the records.");
+});
+client.global.set("roleId", response.body.id);
+client.global.set("roleName", response.body.name);
+%}
+
+### Find it by its name
+# @name findItByItsName
+GET {{host}}/api/v1/roles?q={{roleName}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 1", function () {
+  client.assert(response.body.data.length === 1);
+});
+client.test("data[0].id is {{roleId}}", function () {
+  client.assert(String(response.body.data[0].id) === String(client.global.get("roleId")));
+});
+client.test("data[0].name is {{roleName}}", function () {
+  client.assert(String(response.body.data[0].name) === String(client.global.get("roleName")));
+});
+client.test("data[0].description is Keeps the records.", function () {
+  client.assert(response.body.data[0].description === "Keeps the records.");
+});
+%}
+
+### Find the newest active role
+# @name findTheNewestActiveRole
+GET {{host}}/api/v1/roles?active=true&sort=-createdAt&limit=1
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 1", function () {
+  client.assert(response.body.data.length === 1);
+});
+client.test("data[0].id is {{roleId}}", function () {
+  client.assert(String(response.body.data[0].id) === String(client.global.get("roleId")));
+});
+client.test("data[0].active is true", function () {
+  client.assert(response.body.data[0].active === true);
+});
+%}
+
+### Look for it among the inactive ones
+# @name lookForItAmongTheInactiveOnes
+GET {{host}}/api/v1/roles?active=false&q={{roleName}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 0", function () {
+  client.assert(response.body.data.length === 0);
+});
+%}
+
+### Look for it without being an admin
+# @name lookForItWithoutBeingAnAdmin
+# @as Member
+GET {{host}}/api/v1/roles?q={{roleName}}
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+client.test("data has 0", function () {
+  client.assert(response.body.data.length === 0);
+});
+%}
+
+### Sort by something unknown
+# @name sortBySomethingUnknown
+GET {{host}}/api/v1/roles?sort=color
+
+> {%
+client.test("Status is 400", function () {
+  client.assert(response.status === 400);
+});
+client.test("code is request.invalid", function () {
+  client.assert(response.body.code === "request.invalid");
+});
+client.test("errors.sort is set", function () {
+  client.assert(response.body.errors.sort != null);
+});
+%}
+
+### List them signed out
+# @name listThemSignedOut
+# @as none
+GET {{host}}/api/v1/roles
+
+> {%
+client.test("Status is 401", function () {
+  client.assert(response.status === 401);
+});
+client.test("code is request.unauthenticated", function () {
+  client.assert(response.body.code === "request.unauthenticated");
+});
+%}
