@@ -1,6 +1,5 @@
 // Written from apps/api/http/flows/see-which-features-are-on.http. Edit it and it stops following the flow. (3f9c8a46)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;

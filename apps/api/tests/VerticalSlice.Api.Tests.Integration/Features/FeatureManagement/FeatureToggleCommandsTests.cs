@@ -4,7 +4,6 @@ using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.FeatureManagement.Enums;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
-using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 

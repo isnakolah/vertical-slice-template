@@ -1,9 +1,7 @@
 // Written from apps/api/http/flows/find-people-you-work-with.http. Edit it and it stops following the flow. (1d3657e6)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;

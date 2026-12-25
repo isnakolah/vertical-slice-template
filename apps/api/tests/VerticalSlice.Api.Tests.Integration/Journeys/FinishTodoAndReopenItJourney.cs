@@ -1,12 +1,9 @@
 // Written from apps/api/http/flows/finish-a-todo-and-reopen-it.http. Edit it and it stops following the flow. (53ccd0c7)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.Todos.ViewModels;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
-using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;
 

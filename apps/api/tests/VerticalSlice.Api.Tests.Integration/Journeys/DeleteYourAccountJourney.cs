@@ -1,9 +1,7 @@
 // Written from apps/api/http/flows/delete-your-account.http. Edit it and it stops following the flow. (88ce4866)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Organizations.ViewModels;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 

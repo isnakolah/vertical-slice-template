@@ -1,6 +1,5 @@
 // Written from apps/api/http/flows/remove-a-member-from-an-organization.http. Edit it and it stops following the flow. (633c1327)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;

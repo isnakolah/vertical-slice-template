@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.UserManagement.Entities;
-using Microsoft.AspNetCore.Http;
 
 namespace VerticalSlice.Api.Tests.Integration;
 

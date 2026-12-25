@@ -1,10 +1,8 @@
 // Written from apps/api/http/flows/turn-a-permission-off-and-on.http. Edit it and it stops following the flow. (8493c215)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
-using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;
 

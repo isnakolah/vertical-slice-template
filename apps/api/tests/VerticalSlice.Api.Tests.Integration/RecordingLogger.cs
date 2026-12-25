@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace VerticalSlice.Api.Tests.Integration;
 
 /// <summary>Keeps what was logged, for tests that check it.</summary>

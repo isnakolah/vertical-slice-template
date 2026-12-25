@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VerticalSlice.Api.Features.UserManagement;
 using VerticalSlice.Api.Features.UserManagement.Entities;

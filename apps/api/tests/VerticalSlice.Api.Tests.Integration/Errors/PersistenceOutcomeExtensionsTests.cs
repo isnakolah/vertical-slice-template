@@ -1,6 +1,5 @@
 using System.Reflection;
 using EntityFramework.Exceptions.Common;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;

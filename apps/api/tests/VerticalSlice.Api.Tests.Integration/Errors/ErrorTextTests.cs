@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace VerticalSlice.Api.Tests.Integration.Errors;
 
 /// <summary>

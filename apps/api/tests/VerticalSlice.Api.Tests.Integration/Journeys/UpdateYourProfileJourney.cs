@@ -1,6 +1,5 @@
 // Written from apps/api/http/flows/update-your-profile.http. Edit it and it stops following the flow. (697ca049)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;

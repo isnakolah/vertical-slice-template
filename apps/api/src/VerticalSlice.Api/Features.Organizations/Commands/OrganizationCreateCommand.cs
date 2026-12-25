@@ -1,7 +1,6 @@
 using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using VerticalSlice.Api.Features.Organizations.Enums;
-using VerticalSlice.Api.Features.Organizations.Queries;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

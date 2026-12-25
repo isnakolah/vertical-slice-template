@@ -1,8 +1,6 @@
 // Written from apps/api/http/flows/check-that-the-api-is-up.http. Edit it and it stops following the flow. (d38f6114)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using VerticalSlice.Api.Features.Auth.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;
 

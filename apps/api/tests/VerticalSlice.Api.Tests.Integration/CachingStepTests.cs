@@ -2,7 +2,6 @@ using VerticalSlice.Api.Features.Todos;
 using VerticalSlice.Api.Features.Todos.Entities;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace VerticalSlice.Api.Tests.Integration;

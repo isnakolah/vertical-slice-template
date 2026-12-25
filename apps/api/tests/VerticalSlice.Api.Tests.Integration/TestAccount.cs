@@ -2,8 +2,6 @@ using System.Net;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
-using VerticalSlice.Api.Features.UserManagement.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Tests.Integration;
 

@@ -1,5 +1,3 @@
-using VerticalSlice.Api.Features.FeatureManagement.Services;
-
 namespace VerticalSlice.Api;
 
 /// <summary>Raises the system's cache version when an <see cref="InvalidateSystemWideCacheEvent"/> is published.</summary>

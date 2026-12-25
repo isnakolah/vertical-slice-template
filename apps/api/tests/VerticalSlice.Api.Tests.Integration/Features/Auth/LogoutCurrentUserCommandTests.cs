@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
 
 namespace VerticalSlice.Api.Tests.Integration.Features.Auth;

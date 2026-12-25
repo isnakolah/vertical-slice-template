@@ -3,7 +3,6 @@ using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.FeatureManagement.Services;
 using VerticalSlice.Api.Features.FeatureManagement.ViewModels;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace VerticalSlice.Api.Features.FeatureManagement.Commands;
 

@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using Microsoft.AspNetCore.Mvc;
-using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Features.Auth.Commands;
 

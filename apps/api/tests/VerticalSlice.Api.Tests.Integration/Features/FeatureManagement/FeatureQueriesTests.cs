@@ -1,4 +1,3 @@
-using VerticalSlice.Api.Features.UserManagement;
 using System.Net;
 using System.Text.Json;
 using VerticalSlice.Api.Features.UserManagement.Entities;

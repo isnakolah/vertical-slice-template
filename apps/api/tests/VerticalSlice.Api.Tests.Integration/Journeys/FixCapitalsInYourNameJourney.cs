@@ -1,6 +1,5 @@
 // Written from apps/api/http/flows/fix-the-capitals-in-your-name.http. Edit it and it stops following the flow. (49811113)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;

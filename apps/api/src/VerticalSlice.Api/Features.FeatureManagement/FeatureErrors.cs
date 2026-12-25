@@ -1,5 +1,4 @@
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
-using VerticalSlice.Api.Features.UserManagement.Entities;
 
 namespace VerticalSlice.Api.Features.FeatureManagement;
 

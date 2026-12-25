@@ -1,10 +1,8 @@
 // Written from apps/api/http/flows/set-up-an-organization.http. Edit it and it stops following the flow. (c68e77c0)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;

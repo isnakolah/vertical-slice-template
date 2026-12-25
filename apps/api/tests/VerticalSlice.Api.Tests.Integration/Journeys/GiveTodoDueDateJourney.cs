@@ -1,13 +1,10 @@
 // Written from apps/api/http/flows/give-a-todo-a-due-date.http. Edit it and it stops following the flow. (036a970b)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Todos.DTOs;
 using VerticalSlice.Api.Features.Todos.ViewModels;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
-using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;
 

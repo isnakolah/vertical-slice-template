@@ -1,11 +1,9 @@
 // Written from apps/api/http/flows/give-a-member-permissions-through-a-role.http. Edit it and it stops following the flow. (bab28abd)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.Organizations.ViewModels;
-using VerticalSlice.Api.Features.UserManagement.DTOs;
 using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;

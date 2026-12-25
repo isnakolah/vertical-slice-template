@@ -1,6 +1,5 @@
 // Written from apps/api/http/flows/try-an-admin-s-work-without-being-one.http. Edit it and it stops following the flow. (f51855ea)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.DTOs;

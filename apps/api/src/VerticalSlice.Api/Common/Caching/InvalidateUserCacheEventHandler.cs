@@ -1,5 +1,3 @@
-using VerticalSlice.Api.Features.FeatureManagement.Services;
-
 namespace VerticalSlice.Api;
 
 /// <summary>Raises the user's cache version when an <see cref="InvalidateUserCacheEvent"/> is published.</summary>

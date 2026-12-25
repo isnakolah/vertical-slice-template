@@ -1,7 +1,6 @@
 using VerticalSlice.Api.Features.Auth;
 using VerticalSlice.Api.Features.FeatureManagement.Entities;
 using VerticalSlice.Api.Features.Organizations.Entities;
-using VerticalSlice.Api.Features.Organizations.Enums;
 using VerticalSlice.Api.Features.UserManagement.Entities;
 using FeatureEntity = VerticalSlice.Api.Features.FeatureManagement.Entities.Feature;
 

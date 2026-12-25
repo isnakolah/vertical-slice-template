@@ -1,10 +1,8 @@
 // Written from apps/api/http/flows/create-a-role.http. Edit it and it stops following the flow. (946917eb)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
 using VerticalSlice.Api.Features.UserManagement.DTOs;
-using VerticalSlice.Api.Features.UserManagement.ViewModels;
 
 namespace VerticalSlice.Api.Tests.Integration.Journeys;
 

@@ -1,6 +1,5 @@
 using System.Net;
 using VerticalSlice.Api.Features.Auth.DTOs;
-using VerticalSlice.Api.Features.Organizations.DTOs;
 
 using VerticalSlice.Api.Features.Organizations.ViewModels;
 namespace VerticalSlice.Api.Tests.Integration.Features.Organizations.Queries;

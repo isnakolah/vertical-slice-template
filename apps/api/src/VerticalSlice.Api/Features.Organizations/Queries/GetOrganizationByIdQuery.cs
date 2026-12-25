@@ -1,4 +1,3 @@
-using VerticalSlice.Api.Features.Organizations.DTOs;
 using VerticalSlice.Api.Features.Organizations.Entities;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,7 +21,9 @@ public sealed record GetOrganizationByIdQuery(
     ) : IValidatable, IHasRequestPromises<GetOrganizationByIdQuery>
 {
     public static void Promises(RequestPromises<GetOrganizationByIdQuery> it) => it
-        .IsAbout<Organization>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<OrganizationErrors.NotFound>()
+        .IsAbout<Organization>()
+            .SeenBy(Audience.ItsMembers | Audience.SystemAdmins)
+            .OthersGet<OrganizationErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers | Audience.SystemAdmins)
         .Reads();
 

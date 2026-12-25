@@ -1,6 +1,5 @@
 // Written from apps/api/http/flows/try-to-change-someone-else-s-profile.http. Edit it and it stops following the flow. (2bb6b002)
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using VerticalSlice.Api.Features.Auth.DTOs;
