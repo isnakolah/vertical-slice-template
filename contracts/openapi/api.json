@@ -19409,6 +19409,891 @@
         ]
       }
     },
+    "/api/v1/organizations/{organizationId}/rescue-plan": {
+      "post": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Rescue an organization's overdue todos",
+        "description": "Gives overdue todos new due dates over the coming working days, without overloading any member or the organization, and returns the plan. Preview it first, then send its fingerprint back to save exactly that plan: if the todos changed in between, nothing is saved and the answer is a 409. It saves every move or none. Todos with no room keep their date. Needs an admin of the organization, or a system admin: another member gets a 403, and anyone else a 404.",
+        "operationId": "OrganizationRescuePlanCommand",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "description": "The organization's ID, as the API sent it.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrganizationId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. A unique value, such as a UUID, that makes the request safe to retry: a retry with the same key and body within 24 hours gets the first response back, with Idempotent-Replayed: true, and changes nothing. 1 to 255 characters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescuePlanRequestDTO"
+              },
+              "example": {
+                "preview": true,
+                "memberPerDay": 5,
+                "organizationPerDay": 50,
+                "workingDays": 10,
+                "limit": 200
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "\"true\" when this response is a replay of the first one sent for the request's Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RescuePlan"
+                },
+                "example": {
+                  "preview": true,
+                  "movedCount": 12,
+                  "waitingCount": 0,
+                  "noRoomCount": 3,
+                  "days": [
+                    {
+                      "movedCount": 4,
+                      "totalCount": 9
+                    }
+                  ],
+                  "members": [
+                    {
+                      "userId": "ndOMmvVmA2z",
+                      "firstName": "Ada",
+                      "lastName": "Lovelace",
+                      "movedCount": 4,
+                      "leftCount": 1
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RequestErrors.Invalid, RequestErrors.Malformed, IdempotencyErrors.KeyInvalid",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        400
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.invalid",
+                        "request.malformed",
+                        "idempotency.key_invalid"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Each field at fault, by its JSON name, with what's wrong with it."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.invalid": {
+                    "summary": "The request is invalid",
+                    "value": {
+                      "type": "/problems/request.invalid",
+                      "title": "The request is invalid",
+                      "status": 400,
+                      "detail": "1 field is invalid. Correct it and resend the request.",
+                      "errors": {
+                        "name": [
+                          "Name is the field at fault, and this says what's wrong with it."
+                        ]
+                      },
+                      "code": "request.invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "request.malformed": {
+                    "summary": "The request couldn't be read",
+                    "value": {
+                      "type": "/problems/request.malformed",
+                      "title": "The request couldn't be read",
+                      "status": 400,
+                      "detail": "'id' isn't in the expected format. Check it against the API's OpenAPI document.",
+                      "errors": {
+                        "id": [
+                          "'id' isn't in the expected format. Check it against the API's OpenAPI document."
+                        ]
+                      },
+                      "code": "request.malformed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "idempotency.key_invalid": {
+                    "summary": "The Idempotency-Key is invalid",
+                    "value": {
+                      "type": "/problems/idempotency.key_invalid",
+                      "title": "The Idempotency-Key is invalid",
+                      "status": 400,
+                      "detail": "Idempotency-Key must be 1 to 255 characters. Send a new UUID for each new request.",
+                      "errors": {
+                        "Idempotency-Key": [
+                          "Idempotency-Key must be 1 to 255 characters. Send a new UUID for each new request."
+                        ]
+                      },
+                      "code": "idempotency.key_invalid",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RequestErrors.Unauthenticated",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        401
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.unauthenticated"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.unauthenticated": {
+                    "summary": "Authentication required",
+                    "value": {
+                      "type": "/problems/request.unauthenticated",
+                      "title": "Authentication required",
+                      "status": 401,
+                      "detail": "The access token is missing, expired or invalid. Sign in or refresh it, and send it as Authorization: Bearer <token>.",
+                      "code": "request.unauthenticated",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RequestErrors.Forbidden, FeatureErrors.Disabled",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        403
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.forbidden",
+                        "feature.disabled"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.forbidden": {
+                    "summary": "Permission denied",
+                    "value": {
+                      "type": "/problems/request.forbidden",
+                      "title": "Permission denied",
+                      "status": 403,
+                      "detail": "Your account doesn't have permission to do this. Ask an admin to do it, or to give you the role it needs.",
+                      "code": "request.forbidden",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "feature.disabled": {
+                    "summary": "Feature not enabled",
+                    "value": {
+                      "type": "/problems/feature.disabled",
+                      "title": "Feature not enabled",
+                      "status": 403,
+                      "detail": "The feature 'todos.create' isn't enabled for you or your organization. Ask an admin of your organization to enable it.",
+                      "code": "feature.disabled",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OrganizationErrors.NotFound",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        404
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "organization.not_found"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "organization.not_found": {
+                    "summary": "Organization not found",
+                    "value": {
+                      "type": "/problems/organization.not_found",
+                      "title": "Organization not found",
+                      "status": 404,
+                      "detail": "No organization with id 'ndOMmvVmA2z' exists among the ones you're a member of.",
+                      "code": "organization.not_found",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "OrganizationErrors.RescuePlanOutdated, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, IdempotencyErrors.InProgress",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        409
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "organization.rescue_plan_outdated",
+                        "persistence.duplicate",
+                        "persistence.reference_missing",
+                        "persistence.changed",
+                        "idempotency.in_progress"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    },
+                    "errors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Each field at fault, by its JSON name, with what's wrong with it."
+                    }
+                  }
+                },
+                "examples": {
+                  "organization.rescue_plan_outdated": {
+                    "summary": "The rescue plan is out of date",
+                    "value": {
+                      "type": "/problems/organization.rescue_plan_outdated",
+                      "title": "The rescue plan is out of date",
+                      "status": 409,
+                      "detail": "The todos of organization 'ndOMmvVmA2z' changed since the plan was previewed, so nothing was saved. Preview it again.",
+                      "code": "organization.rescue_plan_outdated",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.duplicate": {
+                    "summary": "A value is already in use",
+                    "value": {
+                      "type": "/problems/persistence.duplicate",
+                      "title": "A value is already in use",
+                      "status": 409,
+                      "detail": "1 field is already in use. Change it and resend the request.",
+                      "errors": {
+                        "name": [
+                          "Name is already in use."
+                        ]
+                      },
+                      "code": "persistence.duplicate",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.reference_missing": {
+                    "summary": "The request refers to something that doesn't exist",
+                    "value": {
+                      "type": "/problems/persistence.reference_missing",
+                      "title": "The request refers to something that doesn't exist",
+                      "status": 409,
+                      "detail": "Something the request refers to doesn't exist or was just deleted. Check the ids in it, then resend the request.",
+                      "code": "persistence.reference_missing",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "persistence.changed": {
+                    "summary": "The data was changed by someone else",
+                    "value": {
+                      "type": "/problems/persistence.changed",
+                      "title": "The data was changed by someone else",
+                      "status": 409,
+                      "detail": "The data was changed or deleted while this request ran, so nothing was saved. Read it again and reapply your change.",
+                      "code": "persistence.changed",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  },
+                  "idempotency.in_progress": {
+                    "summary": "The first request is still being processed",
+                    "value": {
+                      "type": "/problems/idempotency.in_progress",
+                      "title": "The first request is still being processed",
+                      "status": 409,
+                      "detail": "A request with this Idempotency-Key hasn't finished yet. Wait a moment, then resend it with the same key to get its response.",
+                      "code": "idempotency.in_progress",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "RequestErrors.UnsupportedMediaType",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        415
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "request.unsupported_media_type"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "request.unsupported_media_type": {
+                    "summary": "Unsupported content type",
+                    "value": {
+                      "type": "/problems/request.unsupported_media_type",
+                      "title": "Unsupported content type",
+                      "status": 415,
+                      "detail": "This endpoint reads application/json. Send the body in that format, with Content-Type: application/json.",
+                      "code": "request.unsupported_media_type",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "IdempotencyErrors.KeyReused",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        422
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "idempotency.key_reused"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "idempotency.key_reused": {
+                    "summary": "The Idempotency-Key was already used",
+                    "value": {
+                      "type": "/problems/idempotency.key_reused",
+                      "title": "The Idempotency-Key was already used",
+                      "status": 422,
+                      "detail": "This Idempotency-Key was used for a different request. Send a new key for a new request, or the original body to replay its response.",
+                      "code": "idempotency.key_reused",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "PersistenceErrors.SaveFailed, ServerErrors.Unexpected",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        500
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "server.error"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "server.error": {
+                    "summary": "Something went wrong on the server",
+                    "value": {
+                      "type": "/problems/server.error",
+                      "title": "Something went wrong on the server",
+                      "status": 500,
+                      "detail": "The request couldn't be completed. Try again later; if it keeps happening, report it with this response's traceId.",
+                      "code": "server.error",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CacheErrors.Unavailable",
+            "headers": {
+              "Request-Id": {
+                "description": "The request's ID (its trace ID). The same as a problem's traceId: quote it when reporting a problem.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "description": "A URI for the error, `{base}/problems/{code}`: a page about it when the base is configured."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "What kind of error this is, for people. The same every time; branch on code instead."
+                    },
+                    "status": {
+                      "enum": [
+                        503
+                      ],
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "description": "What went wrong this time and how to fix it, for people."
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "enum": [
+                        "cache.unavailable"
+                      ],
+                      "type": "string",
+                      "description": "Which error this is; stable, for clients to branch on."
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "description": "The request's ID, the same as the Request-Id header: quote it when reporting a problem."
+                    }
+                  }
+                },
+                "examples": {
+                  "cache.unavailable": {
+                    "summary": "A service this request needs isn't available",
+                    "value": {
+                      "type": "/problems/cache.unavailable",
+                      "title": "A service this request needs isn't available",
+                      "status": 503,
+                      "detail": "A service this request needs didn't answer, so nothing was done. Retry after the time in Retry-After.",
+                      "code": "cache.unavailable",
+                      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/workload": {
       "get": {
         "tags": [
@@ -33468,6 +34353,140 @@
         "properties": {
           "refreshToken": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RescueDay": {
+        "required": [
+          "date",
+          "movedCount",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "movedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RescuePlan": {
+        "required": [
+          "preview",
+          "fingerprint",
+          "movedCount",
+          "waitingCount",
+          "noRoomCount",
+          "days",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "preview": {
+            "type": "boolean"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "movedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waitingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noRoomCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RescueDay"
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RescuedMember"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RescuePlanRequestDTO": {
+        "required": [
+          "preview"
+        ],
+        "type": "object",
+        "properties": {
+          "preview": {
+            "type": "boolean"
+          },
+          "memberPerDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "organizationPerDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "workingDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fingerprint": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RescuedMember": {
+        "required": [
+          "userId",
+          "firstName",
+          "lastName",
+          "movedCount",
+          "leftCount"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "movedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leftCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date"
           }
         },
         "additionalProperties": false

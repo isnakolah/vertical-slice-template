@@ -38,6 +38,7 @@ POST /api/v1/organizations OrganizationCreateCommand
 POST /api/v1/organizations/{id}/activate OrganizationActivateCommand
 POST /api/v1/organizations/{id}/suspend OrganizationSuspendCommand
 POST /api/v1/organizations/{organizationId}/members OrganizationUserCreateCommand
+POST /api/v1/organizations/{organizationId}/rescue-plan OrganizationRescuePlanCommand
 POST /api/v1/permissions PermissionCreateCommand
 POST /api/v1/permissions/{id}/activate PermissionActivateCommand
 POST /api/v1/permissions/{id}/deactivate PermissionDeactivateCommand

@@ -145,6 +145,21 @@ internal static class OrganizationsEndpoints
                 .RequireAuthorization()
                 .ProducesErrors<Outcome<Done, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.MemberNotFound, OrganizationErrors.LastAdmin, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed));
 
+            // POST api/v1/organizations/{organizationId}/rescue-plan, from Routes.Organizations.RescuePlan
+            endpoints.MapPost("api/v1/organizations/{organizationId}/rescue-plan", static async (
+                    [FromServices] IRequestPipeline<OrganizationRescuePlanCommand, Outcome<RescuePlan, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RescuePlanOutdated, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] OrganizationRescuePlanCommand request) =>
+                    (await pipeline.SendAsync(request, CancellationToken.None)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("OrganizationRescuePlanCommand")
+                .WithSummary("Rescue an organization's overdue todos")
+                .WithDescription("Gives overdue todos new due dates over the coming working days, without overloading any member or the organization, and returns the plan. Preview it first, then send its fingerprint back to save exactly that plan: if the todos changed in between, nothing is saved and the answer is a 409. It saves every move or none. Todos with no room keep their date. Needs an admin of the organization, or a system admin: another member gets a 403, and anyone else a 404.")
+                .RequireAuthorization()
+                .AddEndpointFilter<ValidationFilter<OrganizationRescuePlanCommand>>()
+                .AddEndpointFilter<FeatureGateFilter<OrganizationRescuePlanCommand>>()
+                .AddEndpointFilter<IdempotencyFilter<OrganizationRescuePlanCommand>>()
+                .Produces<RescuePlan>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<RescuePlan, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.RescuePlanOutdated, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.UnsupportedMediaType), typeof(FeatureErrors.Disabled), typeof(IdempotencyErrors.KeyInvalid), typeof(IdempotencyErrors.InProgress), typeof(IdempotencyErrors.KeyReused), typeof(CacheErrors.Unavailable));
+
             // GET api/v1/organizations/{organizationId}/workload, from Routes.Organizations.Workload
             endpoints.MapGet("api/v1/organizations/{organizationId}/workload", static async (
                     [FromServices] IRequestPipeline<OrganizationWorkloadQuery, Outcome<Page<MemberWorkload>, OrganizationErrors.NotFound, RequestErrors.Forbidden, RequestErrors.Invalid>> pipeline,

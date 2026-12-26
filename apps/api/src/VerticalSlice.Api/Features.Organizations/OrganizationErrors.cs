@@ -52,4 +52,11 @@ public static class OrganizationErrors
     {
         public override string Detail => $"This member is the only active admin of organization '{OrganizationId}'. Make someone else an admin first.";
     }
+
+    /// <summary>The rescue plan the caller previewed isn't the one that would be saved now: the todos changed in between.</summary>
+    public sealed record RescuePlanOutdated(OrganizationId OrganizationId)
+        : ConflictError(Prefix + "rescue_plan_outdated", "The rescue plan is out of date")
+    {
+        public override string Detail => $"The todos of organization '{OrganizationId}' changed since the plan was previewed, so nothing was saved. Preview it again.";
+    }
 }
