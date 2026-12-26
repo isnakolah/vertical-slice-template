@@ -8,53 +8,78 @@
   "profiles": {
     "Member": {
       "signIn": {
-        "file": "auth.http",
         "request": "signIn",
-        "variables": { "email": "{{memberEmail}}", "password": "{{memberPassword}}" }
+        "variables": {
+          "email": "{{memberEmail}}",
+          "password": "{{memberPassword}}"
+        }
       },
-      "refresh": { "file": "auth.http", "request": "refresh" },
+      "refresh": {
+        "request": "refresh"
+      },
       "token": "accessToken",
-      "refreshToken": "refreshToken"
+      "refreshToken": "refreshToken",
+      "expiresIn": "expiresIn"
     },
     "Visitor": {
       "signIn": {
-        "file": "auth.http",
         "request": "signIn",
-        "variables": { "email": "{{visitorEmail}}", "password": "{{visitorPassword}}" }
+        "variables": {
+          "email": "{{visitorEmail}}",
+          "password": "{{visitorPassword}}"
+        }
       },
-      "refresh": { "file": "auth.http", "request": "refresh" },
+      "refresh": {
+        "request": "refresh"
+      },
       "token": "accessToken",
-      "refreshToken": "refreshToken"
+      "refreshToken": "refreshToken",
+      "expiresIn": "expiresIn"
     },
     "Leaver": {
       "signIn": {
-        "file": "auth.http",
         "request": "signIn",
-        "variables": { "email": "{{leaverEmail}}", "password": "{{leaverPassword}}" }
+        "variables": {
+          "email": "{{leaverEmail}}",
+          "password": "{{leaverPassword}}"
+        }
       },
-      "refresh": { "file": "auth.http", "request": "refresh" },
+      "refresh": {
+        "request": "refresh"
+      },
       "token": "accessToken",
-      "refreshToken": "refreshToken"
+      "refreshToken": "refreshToken",
+      "expiresIn": "expiresIn"
     },
     "System admin": {
       "signIn": {
-        "file": "auth.http",
         "request": "signIn",
-        "variables": { "email": "{{systemAdminEmail}}", "password": "{{systemAdminPassword}}" }
+        "variables": {
+          "email": "{{systemAdminEmail}}",
+          "password": "{{systemAdminPassword}}"
+        }
       },
-      "refresh": { "file": "auth.http", "request": "refresh" },
+      "refresh": {
+        "request": "refresh"
+      },
       "token": "accessToken",
-      "refreshToken": "refreshToken"
+      "refreshToken": "refreshToken",
+      "expiresIn": "expiresIn"
     },
     "Seed owner": {
       "signIn": {
-        "file": "auth.http",
         "request": "signIn",
-        "variables": { "email": "{{seedOwnerEmail}}", "password": "{{seedPassword}}" }
+        "variables": {
+          "email": "{{seedOwnerEmail}}",
+          "password": "{{seedOwnerPassword}}"
+        }
       },
-      "refresh": { "file": "auth.http", "request": "refresh" },
+      "refresh": {
+        "request": "refresh"
+      },
       "token": "accessToken",
-      "refreshToken": "refreshToken"
+      "refreshToken": "refreshToken",
+      "expiresIn": "expiresIn"
     }
   }
 }
