@@ -1,4 +1,6 @@
 about a user, seen by that user, members of its organization and system admins; anyone else gets user.not_found
 and leaves every membership where membership.UserId == user.Id && membership.Status == OrganizationUserStatus.Pending && caller.Manages(membership.OrganizationId), with membership.Status == OrganizationUserStatus.Active
 answers as user.Activate() decides, and saves what it decided
+emails user.Email when !user.IsActive
+sent again, changes nothing
 sent by admins of its organization or system admins

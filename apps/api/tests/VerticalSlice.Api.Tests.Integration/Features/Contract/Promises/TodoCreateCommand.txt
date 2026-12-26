@@ -1,2 +1,3 @@
+afterwards, TodoGetByIdQuery succeeds
 creates a todo
 sent by anyone signed in

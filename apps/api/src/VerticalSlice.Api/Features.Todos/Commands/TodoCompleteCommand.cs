@@ -29,7 +29,8 @@ public sealed record TodoCompleteCommand(
             .SeenBy(Audience.ItsMembers)
             .OthersGet<TodoErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers)
-        .Decides((todo, request, caller) => todo.Complete(caller.Now));
+        .Does((todo, request, caller) => todo.Complete(caller.Now))
+            .SentAgain().ChangesNothing();
 }
 
 public sealed class TodoCompleteCommandHandler(

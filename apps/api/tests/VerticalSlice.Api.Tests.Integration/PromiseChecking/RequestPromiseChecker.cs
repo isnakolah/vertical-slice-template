@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -48,7 +49,7 @@ internal static class RequestPromiseChecker
     }
 
     /// <summary>
-    /// Returns the errors a request's statements account for: those they name, and those its <c>Decides</c> method
+    /// Returns the errors a request's statements account for: those they name, and those its <c>Does</c> method
     /// returns, read from that method's return type.
     /// </summary>
     /// <param name="request">The request type.</param>
@@ -61,7 +62,7 @@ internal static class RequestPromiseChecker
         stated.UnionWith(Get<IReadOnlyList<Type>>("Refusals"));
         stated.UnionWith(Get<IReadOnlyList<PromisedRefusal>>("RuleRefusals").Select(refusal => refusal.Error));
 
-        if (Get<RequestEffect>("Effect") == RequestEffect.Decides
+        if (Get<RequestEffect>("Effect") == RequestEffect.Does
             && Get<Type?>("Subject") is { } subject
             && Regex.Match(Get<string?>("RuleText") ?? "", @"^\w+\.(\w+)\(") is { Success: true } call)
         {
@@ -102,6 +103,8 @@ internal static class RequestPromiseChecker
 /// </list>
 /// A refused request must save nothing, and one that succeeds may save only what its statements name. The entity must
 /// still keep its own promises (<see cref="IHasPromises{T}"/>), and so must any other row a statement names.
+/// A refused request must email nobody, and one that succeeds exactly whom its statements name. What a statement says
+/// about sending it again, or about a query sent afterwards, is checked by sending that too.
 /// With races on, each case that succeeds is also sent twice at once, in a fresh world: each answer must be the success
 /// or a 409, at least one must succeed, and what's saved must still be what the promise says, once.
 /// The route, the method and the success status come from the request's attributes and handler: nothing about the
@@ -118,7 +121,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
     private static readonly Type? SubjectType = Declared.Subject ?? (Declared.Effect == RequestEffect.Lists ? Declared.Result : null);
 
     // What a race can break: a change saved from a stale read, or a row added twice.
-    private static readonly RequestEffect[] Raced = [RequestEffect.Decides, RequestEffect.Sets, RequestEffect.Deletes];
+    private static readonly RequestEffect[] Raced = [RequestEffect.Does, RequestEffect.Sets, RequestEffect.Deletes];
 
     // A statement that proves nothing until a generated case reaches it, and the key its case records.
     private static readonly (string Key, string Line)[] Required = RequiredOf();
@@ -189,12 +192,15 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         bool succeeds = expected.Kind == "succeeded";
         IReadOnlyList<RowsBefore> rowsBefore = succeeds ? await RowsBeforeAsync(before, request, asCaller) : [];
         object? keptFrom = succeeds && expected.SetRow is { } toSet ? await RowWithKeyOfAsync(toSet) : null;
+        IReadOnlyList<object> replacedBefore = succeeds && Declared.Replacement is not null ? await ReplacedRowsAsync(before!, request, asCaller) : [];
+        PromisedEmail[] emailsDue = succeeds ? [.. Declared.Emailed.Where(email => IsDue(email, Declared.Subject is null ? request : before))] : [];
 
         string caseId = Guid.NewGuid().ToString("N");
         (HttpResponseMessage sent, string path, string? json) = await SendAsync(request, caller, caseId);
         using HttpResponseMessage response = sent;
         string? code = await ProblemCodeAsync(response);
         IReadOnlyList<string> writes = host.Writes.Take(caseId);
+        IReadOnlyList<string> emailed = await host.Emails.TakeAsync(caseId);
         Interlocked.Increment(ref _cases);
 
         string trace =
@@ -215,6 +221,9 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
 
         if (expected.ChangesNothing && writes.Count > 0)
             throw new PromiseBrokenException($"{expected.Because}, and changes nothing", $"{trace}{Environment.NewLine}    but it saved: {string.Join(", ", writes)}");
+
+        if (!succeeds && emailed.Count > 0)
+            throw new PromiseBrokenException($"{expected.Because}, and emails nobody", $"{trace}{Environment.NewLine}    but it emailed: {string.Join(", ", emailed)}");
 
         if (succeeds)
             CheckSavesOnlyWhatItNames(writes, trace);
@@ -274,16 +283,26 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         if (succeeds)
         {
             await CheckOtherRowsAsync(rowsBefore, it, request, asCaller, trace);
+            CheckEmails(emailsDue, it, emailed, trace);
+
+            if (Declared.Replacement is not null)
+                await CheckReplacedAsync(replacedBefore, before!, request, asCaller, trace);
 
             if (Declared.Alike is { } alike && callerIndex == 0)
                 await CheckAlikeAsync(world, alike, request, caller, trace);
 
             foreach (PromisedMember ignored in Declared.Ignored)
                 await CheckIgnoredAsync(@case, callerIndex, ignored, response, code, trace);
+
+            for (int index = 0; index < Declared.AfterIt.Count; index++)
+                await CheckAfterwardsAsync(index, it!, caller, trace);
         }
 
         if (after is not null && EntityPromiseCheck.Broken(SubjectType!, before, after) is { } broken)
             throw new PromiseBrokenException(broken, trace);
+
+        if (succeeds && (Declared.ChangesNothingAgain || Declared.Gone is not null))
+            await CheckSentAgainAsync(request, caller, subjectId, trace);
 
         if (races && succeeds && Raced.Contains(Declared.Effect))
             await RaceAsync(@case, callerIndex);
@@ -317,13 +336,13 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
 
     private static IEnumerable<Type> NamedTypes()
     {
-        if (Declared.Subject is { } subject && Declared.Effect is RequestEffect.Decides or RequestEffect.Deletes)
+        if (Declared.Subject is { } subject && Declared.Effect is RequestEffect.Does or RequestEffect.Deletes)
             yield return subject;
 
         if (Declared.Result is { } result)
             yield return result;
 
-        foreach (PromisedRows rows in Declared.OtherRows)
+        foreach (PromisedRows rows in Declared.OtherRows.Where(rows => rows.Kind != PromisedRowsKind.Keeps))
             yield return rows.Row;
 
         foreach (PromisedChange change in Declared.AlsoChanged)
@@ -332,7 +351,162 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
 
     private sealed record RowsBefore(int Index, PromisedRows Rows, IReadOnlyList<object> Matching);
 
-    // The rows an Every or DeletesEvery statement picks out, as they are before the request.
+    // Whether an email's condition holds, for the entity as it is before the request.
+    private bool IsDue(PromisedEmail email, object? it) => email.When is null || Invoke(email.When, it, new SavedData(Any)) is true;
+
+    // It emailed everyone it says it does, and nobody else.
+    private void CheckEmails(PromisedEmail[] due, object? it, IReadOnlyList<string> emailed, string trace)
+    {
+        HashSet<string> promised = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (PromisedEmail email in due)
+        {
+            string address = (string)Invoke(email.To, it)!;
+            promised.Add(address);
+
+            if (!emailed.Contains(address, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new PromiseBrokenException(
+                    $"{typeof(TRequest).Name} {email.Describe()}",
+                    $"{trace}{Environment.NewLine}    it didn't email {address}, only: {(emailed.Count == 0 ? "nobody" : string.Join(", ", emailed))}");
+            }
+
+            _answers.TryAdd($"emails {email.Describe()}", 0);
+        }
+
+        string[] unnamed = [.. emailed.Where(address => !promised.Contains(address))];
+
+        if (unnamed.Length > 0)
+        {
+            throw new PromiseBrokenException(
+                $"{typeof(TRequest).Name} emails only whom its statements name",
+                $"{trace}{Environment.NewLine}    it also emailed: {string.Join(", ", unnamed)}{Environment.NewLine}" +
+                "    state who gets it, after its effect, with .Emails(it => ...), or .Emails(it => ..., when: it => ...) if it isn't always sent");
+        }
+    }
+
+    // The rows a Replaces statement picks out, as they are now.
+    private async Task<IReadOnlyList<object>> ReplacedRowsAsync(object subject, TRequest request, RequestCaller caller) =>
+        [.. (await LoadAllAsync(Declared.Replacement!.Row)).Where(row => Invoke(Declared.Replacement.Which, row, subject, request, caller) is true)];
+
+    // One row for each value named, and no other; a row whose value was named again is the row it was.
+    private async Task CheckReplacedAsync(IReadOnlyList<object> before, object subject, TRequest request, RequestCaller caller, string trace)
+    {
+        PromisedReplacement replacement = Declared.Replacement!;
+        object KeyOf(object row) => replacement.Key.GetValue(row)!;
+        string Listed(IEnumerable<object> keys) => string.Join(", ", keys) is { Length: > 0 } listed ? listed : "none";
+
+        HashSet<object> named = [.. ((IEnumerable)Invoke(replacement.With, request)!).Cast<object>()];
+        IReadOnlyList<object> after = await ReplacedRowsAsync(subject, request, caller);
+
+        if (after.Count != named.Count || !named.SetEquals(after.Select(KeyOf)))
+        {
+            throw new PromiseBrokenException(
+                $"{typeof(TRequest).Name} {EffectLine()}",
+                $"{trace}{Environment.NewLine}    before:   {Listed(before.Select(KeyOf))}{Environment.NewLine}" +
+                $"    named:    {Listed(named)}{Environment.NewLine}    after:    {Listed(after.Select(KeyOf))}");
+        }
+
+        object[] staying = [.. before.Where(row => named.Contains(KeyOf(row)))];
+
+        foreach (object row in staying)
+        {
+            object? now = after.SingleOrDefault(candidate => IdOf(candidate).Equals(IdOf(row)));
+
+            if (now is null || Difference(row, now, Comparison.Exact) is not null)
+            {
+                throw new PromiseBrokenException(
+                    $"{typeof(TRequest).Name} {EffectLine()}",
+                    $"{trace}{Environment.NewLine}    the one for {KeyOf(row)} was named again, but {(now is null ? "was deleted and made anew" : "changed")}");
+            }
+        }
+
+        if (staying.Length > 0)
+            _answers.TryAdd("stayed", 0);
+
+        if (staying.Length < before.Count)
+            _answers.TryAdd("taken away", 0);
+
+        if (after.Count > staying.Length)
+            _answers.TryAdd("added", 0);
+    }
+
+    // The same caller, sending a query about the same entity, or the one it created.
+    private async Task CheckAfterwardsAsync(int index, object it, WorldPerson caller, string trace)
+    {
+        PromisedAfterwards afterwards = Declared.AfterIt[index];
+        ParameterInfo[] parameters = afterwards.Query.GetConstructors().OrderByDescending(constructor => constructor.GetParameters().Length).First().GetParameters();
+
+        string path = Regex.Replace(afterwards.Query.GetCustomAttribute<QueryAttribute>()!.Route, @"\{(\w+)(:[^}]*)?\}", match =>
+        {
+            string name = match.Groups[1].Value;
+            Type type = parameters.Single(parameter => string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase)).ParameterType;
+            object? value = type == IdOf(it).GetType()
+                ? IdOf(it)
+                : it.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.IgnoreCase)?.GetValue(it);
+
+            return Uri.EscapeDataString((value ?? throw new NotSupportedException($"{afterwards.Query.Name}'s route value {name} isn't the entity {typeof(TRequest).Name} is about, nor one of its members.")).ToString()!);
+        });
+
+        using HttpRequestMessage message = new(HttpMethod.Get, path);
+
+        if (caller.Token is not null)
+            message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", caller.Token);
+
+        using HttpResponseMessage response = await host.Client.SendAsync(message);
+        string? code = await ProblemCodeAsync(response);
+
+        bool asPromised = afterwards.Error is { } error
+            ? (int)response.StatusCode == OutcomeHttpExtensions.StatusCodeOf(error) && code == Code(error)
+            : response.IsSuccessStatusCode;
+
+        if (!asPromised)
+        {
+            throw new PromiseBrokenException(
+                $"{typeof(TRequest).Name}: {afterwards.Describe()}",
+                $"{trace}{Environment.NewLine} 2. {caller} sends GET {path}  ->  {(int)response.StatusCode} {code}");
+        }
+
+        _answers.TryAdd($"afterwards {index}", 0);
+    }
+
+    // The very same request, from the same caller, after it succeeded.
+    private async Task CheckSentAgainAsync(TRequest request, WorldPerson caller, object? subjectId, string trace)
+    {
+        object? before = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
+        string caseId = Guid.NewGuid().ToString("N");
+        (HttpResponseMessage sent, _, _) = await SendAsync(request, caller, caseId);
+        using HttpResponseMessage response = sent;
+        string? code = await ProblemCodeAsync(response);
+        IReadOnlyList<string> writes = host.Writes.Take(caseId);
+        IReadOnlyList<string> emailed = await host.Emails.TakeAsync(caseId);
+        object? after = subjectId is null ? null : await LoadAsync(SubjectType!, subjectId);
+
+        string because = $"{typeof(TRequest).Name}, {(Declared.Gone is { } gone ? $"sent again, gets {Code(gone)}" : "sent again, changes nothing")}";
+        string detail = $"{trace}{Environment.NewLine} 2. {caller} sends it again  ->  {(int)response.StatusCode} {code}";
+
+        // Deleting something can cost its caller their view of what it was in: removing their own membership, say.
+        bool asPromised = Declared.Gone is { } goneError
+            ? code == Code(goneError) || code == Code(Declared.NotFound!)
+            : (int)response.StatusCode == Endpoint.Success;
+
+        if (!asPromised)
+            throw new PromiseBrokenException(because, detail);
+
+        if (writes.Count > 0)
+            throw new PromiseBrokenException(because, $"{detail}{Environment.NewLine}    but it saved: {string.Join(", ", writes)}");
+
+        if (emailed.Count > 0)
+            throw new PromiseBrokenException(because, $"{detail}{Environment.NewLine}    but it emailed: {string.Join(", ", emailed)}");
+
+        if (before is not null && Difference(before, after!, Comparison.Exact) is { } changed)
+            throw new PromiseBrokenException(because, $"{detail}{Environment.NewLine}    its {changed} changed");
+
+        if (Declared.Gone is null || code == Code(Declared.Gone))
+            _answers.TryAdd("sent again", 0);
+    }
+
+    // The rows an Every, DeletesEvery or Keeps statement picks out, as they are before the request.
     private async Task<IReadOnlyList<RowsBefore>> RowsBeforeAsync(object? subject, TRequest request, RequestCaller caller)
     {
         List<RowsBefore> found = [];
@@ -363,7 +537,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
             {
                 string shown = matching.Length == 0 ? "none" : string.Join("; ", matching.Select(Shown));
                 throw new PromiseBrokenException(
-                    $"{typeof(TRequest).Name} {LineOf(rows)}",
+                    $"{typeof(TRequest).Name} {rows.Describe()}",
                     $"{trace}{Environment.NewLine}    it left {matching.Length}: {shown}");
             }
 
@@ -383,14 +557,17 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
                 object? now = await FindAsync(before.Rows.Row, IdOf(row));
                 bool deleted = now is null || now.GetType().GetProperty("IsDeleted")?.GetValue(now) is true;
 
-                bool kept = before.Rows.Kind == PromisedRowsKind.DeletesEvery
-                    ? deleted
-                    : !deleted && Invoke(before.Rows.Holds!, now!) is true;
+                bool kept = before.Rows.Kind switch
+                {
+                    PromisedRowsKind.DeletesEvery => deleted,
+                    PromisedRowsKind.Keeps => !deleted && Difference(row, now!, Comparison.Exact) is null,
+                    _ => !deleted && Invoke(before.Rows.Holds!, now!) is true,
+                };
 
                 if (!kept)
                 {
                     throw new PromiseBrokenException(
-                        $"{typeof(TRequest).Name} {LineOf(before.Rows)}",
+                        $"{typeof(TRequest).Name} {before.Rows.Describe()}",
                         $"{trace}{Environment.NewLine}    before: {Shown(row)}{Environment.NewLine}    after:  {(now is null ? "gone" : Shown(now))}");
                 }
 
@@ -549,7 +726,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         {
             PromisedRefusal refusal = Declared.RuleRefusals[index];
 
-            if (Invoke(refusal.When, subject, new SavedData(Any)) is true)
+            if (Invoke(refusal.When, subject, request, asCaller, new SavedData(Any)) is true)
                 return Expected.Refused($"rule {index}", refusal.Error, $"{typeof(TRequest).Name} refuses with {Code(refusal.Error)} when {refusal.Text}");
         }
 
@@ -563,6 +740,9 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
 
             case RequestEffect.Deletes:
                 return new Expected([new(Endpoint.Success, null)], "succeeded", "an allowed caller deletes it") { Deleted = true };
+
+            case RequestEffect.Replaces:
+                return new Expected([new(Endpoint.Success, null)], "succeeded", $"{typeof(TRequest).Name} {EffectLine()}");
 
             case RequestEffect.Sets:
                 return new Expected([new(Endpoint.Success, null)], "succeeded", $"{typeof(TRequest).Name} {EffectLine()}")
@@ -593,7 +773,7 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
                     : Expected.Refused("refused", Declared.Otherwise!, $"{typeof(TRequest).Name} {EffectLine()}");
             }
 
-            case RequestEffect.Decides:
+            case RequestEffect.Does:
             {
                 object copy = await LoadAsync(SubjectType!, IdOf(subject!));
                 Error? error = ErrorOf(Invoke(Declared.Rule!, copy, request, asCaller));
@@ -951,13 +1131,6 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         return lines[rules];
     }
 
-    private static string LineOf(PromisedRows rows)
-    {
-        string[] lines = [.. Declared.Describe()];
-        int index = Array.IndexOf(Declared.OtherRows.ToArray(), rows);
-        return lines.Where(line => line.StartsWith("and ", StringComparison.Ordinal)).ElementAt(index);
-    }
-
     private static (string Key, string Line)[] RequiredOf()
     {
         List<(string, string)> required =
@@ -977,8 +1150,24 @@ internal sealed class RequestPromiseChecker<TRequest>(PromiseHost host, bool rac
         for (int index = 0; index < Declared.OtherRows.Count; index++)
         {
             if (Declared.OtherRows[index].Kind != PromisedRowsKind.One)
-                required.Add(($"rows {index}", LineOf(Declared.OtherRows[index])));
+                required.Add(($"rows {index}", Declared.OtherRows[index].Describe()));
         }
+
+        if (Declared.Replacement is not null)
+        {
+            required.Add(("added", $"{EffectLine()} (one that's added)"));
+            required.Add(("taken away", $"{EffectLine()} (one that's taken away)"));
+            required.Add(("stayed", $"{EffectLine()} (one that stays)"));
+        }
+
+        foreach (PromisedEmail email in Declared.Emailed)
+            required.Add(($"emails {email.Describe()}", email.Describe()));
+
+        for (int index = 0; index < Declared.AfterIt.Count; index++)
+            required.Add(($"afterwards {index}", Declared.AfterIt[index].Describe()));
+
+        if (Declared.ChangesNothingAgain || Declared.Gone is not null)
+            required.Add(("sent again", Declared.Gone is null ? "sent again, changes nothing" : $"sent again, gets {Code(Declared.Gone)}"));
 
         foreach (PromisedChange change in Declared.AlsoChanged)
             required.Add(($"changed {change.Entity.Name}", $"also saves {change.Entity.Name}, because {change.Because}"));

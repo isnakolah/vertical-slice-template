@@ -1,3 +1,4 @@
 about a todo, seen by members of its organization; anyone else gets todo.not_found
 answers as todo.Snooze(DateOnly.FromDateTime(caller.Now)) decides, and saves what it decided
+sent again, changes nothing
 sent by members of its organization

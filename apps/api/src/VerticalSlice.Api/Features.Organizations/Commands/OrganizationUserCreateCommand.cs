@@ -38,7 +38,9 @@ public sealed record OrganizationUserCreateCommand(
     ) : IHasRequestPromises<OrganizationUserCreateCommand>
 {
     public static void Promises(RequestPromises<OrganizationUserCreateCommand> it) => it
-        .IsAbout<Organization>().SeenBy(Audience.ItsMembers | Audience.SystemAdmins).OthersGet<OrganizationErrors.NotFound>()
+        .IsAbout<Organization>()
+            .SeenBy(Audience.ItsMembers | Audience.SystemAdmins)
+            .OthersGet<OrganizationErrors.NotFound>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
         .Creates((organization, request, caller) =>
                  ApplicationUser.Create(
@@ -50,7 +52,8 @@ public sealed record OrganizationUserCreateCommand(
                 )
             .AndLeaves<OrganizationUser>(
                 which: (membership, user, request, caller) => membership.UserId == user.Id && membership.OrganizationId == request.OrganizationId,
-                holds: membership => membership.Status == OrganizationUserStatus.Pending && !membership.IsAdmin);
+                holds: membership => membership.Status == OrganizationUserStatus.Pending && !membership.IsAdmin)
+            .Emails(user => user.Email);
 }
 
 public sealed class OrganizationUserCreateCommandHandler(

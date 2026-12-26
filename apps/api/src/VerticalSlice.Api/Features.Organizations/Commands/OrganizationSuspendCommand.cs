@@ -28,9 +28,13 @@ public sealed record OrganizationSuspendCommand(
     ) : ISystemAdminRequest, IHasRequestPromises<OrganizationSuspendCommand>
 {
     public static void Promises(RequestPromises<OrganizationSuspendCommand> it) => it
-        .IsAbout<Organization>().SeenBy(Audience.SignedIn).OthersGet<OrganizationErrors.NotFound>()
+        .IsAbout<Organization>()
+            .SeenBy(Audience.SignedIn)
+            .OthersGet<OrganizationErrors.NotFound>()
         .IsSentBy(Audience.SystemAdmins)
-        .Decides((organization, request, caller) => organization.Suspend());
+        .Does((organization, request, caller) => organization.Suspend())
+            .Afterwards<Queries.GetOrganizationByIdQuery>().Succeeds()
+            .SentAgain().ChangesNothing();
 }
 
 public sealed class OrganizationSuspendCommandHandler(

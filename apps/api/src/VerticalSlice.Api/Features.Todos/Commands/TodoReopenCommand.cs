@@ -29,7 +29,8 @@ public sealed record TodoReopenCommand(
             .SeenBy(Audience.ItsMembers)
             .OthersGet<TodoErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers)
-        .Decides((todo, request, caller) => todo.Reopen());
+        .Does((todo, request, caller) => todo.Reopen())
+            .SentAgain().ChangesNothing();
 }
 
 public sealed class TodoReopenCommandHandler(IApplicationDbContext dbContext) : IRequestHandler<TodoReopenCommand, TodoReopenOutcome>

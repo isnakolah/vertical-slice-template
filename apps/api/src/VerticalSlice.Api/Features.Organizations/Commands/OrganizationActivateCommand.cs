@@ -27,9 +27,12 @@ public sealed record OrganizationActivateCommand(
     ) : ISystemAdminRequest, IHasRequestPromises<OrganizationActivateCommand>
 {
     public static void Promises(RequestPromises<OrganizationActivateCommand> it) => it
-        .IsAbout<Organization>().SeenBy(Audience.SignedIn).OthersGet<OrganizationErrors.NotFound>()
+        .IsAbout<Organization>()
+            .SeenBy(Audience.SignedIn)
+            .OthersGet<OrganizationErrors.NotFound>()
         .IsSentBy(Audience.SystemAdmins)
-        .Decides((organization, request, caller) => organization.Activate());
+        .Does((organization, request, caller) => organization.Activate())
+            .SentAgain().ChangesNothing();
 }
 
 public sealed class OrganizationActivateCommandHandler(

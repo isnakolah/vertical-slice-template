@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using VerticalSlice.Api.Features.UserManagement.Events;
 
 namespace VerticalSlice.Api.Features.UserManagement.Entities;
@@ -128,6 +129,24 @@ public sealed partial class ApplicationUser : IAuditableEntity<ApplicationUserId
     /// (<c>ToLower()</c> turns "I" into a dotless "ı" under Turkish). Compare it with <see cref="NormalizedEmail"/>.
     /// </summary>
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    /// <summary>Returns a condition that holds for the account with an email address, in whatever case it's written.</summary>
+    /// <param name="email">The address.</param>
+    public static Expression<Func<ApplicationUser, bool>> WithEmail(string email)
+    {
+        string normalized = NormalizeEmail(email);
+
+        return user => user.NormalizedEmail == normalized && !user.IsDeleted;
+    }
+
+    /// <summary>Returns a condition that holds for the account with an email address, if it isn't confirmed yet.</summary>
+    /// <param name="email">The address.</param>
+    public static Expression<Func<ApplicationUser, bool>> WithUnconfirmedEmail(string email)
+    {
+        string normalized = NormalizeEmail(email);
+
+        return user => user.NormalizedEmail == normalized && !user.IsEmailVerified && !user.IsDeleted;
+    }
 
     /// <summary>Replaces the stored hash, such as with one of the same password at a higher cost after a sign-in.</summary>
     public void ChangePasswordHash(string passwordHash) => PasswordHash = passwordHash;

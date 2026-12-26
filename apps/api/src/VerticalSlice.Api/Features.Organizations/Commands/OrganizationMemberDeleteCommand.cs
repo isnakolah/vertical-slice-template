@@ -35,15 +35,17 @@ public sealed record OrganizationMemberDeleteCommand(
     ) : IHasRequestPromises<OrganizationMemberDeleteCommand>
 {
     public static void Promises(RequestPromises<OrganizationMemberDeleteCommand> it) => it
-        .IsAbout<OrganizationUser>().SeenAs<OrganizationMemberGetListQuery>()
+        .IsAbout<OrganizationUser>()
+            .SeenAs<OrganizationMemberGetListQuery>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
+        .Refuses<OrganizationErrors.LastAdmin>(when: (membership, saved) =>
+            membership.IsAdmin && saved.None(OrganizationUser.OtherActiveAdminsOf(membership)))
         .Deletes()
-            .SentAgainGets<OrganizationErrors.MemberNotFound>()
-            .Refuses<OrganizationErrors.LastAdmin>(when: (membership, saved) =>
-                membership.IsAdmin && saved.None(OrganizationUser.OtherActiveAdminsOf(membership)))
             .AndDeletesEvery<UserRole>(which: (role, membership, request, caller) =>
                 role.ApplicationUserId == membership.UserId && role.Role.OrganizationId == membership.OrganizationId)
-            .AlsoChanges<Organization>(because: "removing an admin moves its version on, so two admins removing each other at once can't both succeed");
+            .AlsoChanges<Organization>(because: "removing an admin moves its version on, so two admins removing each other at once can't both succeed")
+            .Keeps<UserRole>(which: UserRole.HeldElsewhereBy)
+            .SentAgain().Gets<OrganizationErrors.MemberNotFound>();
 }
 
 public sealed class OrganizationMemberDeleteCommandHandler(
@@ -75,7 +77,9 @@ public sealed class OrganizationMemberDeleteCommandHandler(
         (OrganizationUser membership, OrganizationErrors.MemberNotFound? memberNotFound) = await dbContext
             .GetQueryable<OrganizationUser>()
             .FirstOrErrorAsync(
-                predicate: orgMember => orgMember.Id == request.MemberId && orgMember.OrganizationId == request.OrganizationId,
+                predicate: orgMember =>
+                    orgMember.Id == request.MemberId
+                    && orgMember.OrganizationId == request.OrganizationId,
                 onMissing: () => new OrganizationErrors.MemberNotFound(request.MemberId, request.OrganizationId),
                 cancellationToken: cancellationToken);
 
@@ -99,7 +103,7 @@ public sealed class OrganizationMemberDeleteCommandHandler(
         // Roles belong to an organization: the member keeps their roles in any other.
         UserRole[] roles = await dbContext
             .GetQueryable<UserRole>()
-            .Where(userRole => userRole.ApplicationUserId == membership.UserId && userRole.Role.OrganizationId == request.OrganizationId)
+            .Where(UserRole.HeldBy(membership))
             .ToArrayAsync(cancellationToken);
 
         dbContext.RemoveRange(roles);

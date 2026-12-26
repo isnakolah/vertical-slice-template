@@ -29,7 +29,8 @@ internal sealed record WorldMembership(OrganizationId Organization, ApplicationU
 /// <item>Globex: Olga its admin;</item>
 /// <item>Initech: Sam its admin, who is also a system admin.</item>
 /// </list>
-/// Each request is sent by one of Ada, Bob, Olga, Sam, or someone not signed in.
+/// Each organization has a role, which nobody has yet. Each request is sent by one of Ada, Bob, Olga, Sam, or someone not
+/// signed in.
 /// </summary>
 internal sealed class PromiseWorld
 {
@@ -62,6 +63,9 @@ internal sealed class PromiseWorld
 
     /// <summary>Gets a feature that's in the world for requests whose route names one but aren't about it.</summary>
     public required FeatureId Feature { get; init; }
+
+    /// <summary>Gets the role of Acme, Globex and Initech, in that order.</summary>
+    public required RoleId[] Roles { get; init; }
 
     /// <summary>Returns text no other world or call has used, for names, emails and slugs.</summary>
     public string Unique() => $"w{_number}x{Interlocked.Increment(ref _unique)}";
@@ -110,9 +114,11 @@ internal sealed class PromiseWorld
         acme.OrganizationUsers.Add(OrganizationUser.Create(pete, acme, $"{Tag("pete")}@acme.example", UniquePhone()));
 
         FeatureEntity feature = FeatureEntity.Create("Promises", Tag("supporting-feature"));
+        Role[] roles = [.. new[] { acme, globex, initech }.Select(organization => Role.Create("Helper", "A role for a promise", organization))];
 
         db.AddRange([ada, bob, pete, olga, sam]);
         db.AddRange([acme, globex, initech]);
+        db.AddRange(roles);
         db.Add(feature);
         await db.SaveChangesAsync();
 
@@ -148,6 +154,7 @@ internal sealed class PromiseWorld
                 new(initech.Id, sam.Id, IsActive: true, IsAdmin: true),
             ],
             Feature = feature.Id,
+            Roles = [.. roles.Select(role => role.Id)],
         };
     }
 

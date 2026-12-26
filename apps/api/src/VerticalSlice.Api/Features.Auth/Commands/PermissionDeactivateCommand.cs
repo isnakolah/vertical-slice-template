@@ -24,9 +24,12 @@ public sealed record PermissionDeactivateCommand(
     ) : ISystemAdminRequest, IHasRequestPromises<PermissionDeactivateCommand>
 {
     public static void Promises(RequestPromises<PermissionDeactivateCommand> it) => it
-        .IsAbout<Permission>().SeenBy(Audience.SignedIn).OthersGet<AuthErrors.PermissionNotFound>()
+        .IsAbout<Permission>()
+            .SeenBy(Audience.SignedIn)
+            .OthersGet<AuthErrors.PermissionNotFound>()
         .IsSentBy(Audience.SystemAdmins)
-        .Decides((permission, request, caller) => permission.Deactivate());
+        .Does((permission, request, caller) => permission.Deactivate())
+            .SentAgain().ChangesNothing();
 }
 
 public sealed class PermissionDeactivateCommandHandler(

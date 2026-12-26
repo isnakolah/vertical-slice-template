@@ -37,7 +37,7 @@ public sealed record SoloUserUpdateCommand(
         .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
         .IsSentBy(Audience.Itself)
         .NotEnough(Audience.SystemAdmins, because: "a profile, its email above all, is its owner's alone")
-        .Decides((user, request, caller) => user.Update(
+        .Does((user, request, caller) => user.Update(
             firstName: request.UserUpdateRequest.FirstName.Trim(),
             lastName: request.UserUpdateRequest.LastName.Trim(),
             email: ApplicationUser.NormalizeEmail(request.UserUpdateRequest.Email),

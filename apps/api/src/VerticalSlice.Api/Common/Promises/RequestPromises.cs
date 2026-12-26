@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -22,7 +23,8 @@ namespace VerticalSlice.Api;
 /// public static void Promises(RequestPromises&lt;TodoCompleteCommand&gt; it) => it
 ///     .IsAbout&lt;Todo&gt;().SeenBy(Audience.ItsMembers).OthersGet&lt;TodoErrors.NotFound&gt;()
 ///     .IsSentBy(Audience.ItsMembers)
-///     .Decides((todo, request, caller) => todo.Complete(caller.Now));
+///     .Does((todo, request, caller) => todo.Complete(caller.Now))
+///         .SentAgain().ChangesNothing();
 /// </code>
 /// </example>
 public interface IHasRequestPromises<TRequest>
@@ -77,7 +79,7 @@ public enum RequestEffect
     Lists,
 
     /// <summary>Answers as an entity method decides, and saves what it decided.</summary>
-    Decides,
+    Does,
 
     /// <summary>Creates an entity, as a factory the promise names makes it.</summary>
     Creates,
@@ -87,6 +89,9 @@ public enum RequestEffect
 
     /// <summary>Leaves exactly one row with the key of the row a factory makes, set as it's made, and keeps what the factory doesn't set.</summary>
     Sets,
+
+    /// <summary>Replaces the rows a condition picks out with one for each value the request names.</summary>
+    Replaces,
 
     /// <summary>Succeeds for any input it's sent.</summary>
     Answers,
@@ -106,6 +111,9 @@ public enum PromisedRowsKind
 
     /// <summary>Every row that matched before the request is deleted by it.</summary>
     DeletesEvery,
+
+    /// <summary>Every row that matched before the request is the same after it.</summary>
+    Keeps,
 }
 
 /// <summary>Names an entity as a request promise's lines say it, such as "membership" for <c>OrganizationUser</c>.</summary>
@@ -117,20 +125,65 @@ public sealed class NounAttribute(string singular) : Attribute
     public string Singular { get; } = singular;
 }
 
-/// <summary>A rule a request refuses with, stated by <see cref="ThenPromises{TRequest, TIt}.Refuses{TError}"/>.</summary>
+/// <summary>A rule a request refuses with, stated by <c>Refuses</c>.</summary>
 /// <param name="Error">The error it answers with, such as <c>OrganizationErrors.LastAdmin</c>.</param>
-/// <param name="When">Returns <see langword="true"/> when the rule refuses: <c>Func&lt;TEntity, SavedData, bool&gt;</c>.</param>
+/// <param name="When">Returns <see langword="true"/> when the rule refuses: <c>Func&lt;TEntity, TRequest, RequestCaller, SavedData, bool&gt;</c>.</param>
 /// <param name="Text">The condition's code, as its line prints it.</param>
 public sealed record PromisedRefusal(Type Error, Delegate When, string Text);
 
 /// <summary>Rows a request leaves or deletes besides its subject, stated by <see cref="ThenPromises{TRequest, TIt}.AndLeaves{TRow}"/> and its kin.</summary>
-/// <param name="Kind">Whether one row is left, every matching row holds something, or every matching row is deleted.</param>
+/// <param name="Kind">Whether one row is left, every matching row holds something, or every matching row is deleted or kept.</param>
 /// <param name="Row">The entity the rows are, such as <c>OrganizationUser</c>.</param>
 /// <param name="Which">Returns <see langword="true"/> for the rows meant: <c>Func&lt;TRow, TIt, TRequest, RequestCaller, bool&gt;</c>.</param>
-/// <param name="Holds">Returns <see langword="true"/> when a row holds what's stated: <c>Func&lt;TRow, bool&gt;</c>; <see langword="null"/> for a delete.</param>
-/// <param name="WhichText">The code of <paramref name="Which"/>, as its line prints it.</param>
-/// <param name="HoldsText">The code of <paramref name="Holds"/>, as its line prints it; <see langword="null"/> for a delete.</param>
-public sealed record PromisedRows(PromisedRowsKind Kind, Type Row, Delegate Which, Delegate? Holds, string WhichText, string? HoldsText);
+/// <param name="Holds">Returns <see langword="true"/> when a row holds what's stated: <c>Func&lt;TRow, bool&gt;</c>; <see langword="null"/> for rows deleted or kept.</param>
+/// <param name="WhichText">The rows meant, as the line prints them after their name, such as <c>"where membership.UserId == user.Id"</c>.</param>
+/// <param name="HoldsText">The code of <paramref name="Holds"/>, as its line prints it; <see langword="null"/> for rows deleted or kept.</param>
+public sealed record PromisedRows(PromisedRowsKind Kind, Type Row, Delegate Which, Delegate? Holds, string WhichText, string? HoldsText)
+{
+    /// <summary>Returns the statement as its line reads.</summary>
+    public string Describe()
+    {
+        string noun = RequestPromises<object>.Noun(Row);
+
+        return Kind switch
+        {
+            PromisedRowsKind.One => $"and leaves one {noun} {WhichText}, with {HoldsText}",
+            PromisedRowsKind.Every => $"and leaves every {noun} {WhichText}, with {HoldsText}",
+            PromisedRowsKind.Keeps => $"keeps every {noun} {WhichText}",
+            _ => $"and deletes every {noun} {WhichText}",
+        };
+    }
+}
+
+/// <summary>The rows a request replaces, stated by <see cref="SubjectPromises{TRequest, TEntity}.Replaces{TRow}"/>.</summary>
+/// <param name="Row">The entity the rows are, such as <c>UserRole</c>.</param>
+/// <param name="Key">The row's member that holds one of the values, such as <c>UserRole.RoleId</c>.</param>
+/// <param name="Which">Returns <see langword="true"/> for the rows meant: <c>Func&lt;TRow, TEntity, TRequest, RequestCaller, bool&gt;</c>.</param>
+/// <param name="With">Returns the values the request names: <c>Func&lt;TRequest, IEnumerable&gt;</c>.</param>
+/// <param name="WhichText">The rows meant, as the line prints them after their name, such as <c>"held by the membership"</c>.</param>
+/// <param name="WithText">The code of <paramref name="With"/>, as its line prints it.</param>
+public sealed record PromisedReplacement(Type Row, PropertyInfo Key, Delegate Which, Delegate With, string WhichText, string WithText);
+
+/// <summary>An email a request sends, stated by <c>Emails</c>.</summary>
+/// <param name="To">Returns the address: <c>Func&lt;TIt, string&gt;</c>.</param>
+/// <param name="When">Returns <see langword="true"/> when it's sent: <c>Func&lt;TIt, SavedData, bool&gt;</c>; <see langword="null"/> for always.</param>
+/// <param name="ToText">The code of <paramref name="To"/>, as its line prints it.</param>
+/// <param name="WhenText">The code of <paramref name="When"/>, as its line prints it; <see langword="null"/> for always.</param>
+public sealed record PromisedEmail(Delegate To, Delegate? When, string ToText, string? WhenText)
+{
+    /// <summary>Returns the statement as its line reads.</summary>
+    public string Describe() => $"emails {ToText}{(WhenText is null ? "" : $" when {WhenText}")}";
+}
+
+/// <summary>What another request answers after this one, stated by <see cref="ThenPromises{TRequest, TIt}.Afterwards{TQuery}"/>.</summary>
+/// <param name="Query">The other request, such as <c>TodoGetByIdQuery</c>.</param>
+/// <param name="Error">The error it gets; <see langword="null"/> when it succeeds.</param>
+public sealed record PromisedAfterwards(Type Query, Type? Error)
+{
+    /// <summary>Returns the statement as its line reads.</summary>
+    public string Describe() =>
+        $"afterwards, {Query.Name} {(Error is null ? "succeeds" : $"gets {OutcomeHttpExtensions.CodeOf(Error)}")}";
+}
 
 /// <summary>A member of a request its answer doesn't depend on, stated by <c>AlikeFor</c> or <c>Ignores</c>.</summary>
 /// <param name="Member">The member, such as <c>request => request.EmailAddressRequest.Email</c>.</param>
@@ -154,6 +207,8 @@ public sealed class RequestPromises<TRequest>
     private readonly List<PromisedRows> _rows = [];
     private readonly List<PromisedChange> _changes = [];
     private readonly List<PromisedMember> _ignored = [];
+    private readonly List<PromisedEmail> _emails = [];
+    private readonly List<PromisedAfterwards> _afterwards = [];
 
     /// <summary>Gets the entity the request's route names; <see langword="null"/> for none.</summary>
     public Type? Subject { get; private set; }
@@ -184,7 +239,7 @@ public sealed class RequestPromises<TRequest>
 
     /// <summary>
     /// Gets the entity type a <see cref="RequestEffect.Lists"/>, <see cref="RequestEffect.Creates"/> or
-    /// <see cref="RequestEffect.Sets"/> request lists, creates or sets.
+    /// <see cref="RequestEffect.Sets"/> request lists, creates or sets, or a <see cref="RequestEffect.Replaces"/> request replaces.
     /// </summary>
     public Type? Result { get; private set; }
 
@@ -197,15 +252,18 @@ public sealed class RequestPromises<TRequest>
     /// </summary>
     public Type? Gone { get; private set; }
 
+    /// <summary>Gets whether the request, sent again after it succeeded, succeeds and changes nothing.</summary>
+    public bool ChangesNothingAgain { get; private set; }
+
     /// <summary>
-    /// Gets the decision, condition or factory: for <see cref="RequestEffect.Decides"/>,
+    /// Gets the decision, condition or factory: for <see cref="RequestEffect.Does"/>,
     /// <c>Func&lt;TEntity, TRequest, RequestCaller, object?&gt;</c>; for <see cref="RequestEffect.ReadsIf"/>,
     /// <c>Func&lt;TEntity, bool&gt;</c>; for <see cref="RequestEffect.Creates"/>, <c>Func&lt;TRequest, RequestCaller, TNew&gt;</c>,
     /// or with the subject first when there is one; for <see cref="RequestEffect.Sets"/>, <c>Func&lt;TEntity, TRequest, TRow&gt;</c>.
     /// </summary>
     public Delegate? Rule { get; private set; }
 
-    /// <summary>Gets the code of a <see cref="RequestEffect.Decides"/> or <see cref="RequestEffect.ReadsIf"/> rule, as its line prints it.</summary>
+    /// <summary>Gets the code of a <see cref="RequestEffect.Does"/> or <see cref="RequestEffect.ReadsIf"/> rule, as its line prints it.</summary>
     public string? RuleText { get; private set; }
 
     /// <summary>Gets the error a <see cref="RequestEffect.ReadsIf"/> request answers with when its condition doesn't hold.</summary>
@@ -214,10 +272,13 @@ public sealed class RequestPromises<TRequest>
     /// <summary>Gets the row a <see cref="RequestEffect.Sets"/> request sets, and what its factory says about each field.</summary>
     public PromisedRow? SetRow { get; private set; }
 
+    /// <summary>Gets the rows a <see cref="RequestEffect.Replaces"/> request replaces, and with what.</summary>
+    public PromisedReplacement? Replacement { get; private set; }
+
     /// <summary>Gets the rules the request refuses with, checked once its caller may send it and before it does anything.</summary>
     public IReadOnlyList<PromisedRefusal> RuleRefusals => _ruleRefusals;
 
-    /// <summary>Gets the rows the request leaves or deletes besides its subject.</summary>
+    /// <summary>Gets the rows the request leaves, deletes or keeps besides its subject.</summary>
     public IReadOnlyList<PromisedRows> OtherRows => _rows;
 
     /// <summary>Gets the entities the request also saves, for reasons its other statements don't cover.</summary>
@@ -228,6 +289,12 @@ public sealed class RequestPromises<TRequest>
 
     /// <summary>Gets the members the request ignores: neither its answer nor what it saves depends on them.</summary>
     public IReadOnlyList<PromisedMember> Ignored => _ignored;
+
+    /// <summary>Gets the emails the request sends when it succeeds.</summary>
+    public IReadOnlyList<PromisedEmail> Emailed => _emails;
+
+    /// <summary>Gets what other requests answer after this one succeeded.</summary>
+    public IReadOnlyList<PromisedAfterwards> AfterIt => _afterwards;
 
     /// <summary>States the entity the request's route names; go on to say who can see it.</summary>
     /// <typeparam name="TEntity">The entity, such as <c>Todo</c>.</typeparam>
@@ -343,12 +410,13 @@ public sealed class RequestPromises<TRequest>
             RequestEffect.Reads => $"reads the {Noun(Subject!)} and changes nothing",
             RequestEffect.ReadsIf => $"reads the {Noun(Subject!)} only if {RuleText}, and changes nothing; otherwise gets {CodeOf(Otherwise)}",
             RequestEffect.Lists => $"lists each {Noun(Result!)} seen by {Words(SeenBy, "and")}",
-            RequestEffect.Decides => $"answers as {RuleText} decides, and saves what it decided",
+            RequestEffect.Does => $"answers as {RuleText} decides, and saves what it decided",
             RequestEffect.Creates => $"creates {WithArticle(Result!)}",
             RequestEffect.Deletes => Gone is null
                 ? $"deletes the {Noun(Subject!)}"
                 : $"deletes the {Noun(Subject!)}; sent again, gets {CodeOf(Gone)}",
             RequestEffect.Answers => "succeeds for any input",
+            RequestEffect.Replaces => $"replaces every {Noun(Result!)} {Replacement!.WhichText} with {Replacement.WithText}, keeping those that stay",
             RequestEffect.Refuses => $"refuses an unknown input with {string.Join(" or ", Refusals.Select(CodeOf))}, changing nothing",
             RequestEffect.Sets => null,
             _ => "does nothing it promises",
@@ -358,14 +426,7 @@ public sealed class RequestPromises<TRequest>
             yield return line;
 
         foreach (PromisedRows rows in _rows)
-        {
-            yield return rows.Kind switch
-            {
-                PromisedRowsKind.One => $"and leaves one {Noun(rows.Row)} where {rows.WhichText}, with {rows.HoldsText}",
-                PromisedRowsKind.Every => $"and leaves every {Noun(rows.Row)} where {rows.WhichText}, with {rows.HoldsText}",
-                _ => $"and deletes every {Noun(rows.Row)} where {rows.WhichText}",
-            };
-        }
+            yield return rows.Describe();
 
         foreach (PromisedChange change in _changes)
             yield return $"also saves {WithArticle(change.Entity)}, because {change.Because}";
@@ -375,6 +436,15 @@ public sealed class RequestPromises<TRequest>
 
         foreach (PromisedMember ignored in _ignored)
             yield return $"ignores {ignored.Text}";
+
+        foreach (PromisedEmail email in _emails)
+            yield return email.Describe();
+
+        foreach (PromisedAfterwards afterwards in _afterwards)
+            yield return afterwards.Describe();
+
+        if (ChangesNothingAgain)
+            yield return "sent again, changes nothing";
     }
 
     /// <summary>Returns an entity's name as a promise's lines say it, such as <c>"membership"</c> or <c>"feature override"</c>.</summary>
@@ -407,6 +477,12 @@ public sealed class RequestPromises<TRequest>
         SetRow = row;
     }
 
+    internal void SetReplacement(PromisedReplacement replacement)
+    {
+        Set(RequestEffect.Replaces, replacement.Row, rule: null);
+        Replacement = replacement;
+    }
+
     internal void SetNotFound(Type notFound) => NotFound = notFound;
 
     internal void SetSeenBy(Audience seenBy, Type? seenAs)
@@ -418,24 +494,45 @@ public sealed class RequestPromises<TRequest>
     internal void SetGone(Type gone)
     {
         if (Effect != RequestEffect.Deletes)
-            throw new InvalidOperationException($"{typeof(TRequest).Name}: SentAgainGets follows Deletes.");
+            throw new InvalidOperationException($"{typeof(TRequest).Name}: SentAgain().Gets follows Deletes. For anything else, say SentAgain().ChangesNothing().");
 
         Gone = gone;
     }
 
+    internal void SetChangesNothingAgain()
+    {
+        if (Effect is RequestEffect.Deletes or RequestEffect.Creates)
+            throw new InvalidOperationException($"{typeof(TRequest).Name}: a request that {(Effect == RequestEffect.Deletes ? "deletes" : "creates")} can't succeed again and change nothing.");
+
+        ChangesNothingAgain = true;
+    }
+
     internal void SetOtherwise(Type error) => Otherwise = error;
 
-    internal void AddRefusal(PromisedRefusal refusal)
-    {
-        if (Subject is null)
-            throw new InvalidOperationException($"{typeof(TRequest).Name}: Refuses(when:) is about the entity the request names, so it needs IsAbout.");
-
-        _ruleRefusals.Add(refusal);
-    }
+    internal void AddRefusal(PromisedRefusal refusal) => _ruleRefusals.Add(refusal);
 
     internal void AddRows(PromisedRows rows) => _rows.Add(rows);
 
     internal void AddChange(PromisedChange change) => _changes.Add(change);
+
+    internal void AddEmail(PromisedEmail email)
+    {
+        if (Effect == RequestEffect.Creates && email.When is not null)
+            throw new InvalidOperationException($"{typeof(TRequest).Name}: Emails(when:) looks at the entity before the request, and there's none before it's created.");
+
+        _emails.Add(email);
+    }
+
+    internal void AddAfterwards(PromisedAfterwards afterwards)
+    {
+        if (Effect == RequestEffect.Answers)
+            throw new InvalidOperationException($"{typeof(TRequest).Name}: Afterwards asks about the entity the request names or creates, and Answers has none.");
+
+        if (afterwards.Query.GetCustomAttribute<QueryAttribute>() is null)
+            throw new InvalidOperationException($"{typeof(TRequest).Name}: Afterwards takes a query, and {afterwards.Query.Name} isn't one.");
+
+        _afterwards.Add(afterwards);
+    }
 
     internal void SetAlike(PromisedMember member)
     {
@@ -447,8 +544,8 @@ public sealed class RequestPromises<TRequest>
 
     internal void AddIgnored(PromisedMember member)
     {
-        if (Effect != RequestEffect.Decides)
-            throw new InvalidOperationException($"{typeof(TRequest).Name}: Ignores follows Decides, whose saved state it compares.");
+        if (Effect != RequestEffect.Does)
+            throw new InvalidOperationException($"{typeof(TRequest).Name}: Ignores follows Does, whose saved state it compares.");
 
         _ignored.Add(member);
     }
@@ -461,6 +558,35 @@ public sealed class RequestPromises<TRequest>
         body = Regex.Replace(body, @"\s+", " ");
         body = Regex.Replace(body, @"\(\s+", "(");
         return Regex.Replace(body, @"\s+\)", ")");
+    }
+
+    // A condition made from the entity, as one over a row and the entity. Compiling it takes far longer than running it,
+    // and it's asked about every saved row, so it's compiled once for each entity.
+    internal static Func<TRow, TIt, TRequest, RequestCaller, bool> Picks<TRow, TIt>(Func<TIt, Expression<Func<TRow, bool>>> which)
+    {
+        TIt? about = default;
+        Func<TRow, bool>? picks = null;
+
+        return (row, it, _, _) =>
+        {
+            if (picks is null || !ReferenceEquals(about, it))
+                (about, picks) = (it, which(it).Compile());
+
+            return picks(row);
+        };
+    }
+
+    // The rows a condition picks out, as a line says them after their name. A named condition reads as its name:
+    // UserRole.HeldElsewhereBy, about a membership, is "held elsewhere by the membership". Any other prints its code.
+    internal static string PrintedRows(string code, Type about)
+    {
+        Match named = Regex.Match(code.Trim(), @"^(?:\w+\.)*(\w+)$");
+
+        if (!named.Success)
+            return $"where {Printed(Printed(code))}";
+
+        string words = Regex.Replace(named.Groups[1].Value, "(?<!^)([A-Z])", " $1").ToLowerInvariant();
+        return $"{words} the {Noun(about)}";
     }
 
     private void EnsureNoContradiction()
@@ -572,6 +698,48 @@ public sealed class SubjectPromises<TRequest, TEntity>(RequestPromises<TRequest>
     /// <summary>States that the request answers with the entity and changes nothing.</summary>
     public void Reads() => promises.Set(RequestEffect.Reads, result: null, rule: null);
 
+    /// <summary>States a rule that refuses the request, given the entity and what's saved.</summary>
+    /// <typeparam name="TError">The error it answers with, such as <c>OrganizationErrors.LastAdmin</c>.</typeparam>
+    /// <param name="when">
+    /// Returns <see langword="true"/> when the rule refuses, such as
+    /// <c>(membership, saved) => membership.IsAdmin &amp;&amp; saved.None(OrganizationUser.OtherActiveAdminsOf(membership))</c>.
+    /// </param>
+    /// <param name="whenText">The code of <paramref name="when"/>, filled in by the compiler.</param>
+    /// <remarks>
+    /// It's checked for a caller who may send the request, before it does anything, and in the order the rules are stated.
+    /// The tests generate a case where it refuses, and fail when none of them does.
+    /// </remarks>
+    public SubjectPromises<TRequest, TEntity> Refuses<TError>(Func<TEntity, SavedData, bool> when, [CallerArgumentExpression(nameof(when))] string whenText = "")
+        where TError : Error =>
+        Refuses<TError>((entity, _, _, saved) => when(entity, saved), whenText);
+
+    /// <summary>States a rule that refuses the request, given the entity, the request and its caller.</summary>
+    /// <typeparam name="TError">The error it answers with, such as <c>OrganizationErrors.LastAdmin</c>.</typeparam>
+    /// <param name="when">
+    /// Returns <see langword="true"/> when the rule refuses, such as
+    /// <c>(member, request, caller) => member.UserId == caller.Id</c>.
+    /// </param>
+    /// <param name="whenText">The code of <paramref name="when"/>, filled in by the compiler.</param>
+    /// <remarks><inheritdoc cref="Refuses{TError}(Func{TEntity, SavedData, bool}, string)" path="/remarks/node()"/></remarks>
+    public SubjectPromises<TRequest, TEntity> Refuses<TError>(Func<TEntity, TRequest, RequestCaller, bool> when, [CallerArgumentExpression(nameof(when))] string whenText = "")
+        where TError : Error =>
+        Refuses<TError>((entity, request, caller, _) => when(entity, request, caller), whenText);
+
+    /// <summary>States a rule that refuses the request, given the entity, the request, its caller and what's saved.</summary>
+    /// <typeparam name="TError">The error it answers with, such as <c>UserErrors.DetailsTaken</c>.</typeparam>
+    /// <param name="when">
+    /// Returns <see langword="true"/> when the rule refuses, such as
+    /// <c>(user, request, caller, saved) => saved.Any(ApplicationUser.WithEmail(request.UserUpdateRequest.Email))</c>.
+    /// </param>
+    /// <param name="whenText">The code of <paramref name="when"/>, filled in by the compiler.</param>
+    /// <remarks><inheritdoc cref="Refuses{TError}(Func{TEntity, SavedData, bool}, string)" path="/remarks/node()"/></remarks>
+    public SubjectPromises<TRequest, TEntity> Refuses<TError>(Func<TEntity, TRequest, RequestCaller, SavedData, bool> when, [CallerArgumentExpression(nameof(when))] string whenText = "")
+        where TError : Error
+    {
+        promises.AddRefusal(new PromisedRefusal(typeof(TError), when, RequestPromises<TRequest>.Printed(whenText)));
+        return this;
+    }
+
     /// <summary>States the condition under which the request answers with the entity; it changes nothing either way.</summary>
     /// <param name="condition">Returns <see langword="true"/> when the entity may be read, such as <c>user => user.IsActive</c>.</param>
     /// <param name="conditionText">The code of <paramref name="condition"/>, filled in by the compiler.</param>
@@ -582,31 +750,31 @@ public sealed class SubjectPromises<TRequest, TEntity>(RequestPromises<TRequest>
         return new OtherwisePromises<TRequest>(promises);
     }
 
-    /// <summary>States the entity method that decides the request's answer, and that what it decided is saved.</summary>
-    /// <param name="decide">
+    /// <summary>States what the request does: calls an entity method, answers as it decides and saves what it decided.</summary>
+    /// <param name="action">
     /// Calls the method, such as <c>(todo, request, caller) => todo.Complete(caller.Now)</c>,
     /// and returns <see langword="null"/> or the entity when it succeeds; otherwise, its error or <c>Errors&lt;...&gt;</c> union.
     /// </param>
-    /// <param name="decideText">The code of <paramref name="decide"/>, filled in by the compiler.</param>
+    /// <param name="actionText">The code of <paramref name="action"/>, filled in by the compiler.</param>
     /// <returns>The statements that follow, such as what else it leaves.</returns>
-    public ThenPromises<TRequest, TEntity> Decides(
-        Func<TEntity, TRequest, RequestCaller, object?> decide, [CallerArgumentExpression(nameof(decide))] string decideText = "")
+    public ThenPromises<TRequest, TEntity> Does(
+        Func<TEntity, TRequest, RequestCaller, object?> action, [CallerArgumentExpression(nameof(action))] string actionText = "")
     {
-        promises.Set(RequestEffect.Decides, result: null, decide, RequestPromises<TRequest>.Printed(decideText));
+        promises.Set(RequestEffect.Does, result: null, action, RequestPromises<TRequest>.Printed(actionText));
         return new ThenPromises<TRequest, TEntity>(promises);
     }
 
-    /// <summary>States the entity method that decides the request's answer, for a method that returns nothing.</summary>
-    /// <param name="decide">Calls the method, such as <c>(todo, request, caller) => todo.Reopen()</c>.</param>
-    /// <param name="decideText">The code of <paramref name="decide"/>, filled in by the compiler.</param>
+    /// <summary>States what the request does: calls an entity method that returns nothing, and saves what it did.</summary>
+    /// <param name="action">Calls the method, such as <c>(todo, request, caller) => todo.Reopen()</c>.</param>
+    /// <param name="actionText">The code of <paramref name="action"/>, filled in by the compiler.</param>
     /// <returns>The statements that follow, such as what else it leaves.</returns>
-    public ThenPromises<TRequest, TEntity> Decides(
-        Action<TEntity, TRequest, RequestCaller> decide, [CallerArgumentExpression(nameof(decide))] string decideText = "") =>
-        Decides((entity, request, caller) =>
+    public ThenPromises<TRequest, TEntity> Does(
+        Action<TEntity, TRequest, RequestCaller> action, [CallerArgumentExpression(nameof(action))] string actionText = "") =>
+        Does((entity, request, caller) =>
         {
-            decide(entity, request, caller);
+            action(entity, request, caller);
             return null;
-        }, decideText);
+        }, actionText);
 
     /// <summary>States that the request deletes the entity.</summary>
     /// <returns>The statements that follow, such as what it gets when sent again.</returns>
@@ -648,6 +816,39 @@ public sealed class SubjectPromises<TRequest, TEntity>(RequestPromises<TRequest>
         promises.SetSets(PromisedRow.Trace(typeof(TEntity), typeof(TRequest), typeof(TRow), set, setText), set);
         return new ThenPromises<TRequest, TEntity>(promises);
     }
+
+    /// <summary>States that the request replaces the rows a condition picks out with one for each value it names.</summary>
+    /// <typeparam name="TRow">The entity the rows are, such as <c>UserRole</c>.</typeparam>
+    /// <param name="which">Returns the condition that picks the rows out, given the entity, such as <c>UserRole.HeldBy</c>.</param>
+    /// <param name="with">Returns the values, such as <c>request => request.Roles.RoleIds</c>. One sent twice counts once.</param>
+    /// <param name="whichText">The code of <paramref name="which"/>, filled in by the compiler.</param>
+    /// <param name="withText">The code of <paramref name="with"/>, filled in by the compiler.</param>
+    /// <returns>The statements that follow, such as what it keeps.</returns>
+    /// <remarks>
+    /// Each row holds one value, in its only member of the value's type: a <c>UserRole</c> holds a <c>RoleId</c>. A row
+    /// whose value is named again stays the same row. The tests fail unless some case adds a row, some case takes one away
+    /// and some case keeps one.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException"><typeparamref name="TRow"/> has no member of the value's type, or several.</exception>
+    public ThenPromises<TRequest, TEntity> Replaces<TRow>(
+        Func<TEntity, Expression<Func<TRow, bool>>> which,
+        Expression<Func<TRequest, IEnumerable>> with,
+        [CallerArgumentExpression(nameof(which))] string whichText = "",
+        [CallerArgumentExpression(nameof(with))] string withText = "")
+        where TRow : class
+    {
+        Type values = with.Body is UnaryExpression { NodeType: ExpressionType.Convert } convert ? convert.Operand.Type : with.Body.Type;
+        Type? value = new[] { values }.Concat(values.GetInterfaces())
+            .FirstOrDefault(type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>))?.GetGenericArguments()[0];
+        PropertyInfo[] keys = [.. typeof(TRow).GetProperties().Where(property => property.PropertyType == value)];
+
+        if (keys is not [{ } key])
+            throw new InvalidOperationException($"{typeof(TRequest).Name}: {typeof(TRow).Name} needs exactly one member of type {value?.Name ?? values.Name} for Replaces to compare, and has {keys.Length}.");
+
+        promises.SetReplacement(new PromisedReplacement(typeof(TRow), key, RequestPromises<TRequest>.Picks(which), with.Compile(),
+            RequestPromises<TRequest>.PrintedRows(whichText, typeof(TEntity)), RequestPromises<TRequest>.Printed(withText)));
+        return new ThenPromises<TRequest, TEntity>(promises);
+    }
 }
 
 /// <summary>Finishes a <see cref="SubjectPromises{TRequest, TEntity}.ReadsOnlyIf"/> statement.</summary>
@@ -660,7 +861,55 @@ public sealed class OtherwisePromises<TRequest>(RequestPromises<TRequest> promis
     public void OtherwiseGets<TError>() where TError : Error => promises.SetOtherwise(typeof(TError));
 }
 
-/// <summary>Collects what a request promises after its main effect: what else it refuses, leaves, deletes or saves.</summary>
+/// <summary>Finishes a <see cref="ThenPromises{TRequest, TIt}.SentAgain"/> statement.</summary>
+/// <typeparam name="TRequest">The request.</typeparam>
+/// <typeparam name="TIt">What the statements are about, as in <see cref="ThenPromises{TRequest, TIt}"/>.</typeparam>
+/// <param name="promises">The request's statements, which this adds to.</param>
+public sealed class SentAgainPromises<TRequest, TIt>(RequestPromises<TRequest> promises)
+{
+    /// <summary>States that the second one succeeds too, saves nothing and emails nobody.</summary>
+    /// <remarks>So a client that lost the first answer can retry.</remarks>
+    public ThenPromises<TRequest, TIt> ChangesNothing()
+    {
+        promises.SetChangesNothingAgain();
+        return new ThenPromises<TRequest, TIt>(promises);
+    }
+
+    /// <summary>States the error a delete gets when it's sent again for the entity it deleted.</summary>
+    /// <typeparam name="TGone">The error, such as <c>OrganizationErrors.MemberNotFound</c>.</typeparam>
+    /// <remarks>
+    /// Only needed when it isn't the error others get: for a route that names the entity inside another, such as a
+    /// membership inside an organization, a caller who can't see the outer one gets its not-found error.
+    /// </remarks>
+    public ThenPromises<TRequest, TIt> Gets<TGone>() where TGone : Error
+    {
+        promises.SetGone(typeof(TGone));
+        return new ThenPromises<TRequest, TIt>(promises);
+    }
+}
+
+/// <summary>Finishes an <see cref="ThenPromises{TRequest, TIt}.Afterwards{TQuery}"/> statement.</summary>
+/// <typeparam name="TRequest">The request.</typeparam>
+/// <typeparam name="TIt">What the statements are about, as in <see cref="ThenPromises{TRequest, TIt}"/>.</typeparam>
+/// <typeparam name="TQuery">The query sent afterwards.</typeparam>
+/// <param name="promises">The request's statements, which this adds to.</param>
+public sealed class AfterwardsPromises<TRequest, TIt, TQuery>(RequestPromises<TRequest> promises)
+{
+    /// <summary>States that the query succeeds.</summary>
+    public ThenPromises<TRequest, TIt> Succeeds() => Add(error: null);
+
+    /// <summary>States the error the query gets.</summary>
+    /// <typeparam name="TError">The error, such as <c>TodoErrors.NotFound</c>.</typeparam>
+    public ThenPromises<TRequest, TIt> Gets<TError>() where TError : Error => Add(typeof(TError));
+
+    private ThenPromises<TRequest, TIt> Add(Type? error)
+    {
+        promises.AddAfterwards(new PromisedAfterwards(typeof(TQuery), error));
+        return new ThenPromises<TRequest, TIt>(promises);
+    }
+}
+
+/// <summary>Collects what a request promises after its main effect: what else it leaves, deletes, keeps, saves or sends.</summary>
 /// <typeparam name="TRequest">The request.</typeparam>
 /// <typeparam name="TIt">
 /// What the statements are about: the entity the route names, the entity created, or, after
@@ -669,30 +918,73 @@ public sealed class OtherwisePromises<TRequest>(RequestPromises<TRequest> promis
 /// <param name="promises">The request's statements, which these add to.</param>
 public sealed class ThenPromises<TRequest, TIt>(RequestPromises<TRequest> promises)
 {
-    /// <summary>States the error a delete gets when it's sent again for the entity it deleted, such as a client retrying after a timeout.</summary>
-    /// <typeparam name="TGone">The error, such as <c>OrganizationErrors.MemberNotFound</c>.</typeparam>
+    /// <summary>States what the same request gets when its caller sends it again after it succeeded, such as after a timeout.</summary>
+    /// <returns>The statement to finish with what happens then.</returns>
+    public SentAgainPromises<TRequest, TIt> SentAgain() => new(promises);
+
+    /// <summary>States what a query about the same entity answers, sent by the same caller after the request succeeded.</summary>
+    /// <typeparam name="TQuery">The query, such as <c>TodoGetByIdQuery</c>.</typeparam>
+    /// <returns>The statement to finish with what the query answers.</returns>
+    /// <remarks>For what a client sees next: a deleted todo can't be read, and a suspended organization still can.</remarks>
+    public AfterwardsPromises<TRequest, TIt, TQuery> Afterwards<TQuery>() where TQuery : IHasRequestPromises<TQuery> => new(promises);
+
+    /// <summary>States that the request emails someone each time it succeeds.</summary>
+    /// <param name="to">Returns the address, such as <c>user => user.Email</c>.</param>
+    /// <param name="toText">The code of <paramref name="to"/>, filled in by the compiler.</param>
     /// <remarks>
-    /// Only needed when it isn't the error others get: for a route that names the entity inside another, such as a
-    /// membership inside an organization, a caller who can't see the outer one gets its not-found error.
+    /// A request that succeeds may email only whom its statements name, and one that's refused emails nobody. The tests
+    /// wait for the request's event handlers, so an email sent in the background counts too.
     /// </remarks>
-    public ThenPromises<TRequest, TIt> SentAgainGets<TGone>() where TGone : Error
+    public ThenPromises<TRequest, TIt> Emails(Func<TIt, string> to, [CallerArgumentExpression(nameof(to))] string toText = "")
     {
-        promises.SetGone(typeof(TGone));
+        promises.AddEmail(new PromisedEmail(to, When: null, RequestPromises<TRequest>.Printed(toText), WhenText: null));
         return this;
     }
 
-    /// <summary>States a rule that refuses the request, for a caller who may send it, before it does anything.</summary>
-    /// <typeparam name="TError">The error it answers with, such as <c>OrganizationErrors.LastAdmin</c>.</typeparam>
-    /// <param name="when">
-    /// Returns <see langword="true"/> when the rule refuses, given the entity and what's saved, such as
-    /// <c>(membership, saved) => membership.IsAdmin &amp;&amp; saved.None(OrganizationUser.OtherActiveAdminsOf(membership))</c>.
-    /// </param>
+    /// <summary>States that the request emails someone when a condition holds, and otherwise doesn't.</summary>
+    /// <param name="to">Returns the address, such as <c>user => user.Email</c>.</param>
+    /// <param name="when">Returns <see langword="true"/> when it's sent, given the entity as it was before the request, such as <c>user => !user.IsActive</c>.</param>
+    /// <param name="toText">The code of <paramref name="to"/>, filled in by the compiler.</param>
     /// <param name="whenText">The code of <paramref name="when"/>, filled in by the compiler.</param>
-    /// <remarks>The tests generate a case where it refuses, and fail when none of them does.</remarks>
-    public ThenPromises<TRequest, TIt> Refuses<TError>(Func<TIt, SavedData, bool> when, [CallerArgumentExpression(nameof(when))] string whenText = "")
-        where TError : Error
+    /// <remarks><inheritdoc cref="Emails(Func{TIt, string}, string)" path="/remarks/node()"/></remarks>
+    public ThenPromises<TRequest, TIt> Emails(
+        Func<TIt, string> to,
+        Func<TIt, bool> when,
+        [CallerArgumentExpression(nameof(to))] string toText = "",
+        [CallerArgumentExpression(nameof(when))] string whenText = "") =>
+        Emails(to, (it, _) => when(it), toText, whenText);
+
+    /// <summary>States that the request emails someone when a condition on what's saved holds, and otherwise doesn't.</summary>
+    /// <param name="to">Returns the address, such as <c>request => request.EmailAddressRequest.Email.Value</c>.</param>
+    /// <param name="when">Returns <see langword="true"/> when it's sent, given the entity and what's saved before the request.</param>
+    /// <param name="toText">The code of <paramref name="to"/>, filled in by the compiler.</param>
+    /// <param name="whenText">The code of <paramref name="when"/>, filled in by the compiler.</param>
+    /// <remarks><inheritdoc cref="Emails(Func{TIt, string}, string)" path="/remarks/node()"/></remarks>
+    public ThenPromises<TRequest, TIt> Emails(
+        Func<TIt, string> to,
+        Func<TIt, SavedData, bool> when,
+        [CallerArgumentExpression(nameof(to))] string toText = "",
+        [CallerArgumentExpression(nameof(when))] string whenText = "")
     {
-        promises.AddRefusal(new PromisedRefusal(typeof(TError), when, RequestPromises<TRequest>.Printed(whenText)));
+        promises.AddEmail(new PromisedEmail(to, when, RequestPromises<TRequest>.Printed(toText), RequestPromises<TRequest>.Printed(whenText)));
+        return this;
+    }
+
+    /// <summary>States that every row of another entity a condition picks out is the same after the request as before it.</summary>
+    /// <typeparam name="TRow">The entity the rows are, such as <c>UserRole</c>.</typeparam>
+    /// <param name="which">Returns the condition that picks the rows out, given the entity, such as <c>UserRole.HeldElsewhereBy</c>.</param>
+    /// <param name="whichText">The code of <paramref name="which"/>, filled in by the compiler.</param>
+    /// <remarks>
+    /// For rows close to those the request changes, which a mistake in it could reach. The tests fail when no generated
+    /// case had any such rows.
+    /// </remarks>
+    public ThenPromises<TRequest, TIt> Keeps<TRow>(
+        Func<TIt, Expression<Func<TRow, bool>>> which,
+        [CallerArgumentExpression(nameof(which))] string whichText = "")
+        where TRow : class
+    {
+        promises.AddRows(new PromisedRows(PromisedRowsKind.Keeps, typeof(TRow), RequestPromises<TRequest>.Picks(which), null,
+            RequestPromises<TRequest>.PrintedRows(whichText, typeof(TIt)), null));
         return this;
     }
 
@@ -713,7 +1005,7 @@ public sealed class ThenPromises<TRequest, TIt>(RequestPromises<TRequest> promis
         where TRow : class
     {
         promises.AddRows(new PromisedRows(PromisedRowsKind.One, typeof(TRow), which, holds,
-            RequestPromises<TRequest>.Printed(whichText), RequestPromises<TRequest>.Printed(holdsText)));
+            $"where {RequestPromises<TRequest>.Printed(whichText)}", RequestPromises<TRequest>.Printed(holdsText)));
         return this;
     }
 
@@ -732,7 +1024,7 @@ public sealed class ThenPromises<TRequest, TIt>(RequestPromises<TRequest> promis
         where TRow : class
     {
         promises.AddRows(new PromisedRows(PromisedRowsKind.Every, typeof(TRow), which, holds,
-            RequestPromises<TRequest>.Printed(whichText), RequestPromises<TRequest>.Printed(holdsText)));
+            $"where {RequestPromises<TRequest>.Printed(whichText)}", RequestPromises<TRequest>.Printed(holdsText)));
         return this;
     }
 
@@ -747,7 +1039,7 @@ public sealed class ThenPromises<TRequest, TIt>(RequestPromises<TRequest> promis
         where TRow : class
     {
         promises.AddRows(new PromisedRows(PromisedRowsKind.DeletesEvery, typeof(TRow), which, null,
-            RequestPromises<TRequest>.Printed(whichText), null));
+            $"where {RequestPromises<TRequest>.Printed(whichText)}", null));
         return this;
     }
 

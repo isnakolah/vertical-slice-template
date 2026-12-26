@@ -15,7 +15,7 @@ namespace VerticalSlice.Api.Tests.Integration.PromiseChecking;
 /// The API for the request promise tests: on an in-memory database of its own, one for each request checked so no
 /// request's worlds slow down another's, or on a real one (<see cref="Database.TestDatabase"/>). Every save a request
 /// makes is recorded against the case that sent it (the <see cref="CaseHeader"/> header), so a refused request can be
-/// shown to write nothing.
+/// shown to write nothing. The emails it sends are recorded the same way (<see cref="CaseEmails"/>), not sent.
 /// </summary>
 public sealed class PromiseHost : IDisposable
 {
@@ -40,6 +40,10 @@ public sealed class PromiseHost : IDisposable
 
             services.ConfigureDbContext<ApplicationDbContext>((provider, options) =>
                 options.AddInterceptors(new WriteRecorder(provider.GetRequiredService<IHttpContextAccessor>(), Writes)));
+
+            services.AddSingleton<CaseEmails>();
+            services.AddSingleton<IEmailService, RecordedEmailService>();
+            services.AddSingleton<IEventPublisher, TrackedEventPublisher>();
         }));
 
         Client = Api.CreateClient();
@@ -59,6 +63,9 @@ public sealed class PromiseHost : IDisposable
 
     /// <summary>Gets the saves made by each case's requests.</summary>
     public WriteLog Writes { get; } = new();
+
+    /// <summary>Gets the emails sent by each case's requests.</summary>
+    public CaseEmails Emails => Services.GetRequiredService<CaseEmails>();
 
     /// <summary>Gets the hash of <see cref="PromiseWorld.Password"/>, which every person in a world has.</summary>
     public string PasswordHash => _passwordHash.Value;

@@ -37,7 +37,7 @@ public sealed record UserPatchCommand(
         .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
         .IsSentBy(Audience.Itself)
         .NotEnough(Audience.SystemAdmins, because: "a profile, its email above all, is its owner's alone")
-        .Decides((user, request, caller) => user.Update(
+        .Does((user, request, caller) => user.Update(
             firstName: request.UserPatchRequest.FirstName.Or(user.FirstName).Trim(),
             lastName: request.UserPatchRequest.LastName.Or(user.LastName).Trim(),
             email: ApplicationUser.NormalizeEmail(request.UserPatchRequest.Email.Or(user.Email)),

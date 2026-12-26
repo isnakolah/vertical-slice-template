@@ -148,33 +148,41 @@ internal static class Subjects
             return feature.Id;
         }));
 
-    // Memberships of every kind a request can be about: a member with a role, a pending one, an admin with a second
-    // admin beside them and an organization's only admin, in each organization.
+    // Memberships of every kind a request can be about: a member with a role, some with one in another organization too,
+    // a pending one, an admin with a second admin beside them and an organization's only admin, in each organization.
     private static Gen<SubjectSpec> Memberships { get; } = Gen.Int[0, 5].Select(kind => kind switch
     {
-        0 => new SubjectSpec("Bob's membership of Acme, with a role in Acme", async (world, db) =>
+        0 => new SubjectSpec("Bob's membership of Acme, with a role in Acme and one in Globex", async (world, db) =>
         {
             await GiveRoleAsync(world, db, organization: 0, world.People[1].Id);
+            await GiveRoleAsync(world, db, organization: 1, world.People[1].Id);
             return await MembershipOfAsync(db, world.Organizations[0].Id, world.People[1].Id);
         }),
         1 => new SubjectSpec("Pete's pending membership of Acme", (world, db) => MembershipOfAsync(db, world.Organizations[0].Id, world.People[2].Id)),
-        2 => new SubjectSpec("Ada's admin membership of Acme, with a second admin", async (world, db) =>
+        2 => new SubjectSpec("Ada's admin membership of Acme, with a second admin and a role in Acme", async (world, db) =>
         {
             await AddMemberAsync(world, db, organization: 0, active: true, admin: true);
+            await GiveRoleAsync(world, db, organization: 0, world.People[0].Id);
             return await MembershipOfAsync(db, world.Organizations[0].Id, world.People[0].Id);
         }),
-        3 => new SubjectSpec("a new member of Globex", (world, db) => AddMemberAsync(world, db, organization: 1, active: true, admin: false)),
-        4 => new SubjectSpec("a new pending member of Initech", (world, db) => AddMemberAsync(world, db, organization: 2, active: false, admin: false)),
+        3 => new SubjectSpec("a new member of Globex, with a role in Globex and one in Acme", async (world, db) =>
+        {
+            OrganizationUser member = await AddMemberAsync(world, db, organization: 1, active: true, admin: false);
+            await GiveRoleAsync(world, db, organization: 1, member.UserId);
+            await GiveRoleAsync(world, db, organization: 0, member.UserId);
+            return member.Id;
+        }),
+        4 => new SubjectSpec("a new pending member of Initech", async (world, db) => (await AddMemberAsync(world, db, organization: 2, active: false, admin: false)).Id),
         _ => new SubjectSpec("Ada's admin membership of Acme, its only admin", (world, db) => MembershipOfAsync(db, world.Organizations[0].Id, world.People[0].Id)),
     });
 
     private static async Task GiveRoleAsync(PromiseWorld world, ApplicationDbContext db, int organization, ApplicationUserId userId)
     {
-        OrganizationId organizationId = world.Organizations[organization].Id;
-        Organization owner = await db.Set<Organization>().IgnoreQueryFilters().SingleAsync(existing => existing.Id == organizationId);
+        RoleId roleId = world.Roles[organization];
+        Role role = await db.Set<Role>().IgnoreQueryFilters().SingleAsync(existing => existing.Id == roleId);
         ApplicationUser user = await db.Set<ApplicationUser>().IgnoreQueryFilters().SingleAsync(existing => existing.Id == userId);
 
-        db.Add(UserRole.Create(Role.Create($"Role {world.Unique()}", "A role for a promise", owner), user));
+        db.Add(UserRole.Create(role, user));
         await db.SaveChangesAsync();
     }
 
@@ -185,7 +193,7 @@ internal static class Subjects
             .Select(membership => membership.Id)
             .SingleAsync();
 
-    private static async Task<object> AddMemberAsync(PromiseWorld world, ApplicationDbContext db, int organization, bool active, bool admin)
+    private static async Task<OrganizationUser> AddMemberAsync(PromiseWorld world, ApplicationDbContext db, int organization, bool active, bool admin)
     {
         OrganizationId organizationId = world.Organizations[organization].Id;
         Organization owner = await db.Set<Organization>().IgnoreQueryFilters().SingleAsync(existing => existing.Id == organizationId);
@@ -204,7 +212,7 @@ internal static class Subjects
         db.Add(membership);
         await db.SaveChangesAsync();
 
-        return membership.Id;
+        return membership;
     }
 
     /// <summary>Returns the organizations an entity belongs to, as audiences mean it.</summary>

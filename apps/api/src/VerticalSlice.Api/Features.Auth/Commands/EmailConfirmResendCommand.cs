@@ -22,7 +22,10 @@ public sealed record EmailConfirmResendCommand(
     public static void Promises(RequestPromises<EmailConfirmResendCommand> it) => it
         .IsSentBy(Audience.Anyone)
         .Answers()
-            .AlikeFor(request => request.EmailAddressRequest.Email);
+            .AlikeFor(request => request.EmailAddressRequest.Email)
+            .Emails(
+                request => request.EmailAddressRequest.Email.Value,
+                when: (request, saved) => saved.Any(ApplicationUser.WithUnconfirmedEmail(request.EmailAddressRequest.Email.Value)));
 }
 
 public sealed class EmailConfirmResendCommandHandler(

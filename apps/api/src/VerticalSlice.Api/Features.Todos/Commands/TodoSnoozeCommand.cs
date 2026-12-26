@@ -30,7 +30,8 @@ public sealed record TodoSnoozeCommand(
             .SeenBy(Audience.ItsMembers)
             .OthersGet<TodoErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers)
-        .Decides((todo, request, caller) => todo.Snooze(DateOnly.FromDateTime(caller.Now)));
+        .Does((todo, request, caller) => todo.Snooze(DateOnly.FromDateTime(caller.Now)))
+            .SentAgain().ChangesNothing();
 }
 
 public sealed class TodoSnoozeCommandHandler(

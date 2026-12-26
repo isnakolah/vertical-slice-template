@@ -39,9 +39,10 @@ public sealed record ToggleFeatureCommand(
             .SeenBy(Audience.SignedIn)
             .OthersGet<FeatureErrors.NotFound>()
         .IsSentBy(Audience.SystemAdmins)
-        .Decides((feature, request, caller) => feature.SetEnabled(request.State.Enabled!.Value))
-            .Refuses<FeatureErrors.Deprecated>(when: (feature, saved) => feature.IsDeprecated)
-            .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on");
+        .Refuses<FeatureErrors.Deprecated>(when: (feature, saved) => feature.IsDeprecated)
+        .Does((feature, request, caller) => feature.SetEnabled(request.State.Enabled!.Value))
+            .AlsoChanges<FeatureConfigurationVersion>(because: "every server reloads its features once it moves on")
+            .SentAgain().ChangesNothing();
 }
 
 public sealed class ToggleFeatureCommandHandler(

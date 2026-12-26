@@ -2,5 +2,6 @@ about a membership, seen as OrganizationMemberGetListQuery sees it: by members o
 also saves an organization, because removing an admin moves its version on, so two admins removing each other at once can't both succeed
 and deletes every user role where role.ApplicationUserId == membership.UserId && role.Role.OrganizationId == membership.OrganizationId
 deletes the membership; sent again, gets organization.member_not_found
+keeps every user role held elsewhere by the membership
 refuses with organization.last_admin when membership.IsAdmin && saved.None(OrganizationUser.OtherActiveAdminsOf(membership))
 sent by admins of its organization or system admins

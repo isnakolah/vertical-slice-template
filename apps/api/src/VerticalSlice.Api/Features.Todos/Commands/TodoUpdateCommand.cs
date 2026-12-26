@@ -32,7 +32,7 @@ public sealed record TodoUpdateCommand(
     public static void Promises(RequestPromises<TodoUpdateCommand> it) => it
         .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers)
-        .Decides((todo, request, caller) => todo.Update(request.Todo.Title, request.Todo.Notes));
+        .Does((todo, request, caller) => todo.Update(request.Todo.Title, request.Todo.Notes));
 
     // The body's rules come from TodoCreateDTO.
     public void Validate(Rules rules)

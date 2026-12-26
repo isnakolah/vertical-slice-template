@@ -50,7 +50,8 @@ public sealed record SoloUserCreateCommand(
                 which: (role, user, request, caller) => role.ApplicationUserId == user.Id,
                 holds: role => role.Role.Name == "SoloUser")
             .AlsoChanges<Organization>(because: "the user is the admin of an organization of their own")
-            .AlsoChanges<Role>(because: "the user's SoloUser role belongs to their own organization");
+            .AlsoChanges<Role>(because: "the user's SoloUser role belongs to their own organization")
+            .Emails(user => user.Email);
 }
 
 public sealed class SoloUserCreateCommandHandler(

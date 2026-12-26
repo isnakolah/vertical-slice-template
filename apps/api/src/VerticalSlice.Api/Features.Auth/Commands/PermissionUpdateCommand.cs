@@ -31,7 +31,7 @@ public sealed record PermissionUpdateCommand(
     public static void Promises(RequestPromises<PermissionUpdateCommand> it) => it
         .IsAbout<Permission>().SeenBy(Audience.SignedIn).OthersGet<AuthErrors.PermissionNotFound>()
         .IsSentBy(Audience.SystemAdmins)
-        .Decides((permission, request, caller) => permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description))
+        .Does((permission, request, caller) => permission.UpdateDescription(request.PermissionUpdateRequestDTO.Description))
             .Ignores(request => request.PermissionUpdateRequestDTO.PermissionTypeToggles);
 }
 

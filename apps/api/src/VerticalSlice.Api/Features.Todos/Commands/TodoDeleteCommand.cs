@@ -25,9 +25,12 @@ public sealed record TodoDeleteCommand(
     ) : IHasRequestPromises<TodoDeleteCommand>
 {
     public static void Promises(RequestPromises<TodoDeleteCommand> it) => it
-        .IsAbout<Todo>().SeenBy(Audience.ItsMembers).OthersGet<TodoErrors.NotFound>()
+        .IsAbout<Todo>()
+            .SeenBy(Audience.ItsMembers)
+            .OthersGet<TodoErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers)
-        .Deletes();
+        .Deletes()
+            .Afterwards<Queries.TodoGetByIdQuery>().Gets<TodoErrors.NotFound>();
 }
 
 public sealed class TodoDeleteCommandHandler(

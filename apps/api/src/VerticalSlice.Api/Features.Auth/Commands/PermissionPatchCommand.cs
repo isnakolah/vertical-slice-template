@@ -32,7 +32,7 @@ public sealed record PermissionPatchCommand(
     public static void Promises(RequestPromises<PermissionPatchCommand> it) => it
         .IsAbout<Permission>().SeenBy(Audience.SignedIn).OthersGet<AuthErrors.PermissionNotFound>()
         .IsSentBy(Audience.SystemAdmins)
-        .Decides((permission, request, caller) =>
+        .Does((permission, request, caller) =>
             permission.UpdateDescription(request.PermissionPatchRequestDTO.Description.Or(permission.Description)));
 }
 

@@ -25,7 +25,8 @@ public sealed record TodoCreateCommand([FromBody] TodoCreateDTO Todo) : IHasRequ
 {
     public static void Promises(RequestPromises<TodoCreateCommand> it) => it
         .IsSentBy(Audience.SignedIn)
-        .Creates((request, caller) => Entities.Todo.Create(caller.OrganizationId, request.Todo.Title, request.Todo.Notes));
+        .Creates((request, caller) => Entities.Todo.Create(caller.OrganizationId, request.Todo.Title, request.Todo.Notes))
+            .Afterwards<Queries.TodoGetByIdQuery>().Succeeds();
 }
 
 public sealed class TodoCreateCommandHandler(

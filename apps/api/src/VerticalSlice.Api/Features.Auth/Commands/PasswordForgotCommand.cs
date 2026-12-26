@@ -23,7 +23,10 @@ public sealed record PasswordForgotCommand(
     public static void Promises(RequestPromises<PasswordForgotCommand> it) => it
         .IsSentBy(Audience.Anyone)
         .Answers()
-            .AlikeFor(request => request.EmailAddressRequest.Email);
+            .AlikeFor(request => request.EmailAddressRequest.Email)
+            .Emails(
+                request => request.EmailAddressRequest.Email.Value,
+                when: (request, saved) => saved.Any(ApplicationUser.WithEmail(request.EmailAddressRequest.Email.Value)));
 }
 
 public sealed class PasswordForgotCommandHandler(

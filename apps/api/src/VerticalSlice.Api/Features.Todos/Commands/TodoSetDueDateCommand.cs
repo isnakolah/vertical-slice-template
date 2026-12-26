@@ -35,7 +35,8 @@ public sealed record TodoSetDueDateCommand(
             .SeenBy(Audience.ItsMembers)
             .OthersGet<TodoErrors.NotFound>()
         .IsSentBy(Audience.ItsMembers)
-        .Decides((todo, request, caller) => todo.SetDueDate(request.Todo.DueDate));
+        .Does((todo, request, caller) => todo.SetDueDate(request.Todo.DueDate))
+            .SentAgain().ChangesNothing();
 
     public void Validate(Rules rules)
     {

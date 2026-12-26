@@ -31,13 +31,17 @@ public sealed record UserActivateCommand(
     ) : IValidatable, IHasRequestPromises<UserActivateCommand>
 {
     public static void Promises(RequestPromises<UserActivateCommand> it) => it
-        .IsAbout<ApplicationUser>().SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins).OthersGet<UserErrors.NotFound>()
+        .IsAbout<ApplicationUser>()
+            .SeenBy(Audience.Itself | Audience.ItsMembers | Audience.SystemAdmins)
+            .OthersGet<UserErrors.NotFound>()
         .IsSentBy(Audience.ItsAdmins | Audience.SystemAdmins)
-        .Decides((user, request, caller) => user.Activate())
+        .Does((user, request, caller) => user.Activate())
             .AndLeavesEvery<OrganizationUser>(
                 which: (membership, user, request, caller) =>
                     membership.UserId == user.Id && membership.Status == OrganizationUserStatus.Pending && caller.Manages(membership.OrganizationId),
-                holds: membership => membership.Status == OrganizationUserStatus.Active);
+                holds: membership => membership.Status == OrganizationUserStatus.Active)
+            .Emails(user => user.Email, when: user => !user.IsActive)
+            .SentAgain().ChangesNothing();
 
     public void Validate(Rules rules) => rules.For(Id).NotEmpty();
 }

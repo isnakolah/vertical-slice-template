@@ -4,7 +4,7 @@ namespace VerticalSlice.Api.Tests.Integration.Features.Contract;
 
 /// <summary>
 /// Every error a handler can return is accounted for by its request's promises: named in a statement, returned by the
-/// entity method its <c>Decides</c> calls, or one any request can return. A rule no statement covers fails here, so it
+/// entity method its <c>Does</c> calls, or one any request can return. A rule no statement covers fails here, so it
 /// can't be left to a comment.
 /// </summary>
 public sealed class PromisesAccountForErrorsTests
@@ -64,7 +64,7 @@ public sealed class PromisesAccountForErrorsTests
 
         unaccounted.Should().BeEmpty(
             $"{request}'s handler can return {string.Join(", ", unaccounted)}, and no statement says when. State each one: " +
-            ".Refuses<TError>(when: (it, saved) => ...) for a rule, .OthersGet or .SentAgainGets for a missing entity, " +
+            ".Refuses<TError>(when: (it, request, caller) => ...) for a rule, .OthersGet or .SentAgain().Gets for a missing entity, " +
             ".RefusesUnknownInput<TError>() for a secret it doesn't know, or .OtherwiseGets<TError>() after ReadsOnlyIf");
     }
 

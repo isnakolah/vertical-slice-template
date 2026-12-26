@@ -1,3 +1,5 @@
 about an organization, seen by anyone signed in; anyone else gets organization.not_found
+afterwards, GetOrganizationByIdQuery succeeds
 answers as organization.Suspend() decides, and saves what it decided
+sent again, changes nothing
 sent by system admins
