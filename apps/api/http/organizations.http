@@ -1,0 +1,48 @@
+### Create an organization
+# @name createOrganization
+POST {{host}}/api/v1/organizations
+Content-Type: application/json
+Idempotency-Key: {{$uuid}}
+
+{
+  "name": "Acme",
+  "slug": "acme",
+  "description": "What it's for, in a sentence.",
+  "status": "Active",
+  "websiteUrl": "https://acme.example",
+  "contactEmail": "hello@acme.example",
+  "contactPhone": "+1 (555) 010-0300",
+  "logoUrl": "https://www.example.com/logo.png",
+  "addresses": [
+    {
+      "primary": true,
+      "type": "Office",
+      "street": "1 Main Street",
+      "city": "Springfield",
+      "state": "IL",
+      "postalCode": "62701",
+      "country": "US"
+    }
+  ]
+}
+
+> {%
+client.test("Status is 201", function () {
+  client.assert(response.status === 201);
+});
+client.test("name is Acme", function () {
+  client.assert(response.body.name === "Acme");
+});
+client.global.set("organizationId", response.body.id);
+%}
+
+### Get workload an organization
+# @name getWorkloadOrganization
+# @needs createOrganization
+GET {{host}}/api/v1/organizations/{{organizationId}}/workload
+
+> {%
+client.test("Status is 200", function () {
+  client.assert(response.status === 200);
+});
+%}

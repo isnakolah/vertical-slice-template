@@ -145,6 +145,24 @@ internal static class OrganizationsEndpoints
                 .RequireAuthorization()
                 .ProducesErrors<Outcome<Done, OrganizationErrors.NotFound, RequestErrors.Forbidden, OrganizationErrors.MemberNotFound, OrganizationErrors.LastAdmin, PersistenceErrors.Duplicate, PersistenceErrors.ReferenceMissing, PersistenceErrors.Changed, PersistenceErrors.SaveFailed>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed));
 
+            // GET api/v1/organizations/{organizationId}/workload, from Routes.Organizations.Workload
+            endpoints.MapGet("api/v1/organizations/{organizationId}/workload", static async (
+                    [FromServices] IRequestPipeline<OrganizationWorkloadQuery, Outcome<Page<MemberWorkload>, OrganizationErrors.NotFound, RequestErrors.Forbidden, RequestErrors.Invalid>> pipeline,
+                    [AsParameters] OrganizationWorkloadQuery request,
+                    CancellationToken cancellationToken) =>
+                    (await pipeline.SendAsync(request, cancellationToken)).ToHttpResult(static value => ApiResults.Ok(value)))
+                .WithName("OrganizationWorkloadQuery")
+                .WithSummary("See how busy each member is")
+                .WithDescription("Returns every active member of the organization with their open, overdue and recently completed todos, as { data }. A todo counts for the member who created it. The list isn't paged. Whoever has the most overdue todos comes first, then the most open ones, then by last name. A member with no todos is listed with zeros. completedCount covers the last days days, from 1 to 90 (default 7). Pass overdueOnly as true for only the members with something overdue. Needs an admin of the organization, or a system admin: another member gets a 403, and anyone else a 404.")
+                .DescribesParameter("days", "How many days back completed todos count, from 1 to 90.")
+                .DescribesParameter("overdueOnly", "Pass true for only the members with something overdue.")
+                .RequireAuthorization()
+                .AddEndpointFilter<UnknownQueryParametersFilter<OrganizationWorkloadQuery>>()
+                .AddEndpointFilter<ValidationFilter<OrganizationWorkloadQuery>>()
+                .AddEndpointFilter<FeatureGateFilter<OrganizationWorkloadQuery>>()
+                .Produces<Page<MemberWorkload>>(StatusCodes.Status200OK)
+                .ProducesErrors<Outcome<Page<MemberWorkload>, OrganizationErrors.NotFound, RequestErrors.Forbidden, RequestErrors.Invalid>>(typeof(RequestErrors.Unauthenticated), typeof(RequestErrors.Malformed), typeof(RequestErrors.Invalid), typeof(FeatureErrors.Disabled));
+
             return app;
         }
     }

@@ -8,5 +8,6 @@ public static partial class FeatureKeys
     {
         public const string GetMemberList = "Features.Organizations.OrganizationMemberGetList";
         public const string GetList       = "Features.Organizations.OrganizationGetList";
+        public const string GetWorkload   = "Features.Organizations.OrganizationWorkload";
     }
 }

@@ -9,6 +9,7 @@ GET /api/v1/features/users/{userId} GetUserFeaturesQuery
 GET /api/v1/organizations OrganizationGetListQuery
 GET /api/v1/organizations/{id} GetOrganizationByIdQuery
 GET /api/v1/organizations/{organizationId}/members OrganizationMemberGetListQuery
+GET /api/v1/organizations/{organizationId}/workload OrganizationWorkloadQuery
 GET /api/v1/permissions/types PermissionTypesQuery
 GET /api/v1/permissions/{id} PermissionGetByIdQuery
 GET /api/v1/roles RoleGetListQuery
