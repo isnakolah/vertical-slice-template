@@ -30,7 +30,7 @@ Example tests cover most of them. A search for their codes found no example test
 - A statement about a value that's already taken covers the same value in a different case, where the handler ignores case.
 - `Unstated` is empty, or holds only errors a person has agreed to leave out, with the reason.
 
-`Refuses<TError>(when:)` sees only the entity the route names and what's saved. Most of these rules depend on what was sent, so the condition also needs the request and its caller.
+`Refuses<TError>(when:)` sees the entity the route names, the request, its caller and what's saved. It needs `IsAbout`, so the rules of a request that isn't about an entity, such as `RoleCreateCommand`, can't be stated with it yet.
 
 ## Acceptance criteria
 
