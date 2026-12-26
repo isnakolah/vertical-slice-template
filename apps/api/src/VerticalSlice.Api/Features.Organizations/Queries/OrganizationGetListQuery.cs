@@ -50,9 +50,9 @@ public sealed record OrganizationGetListQuery(
 }
 
 public sealed class OrganizationGetListQueryHandler(
-    ICurrentUserAccess access,
-    ICursorCodec cursors
-) : IRequestHandler<OrganizationGetListQuery, OrganizationGetListOutcome>
+        ICurrentUserAccess access,
+        ICursorCodec cursors
+    ) : IRequestHandler<OrganizationGetListQuery, OrganizationGetListOutcome>
 {
     public async Task<OrganizationGetListOutcome> HandleAsync(OrganizationGetListQuery request, CancellationToken cancellationToken)
     {
