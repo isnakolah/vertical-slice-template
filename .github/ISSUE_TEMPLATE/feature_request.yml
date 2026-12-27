@@ -1,0 +1,8 @@
+name: Idea or improvement
+description: Suggest an improvement or discuss an idea.
+body:
+  - {type: markdown, attributes: {value: "Thanks for sharing an idea! Search existing issues first. It is fine if you do not have a solution yet."}}
+  - {type: textarea, id: problem, attributes: {label: "Problem or opportunity", description: "What would you like to improve, and who does it affect?"}}
+  - {type: textarea, id: idea, attributes: {label: "Proposed approach", description: "Describe your idea or any alternatives, if you have them."}}
+  - {type: textarea, id: context, attributes: {label: "Additional context", description: "Share examples or links that may help."}}
+  

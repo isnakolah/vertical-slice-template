@@ -1,0 +1,9 @@
+name: Bug report
+description: Tell us about something that is not working.
+body:
+  - {type: markdown, attributes: {value: "Thanks for helping! Search existing issues first. Please remove secrets and private data."}}
+  - {type: textarea, id: behaviour, attributes: {label: "What happened?", description: "What did you expect, and what happened instead?"}}
+  - {type: textarea, id: reproduction, attributes: {label: "Steps to reproduce", description: "Share steps or a minimal reproduction, if you can."}}
+  - {type: input, id: environment, attributes: {label: "Environment and version", description: "For example, OS, .NET version and project revision."}}
+  - {type: textarea, id: context, attributes: {label: "Additional context", description: "Logs, screenshots or anything else that may help."}}
+  
