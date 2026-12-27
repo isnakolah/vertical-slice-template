@@ -312,3 +312,7 @@ By default the API runs as a Release build with the in-memory database, so the n
 Carried over from the source project, left as-is:
 - Some namespaces don't match folders (Auth entities and DTOs live in `...UserManagement.*`).
 - Redis is in docker-compose and `.env` but isn't wired up. The distributed cache is in-memory.
+
+## License
+
+Project-authored material is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution. Third-party material with separate licenses, including the MS-LaTTE seeding data, remains under its own terms.
